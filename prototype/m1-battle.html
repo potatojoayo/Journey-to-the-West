@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M1 회색 박스 전투</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3efeb,#15100e);--ink:light-dark(#1d1412,#f3ebe3);--mute:light-dark(#6b5d57,#b9aaa1);--line:light-dark(#d9cfc9,#3a2f2a);--panel:light-dark(#ffffff,#1f1815);--c1:light-dark(#e2ddd8,#2b2522);--c2:light-dark(#d6d0ca,#322a26);--gold:#f0ad14;--ally:#2f6fd6;--red:#c92f1b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:880px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+header{grid-column:1/-1}
+h1{font-size:20px;margin:0}
+.sub{color:var(--mute);font-size:13px;margin:2px 0 0}
+.bar{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;min-height:48px;margin-bottom:8px}
+.bar b{font-size:17px}
+#hint{color:var(--mute);font-size:13px}
+.bw{position:relative;width:100%;max-width:560px;aspect-ratio:1}
+#board{display:grid;gap:2px;width:100%;height:100%;padding:2px;background:var(--line);border-radius:10px}
+.c{position:relative;border:0;padding:0;margin:0;border-radius:5px;background:var(--c1);cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+.c.k{background:var(--c2)}
+.c.mv{background:color-mix(in srgb,var(--ally) 38%,var(--c1))}
+.c.sk2{background:color-mix(in srgb,var(--gold) 25%,var(--c1))}
+.c.sk{background:color-mix(in srgb,var(--gold) 65%,var(--c1))}
+.c.th{background-image:repeating-linear-gradient(45deg,rgba(201,47,27,.4) 0 3px,transparent 3px 9px)}
+.c:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.c.rock{background:#8b8079;background-image:none;box-shadow:inset 0 3px 0 #a89d95,inset 0 -4px 0 #5e554f;cursor:default}
+.c.water{background:#1f8f8a;background-image:repeating-linear-gradient(0deg,transparent 0 7px,rgba(255,255,255,.28) 7px 9px);cursor:default}
+.tl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin:8px 0 0}
+.tl i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.u{position:absolute;inset:9%;border-radius:8px;display:grid;place-items:center;background:var(--uc,var(--ally));color:#fff;box-shadow:0 2px 0 #0004}
+.u b{font-size:clamp(14px,3.4vw,22px);font-weight:800;line-height:1;margin-top:-12%}
+.u small{position:absolute;top:3%;right:7%;font-size:clamp(8px,1.9vw,11px);font-weight:700;opacity:.92}
+.u i{position:absolute;left:10%;right:10%;bottom:10%;height:8%;background:#0007;border-radius:3px;overflow:hidden}
+.u i em{display:block;height:100%;background:#7ee08a}
+.u.enemy i em{background:#ffb3a3}
+.u.done{opacity:.42}
+.u.elite{border:2px solid #ffd23f}
+.u s{position:absolute;top:2%;left:6%;text-decoration:none;color:#ffd23f;font-size:clamp(8px,1.9vw,11px);line-height:1.2}
+.lvb{min-width:44px;padding:8px 0}
+.u .cz{color:#fff;background:#000a;border-radius:3px;padding:0 3px;margin-left:1px;font-weight:800}
+.u.sel{box-shadow:0 0 0 3px var(--gold),0 2px 0 #0004}
+.u.insp{box-shadow:0 0 0 3px #ff7a62}
+.u.act{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--red)}
+.c.tg .u{box-shadow:0 0 0 3px #ffd23f;animation:pulse .9s ease-in-out infinite}
+.c.tg2 .u{outline:2.5px dashed #ffd23f;outline-offset:1px}
+@keyframes pulse{50%{transform:scale(.92)}}
+.fl{position:absolute;transform:translate(-50%,0);font-weight:800;font-size:clamp(17px,4vw,24px);pointer-events:none;animation:up .9s ease-out forwards;text-shadow:0 2px 0 #000a;z-index:2}
+.fl.ally{color:#ff5a3c}.fl.enemy{color:#ffd23f}
+@keyframes up{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-110%)}}
+.ov{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:4px;background:#15100ed9;color:#fff;border-radius:10px;padding:16px;z-index:3}
+.ov[hidden]{display:none}
+.ov b{font-size:34px}
+.ov p{margin:0;color:#f3d9b8}
+.ov .row{margin-top:12px;justify-content:center}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.acts{margin-top:10px}
+.btn{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--red);color:#fff;border-color:var(--red)}
+.btn[aria-pressed=true]{background:var(--gold);color:#2a1a00;border-color:var(--gold)}
+.btn:disabled{opacity:.4;cursor:default}
+.ov .btn{border-color:#fff4}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.box>b{display:block;margin-bottom:4px}
+#card{min-height:150px;font-size:14px}
+#card .nm{font-size:16px;font-weight:800}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:0 6px;border-radius:3px;color:#fff;vertical-align:2px;margin-left:4px}
+.mute{color:var(--mute)}
+.small{font-size:12px;margin:8px 0 0}
+#log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--mute);max-height:190px;overflow:auto}
+#log li:first-child{color:var(--ink);font-weight:600}
+.link{background:none;border:0;padding:8px 0 0;color:var(--mute);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+details summary{cursor:pointer;font-weight:700}
+details ul{padding-left:18px;margin:8px 0 0;font-size:13px}
+details li{margin-bottom:4px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.bw{max-width:none}}
+@media(prefers-reduced-motion:reduce){.c.tg .u{animation:none}.fl{animation:none;opacity:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>M1 회색 박스 전투</h1>
+<p class="sub">서유기 로그라이크 · 혼자 스무 판을 돌려도 재밌는지 보는 프로토타입</p>
+</header>
+
+<section>
+<div class="bar"><b id="status"></b><span id="hint"></span></div>
+<div class="bw" id="bw">
+<div id="board"></div>
+<div class="ov" id="ov" hidden><b id="ovT"></b><p id="ovP"></p><p id="ovH"></p><div class="row"><button class="btn pri" id="ovNew" type="button">새 전투</button><button class="btn" id="ovRetry" type="button">같은 배치로 다시</button></div></div>
+</div>
+<div class="row acts">
+<button class="btn" id="skillBtn" type="button" aria-pressed="false">스킬</button>
+<button class="btn" id="waitBtn" type="button">대기</button>
+<button class="btn pri" id="endBtn" type="button">턴 종료</button>
+</div>
+<p class="tl"><span><i style="background:#8b8079"></i>바위: 이동과 원거리·직선 공격을 막음</span><span><i style="background:#1f8f8a"></i>물: 이동만 막음</span></p>
+</section>
+
+<aside>
+<div class="box"><b>난이도</b><div class="row" id="lv"></div><p class="mute small" id="lvDesc"></p></div>
+<div class="box" id="card"></div>
+<div class="box">
+<div class="row"><button class="btn" id="threatBtn" type="button" aria-pressed="false">위협 범위</button><button class="btn" id="speedBtn" type="button">적 턴 ×1</button></div>
+<p class="mute small">위협 범위: 다음 요괴 차례에 공격이 닿을 수 있는 칸(빗금). 요괴를 누르면 그 요괴의 범위만 보인다.</p>
+</div>
+<div class="box"><b>기록</b><span id="rec"></span>
+<div class="row" style="margin-top:8px"><button class="btn" id="newBtn" type="button">새 전투</button><button class="btn" id="retryBtn" type="button">같은 배치로 다시</button></div>
+<button class="link" id="recReset" type="button">기록 지우기</button>
+</div>
+<div class="box"><b>로그</b><ul id="log"></ul></div>
+<details class="box"><summary>이번 테스트의 규칙</summary>
+<ul>
+<li>8×8. 아군 2명 대 요괴 3~4마리(난이도에 따라). 요괴 조합, 배치, 지형은 판마다 무작위</li>
+<li>바위: 지나갈 수 없고, 활 요괴의 원거리 공격과 저팔계의 직선 공격·내려찍기를 막는다. 물: 지나갈 수 없지만 공격은 넘어간다</li>
+<li>아군은 각자 이동 1번, 행동 1번(공격·스킬·대기). 행동하면 그 유닛의 차례가 끝난다</li>
+<li>아군끼리는 서로 지나갈 수 있고, 요괴는 지나갈 수 없다</li>
+<li>피해는 고정값이고 빗나가지 않는다</li>
+<li>요괴는 도망치지 않는다. 근접 요괴는 가장 가까운 아군에게 다가가고, 원거리 요괴는 사거리에 들면 멈추고 쏜다</li>
+<li>추격: 공격하지 못하고 턴을 마친 요괴는 다음 턴 이동이 1 늘어난다(»1, 최대 »2). 공격하면 원래대로. 빠른 아군으로 요괴를 끝없이 따돌리는 걸 막는다</li>
+<li>스킬은 전투당 2회. 턴 되돌리기는 없다</li>
+<li>손오공: 체력 20 · 공격 6 · 이동 3 · 인접 4칸 공격 · 휘두르기(주변 8칸 4 피해)</li>
+<li>저팔계: 체력 28 · 공격 5 · 이동 2 · 일직선 2칸 공격 · 내려찍기(일직선 3칸 5 피해)</li>
+<li>요괴 기본 수치. 졸개: 체력 10 · 공격 4 · 이동 3 · 근접 / 활: 체력 7 · 공격 3 · 이동 2 · 사거리 3 / 바위: 체력 16 · 공격 5 · 이동 2 · 근접 / 여우: 체력 8 · 공격 4 · 이동 4 · 근접</li>
+<li>난이도가 오르면 요괴 수, 체력, 공격이 늘고 여우 요괴와 정예(★, 체력 ×1.5 · 공격 +2)가 나온다</li>
+</ul>
+</details>
+</aside>
+</main>
+
+<script>
+(()=>{
+/* 수치는 여기서 바꾼다 */
+const CFG={
+ allies:[
+  {id:'wk',name:'손오공',short:'오',hp:20,atk:6,move:3,basic:'adj',basicDesc:'인접 4칸',
+   skill:{name:'휘두르기',desc:'주변 8칸의 요괴 모두에게 4 피해',shape:'around',dmg:4,uses:2}},
+  {id:'pg',name:'저팔계',short:'팔',hp:28,atk:5,move:2,basic:'reach2',basicDesc:'일직선 2칸',
+   skill:{name:'내려찍기',desc:'한 방향 일직선 3칸의 요괴 모두에게 5 피해',shape:'line3',dmg:5,uses:2}}],
+ enemies:{
+  grunt:{name:'졸개',short:'졸',hp:10,atk:4,move:3,range:1,color:'#c92f1b',desc:'근접. 가장 가까운 아군에게 곧장 다가온다.'},
+  archer:{name:'활 요괴',short:'활',hp:7,atk:3,move:2,range:3,color:'#8a55c4',desc:'원거리 3칸. 사거리에 아군이 들면 멈추고 쏜다.'},
+  rock:{name:'바위 요괴',short:'바',hp:16,atk:5,move:2,range:1,color:'#6e1a12',desc:'근접. 느리지만 단단하고 세다.'},
+  fox:{name:'여우 요괴',short:'여',hp:8,atk:4,move:4,range:1,color:'#d9531b',desc:'근접. 몸은 약하지만 빠르다(이동 4).'}},
+ /* 난이도: 요괴 수, 체력 배율, 공격 추가, 정예 수, 나오는 요괴 종류.
+    정예는 체력 ×1.5, 공격 +2 */
+ levels:[
+  {count:3,hp:1,atk:0,elite:0,pool:['grunt','archer','rock'],desc:'요괴 3마리 · 기본 수치 (처음 버전과 같음)'},
+  {count:3,hp:1.3,atk:1,elite:0,pool:['grunt','archer','rock','fox'],desc:'요괴 3마리 · 체력 ×1.3 · 공격 +1 · 여우 요괴 등장'},
+  {count:4,hp:1.15,atk:1,elite:0,pool:['grunt','archer','rock','fox'],desc:'요괴 4마리 · 체력 ×1.15 · 공격 +1'},
+  {count:4,hp:1.3,atk:1,elite:0,pool:['grunt','archer','rock','fox'],desc:'요괴 4마리 · 체력 ×1.3 · 공격 +1'},
+  {count:4,hp:1.3,atk:1,elite:1,pool:['grunt','archer','rock','fox'],desc:'요괴 4마리 · 체력 ×1.3 · 공격 +1 · 정예 1마리'}]
+};
+
+const N=8;
+const ROCK=1,WATER=2; /* 바위: 이동·공격 막음 / 물: 이동만 막음 */
+const key=(x,y)=>y*N+x, unkey=k=>[k%N,(k/N)|0];
+const D4=[[1,0],[-1,0],[0,1],[0,-1]];
+const man=(ax,ay,bx,by)=>Math.abs(ax-bx)+Math.abs(ay-by);
+const inB=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const $=id=>document.getElementById(id);
+
+const boardEl=$('board'),bw=$('bw'),cells=[];
+boardEl.style.gridTemplateColumns=boardEl.style.gridTemplateRows=`repeat(${N},minmax(0,1fr))`;
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+ const c=document.createElement('button');c.type='button';c.className='c';
+ c.addEventListener('click',()=>onCell(x,y));
+ c.addEventListener('mouseenter',()=>onHover(x,y));
+ boardEl.appendChild(c);cells.push(c);
+}
+
+let S=null,layout=null,gen=0,speed=1,showThreat=false;
+const dl=ms=>ms/speed;
+const alive=side=>S.units.filter(u=>u.hp>0&&(!side||u.side===side));
+const unitAt=(x,y)=>S.units.find(u=>u.hp>0&&u.x===x&&u.y===y);
+const curU=()=>(S&&S.phase==='player'&&!S.over&&S.sel&&!S.sel.acted&&S.sel.hp>0)?S.sel:null;
+
+/* 기록 (난이도별) */
+const REC='m1-battle-record',LVK='m1-battle-level';
+const blank=()=>({n:0,w:0,l:0,wt:0});
+let recAll;try{recAll=JSON.parse(localStorage.getItem(REC))||{}}catch(e){recAll={}}
+if(recAll&&'n' in recAll)recAll={1:recAll};
+const recOf=lv=>recAll[lv]||(recAll[lv]=blank());
+const saveRec=()=>{try{localStorage.setItem(REC,JSON.stringify(recAll))}catch(e){}};
+let recording=true;
+let level=3;try{const v=+localStorage.getItem(LVK);if(v>=1&&v<=CFG.levels.length)level=v}catch(e){}
+
+/* 지형: 가운데 줄들에 물웅덩이 하나와 바위 몇 개. 빈 칸이 모두 이어지도록 만든다 */
+const rint=(a,b)=>a+(Math.random()*(b-a+1)|0);
+function connected(t){
+ const free=[];for(let i=0;i<N*N;i++)if(!t[i])free.push(i);
+ const seen=new Set([free[0]]),q=[free[0]];
+ while(q.length){const [x,y]=unkey(q.shift());for(const [dx,dy] of D4){const nx=x+dx,ny=y+dy;if(!inB(nx,ny))continue;const k=key(nx,ny);if(t[k]||seen.has(k))continue;seen.add(k);q.push(k)}}
+ return seen.size===free.length;
+}
+function genTerrain(){
+ const top=2,bot=N-3;
+ for(let tries=0;tries<300;tries++){
+  const t=new Array(N*N).fill(0);
+  let x=rint(1,N-2),y=rint(top,bot);
+  for(let i=rint(3,5);i>0;){if(!t[key(x,y)]){t[key(x,y)]=WATER;i--}const [dx,dy]=D4[rint(0,3)];if(inB(x+dx,y+dy)&&y+dy>=top&&y+dy<=bot){x+=dx;y+=dy}}
+  for(let i=rint(6,8);i>0;i--){const k=key(rint(0,N-1),rint(top,bot));if(!t[k])t[k]=ROCK}
+  if(connected(t))return t;
+ }
+ return new Array(N*N).fill(0);
+}
+/* 시야: 두 칸 사이를 바위가 가로막으면 원거리·직선 공격이 닿지 않는다. 모서리를 스치는 건 통과 */
+function los(ax,ay,bx,by){
+ const n=Math.max(Math.abs(bx-ax),Math.abs(by-ay))*8;
+ const opts=v=>Math.abs(v%1-.5)<1e-9?[Math.floor(v),Math.ceil(v)]:[Math.round(v)];
+ for(let i=1;i<n;i++){
+  const px=ax+(bx-ax)*i/n,py=ay+(by-ay)*i/n;let all=true;
+  for(const cx of opts(px))for(const cy of opts(py)){const end=(cx===ax&&cy===ay)||(cx===bx&&cy===by);if(end||S.terrain[key(cx,cy)]!==ROCK)all=false}
+  if(all)return false;
+ }
+ return true;
+}
+
+/* 배치와 시작 */
+function newLayout(lv=level){
+ const L=CFG.levels[lv-1];
+ const terrain=genTerrain();
+ const pick=(rows,n)=>shuffle(rows.flatMap(y=>[...Array(N)].map((_,x)=>[x,y])).filter(([x,y])=>!terrain[key(x,y)])).slice(0,n);
+ const ac=pick([N-3,N-2,N-1],CFG.allies.length),ec=pick([0,1,2],L.count);
+ const et=ec.map(()=>L.pool[Math.random()*L.pool.length|0]);
+ if(!et.some(t=>CFG.enemies[t].range===1))et[0]='grunt';
+ const ei=new Set(shuffle(et.map((_,i)=>i)).slice(0,L.elite));
+ return{level:lv,terrain,allies:CFG.allies.map((a,i)=>({id:a.id,x:ac[i][0],y:ac[i][1]})),enemies:et.map((t,i)=>({type:t,x:ec[i][0],y:ec[i][1],elite:ei.has(i)}))};
+}
+function start(l){
+ gen++;layout=l;let uid=0;const units=[];const L=CFG.levels[l.level-1];
+ for(const a of l.allies){const d=CFG.allies.find(c=>c.id===a.id);units.push({uid:uid++,side:'ally',d,name:d.name,short:d.short,x:a.x,y:a.y,hp:d.hp,max:d.hp,atk:d.atk,move:d.move,uses:d.skill.uses,moved:false,acted:false})}
+ const cnt={},seen={};l.enemies.forEach(e=>cnt[e.type]=(cnt[e.type]||0)+1);
+ for(const e of l.enemies){const d=CFG.enemies[e.type];seen[e.type]=(seen[e.type]||0)+1;const n=cnt[e.type]>1?seen[e.type]:'';
+  const hp=Math.round(d.hp*L.hp*(e.elite?1.5:1)),atk=d.atk+L.atk+(e.elite?2:0);
+  units.push({uid:uid++,side:'enemy',d,elite:!!e.elite,name:(e.elite?'정예 ':'')+d.name+(n?' '+n:''),short:d.short+n,x:e.x,y:e.y,hp,max:hp,atk,move:d.move,range:d.range,chase:0})}
+ S={units,level:l.level,terrain:l.terrain,turn:1,phase:'player',sel:null,mode:null,hoverDir:null,inspect:null,acting:null,taken:0,log:[],over:null};
+ S.sel=alive('ally')[0];
+ addLog(`요괴 ${l.enemies.length}마리가 나타났다. 1턴`);
+ render();
+}
+
+/* 이동과 범위 */
+function bfs(u,max){
+ const m=new Map([[key(u.x,u.y),{d:0,prev:null}]]);const q=[[u.x,u.y]];
+ while(q.length){const [x,y]=q.shift();const cur=m.get(key(x,y)).d;if(max!=null&&cur>=max)continue;
+  for(const [dx,dy] of D4){const nx=x+dx,ny=y+dy;if(!inB(nx,ny))continue;const k=key(nx,ny);if(m.has(k)||S.terrain[k])continue;
+   const o=unitAt(nx,ny);if(o&&o.side!==u.side)continue;m.set(k,{d:cur+1,prev:key(x,y)});q.push([nx,ny])}}
+ return m;
+}
+/* 추격: 공격하지 못하고 턴을 마친 요괴는 다음 턴 이동 +1 (최대 +2). 공격하면 0으로 돌아간다 */
+const CHASE_MAX=2;
+const mvOf=u=>u.move+(u.chase||0);
+function reach(u){const out=[];for(const [k,v] of bfs(u,mvOf(u))){const [x,y]=unkey(k);const o=unitAt(x,y);if(!o||o===u)out.push({x,y,d:v.d})}return out}
+function canHit(u,fx,fy,tx,ty){
+ const dx=Math.abs(tx-fx),dy=Math.abs(ty-fy),d=dx+dy;if(!d)return false;
+ if(u.side==='enemy')return d<=u.range&&(d===1||los(fx,fy,tx,ty));
+ if(u.d.basic==='adj')return d===1;
+ return(dx===0||dy===0)&&d<=2&&(d===1||los(fx,fy,tx,ty));
+}
+function skillTiles(u,dir){
+ const t=[];
+ if(u.d.skill.shape==='around'){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const x=u.x+dx,y=u.y+dy;if(inB(x,y)&&!S.terrain[key(x,y)])t.push([x,y])}}
+ else{const [dx,dy]=D4[dir];for(let i=1;i<=3;i++){const x=u.x+dx*i,y=u.y+dy*i;if(!inB(x,y)||S.terrain[key(x,y)]===ROCK)break;t.push([x,y])}}
+ return t;
+}
+function dirOf(u,x,y){const dx=x-u.x,dy=y-u.y;if((dx&&dy)||(!dx&&!dy)||Math.abs(dx+dy)>3)return -1;return dx>0?0:dx<0?1:dy>0?2:3}
+function threat(e){
+ const out=new Set();
+ for(const [k] of bfs(e,mvOf(e))){const [x,y]=unkey(k);const o=unitAt(x,y);if(o&&o!==e)continue;
+  for(let dy=-e.range;dy<=e.range;dy++)for(let dx=-e.range;dx<=e.range;dx++){const d=Math.abs(dx)+Math.abs(dy);if(d<1||d>e.range)continue;const tx=x+dx,ty=y+dy;if(!inB(tx,ty)||S.terrain[key(tx,ty)])continue;if(d>1&&!los(x,y,tx,ty))continue;out.add(key(tx,ty))}}
+ return out;
+}
+
+/* 행동 */
+function addLog(m){S.log.unshift(m);S.log.length=Math.min(S.log.length,40)}
+function float(t,txt){const s=document.createElement('span');s.className='fl '+t.side;s.textContent=txt;s.style.left=((t.x+.5)/N*100)+'%';s.style.top=(t.y/N*100+1)+'%';bw.appendChild(s);setTimeout(()=>s.remove(),950)}
+function hit(t,dmg){t.hp=Math.max(0,t.hp-dmg);if(t.side==='ally')S.taken+=dmg;float(t,'-'+dmg);if(!t.hp)addLog(`${t.name} 쓰러짐`)}
+function attack(u,t){addLog(`${u.name} → ${t.name} ${u.atk} 피해`);hit(t,u.atk);u.acted=u.moved=true;afterAction()}
+function useSkill(u,hits){const s=u.d.skill;addLog(`${u.name} ${s.name}! ${hits.length}마리에게 ${s.dmg} 피해`);hits.forEach(h=>hit(h,s.dmg));u.uses--;u.acted=u.moved=true;afterAction()}
+function checkEnd(){
+ if(!alive('enemy').length){finish(true);return true}
+ if(!alive('ally').length){finish(false);return true}
+ return false;
+}
+function finish(win){S.over={win};S.sel=null;S.mode=null;S.acting=null;if(recording){const r=recOf(S.level);r.n++;if(win){r.w++;r.wt+=S.turn}else r.l++;saveRec()}addLog(win?'승리':'패배');render()}
+function afterAction(){
+ S.mode=null;S.hoverDir=null;S.inspect=null;
+ if(checkEnd())return;
+ if(!curU())S.sel=alive('ally').find(a=>!a.acted)||null;
+ render();
+ if(!alive('ally').some(a=>!a.acted)){const g=gen;setTimeout(()=>{if(g===gen&&S.phase==='player'&&!S.over)enemyPhase()},dl(250))}
+}
+
+/* 요괴 AI: 도망 없음. 이미 사거리 안이면 가장 가까운(같으면 체력 낮은) 아군을 친다.
+   아니면 아군을 칠 수 있는 칸 중 가장 가까운 곳으로 다가간다. */
+function enemyPlan(e){
+ const allies=alive('ally');
+ const near=(fx,fy)=>allies.filter(a=>canHit(e,fx,fy,a.x,a.y)).sort((a,b)=>man(fx,fy,a.x,a.y)-man(fx,fy,b.x,b.y)||a.hp-b.hp);
+ const now=near(e.x,e.y);
+ if(now.length)return{path:[],target:now[0]};
+ const m=bfs(e,null);let best=null;
+ for(const [k,v] of m){const [x,y]=unkey(k);const o=unitAt(x,y);if(o&&o!==e)continue;
+  for(const a of allies){if(!canHit(e,x,y,a.x,a.y))continue;if(!best||v.d<best.d||(v.d===best.d&&a.hp<best.a.hp))best={k,d:v.d,a}}}
+ let path=[];
+ if(best){
+  const seq=[];let k=best.k;while(k!=null){seq.push(k);k=m.get(k).prev}seq.reverse();
+  let stop=0;for(let i=1;i<seq.length&&i<=mvOf(e);i++){const [x,y]=unkey(seq[i]);if(!unitAt(x,y))stop=i}
+  path=seq.slice(1,stop+1).map(unkey);
+ }else{
+  const tg=allies.slice().sort((a,b)=>man(e.x,e.y,a.x,a.y)-man(e.x,e.y,b.x,b.y))[0];
+  const r=reach(e).sort((p,q)=>man(p.x,p.y,tg.x,tg.y)-man(q.x,q.y,tg.x,tg.y))[0];
+  if(r&&(r.x!==e.x||r.y!==e.y))path=[[r.x,r.y]];
+ }
+ const [fx,fy]=path.length?path[path.length-1]:[e.x,e.y];
+ const target=best&&canHit(e,fx,fy,best.a.x,best.a.y)?best.a:(near(fx,fy)[0]||null);
+ return{path,target};
+}
+async function enemyPhase(){
+ const g=gen;S.phase='enemy';S.sel=null;S.mode=null;S.inspect=null;render();
+ await sleep(dl(300));if(g!==gen)return;
+ for(const e of S.units){
+  if(e.side!=='enemy'||e.hp<=0)continue;
+  S.acting=e;render();await sleep(dl(180));if(g!==gen)return;
+  const p=enemyPlan(e);
+  for(const [x,y] of p.path){e.x=x;e.y=y;render();await sleep(dl(120));if(g!==gen)return}
+  if(p.target){addLog(`${e.name} → ${p.target.name} ${e.atk} 피해`);hit(p.target,e.atk);render();await sleep(dl(420));if(g!==gen)return}
+  e.chase=p.target?0:Math.min(CHASE_MAX,e.chase+1);
+  S.acting=null;
+  if(checkEnd())return;
+ }
+ S.acting=null;S.turn++;S.phase='player';
+ for(const a of alive('ally')){a.moved=false;a.acted=false}
+ S.sel=alive('ally')[0]||null;addLog(`${S.turn}턴`);render();
+}
+
+/* 입력 */
+function onCell(x,y){
+ if(!S||S.over||S.phase!=='player')return;
+ const o=unitAt(x,y),u=curU();
+ if(S.mode==='skill'&&u){
+  let tiles=null;
+  if(u.d.skill.shape==='around'){if((x===u.x&&y===u.y)||skillTiles(u).some(([a,b])=>a===x&&b===y))tiles=skillTiles(u)}
+  else{const d=dirOf(u,x,y);if(d>=0)tiles=skillTiles(u,d)}
+  if(tiles){
+   const hits=tiles.map(([a,b])=>unitAt(a,b)).filter(t=>t&&t.side==='enemy');
+   if(hits.length){useSkill(u,hits);return}
+   $('hint').textContent='그 범위에는 요괴가 없다.';return;
+  }
+  S.mode=null;S.hoverDir=null;render();return;
+ }
+ if(o&&o.side==='ally'){S.sel=o;S.mode=null;S.inspect=null;render();return}
+ if(o&&o.side==='enemy'){
+  if(u){
+   if(canHit(u,u.x,u.y,o.x,o.y)){attack(u,o);return}
+   if(!u.moved){const opt=reach(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>a.d-b.d)[0];if(opt){u.x=opt.x;u.y=opt.y;u.moved=true;attack(u,o);return}}
+  }
+  S.inspect=S.inspect===o?null:o;render();return;
+ }
+ if(u&&!u.moved&&(x!==u.x||y!==u.y)&&reach(u).some(t=>t.x===x&&t.y===y)){u.x=x;u.y=y;u.moved=true;S.inspect=null;render();return}
+ S.inspect=null;render();
+}
+function onHover(x,y){
+ if(!S||S.mode!=='skill')return;const u=curU();
+ if(u&&u.d.skill.shape==='line3'){const d=dirOf(u,x,y);if(d>=0&&d!==S.hoverDir){S.hoverDir=d;render()}}
+}
+$('skillBtn').onclick=()=>{const u=curU();if(!u||u.uses<=0)return;S.mode=S.mode==='skill'?null:'skill';S.hoverDir=null;render()};
+$('waitBtn').onclick=()=>{const u=curU();if(!u)return;u.acted=u.moved=true;addLog(`${u.name} 대기`);afterAction()};
+$('endBtn').onclick=()=>{if(!S||S.phase!=='player'||S.over)return;alive('ally').forEach(a=>{a.acted=a.moved=true});S.sel=null;S.mode=null;enemyPhase()};
+$('newBtn').onclick=$('ovNew').onclick=()=>start(newLayout());
+$('retryBtn').onclick=$('ovRetry').onclick=()=>start(layout);
+$('threatBtn').onclick=()=>{showThreat=!showThreat;render()};
+$('speedBtn').onclick=()=>{speed=speed===1?2:speed===2?4:1;render()};
+$('recReset').onclick=()=>{recAll={};saveRec();render()};
+CFG.levels.forEach((L,i)=>{const b=document.createElement('button');b.type='button';b.className='btn lvb';b.textContent=i+1;b.setAttribute('aria-label',`난이도 ${i+1}`);
+ b.onclick=()=>{level=i+1;try{localStorage.setItem(LVK,String(level))}catch(e){}start(newLayout())};$('lv').appendChild(b)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&S.phase==='player'){if(S.mode){S.mode=null;S.hoverDir=null}else S.inspect=null;render()}});
+
+/* 그리기 */
+function unitHTML(o){
+ const cls=['u',o.side];
+ if(o===S.sel&&S.phase==='player'&&!S.over)cls.push('sel');
+ if(o.side==='ally'&&o.acted&&S.phase==='player')cls.push('done');
+ if(o===S.acting)cls.push('act');
+ if(o===S.inspect)cls.push('insp');
+ if(o.elite)cls.push('elite');
+ return `<span class="${cls.join(' ')}"${o.side==='enemy'?` style="--uc:${o.d.color}"`:''}>${o.elite||o.chase?`<s>${o.elite?'★':''}${o.chase?`<span class="cz">»${o.chase}</span>`:''}</s>`:''}<b>${o.short}</b><small>${o.hp}</small><i><em style="width:${o.hp/o.max*100}%"></em></i></span>`;
+}
+function cardHTML(c){
+ if(c.side==='ally'){
+  const st=c.acted?'이번 턴 행동 끝':c.moved?'이동함 · 행동 남음':'이동 · 행동 남음';
+  return `<div class="nm">${c.name}<span class="tag" style="background:var(--ally)">아군</span></div>
+<div>체력 ${c.hp}/${c.max} · 공격 ${c.atk} · 이동 ${c.move}</div>
+<div>기본 공격: ${c.d.basicDesc}</div>
+<div>스킬 ${c.d.skill.name}: ${c.d.skill.desc} · 남은 ${c.uses}회</div>
+<div class="mute">${c.hp?st:'쓰러짐'}</div>`;
+ }
+ return `<div class="nm">${c.name}<span class="tag" style="background:${c.d.color}">요괴</span></div>
+<div>체력 ${c.hp}/${c.max} · 공격 ${c.atk} · 이동 ${mvOf(c)}${c.chase?` (추격 +${c.chase})`:''} · 사거리 ${c.range}</div>
+<div>${c.d.desc}${c.elite?' 정예라서 체력 ×1.5, 공격 +2.':''}</div>
+${c.chase?'<div>지난 턴에 공격하지 못해서 빨라졌다. 공격하면 원래대로 돌아간다.</div>':''}
+<div class="mute">빗금 칸: 다음 요괴 차례에 이 요괴의 공격이 닿는 곳</div>`;
+}
+function render(){
+ const u=curU();
+ const mv=new Set(),tg=new Set(),tg2=new Set(),sk=new Set(),sk2=new Set(),th=new Set();
+ if(u&&S.mode!=='skill'){
+  const r=u.moved?[{x:u.x,y:u.y,d:0}]:reach(u);
+  r.forEach(t=>{if(t.x!==u.x||t.y!==u.y)mv.add(key(t.x,t.y))});
+  for(const e of alive('enemy')){if(canHit(u,u.x,u.y,e.x,e.y))tg.add(key(e.x,e.y));else if(r.some(t=>canHit(u,t.x,t.y,e.x,e.y)))tg2.add(key(e.x,e.y))}
+ }
+ if(u&&S.mode==='skill'){
+  if(u.d.skill.shape==='around')skillTiles(u).forEach(([x,y])=>sk.add(key(x,y)));
+  else for(let d=0;d<4;d++)skillTiles(u,d).forEach(([x,y])=>(d===S.hoverDir?sk:sk2).add(key(x,y)));
+ }
+ const insp=S.inspect&&S.inspect.hp>0&&S.inspect.side==='enemy'?S.inspect:null;
+ if(!S.over&&S.phase==='player'){if(showThreat)alive('enemy').forEach(e=>threat(e).forEach(k=>th.add(k)));else if(insp)threat(insp).forEach(k=>th.add(k))}
+ cells.forEach((c,i)=>{
+  const [x,y]=unkey(i),o=unitAt(x,y);
+  const tr=S.terrain[i];
+  c.className='c'+((x+y)%2?' k':'')+(tr===ROCK?' rock':tr===WATER?' water':'')+(mv.has(i)?' mv':'')+(sk2.has(i)?' sk2':'')+(sk.has(i)?' sk':'')+(th.has(i)?' th':'')+(tg.has(i)?' tg':'')+(tg2.has(i)?' tg2':'');
+  c.innerHTML=o?unitHTML(o):'';
+  c.setAttribute('aria-label',`${x+1}열 ${y+1}행`+(tr===ROCK?' 바위':tr===WATER?' 물':'')+(o?` ${o.name} 체력 ${o.hp}`:''));
+ });
+ $('status').textContent=`난이도 ${S.level} · `+(S.over?(S.over.win?'승리':'패배'):`${S.turn}턴 · ${S.phase==='player'?'아군 차례':'요괴 차례'}`);
+ [...$('lv').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===level)));
+ $('lvDesc').textContent=CFG.levels[level-1].desc;
+ let hint='';
+ if(S.over)hint='';
+ else if(S.phase==='enemy')hint='요괴가 움직이는 중…';
+ else if(u&&S.mode==='skill')hint=u.d.skill.shape==='around'?'노란 칸이나 자신을 누르면 발동. 스킬 버튼을 다시 누르면 취소.':'방향을 골라 그 줄의 칸을 누르면 발동. 스킬 버튼을 다시 누르면 취소.';
+ else if(u)hint=u.moved?'노란 테두리 요괴를 눌러 공격하거나, 스킬·대기를 고른다.':'파란 칸: 이동 · 노란 테두리: 바로 공격 · 점선: 이동해서 공격';
+ else hint='행동할 아군을 누른다.';
+ $('hint').textContent=hint;
+ const sb=$('skillBtn');
+ if(u){sb.textContent=`${u.d.skill.name} (${u.uses})`;sb.disabled=u.uses<=0;sb.setAttribute('aria-pressed',String(S.mode==='skill'))}
+ else{sb.textContent='스킬';sb.disabled=true;sb.setAttribute('aria-pressed','false')}
+ $('waitBtn').disabled=!u;
+ $('endBtn').disabled=S.phase!=='player'||!!S.over;
+ const c=insp||(S.sel&&S.sel.hp>0?S.sel:null);
+ $('card').innerHTML=c?cardHTML(c):'<span class="mute">유닛을 누르면 정보가 나온다.</span>';
+ $('threatBtn').setAttribute('aria-pressed',String(showThreat));
+ $('speedBtn').textContent=`적 턴 ×${speed}`;
+ $('log').innerHTML=S.log.map(m=>`<li>${m}</li>`).join('');
+ const rec=recOf(level);
+ $('rec').textContent=`난이도 ${level}: ${rec.n}판 · ${rec.w}승 ${rec.l}패`+(rec.w?` · 승리 평균 ${(rec.wt/rec.w).toFixed(1)}턴`:'');
+ const ov=$('ov');
+ if(S.over){
+  ov.hidden=false;$('ovT').textContent=S.over.win?'승리':'패배';
+  $('ovP').textContent=`${S.turn}턴 · 받은 피해 ${S.taken}`;
+  $('ovH').textContent=S.units.filter(a=>a.side==='ally').map(a=>`${a.name} ${a.hp}/${a.max}`).join(' · ');
+ }else ov.hidden=true;
+}
+
+window.M1={get S(){return S},CFG,start,newLayout,onCell,setSpeed:v=>{speed=v},setRecording:v=>{recording=v},enemyPlan,reach,canHit,skillTiles,ROCK,WATER};
+start(newLayout());
+})();
+</script>
+</body>
+</html>

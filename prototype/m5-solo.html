@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M5 손오공 혼자</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3efeb,#15100e);--ink:light-dark(#1d1412,#f3ebe3);--mute:light-dark(#6b5d57,#b9aaa1);--line:light-dark(#d9cfc9,#3a2f2a);--panel:light-dark(#ffffff,#1f1815);--c1:light-dark(#e4ddd2,#2d2723);--c2:light-dark(#dbd3c6,#322b26);--gold:#f0ad14;--ally:#2f6fd6;--red:#c92f1b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:1160px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+header{grid-column:1/-1}
+h1{font-size:20px;margin:0}
+.sub{color:var(--mute);font-size:13px;margin:2px 0 0}
+[hidden]{display:none !important}
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-bottom:8px;min-height:32px}
+.yg{display:flex;align-items:center;gap:8px;font-weight:700}
+.ygs{display:flex;gap:2px}
+.ygs i{position:relative;width:30px;height:14px;border-radius:2px;background:var(--line);overflow:hidden}
+.ygs i em{position:absolute;inset:0 auto 0 0}
+.yg small{font-weight:400;color:var(--mute);font-size:12px}
+.hs{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.hs b{color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;min-height:44px;margin-bottom:6px}
+.bar b{font-size:17px}
+#hint{color:var(--mute);font-size:13px}
+.bw{position:relative;width:100%}
+#board{display:grid;gap:1px;width:100%;padding:1px;background:var(--line);border-radius:10px;overflow:hidden}
+.c{position:relative;border:0;padding:0;margin:0;background:var(--c1);cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+.c.k{background:var(--c2)}
+.c.tree{background:#3d7a35;background-image:radial-gradient(circle at 50% 45%,#2a5c24 0 36%,transparent 38%);cursor:default}
+.c.water{background:#1f8f8a;background-image:repeating-linear-gradient(0deg,transparent 0 7px,rgba(255,255,255,.25) 7px 9px)}
+.c.rock{background:#8b8079;background-image:none;box-shadow:inset 0 3px 0 #a89d95,inset 0 -4px 0 #5e554f;cursor:default}
+/* 전투 지형 효과 */
+.c.mud{background:#7a5a3a;background-image:radial-gradient(circle at 30% 35%,#5d432a 0 16%,transparent 18%),radial-gradient(circle at 70% 70%,#5d432a 0 13%,transparent 15%)}
+.c.ice{background:#bfe6f2;background-image:linear-gradient(135deg,transparent 0 44%,#ffffffb0 45% 50%,transparent 51%)}
+.c.fire{background:#e8641e;background-image:radial-gradient(ellipse at 50% 85%,#ffd23f 0 24%,transparent 46%)}
+.c.wet{background-image:radial-gradient(circle at 28% 30%,#3d8fd0 0 9%,transparent 11%),radial-gradient(circle at 70% 62%,#3d8fd0 0 9%,transparent 11%),radial-gradient(circle at 40% 80%,#3d8fd0 0 7%,transparent 9%)}
+.c.pole{background:#3a2f2a;background-image:linear-gradient(90deg,transparent 41%,#f0ad14 41% 59%,transparent 59%);cursor:default}
+.c.iw{background:#8fd0e6;background-image:linear-gradient(135deg,transparent 0 40%,#fff 41% 46%,transparent 47%);box-shadow:inset 0 0 0 3px #e8f8ff;cursor:default}
+.c.br{background:#8a6a44;background-image:repeating-linear-gradient(90deg,#6e5233 0 2px,transparent 2px 9px)}
+.c.earth{background:#6e5233;background-image:repeating-linear-gradient(0deg,#5a4229 0 3px,transparent 3px 8px);box-shadow:inset 0 0 0 2px #4a3520;cursor:default}
+.c.fog{background:#231d1a;background-image:none;box-shadow:none}
+.c.out{filter:brightness(.55) saturate(.5);cursor:default}
+/* 강조는 바닥 무늬를 덮지 않도록 안쪽 그림자로 */
+.c.mv{box-shadow:inset 0 0 0 999px rgba(47,111,214,.42)}
+.c.sk2{box-shadow:inset 0 0 0 999px rgba(240,173,20,.28)}
+.c.sk{box-shadow:inset 0 0 0 999px rgba(240,173,20,.66)}
+.c.th{background-image:repeating-linear-gradient(45deg,rgba(201,47,27,.4) 0 3px,transparent 3px 9px)}
+.c.ie{outline:2px dashed #ff5a3c;outline-offset:-4px}
+.c.it::after{content:'!';position:absolute;top:-2px;right:2px;color:#ff3b1f;font-weight:900;font-size:clamp(12px,2vw,18px);z-index:2;text-shadow:0 1px 0 #000a}
+.c.pvm{outline:2px dashed #fff;outline-offset:-3px}
+.c .gh{inset:22%;border:2px dashed #fffc;border-radius:6px;color:#fff;font-size:clamp(9px,1.4vw,13px);background:#0003}
+.c:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.c>span:not(.u){position:absolute;display:grid;place-items:center;font-weight:800;font-size:clamp(9px,1.6vw,16px);line-height:1}
+.c .cs{inset:26%;background:#a8652a;border:2px solid #f2b21b;border-radius:2px}
+.c .op{inset:40%;border-radius:1px;background:#a8652a66}
+.c .sh{inset:14%;border-radius:4px;background:#f3d9b8;color:#6e1a12}
+.c .sh.used{opacity:.35}
+.c .bz{inset:6%;border-radius:5px;color:#fff;box-shadow:0 0 0 2px #ffd23f}
+.c .bz.gate{background:#1f1a18;box-shadow:0 0 0 2px #f0ad14;outline:2px dashed #f0ad14;outline-offset:1px}
+.c .bz.gate.open{outline-style:solid;background:#6e1a12}
+.u{position:absolute;inset:9%;border-radius:8px;display:grid;place-items:center;background:var(--uc,var(--ally));color:#fff;box-shadow:0 2px 0 #0004;z-index:1}
+.u b{font-size:clamp(13px,2.4vw,22px);font-weight:800;line-height:1;margin-top:-12%}
+.u small{position:absolute;top:3%;right:7%;font-size:clamp(8px,1.3vw,11px);font-weight:700;opacity:.92}
+.u i{position:absolute;left:10%;right:10%;bottom:10%;height:8%;background:#0007;border-radius:3px;overflow:hidden}
+.u i em{display:block;height:100%;background:#7ee08a}
+.u.enemy i em{background:#ffb3a3}
+.u.lead{border-radius:50%;inset:8%;box-shadow:0 0 0 2px #fff9,0 2px 0 #0004}
+.u.lead b{margin-top:0}
+.u.done{opacity:.42}
+.u.elite{border:2px solid #ffd23f}
+.u.boss{border:3px solid #ffd23f;inset:4%}
+.u.sum{inset:16%;border:2px dashed #fff9;background:var(--uc,#6f9be0)}
+.u.sum b{font-size:clamp(10px,1.8vw,16px)}
+.u.ghost{opacity:.55}
+.u.stone{background:#8b8079 !important;box-shadow:0 0 0 2px #5e554f}
+.u s{position:absolute;top:2%;left:4%;right:30%;text-decoration:none;color:#ffd23f;font-size:clamp(8px,1.3vw,11px);line-height:1.2;display:flex;flex-wrap:wrap;gap:1px}
+.u .cz{color:#fff;background:#000a;border-radius:3px;padding:0 3px;font-weight:800}
+.u .x{color:#fff;border-radius:2px;padding:0 2px;font-weight:800;font-size:clamp(7px,1.1vw,10px);line-height:1.25}
+.u .pv{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);background:#000d;color:#ff6b4a;font-weight:900;font-size:clamp(10px,1.6vw,14px);padding:0 4px;border-radius:4px;z-index:2;line-height:1.3;white-space:nowrap}
+.u .pv.h{color:#7ee08a}.u .pv.k{color:#ffd23f}
+.x.bl{background:#9b1b1b}.x.ps{background:#4f8a2a}.x.bn{background:#d9531b}.x.fr{background:#5aa9cc}
+.x.sh{background:#2f6fd6;box-shadow:0 0 0 1px #fff8}.x.b{background:#6b3aa3}.x.f{background:#2c9ac2}.x.w{background:#1f5f9a}.x.c{background:#b8901b}.x.g{background:#555}.x.h{background:#a8652a}.x.u{background:#c92f1b}
+.u.sel{box-shadow:0 0 0 3px var(--gold),0 2px 0 #0004}
+.u.insp{box-shadow:0 0 0 3px #ff7a62}
+.u.act{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--red)}
+.u.stunned{background:#77706b !important;rotate:-10deg}
+.u.stunned::after{content:'★';position:absolute;top:-34%;left:50%;translate:-50% 0;color:#ffd23f;font-size:clamp(15px,2.6vw,24px);line-height:1;text-shadow:0 0 3px #000,0 1px 0 #000;rotate:10deg;filter:none;z-index:2}
+.u.imm{outline:2px dotted #fff;outline-offset:1px}
+.flyer{position:absolute;display:grid;place-items:center;z-index:2;pointer-events:none;transition:left .28s ease-out,top .28s ease-out,opacity .3s ease-in .38s}
+.flyer.go{opacity:0}
+.flyer::before{content:'';position:absolute;inset:9%;border-radius:8px;background:var(--uc);z-index:-1}
+.flyer{color:#fff;font-weight:800;font-size:clamp(13px,2.4vw,22px)}
+.u.pop{animation:pop .3s ease-out}
+@keyframes pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+.c.tg .u{box-shadow:0 0 0 3px #ffd23f;animation:pulse .9s ease-in-out infinite}
+.c.tg2 .u{outline:2.5px dashed #ffd23f;outline-offset:1px}
+@keyframes pulse{50%{transform:scale(.92)}}
+.fl{position:absolute;transform:translate(-50%,0);font-weight:800;font-size:clamp(16px,2.6vw,24px);pointer-events:none;animation:up .9s ease-out forwards;text-shadow:0 2px 0 #000a;z-index:2;white-space:nowrap}
+.fl.ally{color:#ff5a3c}.fl.enemy{color:#ffd23f}.fl.heal{color:#7ee08a}.fl.fx{color:#bfe9ff;font-size:clamp(12px,1.9vw,17px)}
+@keyframes up{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-110%)}}
+.ov{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:4px;background:#15100ee0;color:#fff;border-radius:10px;padding:16px;z-index:3}
+.ov b{font-size:30px}
+.ov p{margin:0;color:#f3d9b8}
+.ov .row{margin-top:12px;justify-content:center}
+.fmsg{min-height:24px;margin:8px 0 0;font-size:14px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.acts{margin-top:8px}
+#skbar{margin-top:8px}
+.btn.skb{display:flex;flex-direction:column;align-items:flex-start;gap:0;min-width:96px;padding:6px 10px;line-height:1.25;text-align:left}
+.btn.skb small{font-size:11px;font-weight:500;opacity:.8}
+.btn.skb.sig{border-color:var(--ally)}
+.btn.skb.free{border-style:dashed}
+.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,48px);gap:4px;justify-content:center;margin-top:4px}
+.pad .btn{min-height:0;padding:0;font-size:18px}
+.pad [data-d="0,-1"]{grid-column:2;grid-row:1}.pad [data-d="-1,0"]{grid-column:1;grid-row:2}.pad [data-d="0,1"]{grid-column:2;grid-row:2}.pad [data-d="1,0"]{grid-column:3;grid-row:2}
+.tl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin:8px 0 0}
+.tl i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.btn{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--red);color:#fff;border-color:var(--red)}
+.btn.sm{min-height:40px;padding:4px 10px;font-size:13px}
+.btn[aria-pressed=true]{background:var(--gold);color:#2a1a00;border-color:var(--gold)}
+.btn:disabled{opacity:.4;cursor:default}
+.ov .btn{border-color:#fff4}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.box>b{display:block;margin-bottom:4px}
+#mini{width:100%;height:auto;display:block;image-rendering:pixelated;border-radius:6px;background:#231d1a}
+#card{min-height:110px;font-size:14px}
+#card .nm{font-size:16px;font-weight:800}
+#card .kl{margin-top:4px;font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:0 6px;border-radius:3px;color:#fff;vertical-align:2px;margin-left:4px}
+.mute{color:var(--mute)}
+.small{font-size:12px;margin:6px 0 0}
+.xp{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}
+.xp i{display:block;height:100%;background:var(--gold)}
+.pm{margin-top:10px}
+.hpb{position:relative;height:18px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0}
+.hpb i{position:absolute;inset:0 auto 0 0;background:#3f9e58}
+.hpb span{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 1px #000a}
+#log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--mute);max-height:200px;overflow:auto}
+#log li:first-child{color:var(--ink);font-weight:600}
+.link{background:none;border:0;padding:8px 0 0;color:var(--mute);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+details summary{cursor:pointer;font-weight:700}
+details ul{padding-left:18px;margin:8px 0 0;font-size:13px}
+details li{margin-bottom:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{text-align:left;padding:4px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:500}
+.tune{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:4px 8px;align-items:center;font-size:13px;margin-top:8px}
+.tune input{width:100%;min-height:32px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.c .cs.gold{inset:14%;background:#f2b21b;border:2px solid #fff3b0;box-shadow:0 0 0 2px #a8652a,0 0 8px #ffd23f}
+.tagl{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0 4px}
+.tgi{font-size:11px;font-weight:700;padding:0 5px;border-radius:3px;line-height:18px}
+.kw{background:var(--red);color:#fff}.kc{background:#17806a;color:#fff}.ki{background:var(--gold);color:#2a1a00}.ku{background:linear-gradient(90deg,#8a55c4,#d9531b);color:#fff}.ks{background:var(--ally);color:#fff}.kt{background:#6b5d57;color:#fff}
+.opt.uq{border-color:#8a55c4;box-shadow:0 0 0 2px #8a55c455}
+.modal{position:fixed;inset:0;background:#15100ecc;display:grid;place-items:center;z-index:10;padding:16px}
+.mbox{background:var(--panel);color:var(--ink);border-radius:12px;max-width:820px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 30px #0008}
+.mbox h2{font-size:20px;margin:0 0 2px}
+.prow{margin-top:12px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.opt{text-align:left;border:2px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;min-height:96px;display:block}
+div.opt{cursor:default}
+.opt[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.opt b{display:block;margin:2px 0}.opt small{color:var(--mute);font-size:12px;display:block;line-height:1.4}
+.opt .k{display:inline-block;font-size:11px;font-weight:700;padding:0 5px;border-radius:3px}
+.opt .lv3{color:var(--ink)}
+@media(max-width:600px){.u small{display:none}.u b{margin-top:-6%}.opts{grid-template-columns:minmax(0,1fr)}.opt{min-height:0}}
+@media(prefers-reduced-motion:reduce){.c.tg .u,.u.pop{animation:none}.fl{animation:none;opacity:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>M5 손오공 혼자</h1>
+<p class="sub">기절 검증판 · 흑풍산 한 챕터. 밀어서 부딪히면 기절, 모아서 한 번에 친다. 상태이상·장비·전리품은 일단 뺐다</p>
+</header>
+
+<section>
+<div class="hud">
+<div class="yg">요기 <span class="ygs" id="ygs"></span><small id="ygt"></small></div>
+<div class="hs" id="hs"></div>
+</div>
+<div class="bar" id="bbar" hidden><b id="status"></b><span id="hint"></span></div>
+<div class="bw" id="bw">
+<div id="board"></div>
+<div class="ov" id="ov" hidden><b id="ovT"></b><div id="ovP"></div><div class="row"><button class="btn pri" id="ovBtn" type="button">필드로</button></div></div>
+</div>
+<p class="fmsg" id="fmsg"></p>
+<div class="row" id="skbar" hidden></div>
+<div class="row acts" id="acts" hidden>
+<button class="btn" id="waitBtn" type="button">대기</button>
+<button class="btn" id="fleeBtn" type="button">도망</button>
+<button class="btn pri" id="endBtn" type="button">턴 종료</button>
+</div>
+<div class="pad" id="pad">
+<button class="btn" type="button" data-d="0,-1" aria-label="위로">▲</button>
+<button class="btn" type="button" data-d="-1,0" aria-label="왼쪽으로">◀</button>
+<button class="btn" type="button" data-d="0,1" aria-label="아래로">▼</button>
+<button class="btn" type="button" data-d="1,0" aria-label="오른쪽으로">▶</button>
+</div>
+<p class="mute small" id="padNote" style="text-align:center"></p>
+<p class="tl"><span><i style="background:#a8652a;outline:2px solid #f2b21b"></i>상자</span><span><i style="background:#f2b21b;outline:2px solid #a8652a"></i>보물 상자</span><span><i style="background:#f3d9b8"></i>사당</span><span><i style="background:#c92f1b"></i>중간보스</span><span><i style="background:#1f1a18;outline:2px dashed #f0ad14"></i>봉인문</span><span><i style="background:#3d7a35"></i>나무·<i style="background:#8b8079;margin-left:2px"></i>바위: 이동·원거리 막음</span><span><i style="background:#1f8f8a"></i>물: 이동만 막음, 밀려 빠지면 묶임</span></p>
+<p class="tl" id="fxLegend" hidden><span>밀려 부딪히면 둘 다 2 피해 + 기절</span><span>★ 회색으로 기운 요괴: 기절(다음 차례를 쉰다)</span><span>흰 점선 테두리 유닛: 방금 깨어나 이번에는 기절하지 않는다</span><span>흰 점선 칸·숫자: 결과 미리보기</span></p>
+</section>
+
+<aside>
+<div class="box"><b>지도</b><canvas id="mini" width="180" height="120"></canvas><p class="mute small">밝힌 곳만 보인다. 흰 테두리가 지금 화면.</p></div>
+<div class="box" id="party"></div>
+<div class="box bt" id="card" hidden></div>
+<div class="box bt" hidden>
+<div class="row"><button class="btn" id="threatBtn" type="button" aria-pressed="false">위협 범위</button><button class="btn" id="speedBtn" type="button">적 턴 ×1</button></div>
+<p class="mute small">위협 범위: 다음 요괴 차례에 공격이 닿을 수 있는 칸(빗금)</p>
+</div>
+<div class="box"><b>로그</b><ul id="log"></ul></div>
+<div class="box"><b>최근 런</b><div class="scroll"><table id="runs"></table></div><button class="link" id="runsReset" type="button">기록 지우기</button></div>
+<details class="box"><summary>디버그 · 수치 조정</summary>
+<div class="tune" id="tune"></div>
+<div class="row" style="margin-top:10px">
+<button class="btn sm" id="dbgFog" type="button" aria-pressed="false">지도 안개 끄기</button>
+<button class="btn sm" id="dbgYogi" type="button">요기 +1단계</button>
+<button class="btn sm" id="dbgWin" type="button">전투 즉시 승리</button>
+<button class="btn sm" id="dbgLv" type="button">레벨 +1</button>
+<button class="btn sm" id="dbgReset" type="button">기본값으로</button>
+<button class="btn sm" id="dbgNew" type="button">새 런</button>
+</div>
+<p class="mute small">수치는 바로 적용되고 이 브라우저에 저장된다. 상자 수는 다음 런부터.</p>
+</details>
+<details class="box" open><summary>M5 규칙</summary>
+<ul>
+<li>배울 것은 하나: 한 번의 스킬로 여럿 맞히기. 내가 움직이거나 요괴를 밀어서 범위 안에 모은다</li>
+<li>손오공 혼자, 흑풍산 한 챕터. 상태이상·바닥 효과·장비·무기·전리품은 일단 없다. 상자는 회복약</li>
+<li>기본 공격 여의봉 찌르기: 인접 하나에 2 피해, 1칸 민다. 횟수 제한 없음. 요괴는 많고(랜덤 전투 4~7마리, 보스 곁에 3~4마리) 공격은 대부분 2다. 체력은 활·여우 2, 졸개 3, 바위 5~6이다. 활·여우는 2 피해 한 번에, 졸개는 찌르기 + 충돌이면 쓰러진다</li>
+<li>먼저 밀고 때린다: 손오공에게 맞은 요괴는 먼저 밀려나 부딪히고, 그다음 피해를 받는다. 밀기가 다 끝난 뒤에 피해를 한꺼번에 주므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸리고 날아가서 쓰러진다(디버그 패널에서 끌 수 있다)</li>
+<li>충돌: 밀리다 막히면(나무·바위·물·요괴·맵 끝) 부딪힌 둘 다 2 피해, 둘 다 기절. 기절하면 다음 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다. 보스도 예외 없음</li>
+<li>고유 기술 여의봉 늘리기: 일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 손오공에게서 5칸째(최대 범위 + 1)까지 밀어낸다. 중간에 막히면 거기서 충돌. 전투당 2번</li>
+<li>특성은 비교 중이다. 디버그 패널의 '특성' 숫자로 바꾼다(다음 전투부터): 2 주체할 수 없는 힘(기본값, 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다), 3 주체할 수 없는 힘+(원래 미는 스킬도 1칸 더), 0 없음</li>
+<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·쓸어치기·내려꽂기 → 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 4칸, Lv2는 전투당 횟수 +1, Lv3는 범위·거리가 커진다</li>
+<li>스킬을 겨누거나 요괴에 마우스를 올리면 결과(피해·밀려날 칸·기절·맞는 수)가 미리 보인다. 요괴의 다음 행동은 보이지 않는다</li>
+<li>요괴는 예고 없이 자기 차례에 판단한다. 흑풍대왕의 검은 바람은 2칸 민다(손오공도 벽에 박히면 기절)</li>
+<li>요기·조우·사당은 그대로. 레벨업해도 체력은 회복되지 않는다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
+</ul>
+</details>
+</aside>
+</main>
+<div class="modal" id="pick" hidden><div class="mbox" id="pickBox" role="dialog" aria-modal="true"></div></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const rint=(a,b)=>a+(Math.random()*(b-a+1)|0);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const D4=[[1,0],[-1,0],[0,1],[0,-1]];
+const man=(ax,ay,bx,by)=>Math.abs(ax-bx)+Math.abs(ay-by);
+const cheb=(ax,ay,bx,by)=>Math.max(Math.abs(ax-bx),Math.abs(ay-by));
+
+/* ===== 조정 가능한 수치 (디버그 패널) ===== */
+const BASE={yogiStep:1,yogiBattle:5,yogiFlee:8,yogiPer:115,encBase:2.5,encInc:0.8,grace:8,xpRandom:30,xpMid:100,xpFinal:150,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,potion:10,chests:24,gold:0,bump:2,stun:1,trait:2,first:1};
+const TUNE=[['yogiStep','요기: 걸음당'],['yogiBattle','요기: 전투당'],['yogiFlee','요기: 도망당'],['yogiPer','요기: 단계 간격'],
+ ['encBase','조우 확률 1단계 (%)'],['encInc','조우 확률 단계당 + (%p)'],['grace','전투 후 안전 걸음'],
+ ['xpRandom','경험치: 랜덤 전투'],['xpMid','경험치: 중간보스'],['xpLevel','레벨업 필요 경험치 (Lv1)'],['xpGrow','레벨마다 필요 경험치 +'],
+ ['trait','특성 (0 없음 · 2 힘A · 3 힘B)'],['first','먼저 밀고 때리기 (1 켬, 0 끔)'],['bump','충돌 피해'],['stun','기절 (1 켬, 0 끔)'],['xpYogi','경험치: 요기 단계당 + (%)'],['lvHp','레벨업: 최대 체력 +'],['lvAtk','레벨업: 공격 +'],['potion','회복약 회복량'],['chests','상자 수 (다음 런)'],['gold','그중 보물 상자 수 (다음 런)']];
+let T={...BASE};try{Object.assign(T,JSON.parse(localStorage.getItem('m5-tune'))||{})}catch(e){}
+const saveT=()=>{try{localStorage.setItem('m5-tune',JSON.stringify(T))}catch(e){}};
+
+/* ===== 캐릭터: 주인공 손오공 + 런 시작에 동료 1명 ===== */
+/* 손오공 특성 후보. 디버그 패널의 '특성' 숫자로 바꿔 가며 비교한다 */
+const TRAITS=[['특성 없음','없음'],
+ null, /* 1번은 지웠다. 저장된 설정이 어긋나지 않게 2·3번 자리는 그대로 둔다 */
+ ['주체할 수 없는 힘','모든 타격이 민다. 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다(안 밀 수는 없다)'],
+ ['주체할 수 없는 힘+','모든 타격이 1칸 더 민다. 밀기가 없는 스킬은 1칸, 원래 미는 스킬은 +1칸(안 밀 수는 없다)']];
+const CHARS={
+ wk:{id:'wk',name:'손오공',short:'오',hp:30,atk:2,move:3,pushAtk:1,role:'주인공. 여의봉으로 찌르고 밀어 요괴를 부딪히게 하고, 모아서 한 번에 친다.',weapons:['ruyi'],get trait(){return TRAITS[T.trait]||TRAITS[0]}},
+ pg:{id:'pg',name:'저팔계',short:'팔',hp:28,atk:5,move:2,role:'튼튼한 앞잡이. 요괴를 밀고 던지고 끌어오고, 바닥을 진흙으로 만든다.',weapons:['rake','vajra'],trait:['두꺼운 살','받는 피해 -1']},
+ sj:{id:'sj',name:'사오정',short:'사',hp:30,atk:4,move:2,role:'버팀목. 아군을 치료하고, 물과 얼음으로 길을 막고 요괴를 얼린다.',weapons:['staff','spade'],trait:['유사하 출신','물 위를 걸을 수 있다']},
+ sz:{id:'sz',name:'삼장법사',short:'삼',hp:20,atk:2,move:4,role:'백룡마를 탄 스승. 직접 공격은 약하지만 보호막·묶기·옮기기로 제자들을 살린다.',weapons:['tin','bowl'],trait:['백룡마를 탄다','이동 4. 직접 공격은 약하다']}};
+const ALLIES=[CHARS.wk];
+const MATES=['pg','sj','sz'];
+/* 무기는 기본 공격만 바꾼다 */
+const WEAPONS={
+ ruyi:{owner:'wk',name:'여의봉',L:1,atk:0,desc:'여의봉 찌르기: 인접 하나에 2 피해, 1칸 민다.'},
+ spear:{owner:'wk',name:'화첨창',L:2,atk:-1,desc:'기본 공격 일직선 2칸, 공격 -1.'},
+ rake:{owner:'pg',name:'구치정파',L:2,atk:0,desc:'기본 공격 일직선 2칸.'},
+ vajra:{owner:'pg',name:'항마저',L:1,atk:2,desc:'기본 공격 인접 4칸, 공격 +2.'},
+ staff:{owner:'sj',name:'항요장',L:1,atk:0,desc:'기본 공격 인접 4칸.'},
+ spade:{owner:'sj',name:'월아산',L:2,atk:1,desc:'기본 공격 일직선 2칸, 공격 +1.'},
+ tin:{owner:'sz',name:'석장',L:1,atk:0,desc:'기본 공격 인접 4칸.'},
+ bowl:{owner:'sz',name:'자금 바리때',L:3,ranged:true,atk:0,desc:'기본 공격 3칸 안 원거리(나무·바위에 막힘).'}};
+const member=c=>({d:c,name:c.name,short:c.short,hp:c.hp,hpBase:c.hp,atkBase:c.atk,act:{},pas:[],armor:null,acc:[],weapon:c.weapons[0],weapons:[c.weapons[0]]});
+
+const ENEMIES={
+ grunt:{name:'졸개',short:'졸',hp:3,atk:1,move:3,range:1,color:'#c92f1b',desc:'근접. 가장 가까운 아군에게 곧장 다가온다.'},
+ archer:{name:'활 요괴',short:'활',hp:2,atk:1,move:2,range:3,color:'#8a55c4',desc:'원거리 3칸. 사거리에 아군이 들면 멈추고 쏜다.'},
+ rock:{name:'바위 요괴',short:'바',hp:5,atk:2,move:2,range:1,color:'#6e1a12',desc:'근접. 느리지만 단단하다.'},
+ wisp:{name:'불 요괴',short:'불',hp:8,atk:3,move:3,range:2,fire:true,burn:true,color:'#e2541b',desc:'원거리 2칸. 맞힌 아군에게 화상, 그 칸에 불(2턴).'},
+ shrimp:{name:'새우 병사',short:'새',hp:9,atk:4,move:3,range:2,wet:true,color:'#c8604a',desc:'원거리 2칸. 맞힌 아군을 적신다(젖은 채 냉기를 받으면 언다).'},
+ fox:{name:'여우 요괴',short:'여',hp:2,atk:1,move:4,range:1,color:'#d9531b',desc:'근접. 몸은 약하지만 빠르다(이동 4).'}};
+/* 서유기 원전에서 그 챕터(장소)에 나오는 요괴들. 보스 능력치는 챕터에 맞춰 따로 정한다 */
+const BOSSES={
+ wolf:{name:'능허자',short:'능',hp:10,atk:3,move:3,range:1,color:'#56606e',desc:'중간보스. 늑대 요괴. 빠르고 세다.'},
+ elder:{name:'금지장로',short:'금',hp:8,atk:2,move:2,range:2,color:'#b8452a',desc:'중간보스. 관음원의 늙은 주지. 원거리 2칸.'},
+ snake:{name:'백의수사',short:'백',hp:8,atk:2,move:2,range:3,color:'#6f7d44',desc:'중간보스. 뱀 요괴. 원거리 3칸.'},
+ bear:{name:'흑풍대왕',short:'흑',hp:16,atk:3,move:2,range:1,push:2,color:'#2a2421',desc:'최종보스. 곰 요괴. 검은 바람으로 2칸 날려 보낸다(벽에 박히면 손오공도 기절).'},
+ guipo:{name:'궐파',short:'궐',hp:34,atk:6,move:2,range:2,cold:true,color:'#4f86a8',desc:'중간보스. 쏘가리 할멈. 영감대왕에게 강을 얼리라는 꾀를 냈다. 원거리 2칸, 맞힌 아군에게 냉기.'},
+ crab:{name:'게 장군',short:'게',hp:46,atk:7,move:2,range:1,push:1,heavy:true,color:'#a8402a',desc:'중간보스. 껍데기가 단단해 밀리지 않는다. 때린 아군을 1칸 민다.'},
+ catfish:{name:'메기 장수',short:'메',hp:36,atk:7,move:4,range:1,wet:true,color:'#5d6b4a',desc:'중간보스. 빠르고, 맞힌 아군을 적신다.'},
+ lingan:{name:'영감대왕',short:'영',hp:75,atk:9,move:3,range:1,push:1,cold:true,color:'#c7901b',desc:'최종보스. 관음보살 연못에서 달아난 금붕어 요괴. 구리 망치로 1칸 밀고 냉기를 건다.'},
+ fan:{name:'철선공주',short:'철',hp:44,atk:7,move:2,range:3,push:3,color:'#7a5aa8',desc:'중간보스. 나찰녀. 원거리 3칸, 파초선 바람으로 3칸 날려 보낸다.'},
+ jade:{name:'옥면공주',short:'옥',hp:40,atk:8,move:4,range:1,poison:3,color:'#3f8a6e',desc:'중간보스. 우마왕의 첩, 여우왕의 딸. 빠르고 독 3을 건다.'},
+ foxking:{name:'만세호왕',short:'호',hp:46,atk:8,move:3,range:1,bleed:3,color:'#b86a1f',desc:'중간보스. 옥면공주의 아비, 늙은 여우왕. 물린 아군은 출혈.'},
+ bull:{name:'우마왕',short:'우',hp:100,atk:11,move:2,range:1,push:2,burn:true,heavy:true,color:'#5a1f12',desc:'최종보스. 대력왕. 밀리지 않고, 쇠몽둥이로 2칸 날리며 화상을 건다.'},
+ lion:{name:'청사자',short:'청',hp:55,atk:10,move:3,range:1,bleed:3,color:'#3a6fa8',desc:'중간보스. 사타령 첫째 마왕. 물린 아군은 출혈.'},
+ elephant:{name:'백상',short:'상',hp:65,atk:9,move:2,range:2,pull:true,heavy:true,color:'#7d7668',desc:'중간보스. 사타령 둘째 마왕. 코로 2칸 안 아군을 감아 끌어오고, 밀리지 않는다.'},
+ roc:{name:'대붕',short:'붕',hp:48,atk:10,move:6,range:1,color:'#a8801f',desc:'중간보스. 사타령 셋째 마왕, 금시조. 이동 6으로 멀리서 덮친다.'},
+ macaque:{name:'육이미후',short:'미',hp:120,atk:10,move:4,range:1,hits:2,bleed:2,color:'#7a5a2a',desc:'최종보스. 가짜 손오공. 한 차례에 두 번 치고, 맞은 아군은 출혈.'}};
+/* ===== 챕터: 한 런은 네 챕터. hp·atk·add·elite는 일반 요괴 체력 배율·공격 +·마리 수 +·정예 +, bh·ba는 보스 체력 배율·공격 +, xp는 경험치 배율.
+ 파티가 넷까지 늘고 Lv 15 안팎까지 크므로 뒤 챕터일수록 크게 세진다(자동 플레이로 V2 88%와 V3 38% 사이를 골랐다) ===== */
+const CHAPTERS=[
+ {name:'흑풍산',mids:['wolf','snake','elder'],final:'bear',hp:1,bh:1.25,atk:-1,ba:-1,up:1,add:0,xp:1,water:1,trees:1,extra:[],intro:'',desc:'관음원의 가사를 훔친 검은 곰 요괴의 산'}];
+const CH=()=>CHAPTERS[F.ch];
+
+/* ===== 스킬 =====
+ 고유 기술(sig) 1 + 액티브 12종 중 최대 4칸. 액티브는 기본 전투당 2번, Lv2는 횟수 +1, Lv3는 성질이 바뀐다.
+ tgt: self(자기 자리) · dir(네 방향 중 하나) · unit/tile(노란 칸 중 하나) · carry(아군을 고른 뒤 내려 줄 칸)
+ run(u,lv,a)는 효과만 낸다. 행동 종료·횟수는 cast가 처리한다 */
+const SK={
+ /* ---------- 손오공 ---------- */
+ wk_sig:{ch:'wk',sig:true,name:'휘두르기',d1:'주변 8칸의 요괴 모두에게 4 피해',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u){foes(A8(u.x,u.y)).forEach(e=>sdmg(u,e,4))}},
+ wk_a0:{ch:'wk',name:'여의봉 늘리기',d1:'일직선 4칸의 요괴를 모두 꿰뚫어 5 피해',d3:'맞은 요괴를 1칸 민다',tgt:'dir',
+  line:(u,lv,d)=>lineT(u,d,4+(u.pas.has('wk_p7')?1:0)),
+  run(u,lv,a){const L=this.line(u,lv,a.dir),[dx,dy]=D4[a.dir];const es=foes(L).sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y));es.forEach(e=>sdmg(u,e,5));if(lv>=3)es.forEach(e=>push(e,dx,dy,1,u))}},
+ wk_a1:{ch:'wk',name:'분신술',d1:'인접 빈 칸에 분신을 세운다(체력 1, 요괴가 먼저 노린다, 전투 끝까지)',d3:'분신 둘, 사라질 때 주변 요괴에게 3 피해',tgt:'tile',
+  opts:u=>N4(u.x,u.y).filter(([x,y])=>freeT(x,y)),
+  run(u,lv,a){const boom=(lv>=3?3:0)+(u.pas.has('wk_p1')?3:0);spawnUnit('clone',u,a.x,a.y).boom=boom;if(lv>=3){const s=N4(u.x,u.y).find(([x,y])=>freeT(x,y));if(s)spawnUnit('clone',u,s[0],s[1]).boom=boom}}},
+ wk_a2:{ch:'wk',name:'근두운',free:true,d1:'이동 대신 5칸 안 빈 칸 어디로든 날아간다. 행동은 남는다(턴당 1번)',d3:'내린 곳 주변 8칸 요괴를 1칸 민다',tgt:'tile',
+  opts:u=>within(u.ox,u.oy,5,(x,y)=>terrainOK(u,x,y)&&!unitAt(x,y)),
+  run(u,lv,a){u.x=a.x;u.y=a.y;landFx(u);if(lv>=3)foes(A8(u.x,u.y)).forEach(e=>{const [dx,dy]=away8(u.x,u.y,e);push(e,dx,dy,1,u)})}},
+ wk_a3:{ch:'wk',name:'정신술',d1:'3칸 안 요괴 하나를 1턴 묶는다',d3:'그 주변 8칸 요괴까지 묶는다',tgt:'unit',
+  opts:u=>foesWithin(u,3,false),area:(u,lv,a)=>lv>=3?[[a.x,a.y],...A8(a.x,a.y)]:[[a.x,a.y]],
+  run(u,lv,a){const e=unitAt(a.x,a.y);bindU(e,1);if(lv>=3)foes(A8(a.x,a.y)).forEach(o=>bindU(o,1))}},
+ wk_a4:{ch:'wk',name:'털 분신',d1:'털을 불어 2칸 안 빈 칸 셋에 작은 분신을 1턴 세운다(요괴가 먼저 노린다)',d3:'넷, 분신이 붙은 요괴를 2씩 친다',tgt:'self',area:u=>sq(u.x,u.y,2),
+  run(u,lv){const n=lv>=3?4:3;const sp=freeNear(u.x,u.y,2);const en=alive('enemy');sp.sort((p,q)=>nearE(p,en)-nearE(q,en));for(const [x,y] of sp.slice(0,n)){const c=spawnUnit('hair',u,x,y);c.boom=u.pas.has('wk_p1')?3:0;if(lv>=3)c.atk=2}}},
+ wk_a5:{ch:'wk',name:'여의봉 꽂기',d1:'3칸 안 빈 칸에 봉을 꽂아 2턴 장애물로 만들고 주변 8칸 요괴를 1칸 민다',d3:'3턴',tgt:'tile',
+  opts:u=>within(u.x,u.y,3,(x,y)=>freeT(x,y)),area:(u,lv,a)=>[[a.x,a.y],...A8(a.x,a.y)],
+  run(u,lv,a){setO(a.x,a.y,'pole',lv>=3?3:2);foes(A8(a.x,a.y)).forEach(e=>{const [dx,dy]=away8(a.x,a.y,e);push(e,dx,dy,1,u)})}},
+ wk_a6:{ch:'wk',name:'화안금정',d1:'이번 턴과 다음 턴, 손오공의 기본 공격 +2, 기본 공격에 맞은 요괴는 화상(3턴)',d3:'아군 모두',tgt:'self',area:u=>[],
+  run(u,lv){S.eyes={u,all:lv>=3,t:2}}},
+ wk_a7:{ch:'wk',name:'칠십이변',d1:'1턴 동안 요괴로 변해 노려지지 않는다',d3:'다음 턴 첫 기본 공격 피해 2배',tgt:'self',area:u=>[],
+  run(u,lv){u.st.stealth=1;if(lv>=3)u.st.ambush=2}},
+ wk_a8:{ch:'wk',name:'법천상지',d1:'거인이 되어 주변 8칸 요괴에게 6 피해. 다음 턴 이동 못 함',d3:'다음 턴 기본 공격이 주변 8칸을 친다',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u,lv){foes(A8(u.x,u.y)).forEach(e=>sdmg(u,e,6));u.st.rooted=2;if(lv>=3)u.st.giant=2}},
+ wk_a9:{ch:'wk',name:'원숭이 무리',d1:'화과산 원숭이 둘을 부른다(체력 6, 공격 3, 이동 3, 스스로 싸운다)',d3:'셋',tgt:'self',area:u=>sq(u.x,u.y,2),
+  run(u,lv){const n=lv>=3?3:2;const en=alive('enemy');const sp=freeNear(u.x,u.y,2).sort((p,q)=>nearE(p,en)-nearE(q,en));for(const [x,y] of sp.slice(0,n))spawnUnit('monkey',u,x,y)}},
+ wk_a10:{ch:'wk',name:'근두운 박치기',d1:'일직선으로 날아가 처음 부딪힌 요괴에게 3 피해, 2칸 민다',d3:'날아가며 스친 요괴 모두 3 피해',tgt:'dir',
+  line:(u,lv,d)=>flyLine(u,d,6).tiles,
+  run(u,lv,a){const [dx,dy]=D4[a.dir],f=flyLine(u,a.dir,6);u.x=f.land[0];u.y=f.land[1];u.skMoved=true;
+   if(lv>=3){const s=foes(f.path.flatMap(([x,y])=>N4(x,y))).filter(e=>e!==f.ram);s.forEach(e=>sdmg(u,e,3))}
+   if(f.ram){sdmg(u,f.ram,3);push(f.ram,dx,dy,2,u)}landFx(u)}},
+ wk_a11:{ch:'wk',name:'여의봉 넘기기',d1:'인접 요괴를 들어 손오공 반대편으로 넘긴다(물이면 빠진다)',d3:'넘긴 요괴를 1턴 묶는다',tgt:'unit',
+  opts:u=>N4(u.x,u.y).filter(([x,y])=>{const e=enemyAt(x,y);return e&&vaultSpot(u,e)}),area:(u,lv,a)=>{const e=enemyAt(a.x,a.y);return e?[[a.x,a.y],vaultSpot(u,e)]:[]},
+  run(u,lv,a){const e=enemyAt(a.x,a.y),s=vaultSpot(u,e);place(e,s[0],s[1]);if(lv>=3)bindU(e,1)}},
+
+ /* ---------- 저팔계 ---------- */
+ pg_sig:{ch:'pg',sig:true,name:'내려찍기',d1:'일직선 3칸의 요괴 모두에게 5 피해',tgt:'dir',line:(u,lv,d)=>lineT(u,d,3),
+  run(u,lv,a){foes(this.line(u,lv,a.dir)).forEach(e=>sdmg(u,e,5))}},
+ pg_a0:{ch:'pg',name:'쇠스랑 밀기',d1:'일직선 2칸 안 요괴 하나에 2 피해, 2칸 민다',d3:'밀기 전에 출혈(3턴)을 건다',tgt:'unit',
+  opts:u=>firstInLines(u,2).map(e=>[e.x,e.y]),
+  run(u,lv,a){const e=enemyAt(a.x,a.y),[dx,dy]=awayDir(u,e);sdmg(u,e,2);if(lv>=3)bleedU(e,3);push(e,dx,dy,2,u)}},
+ pg_a1:{ch:'pg',name:'업어치기',d1:'인접 요괴를 등 뒤 3칸 안 빈 곳으로 던진다(3 피해, 물이면 빠진다)',d3:'떨어진 곳 주변 8칸 요괴에게도 3 피해',tgt:'unit',
+  opts:u=>N4(u.x,u.y).filter(([x,y])=>{const e=enemyAt(x,y);return e&&throwSpot(u,e)}),area:(u,lv,a)=>{const e=enemyAt(a.x,a.y),s=e&&throwSpot(u,e);return s?[[a.x,a.y],s,...(lv>=3?A8(s[0],s[1]):[])]:[]},
+  run(u,lv,a){const e=enemyAt(a.x,a.y),s=throwSpot(u,e);sdmg(u,e,3);if(e.hp>0)place(e,s[0],s[1]);const ar=foes(A8(s[0],s[1])).filter(o=>o!==e);if(lv>=3)ar.forEach(o=>sdmg(u,o,3));if(u.pas.has('pg_p6'))foes(A8(s[0],s[1])).filter(o=>o!==e).forEach(o=>sdmg(u,o,2))}},
+ pg_a2:{ch:'pg',name:'배치기',d1:'인접 4칸 요괴 모두 2 피해, 1칸 민다',d3:'2칸',tgt:'self',area:u=>N4(u.x,u.y),
+  run(u,lv){foes(N4(u.x,u.y)).forEach(e=>{const [dx,dy]=awayDir(u,e);sdmg(u,e,2);push(e,dx,dy,lv>=3?2:1,u)})}},
+ pg_a3:{ch:'pg',name:'진흙탕 구르기',d1:'주변 8칸 바닥을 2턴 동안 진흙으로(요괴는 진흙 칸에 이동 2를 쓴다)',d3:'진흙에서 멈춘 요괴는 1턴 묶인다',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u,lv){for(const [x,y] of A8(u.x,u.y))setG(x,y,'mud',2+(u.pas.has('pg_p7')?1:0),lv>=3)}},
+ pg_a4:{ch:'pg',name:'쇠스랑 긁기',d1:'일직선 3칸 안 요괴 하나에 출혈(3턴)을 걸고 앞으로 끌어온다(끌려오는 칸마다 출혈 피해)',d3:'끌어온 요괴를 1턴 묶는다',tgt:'unit',
+  opts:u=>firstInLines(u,3).filter(e=>man(u.x,u.y,e.x,e.y)>=2).map(e=>[e.x,e.y]),
+  run(u,lv,a){const e=enemyAt(a.x,a.y),[dx,dy]=awayDir(e,u);bleedU(e,3);push(e,dx,dy,man(u.x,u.y,e.x,e.y)-1,u,{pull:true});if(lv>=3&&e.hp>0)bindU(e,1)}},
+ pg_a5:{ch:'pg',name:'돼지 돌진',d1:'3칸 돌진하며 처음 부딪힌 요괴에게 4 피해, 끝까지 밀고 간다(막히면 충돌)',d3:'5칸 돌진',tgt:'dir',
+  line:(u,lv,d)=>{const [dx,dy]=D4[d],t=[];for(let i=1;i<=(lv>=3?5:3);i++){const x=u.x+dx*i,y=u.y+dy*i;if(hardBlock(x,y))break;t.push([x,y])}return t},
+  run(u,lv,a){const [dx,dy]=D4[a.dir];let first=null;const imp=0;
+   for(let i=0;i<(lv>=3?5:3);i++){const nx=u.x+dx,ny=u.y+dy;if(hardBlock(nx,ny)||(isWater(nx,ny)&&!u.swim))break;const o=unitAt(nx,ny);
+    if(o){if(o.side!=='enemy')break;if(!first){first=o;sdmg(u,o,4)}if(o.hp>0)push(o,dx,dy,1,u,{impact:imp,noExtra:true})}
+    if(unitAt(nx,ny))break;u.x=nx;u.y=ny}
+   if(first&&first.hp>0&&u.pas.has('pg_p1'))push(first,dx,dy,1,u,{impact:imp,noExtra:true});u.skMoved=true}},
+ pg_a6:{ch:'pg',name:'엉덩방아',d1:'제자리에서 뛰어 주변 8칸 요괴에게 4 피해, 바닥이 2턴 진흙이 된다',d3:'진흙 위 요괴를 1턴 묶는다',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u,lv){const es=foes(A8(u.x,u.y));es.forEach(e=>sdmg(u,e,4));for(const [x,y] of A8(u.x,u.y))setG(x,y,'mud',2+(u.pas.has('pg_p7')?1:0),false);if(lv>=3)es.filter(e=>e.hp>0).forEach(e=>bindU(e,1))}},
+ pg_a7:{ch:'pg',name:'먹어 치우기',uses:1,lv2:'전투당 2번',d1:'체력이 30% 아래인 인접 요괴(보스 제외)를 먹어 치우고 체력 8 회복(전투당 1번)',d3:'체력이 절반 아래면 먹는다',tgt:'unit',
+  opts:(u,lv)=>N4(u.x,u.y).filter(([x,y])=>{const e=enemyAt(x,y);return e&&!e.boss&&e.hp<=e.max*(lv>=3?.5:.3)}),
+  run(u,lv,a){const e=enemyAt(a.x,a.y);hit(e,e.hp,u);heal(u,8)}},
+ pg_a8:{ch:'pg',name:'서른여섯 변화',d1:'1턴 동안 큰 바위로 변한다(받는 피해 0)',d3:'변한 동안 3칸 안 요괴가 그를 먼저 노린다',tgt:'self',area:u=>[],
+  run(u,lv){u.st.inv=1;if(lv>=3)u.st.taunt=1}},
+ pg_a9:{ch:'pg',name:'흙둑 쌓기',d1:'쇠스랑으로 흙을 긁어 올려 일직선 3칸 빈 칸에 3턴 흙벽을 세운다(이동·원거리를 막고, 부딪히면 충돌 피해)',d3:'흙벽에 부딪힌 요괴는 1턴 묶인다(흙에 박힌다)',tgt:'dir',line:(u,lv,d)=>lineT(u,d,3),
+  run(u,lv,a){this.line(u,lv,a.dir).forEach(([x,y])=>{if(freeT(x,y)){setO(x,y,'earth',3);fxRec(x,y).stick=lv>=3}})}},
+ pg_a10:{ch:'pg',name:'쇠스랑 던지기',d1:'4칸 안 요괴 하나에 4 피해, 1칸 민다',d3:'돌아오며 한 번 더 4 피해',tgt:'unit',
+  opts:u=>foesWithin(u,4,true),
+  run(u,lv,a){const e=enemyAt(a.x,a.y),[dx,dy]=awayDir(u,e);sdmg(u,e,4);push(e,dx,dy,1,u);if(lv>=3&&e.hp>0)sdmg(u,e,4)}},
+ pg_a11:{ch:'pg',name:'천봉원수의 물결',d1:'일직선 4칸을 2턴 적시고, 그 줄 요괴를 적시며 1칸 민다',d3:'젖은 요괴 이동 -1',tgt:'dir',line:(u,lv,d)=>lineT(u,d,4),
+  run(u,lv,a){const L=this.line(u,lv,a.dir),[dx,dy]=D4[a.dir];L.forEach(([x,y])=>setG(x,y,'wet',2));const es=foes(L).sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y));es.forEach(e=>{wetU(e,2);if(lv>=3)e.st.soggy=1;push(e,dx,dy,1,u)})}},
+
+ /* ---------- 사오정 ---------- */
+ sj_sig:{ch:'sj',sig:true,name:'수호',d1:'자신과 주변 8칸 아군 체력 4 회복',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u){const amt=4+u.sd+(u.pas.has('sj_p2')&&byWater(u)?3:0);pals([[u.x,u.y],...A8(u.x,u.y)]).forEach(a=>{if(heal(a,amt)&&u.pas.has('sj_p5'))a.st.chill=1})}},
+ sj_a0:{ch:'sj',name:'유사하 물결',d1:'주변 8칸 바닥을 3턴 얼린다(물도 얼어 건널 수 있다)',d3:'그 안의 요괴도 1턴 언다',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u,lv){const n=3+(u.pas.has('sj_p3')?1:0);for(const [x,y] of A8(u.x,u.y))setG(x,y,'ice',n);const es=foes(A8(u.x,u.y));if(lv>=3)es.forEach(e=>freezeU(e,1));es.forEach(chill)}},
+ sj_a1:{ch:'sj',name:'얼음 창',d1:'일직선 3칸 첫 요괴에게 4 피해와 냉기(동상. 젖었거나 이미 동상이면 언다)',d3:'그 줄 요괴를 모두 꿰뚫는다',tgt:'dir',line:(u,lv,d)=>lineT(u,d,3),
+  run(u,lv,a){let es=foes(this.line(u,lv,a.dir)).sort((p,q)=>man(p.x,p.y,u.x,u.y)-man(q.x,q.y,u.x,u.y));if(lv<3)es=es.slice(0,1);es.forEach(e=>{sdmg(u,e,4);coldU(e)})}},
+ sj_a2:{ch:'sj',name:'물보라',d1:'일직선 3칸을 2턴 적시고 그 줄 요괴를 적신다(젖은 요괴는 얼음 위에서 바로 언다)',d3:'적신 요괴를 1칸 민다',tgt:'dir',line:(u,lv,d)=>lineT(u,d,3),
+  run(u,lv,a){const L=this.line(u,lv,a.dir),[dx,dy]=D4[a.dir];L.forEach(([x,y])=>setG(x,y,'wet',2));foes(L).sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y)).forEach(e=>{wetU(e,2);if(lv>=3)push(e,dx,dy,1,u)})}},
+ sj_a3:{ch:'sj',name:'자리 바꾸기',d1:'3칸 안 아군과 자리를 바꾼다',d3:'바꾼 아군 체력 4 회복',tgt:'unit',
+  opts:u=>alive('ally').filter(a=>a!==u&&man(u.x,u.y,a.x,a.y)<=3&&terrainOK(a,u.x,u.y)&&terrainOK(u,a.x,a.y)).map(a=>[a.x,a.y]),
+  run(u,lv,a){const o=unitAt(a.x,a.y),x=u.x,y=u.y;u.x=o.x;u.y=o.y;o.x=x;o.y=y;u.skMoved=true;if(lv>=3)heal(o,4)}},
+ sj_a4:{ch:'sj',name:'항요장 치기',d1:'인접 요괴에게 5 피해, 1칸 민다',d3:'2칸',tgt:'unit',
+  opts:u=>N4(u.x,u.y).filter(([x,y])=>enemyAt(x,y)),
+  run(u,lv,a){const e=enemyAt(a.x,a.y),[dx,dy]=awayDir(u,e);sdmg(u,e,5);push(e,dx,dy,lv>=3?2:1,u)}},
+ sj_a5:{ch:'sj',name:'해골 뗏목',d1:'일직선 3칸의 물에 3턴 동안 다리를 놓는다',d3:'5칸',tgt:'dir',
+  line:(u,lv,d)=>{const [dx,dy]=D4[d],t=[];for(let i=1;i<=(lv>=3?5:3);i++){const x=u.x+dx*i,y=u.y+dy*i;if(!inMap(x,y)||blocksShot(x,y))break;t.push([x,y])}return t},
+  run(u,lv,a){this.line(u,lv,a.dir).forEach(([x,y])=>{if(isWater(x,y))setO(x,y,'bridge',3)})}},
+ sj_a6:{ch:'sj',name:'강물 끌어올리기',d1:'주변 8칸 빈 칸을 2턴 동안 물로 만든다(사오정 말고는 못 지나간다)',d3:'주변 8칸 요괴를 적신다',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u,lv){for(const [x,y] of A8(u.x,u.y))if(!unitAt(x,y))setO(x,y,'water',2);if(lv>=3)foes(A8(u.x,u.y)).forEach(e=>wetU(e,2))}},
+ sj_a7:{ch:'sj',name:'얼음 감옥',d1:'3칸 안 요괴 하나를 2턴 얼린다',d3:'그 주변 8칸 요괴도 1턴 언다',tgt:'unit',
+  opts:u=>foesWithin(u,3,false),area:(u,lv,a)=>lv>=3?[[a.x,a.y],...A8(a.x,a.y)]:[[a.x,a.y]],
+  run(u,lv,a){const e=enemyAt(a.x,a.y);freezeU(e,2);if(lv>=3)foes(A8(a.x,a.y)).forEach(o=>freezeU(o,1))}},
+ sj_a8:{ch:'sj',name:'소용돌이',d1:'3칸 안 한 칸으로 2칸 안 요괴들을 1칸씩 끌어당긴다',d3:'2칸씩',tgt:'tile',
+  opts:u=>within(u.x,u.y,3,(x,y)=>!hardBlock(x,y)),area:(u,lv,a)=>sq(a.x,a.y,2),
+  run(u,lv,a){const es=foes(sq(a.x,a.y,2)).sort((p,q)=>cheb(p.x,p.y,a.x,a.y)-cheb(q.x,q.y,a.x,a.y));
+   for(const e of es)for(let i=0;i<(lv>=3?2:1);i++){if(e.hp<=0||(e.x===a.x&&e.y===a.y))break;push(e,Math.sign(a.x-e.x),Math.sign(a.y-e.y),1,u,{pull:true,noExtra:true})}}},
+ sj_a9:{ch:'sj',name:'맑은 물',d1:'3칸 안 아군 하나 체력 6 회복, 묶임·얼음·출혈·독·화상·동상과 발밑 불을 푼다',d3:'그 주변 8칸 아군까지',tgt:'unit',
+  opts:u=>alliesWithin(u,3),area:(u,lv,a)=>lv>=3?[[a.x,a.y],...A8(a.x,a.y)]:[[a.x,a.y]],
+  run(u,lv,a){pals(this.area(u,lv,a)).forEach(t=>{heal(t,6);cleanse(t)})}},
+ sj_a10:{ch:'sj',name:'얼음 벽',d1:'일직선 3칸 빈 칸에 2턴 얼음 벽(이동·원거리를 막는다). 부딪히면 깨지며 주변 8칸에 파편 2 피해와 냉기',d3:'3턴',tgt:'dir',line:(u,lv,d)=>lineT(u,d,3),
+  run(u,lv,a){const n=(lv>=3?3:2)+(u.pas.has('sj_p3')?1:0);this.line(u,lv,a.dir).forEach(([x,y])=>{if(freeT(x,y))setO(x,y,'icewall',n)})}},
+ sj_a11:{ch:'sj',name:'수호 결계',d1:'3칸 안 아군 하나에게 보호막 5',d3:'그 주변 8칸 아군까지',tgt:'unit',
+  opts:u=>alliesWithin(u,3),area:(u,lv,a)=>lv>=3?[[a.x,a.y],...A8(a.x,a.y)]:[[a.x,a.y]],
+  run(u,lv,a){pals(this.area(u,lv,a)).forEach(t=>shieldU(t,5))}},
+
+ /* ---------- 삼장법사 ---------- */
+ sz_sig:{ch:'sz',sig:true,name:'독경',d1:'자신과 주변 8칸 아군에게 보호막 3',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u){const n=(3+(u.pas.has('sz_p0')?2:0))*(u.zen?2:1);u.zen=false;pals([[u.x,u.y],...A8(u.x,u.y)]).forEach(a=>shieldU(a,n))}},
+ sz_a0:{ch:'sz',name:'태워 주기',d1:'인접 아군을 태워 달린 뒤 원하는 칸에 내려 준다(삼장은 그 옆에 선다)',d3:'내려 준 아군이 한 번 더 행동한다',tgt:'carry',
+  opts:u=>N4(u.x,u.y).filter(([x,y])=>{const o=unitAt(x,y);return o&&o.side==='ally'&&!o.summon}),
+  opts2:(u,lv,al)=>[...carryMap(u,al).keys()].map(unkey),
+  run(u,lv,a){const al=a.data,m=carryMap(u,al),r=m.get(mk(a.x,a.y));al.x=a.x;al.y=a.y;u.x=r.p[0];u.y=r.p[1];u.skMoved=true;
+   if(u.pas.has('sz_p7'))foes(r.path.flatMap(([x,y])=>N4(x,y))).forEach(e=>bindU(e,1));
+   if(lv>=3&&!al.summon){al.acted=false;al.ox=al.x;al.oy=al.y;al.lock=false;al.mvCap=null;log(`${al.name} 한 번 더 행동한다`)}}},
+ sz_a1:{ch:'sz',name:'백룡 변신',uses:1,d1:'백룡마가 용으로 변해 주변 8칸 요괴를 2칸 밀어낸다(전투당 1번)',d3:'밀린 요괴가 젖고 3 피해',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u,lv){foes(A8(u.x,u.y)).forEach(e=>{if(lv>=3){sdmg(u,e,3);wetU(e,2)}const [dx,dy]=away8(u.x,u.y,e);push(e,dx,dy,2,u)})}},
+ sz_a2:{ch:'sz',name:'긴고주',d1:'손오공(쓰러졌으면 아군 하나)의 이번 턴 공격 +4, 대신 체력 -3',d3:'체력을 잃지 않는다',tgt:'unit',
+  opts:u=>{const wk=heroes().find(a=>a.d.id==='wk');return(wk?[wk]:heroes().filter(a=>a!==u)).map(a=>[a.x,a.y])},
+  run(u,lv,a){const t=unitAt(a.x,a.y);t.buffs.push({v:4,t:1});const loss=lv>=3?0:u.pas.has('sz_p8')?1:3;if(loss){t.hp=Math.max(1,t.hp-loss);float(t,'-'+loss)}float(t,'공격 +4','fx')}},
+ sz_a3:{ch:'sz',name:'금란가사 덮기',d1:'3칸 안 아군 하나가 2턴 동안 받는 피해 절반',d3:'그 주변 8칸 아군까지',tgt:'unit',
+  opts:u=>alliesWithin(u,3),area:(u,lv,a)=>lv>=3?[[a.x,a.y],...A8(a.x,a.y)]:[[a.x,a.y]],
+  run(u,lv,a){pals(this.area(u,lv,a)).forEach(t=>{t.st.half=2;float(t,'가사','fx')})}},
+ sz_a4:{ch:'sz',name:'구환석장',d1:'인접 요괴에게 2 피해, 1칸 밀고 1턴 묶는다',d3:'주변 8칸 요괴 모두',tgt:'unit',
+  opts:u=>N4(u.x,u.y).filter(([x,y])=>enemyAt(x,y)),area:(u,lv,a)=>lv>=3?A8(u.x,u.y):[[a.x,a.y]],
+  run(u,lv,a){const es=lv>=3?foes(A8(u.x,u.y)):[enemyAt(a.x,a.y)];es.forEach(e=>{sdmg(u,e,2);if(e.hp>0){const [dx,dy]=away8(u.x,u.y,e);push(e,dx,dy,1,u);bindU(e,1)}})}},
+ sz_a5:{ch:'sz',name:'설법',d1:'3칸 안 요괴 하나가 다음 차례에 싸우지 않는다',d3:'3칸 안 다른 요괴 하나도',tgt:'unit',
+  opts:u=>foesWithin(u,3,false),
+  run(u,lv,a){const e=enemyAt(a.x,a.y);calmU(e);if(lv>=3){const o=alive('enemy').filter(x=>x!==e&&man(x.x,x.y,u.x,u.y)<=3).sort((p,q)=>man(p.x,p.y,u.x,u.y)-man(q.x,q.y,u.x,u.y))[0];if(o)calmU(o)}}},
+ sz_a6:{ch:'sz',name:'백룡마 질주',d1:'일직선으로 6칸까지 달리며 길을 막는 요괴를 옆으로 1칸 밀어낸다',d3:'인접 아군 하나를 태워 함께 달린다',tgt:'dir',
+  line:(u,lv,d)=>gallop(u,d,true).tiles,
+  run(u,lv,a){const g=gallop(u,a.dir,false);const rider=lv>=3?N4(u.x,u.y).map(([x,y])=>unitAt(x,y)).find(o=>o&&o.side==='ally'&&!o.summon):null;
+   const sx=u.x,sy=u.y;u.x=g.land[0];u.y=g.land[1];u.skMoved=true;if(u.pas.has('sz_p7'))g.pushed.forEach(e=>bindU(e,1));
+   if(rider&&(u.x!==sx||u.y!==sy)){const b=g.path.length>=2?g.path[g.path.length-2]:[sx,sy];if(!unitAt(b[0],b[1])&&terrainOK(rider,b[0],b[1])){rider.x=b[0];rider.y=b[1]}}}},
+ sz_a7:{ch:'sz',name:'정화',d1:'자신과 주변 8칸 아군의 묶임·얼음·출혈·독·화상·동상과 발밑 불을 풀고 체력 3 회복',d3:'체력 6',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u,lv){pals([[u.x,u.y],...A8(u.x,u.y)]).forEach(t=>{cleanse(t);heal(t,lv>=3?6:3)})}},
+ sz_a8:{ch:'sz',name:'염주 던지기',d1:'4칸 안 요괴 하나에 3 피해, 다음 공격 -2',d3:'3칸 안 다른 요괴로 한 번 튄다',tgt:'unit',
+  opts:u=>foesWithin(u,4,true),
+  run(u,lv,a){const e=enemyAt(a.x,a.y);sdmg(u,e,3);weakU(e);if(lv>=3){const o=alive('enemy').filter(x=>x!==e&&man(x.x,x.y,e.x,e.y)<=3).sort((p,q)=>man(p.x,p.y,e.x,e.y)-man(q.x,q.y,e.x,e.y))[0];if(o){sdmg(u,o,3);weakU(o)}}}},
+ sz_a9:{ch:'sz',name:'자비',d1:'이번 요괴 차례에 모든 아군이 받는 피해 -2',d3:'2턴',tgt:'self',area:u=>[],
+  run(u,lv){S.mercy=Math.max(S.mercy,lv>=3?2:1);heroes().forEach(a=>float(a,'자비','fx'))}},
+ sz_a10:{ch:'sz',name:'경 읽기',d1:'지금과 다음 턴 시작에 자신과 주변 8칸 아군 체력 3 회복',d3:'4씩',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u,lv){const amt=lv>=3?4:3;S.sutra={u,t:1,amt};pals([[u.x,u.y],...A8(u.x,u.y)]).forEach(t=>heal(t,amt))}},
+ sz_a11:{ch:'sz',name:'백룡의 물',d1:'일직선 3칸에 물을 뿜어 2턴 적시고, 그 줄 요괴를 적시며 1칸 민다',d3:'2칸',tgt:'dir',line:(u,lv,d)=>lineT(u,d,3),
+  run(u,lv,a){const L=this.line(u,lv,a.dir),[dx,dy]=D4[a.dir];L.forEach(([x,y])=>setG(x,y,'wet',2));foes(L).sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y)).forEach(e=>{wetU(e,2);push(e,dx,dy,lv>=3?2:1,u)})}}};
+/* ---------- M5 손오공: 모든 스킬은 모양 × 피해·밀기. 단계(tier)마다 레벨업 후보가 열린다 ---------- */
+Object.assign(SK,{
+ wk_sig:{ch:'wk',sig:true,name:'여의봉 늘리기',d1:'일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 봉 끝(최대 범위 + 1칸)까지 밀어낸다. 중간에 막히면 충돌',tgt:'dir',
+  line:(u,lv,d)=>lineT(u,d,4+(u.pas.has('ws_long')?1:0)),
+  /* 봉이 끝까지 늘어나며 밀기 때문에 밀리는 거리는 늘 최대 범위 + 1칸까지다(멀리 밀기·특성이 더해지지 않는다) */
+  run(u,lv,a){const [dx,dy]=D4[a.dir],max=4+(u.pas.has('ws_long')?1:0),e=foes(this.line(u,lv,a.dir)).sort((p,q)=>man(p.x,p.y,u.x,u.y)-man(q.x,q.y,u.x,u.y))[0];if(!e)return;
+   const n=max+1-man(e.x,e.y,u.x,u.y);sdmg(u,e,2);if(e.hp>0)push(e,dx,dy,n,u,{noExtra:true})}},
+ wn_swing:{ch:'wk',tier:1,name:'휘두르기',d1:'주변 8칸의 요괴 모두에게 2 피해',d3:'3 피해',tgt:'self',area:u=>A8(u.x,u.y),
+  run(u,lv){foes(A8(u.x,u.y)).forEach(e=>sdmg(u,e,lv>=3?3:2))}},
+ wn_sweep:{ch:'wk',tier:1,name:'쓸어치기',d1:'앞쪽 가로 3칸의 요괴에게 1 피해, 앞으로 1칸 민다',d3:'가로 5칸',tgt:'dir',
+  line:(u,lv,d)=>{const [dx,dy]=D4[d],w=lv>=3?2:1,t=[];for(let k=-w;k<=w;k++){const x=u.x+dx+(dy?k:0),y=u.y+dy+(dx?k:0);if(inMap(x,y))t.push([x,y])}return t},
+  run(u,lv,a){const [dx,dy]=D4[a.dir],es=foes(this.line(u,lv,a.dir));es.forEach(e=>sdmg(u,e,1));es.forEach(e=>{if(e.hp>0)push(e,dx,dy,1,u)})}},
+ wn_slam:{ch:'wk',tier:1,name:'내려꽂기',d1:'3칸 안 한 칸에 여의봉을 내려꽂아 그 칸 요괴에게 2 피해, 상하좌우 요괴를 바깥으로 1칸 민다',d3:'대각선 요괴까지 민다',tgt:'tile',
+  opts:u=>within(u.x,u.y,3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)),area:(u,lv,a)=>[[a.x,a.y],...(lv>=3?A8(a.x,a.y):N4(a.x,a.y))],
+  run(u,lv,a){const c=enemyAt(a.x,a.y);if(c)sdmg(u,c,2);foes(lv>=3?A8(a.x,a.y):N4(a.x,a.y)).filter(e=>e!==c).forEach(e=>{if(e.hp>0){const [dx,dy]=away8(a.x,a.y,e);push(e,dx,dy,1,u)}})}},
+ wn_shove:{ch:'wk',tier:2,name:'여의봉 밀어내기',d1:'일직선 3칸의 요괴를 모두 1 피해, 1칸 민다(먼 쪽부터 밀려 줄줄이 부딪힌다)',d3:'2칸씩 민다',tgt:'dir',
+  line:(u,lv,d)=>lineT(u,d,3+(u.pas.has('ws_long')?1:0)),
+  run(u,lv,a){const [dx,dy]=D4[a.dir],es=foes(this.line(u,lv,a.dir)).sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y));es.forEach(e=>sdmg(u,e,1));es.forEach(e=>{if(e.hp>0)push(e,dx,dy,lv>=3?2:1,u)})}},
+ wn_vault:{ch:'wk',tier:2,name:'여의봉 넘기기',d1:'인접 요괴에게 1 피해, 손오공 너머 반대편으로 넘긴다. 떨어질 칸이 막혀 있으면 거기 부딪힌다',d3:'2칸 너머로 넘긴다',tgt:'unit',
+  opts:u=>N4(u.x,u.y).filter(([x,y])=>enemyAt(x,y)),
+  area:(u,lv,a)=>{const e=enemyAt(a.x,a.y);if(!e)return[];const k=lv>=3?2:1;return[[a.x,a.y],[u.x+(u.x-e.x)*k,u.y+(u.y-e.y)*k]]},
+  run(u,lv,a){const e=enemyAt(a.x,a.y);sdmg(u,e,1);if(e.hp<=0)return;const k=lv>=3?2:1,dx=u.x-e.x,dy=u.y-e.y,x=u.x+dx*k,y=u.y+dy*k;
+   if(!inMap(x,y)||hardBlock(x,y)||(isWater(x,y)&&!e.swim)){bump(e,null,u,{},dx,dy,x,y);return}
+   const b=unitAt(x,y);if(b){bump(e,b,u,{},dx,dy,x,y);return}
+   e.x=x;e.y=y}},
+ wn_ram:{ch:'wk',tier:2,name:'근두운 박치기',d1:'일직선으로 6칸까지 날아가 처음 부딪힌 요괴에게 1 피해, 2칸 민다',d3:'날아가며 스친 요괴 모두 1 피해',tgt:'dir',
+  line:(u,lv,d)=>flyLine(u,d,6).tiles,
+  run(u,lv,a){const [dx,dy]=D4[a.dir],f=flyLine(u,a.dir,6);u.x=f.land[0];u.y=f.land[1];u.skMoved=true;
+   if(lv>=3)foes(f.path.flatMap(([x,y])=>N4(x,y))).filter(e=>e!==f.ram).forEach(e=>sdmg(u,e,1));
+   if(f.ram){sdmg(u,f.ram,1);if(f.ram.hp>0)push(f.ram,dx,dy,2,u)}}},
+ wn_wind:{ch:'wk',tier:3,name:'바람 부르기',d1:'3칸 안 한 칸으로 주변 2칸(5×5) 요괴를 1칸씩 끌어모은다. 서로 부딪히면 충돌(피해 + 기절)',d3:'2칸씩 끌어모은다',tgt:'tile',
+  opts:u=>within(u.x,u.y,3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)&&!isWater(x,y)),area:(u,lv,a)=>sq(a.x,a.y,2),
+  run(u,lv,a){const es=foes(sq(a.x,a.y,2)).sort((p,q)=>cheb(p.x,p.y,a.x,a.y)-cheb(q.x,q.y,a.x,a.y));
+   for(const e of es)for(let i=0;i<(lv>=3?2:1);i++){if(e.hp<=0||ST(e,'stun')||(e.x===a.x&&e.y===a.y))break;const dx=Math.sign(a.x-e.x),dy=Math.sign(a.y-e.y);if(unitAt(e.x+dx,e.y+dy)===u)break;push(e,dx,dy,1,u,{noExtra:true})}}},
+ wn_giant:{ch:'wk',tier:3,name:'법천상지',d1:'거인이 되어 주변 2칸(5×5) 요괴 모두 3 피해. 다음 턴 이동 못 함',d3:'이동 못 하는 벌칙이 없다',tgt:'self',area:u=>sq(u.x,u.y,2).filter(([x,y])=>x!==u.x||y!==u.y),
+  run(u,lv){foes(sq(u.x,u.y,2)).forEach(e=>sdmg(u,e,3));if(lv<3)u.st.rooted=2}}});
+for(const [id,s] of Object.entries(SK)){s.id=id;if(s.uses==null)s.uses=2;if(!s.lv2)s.lv2='전투당 횟수 +1'}
+
+/* ===== 패시브: 캐릭터마다 12종, 각각 한 번 ===== */
+const PAS={
+ wk_p0:['쉼 없는 연타','연타가 턴당 2번까지'],wk_p1:['분신 폭발','분신·털 분신이 사라질 때 주변 8칸 요괴에게 3 피해'],wk_p2:['금강불괴','받는 피해 -1, 화상에 걸리지 않는다'],wk_p3:['미후왕','근처 아군의 기본 공격 +1'],
+ wk_p4:['분신 대역','손오공이 맞을 때 근처 분신이 대신 맞는다(전투당 1번)'],wk_p5:['털 한 가닥','전투가 시작되면 분신 하나를 공짜로 세운다'],wk_p6:['근두운 착지','근두운·근두운 박치기로 내린 칸 주변 8칸 요괴에게 2 피해'],wk_p7:['여의봉 길이','여의봉 늘리기 사거리 +1'],
+ wk_p8:['재주넘기','연타로 다시 행동할 때 1칸 움직일 수 있다'],wk_p9:['묶인 놈 패기','묶이거나 언 요괴에게 주는 피해 +3'],wk_p10:['제천대성의 기세','한 턴에 요괴 둘 이상을 쓰러뜨리면 다음 턴 기본 공격 +3'],wk_p11:['오행산의 인내','체력이 4분의 1 아래면 받는 피해 -2'],
+ pg_p0:['충격','저팔계가 민 요괴의 충돌 피해 +2'],pg_p1:['멀리 밀기','저팔계의 밀치기가 1칸 더 민다'],pg_p2:['진흙 목욕','진흙 위에서 받는 피해 -2'],pg_p3:['배부름','요괴를 쓰러뜨릴 때마다 체력 3 회복'],
+ pg_p4:['연쇄 충격','저팔계가 민 요괴에 부딪힌 요괴도 1칸 밀린다'],pg_p5:['무거운 몸','밀리지 않는다'],pg_p6:['던지기 명수','던진 요괴가 떨어질 때 주변 8칸 요괴에게 2 피해'],pg_p7:['진흙 장인','진흙이 1턴 더 남고, 진흙 위 요괴가 받는 피해 +1'],
+ pg_p8:['앞잡이','저팔계 근처 아군이 받는 피해 -1'],pg_p9:['게으름뱅이','이동하지 않은 턴에는 기본 공격 +2'],pg_p10:['천봉원수의 수군','젖은 칸이나 물가에서 턴을 시작하면 이동 +1, 물에 빠진 요괴가 1턴 더 묶인다'],pg_p11:['식탐','받는 회복량 +3'],
+ sj_p0:['빙판','얼음 위에서 밀린 요괴는 멈출 때까지 미끄러진다'],sj_p1:['물먹은 요괴','젖은 요괴는 얼면 1턴 더 언다'],sj_p2:['물가의 힘','물이나 젖은 칸 옆에서 수호 회복량 +3'],sj_p3:['오래가는 얼음','얼음 바닥과 얼음 벽이 1턴 더 남는다'],
+ sj_p4:['얼음 깨기','사오정이 언 요괴를 치면 피해 +3, 얼음이 깨진다'],sj_p5:['차가운 숨','수호로 치료받은 아군을 다음 요괴 차례에 근접 공격한 요괴가 언다'],sj_p6:['강의 흐름','물 위에서 턴을 시작하면 이동 +2'],sj_p7:['물의 막','젖은 아군은 냉기에 얼지 않는다'],
+ sj_p8:['깊은 물','밀려서 물에 빠진 요괴가 1턴 더 묶인다'],sj_p9:['권렴대장','삼장법사가 근처에 있으면 받는 피해 -2'],sj_p10:['서리 갑옷','얼음 위에 서 있으면 받는 피해 -2'],sj_p11:['해골 목걸이','쓰러질 공격을 한 번 체력 1로 버틴다(전투당 1번)'],
+ sz_p0:['두꺼운 보호막','독경 보호막 +2'],sz_p1:['제자 사랑','근처의 손오공·저팔계·사오정 기본 공격 +1'],sz_p2:['서천 가는 길','전투에서 이기면 파티 체력 3 회복'],sz_p3:['백룡의 비늘','받는 피해 -1, 백룡 변신을 한 번 더 쓸 수 있다'],
+ sz_p4:['보호막 되받기','보호막이 깨질 때 때린 요괴에게 2 피해'],sz_p5:['남은 보호막','전투가 끝날 때 남은 보호막만큼 체력 회복'],sz_p6:['삼장의 고기','요괴들이 삼장을 먼저 노린다. 대신 삼장이 받는 피해 -2'],sz_p7:['백룡마 발굽','태워 주기·백룡마 질주로 스친 요괴가 1턴 묶인다'],
+ sz_p8:['긴고주 숙련','긴고주로 잃는 체력이 1로 줄어든다'],sz_p9:['경전의 힘','보호막이 있는 아군의 기본 공격 +1'],sz_p10:['인연','동료의 체력이 4분의 1 아래로 떨어지면 그 동료에게 바로 보호막 4(전투당 1번)'],sz_p11:['참선','대기로 턴을 넘기면 다음 독경 보호막 2배']};
+const KIT={};
+for(const c of Object.keys(CHARS))KIT[c]={sig:c+'_sig',act:[...Array(12)].map((_,i)=>`${c}_a${i}`),pas:[...Array(12)].map((_,i)=>`${c}_p${i}`)};
+Object.assign(PAS,{
+ ws_sweep:['일망타진','한 번의 스킬로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 스킬 횟수를 돌려받는다'],
+ ws_impact:['충격','손오공이 민 요괴의 충돌 피해 +1'],ws_far:['멀리 밀기','손오공이 미는 거리 +1(찌르기 포함, 여의봉 늘리기 제외)'],ws_long:['긴 여의봉','여의봉 늘리기·밀어내기 +1칸(늘리기는 밀려나는 끝도 1칸 더)'],
+ ws_vigor:['기세','한 번의 행동으로 맞힌 요괴 하나당 체력 1 회복'],ws_tough:['단단한 몸','충돌로 받는 피해 -1']});
+KIT.wk={sig:'wk_sig',act:['wn_swing','wn_sweep','wn_slam','wn_shove','wn_vault','wn_ram','wn_wind','wn_giant'],pas:['ws_sweep','ws_impact','ws_far','ws_long','ws_vigor','ws_tough']};
+const pasName=id=>PAS[id][0],pasDesc=id=>PAS[id][1];
+
+/* ===== 장비 ===== */
+const ITEMS={
+ gold_armor:{slot:'armor',name:'쇄자황금갑',desc:'최대 체력 +10, 받는 피해 -1.',fx:s=>{s.max+=10;s.red++}},
+ kasaya:{slot:'armor',name:'금란가사',desc:'최대 체력 +6, 전투가 끝나면 체력 5 회복.',fx:s=>{s.max+=6;s.rest+=5}},
+ tiger:{slot:'armor',name:'호피 치마',desc:'최대 체력 +5, 이동 +1.',fx:s=>{s.max+=5;s.move++}},
+ fruit:{slot:'acc',name:'인삼과',desc:'최대 체력 +8, 공격 +1.',fx:s=>{s.max+=8;s.atk++}},
+ windpill:{slot:'acc',name:'정풍단',desc:'원거리 공격으로 받는 피해 -3.',fx:s=>{s.redR+=3}},
+ bell:{slot:'acc',name:'자금방울',desc:'전투가 시작되면 모든 요괴에게 3 피해.',fx:s=>{s.bell+=3}},
+ ring:{slot:'acc',name:'금강탁',desc:'공격 +2.',fx:s=>{s.atk+=2}},
+ gourd:{slot:'acc',name:'자금홍호로',desc:'스킬 피해·회복 +2, 고유 기술 전투당 횟수 +1.',fx:s=>{s.sd+=2;s.sigUses++}},
+ peach:{slot:'acc',name:'반도',desc:'요괴를 쓰러뜨릴 때마다 체력 3 회복.',fx:s=>{s.drain+=3}},
+ elixir:{slot:'acc',name:'금단',desc:'최대 체력 +4, 받는 피해 -1.',fx:s=>{s.max+=4;s.red++}},
+ /* 유니크: 드물게, 요기가 짙을수록 잘 나온다 */
+ u_fan:{slot:'acc',unique:true,name:'파초선',desc:'전투가 시작되면 모든 요괴에게 6 피해.',fx:s=>{s.bell+=6}},
+ u_crown:{slot:'acc',unique:true,name:'봉시자금관',desc:'공격 +3, 받는 피해 -1.',fx:s=>{s.atk+=3;s.red++}},
+ u_pill:{slot:'armor',unique:true,name:'구전금단 가사',desc:'최대 체력 +15, 전투가 끝나면 체력 6 회복.',fx:s=>{s.max+=15;s.rest+=6}}};
+const SLOT_NAME={armor:'갑옷',acc:'장신구'};
+/* 캐릭터의 지금 능력치: 기본값 + 레벨업 + 부적 + 특성·패시브 + 장비 */
+function st(p){
+ const W=WEAPONS[p.weapon],c=p.d,P=new Set(p.pas);
+ const s={max:p.hpBase,atk:p.atkBase+W.atk,move:c.move,L:W.L,ranged:!!W.ranged,bb:0,sd:0,sigUses:2,red:0,redR:0,drain:0,rest:0,counter:0,bell:0};
+ if(c.id==='pg')s.red++;
+ if(P.has('wk_p2'))s.red++;
+ if(P.has('sz_p3'))s.red++;
+ if(P.has('pg_p3'))s.drain+=3;
+ for(const it of [p.armor,...p.acc])if(it)ITEMS[it].fx(s);
+ return s;
+}
+/* 최대 체력이 바뀌면 늘어난 만큼 지금 체력도 늘린다 */
+function withMax(p,fn){const b=st(p).max;fn();const a=st(p).max;p.hp=Math.max(1,Math.min(a,p.hp+Math.max(0,a-b)))}
+/* 요기 단계별 랜덤 전투 */
+const LEVELS=[
+ {count:4,hp:1,atk:0,elite:0,pool:['grunt','archer']},
+ {count:5,hp:1,atk:0,elite:0,pool:['grunt','archer','rock']},
+ {count:5,hp:1.1,atk:0,elite:0,pool:['grunt','archer','rock','fox']},
+ {count:6,hp:1.1,atk:1,elite:0,pool:['grunt','archer','rock','fox']},
+ {count:7,hp:1.25,atk:1,elite:1,pool:['grunt','archer','rock','fox']}];
+const BOSS_MINIONS={mid:3,final:4};
+const BOSS_SCALE=[{hp:1,atk:0},{hp:1.1,atk:0},{hp:1.2,atk:1},{hp:1.3,atk:1},{hp:1.4,atk:2}];
+const YCOL=['#cdb8ea','#ad8fdc','#8a55c4','#6b3aa3','#4a1f7a'];
+
+let logs=[],QUIET=0;
+function addLog(m){if(QUIET)return;logs.unshift(m);logs.length=Math.min(logs.length,60);$('log').innerHTML=logs.map(l=>`<li>${l}</li>`).join('')}
+const log=addLog;
+
+/* =================== 맵 =================== */
+const MW=100,MH=64,FLOOR=0,TREE=1,WATER=2,ROCK=3;
+const AW=11,AH=9;          // 요괴가 나타나는 구역
+const mk=(x,y)=>y*MW+x, mun=k=>[k%MW,(k/MW)|0], inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH;
+const key=mk, unkey=mun;
+let F=null,S=null,B=null,walkTok=0,fmsgT=0,gen=0,speed=1,showThreat=false;
+let VW=15,VH=11,cam={x:0,y:0};
+const dl=ms=>ms/speed;
+
+function mbfs(t,s,ok){
+ const seen=new Map([[mk(s.x,s.y),null]]),q=[[s.x,s.y]];
+ while(q.length){const [x,y]=q.shift();for(const [dx,dy] of D4){const nx=x+dx,ny=y+dy;if(!inMap(nx,ny))continue;const k=mk(nx,ny);if(seen.has(k)||t[k]||(ok&&!ok(nx,ny)))continue;seen.set(k,mk(x,y));q.push([nx,ny])}}
+ return seen;
+}
+function blob(t,type,x,y,n){for(let i=n;i>0;i--){if(inMap(x,y))t[mk(x,y)]=type;const [dx,dy]=D4[rint(0,3)];if(inMap(x+dx,y+dy)){x+=dx;y+=dy}}}
+/* 챕터 하나를 길게: 100×64 필드, 중간보스 셋, 상자 45(보물 14), 사당 넷. 지형 양은 넓이에 비례 */
+function genMap(ci){
+ const C=CHAPTERS[ci||0],k=MW*MH/2400,P=(a,b)=>Math.round(a*b);
+ for(let tries=0;tries<300;tries++){
+  const t=new Uint8Array(MW*MH);
+  for(let c=P(rint(70,90),k*C.trees);c>0;c--)blob(t,TREE,rint(0,MW-1),rint(0,MH-1),rint(4,12));
+  for(let c=P(rint(3,4),k*C.water);c>0;c--)blob(t,WATER,rint(8,MW-9),rint(6,MH-7),rint(20,40));
+  for(let c=P(rint(50,70),k);c>0;c--){const x=rint(0,MW-1),y=rint(0,MH-1);if(!t[mk(x,y)])t[mk(x,y)]=ROCK}
+  const start={x:rint(3,8),y:rint(MH-8,MH-4)},gate={x:rint(MW-9,MW-4),y:rint(3,7)};
+  /* 중간보스는 왼쪽 위, 가운데, 오른쪽 아래로 흩어 놓는다 */
+  const mids=[{x:rint(8,P(MW,.3)),y:rint(5,P(MH,.3))},{x:rint(P(MW,.4),P(MW,.6)),y:rint(P(MH,.4),P(MH,.7))},{x:rint(P(MW,.7),MW-10),y:rint(P(MH,.6),MH-8)}];
+  const pts=[start,gate,...mids];
+  for(const p of pts)for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(inMap(p.x+dx,p.y+dy))t[mk(p.x+dx,p.y+dy)]=FLOOR;
+  const r=mbfs(t,start);
+  if(![gate,...mids].every(p=>r.has(mk(p.x,p.y)))||r.size<MW*MH*.6)continue;
+  const cand=shuffle([...r.keys()].map(mun).filter(([x,y])=>man(x,y,start.x,start.y)>=8&&![gate,...mids].some(p=>cheb(p.x,p.y,x,y)<4)));
+  const chests=[];
+  for(const [x,y] of cand){if(chests.length>=T.chests)break;if(chests.some(c=>cheb(c.x,c.y,x,y)<5))continue;chests.push({x,y,opened:false,gold:false})}
+  shuffle(chests.slice()).slice(0,T.gold).forEach(c=>c.gold=true);
+  const shrines=[];
+  for(const [x,y] of cand){if(shrines.length>=4)break;if(man(x,y,start.x,start.y)<25||chests.some(c=>c.x===x&&c.y===y)||shrines.some(s=>man(s.x,s.y,x,y)<30))continue;shrines.push({x,y,used:false})}
+  if(shrines.length<4)continue;
+  const ks=shuffle(C.mids.slice());
+  return{t,start,gate,mids:mids.map((m,i)=>({...m,key:ks[i],dead:false})),chests,shrines};
+ }
+ return genMap(ci);
+}
+/* 요기 단계는 5단계에서 멈추지 않는다. 5단계를 넘으면 '폭주' */
+const stage=()=>1+Math.floor(F.yogi/T.yogiPer);
+const st5=n=>Math.min(5,n);
+const over=n=>Math.max(0,n-5);
+const xpNeed=()=>T.xpLevel+T.xpGrow*(F.level-1);
+const encRate=()=>Math.max(0,(T.encBase+(st5(stage())-1)*T.encInc)/100);
+const midsDead=()=>F.mids.filter(m=>m.dead).length;
+const gateOpen=()=>F.mids.every(m=>m.dead);
+function addYogi(n){const b=stage();F.yogi+=n;if(stage()>b)addLog(stage()>5?`요기 폭주 +${stage()-5}: 요괴가 더 세진다`:`요기가 짙어졌다: ${stage()}단계`)}
+function revealView(){if(!F)return;for(let y=cam.y;y<cam.y+VH;y++)for(let x=cam.x;x<cam.x+VW;x++)if(inMap(x,y))F.rev[mk(x,y)]=1}
+function fmsg(m){if(QUIET)return;$('fmsg').textContent=m;clearTimeout(fmsgT);fmsgT=setTimeout(()=>{$('fmsg').textContent=''},4000)}
+function camOn(x,y){cam.x=clamp(x-(VW>>1),0,MW-VW);cam.y=clamp(y-(VH>>1),0,MH-VH);revealView()}
+const walkable=(x,y)=>inMap(x,y)&&F.t[mk(x,y)]===FLOOR&&!(x===F.gate.x&&y===F.gate.y)&&!F.mids.some(m=>!m.dead&&m.x===x&&m.y===y);
+
+function newRun(){
+ const g=genMap(0);
+ F={...g,ch:0,chDone:false,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),noFog:F?F.noFog:false,
+  party:ALLIES.map(member),
+  level:1,xp:0,yogi:0,potions:0,steps:0,battles:0,flees:0,chestsOpened:0,grace:T.grace,t0:Date.now(),over:false,cleared:false,dead:false,sealMsg:false,picks:[]};
+ walkTok++;S=null;gen++;logs=[];pickSel=[];
+ addLog(`챕터 1 흑풍산에 들어섰다. ${CHAPTERS[0].desc}. 중간보스 셋을 쓰러뜨리면 ${BOSSES[CHAPTERS[0].final].name}의 봉인이 풀린다.`);
+ camOn(F.px,F.py);setMode();$('ov').hidden=true;$('fmsg').textContent='';renderAll();showPick();
+}
+
+/* 한 걸음: 'block' | 'step' | 'event' | 'battle' */
+function tryStep(dx,dy){
+ if(!F||F.over||S||F.picks.length)return 'block';
+ const nx=F.px+dx,ny=F.py+dy;
+ if(!walkable(nx,ny)){if(nx===F.gate.x&&ny===F.gate.y&&!gateOpen())fmsg(`${BOSSES[CH().final].name}의 봉인문이다. 중간보스를 ${F.mids.length-midsDead()}마리 더 쓰러뜨려야 열린다.`);return 'block'}
+ F.px=nx;F.py=ny;F.steps++;addYogi(T.yogiStep);camOn(nx,ny);
+ if(arriveEvents(nx,ny)){renderAll();return 'event'}
+ const m=F.mids.find(m=>!m.dead&&cheb(m.x,m.y,nx,ny)<=2);
+ if(m){startBattle(bossSpec('mid',m.key,m));return 'battle'}
+ if(cheb(F.gate.x,F.gate.y,nx,ny)<=2){
+  if(gateOpen()){startBattle(bossSpec('final',CH().final,F.gate));return 'battle'}
+  if(!F.sealMsg){F.sealMsg=true;fmsg(`${BOSSES[CH().final].name}의 봉인문이다. 중간보스를 ${F.mids.length-midsDead()}마리 더 쓰러뜨려야 열린다.`)}
+ }
+ if(F.grace>0)F.grace--;
+ else if(Math.random()<encRate()){startBattle(randomSpec());return 'battle'}
+ renderAll();return 'step';
+}
+function arriveEvents(x,y){
+ const ch=F.chests.find(c=>c.x===x&&c.y===y&&!c.opened);
+ if(ch){openChest(ch);return true}
+ const sh=F.shrines.find(s=>s.x===x&&s.y===y&&!s.used);
+ if(sh){sh.used=true;F.party.forEach(p=>p.hp=st(p).max);addLog('사당에서 기도했다. 파티 체력이 모두 회복됐다.');fmsg('사당: 파티 체력 모두 회복');return true}
+ return false;
+}
+function openChest(c){
+ c.opened=true;F.chestsOpened++;
+ if(c.gold){F.picks.push({type:'loot',title:'보물 상자',sub:'장비 하나를 골라 누구에게 줄지 정한다. 칸이 차 있으면 바꿔 낀다.',opts:itemOpts()});addLog('보물 상자를 열었다');showPick();return}
+ const r=Math.random();let m;
+ F.potions++;m='회복약 1개';
+ addLog(`상자: ${m}`);fmsg(`상자를 열었다. ${m}`);
+}
+
+/* =================== 고르기 =================== */
+/* 후보 문자열: 'a:id' 새 액티브, 'u:id' 가진 액티브 레벨업, 'p:id' 패시브 */
+function levelOpts(p,onlyAct){
+ const K=KIT[p.d.id],owned=Object.keys(p.act);
+ const ups=onlyAct?[]:owned.filter(id=>p.act[id]<3).map(id=>'u:'+id);   // 출발 고르기는 새 액티브만
+ const tmax=F.level<=3?1:F.level<=5?2:3;
+ const news=owned.length<4?K.act.filter(id=>!p.act[id]&&(SK[id].tier||1)<=tmax).map(id=>'a:'+id):[];
+ const pas=onlyAct?[]:K.pas.filter(id=>!p.pas.includes(id)).map(id=>'p:'+id);
+ const A=shuffle(news.slice()),U=shuffle(ups.slice()),P=shuffle(pas.slice());
+ const out=[];
+ /* 4칸이 다 차지 않았으면 새 액티브를 하나, 가진 액티브가 있으면 반쯤 레벨업을 하나, 패시브를 하나 넣고 나머지는 섞어서 */
+ if(A.length)out.push(A.shift());
+ if(U.length&&(!A.length||Math.random()<.5))out.push(U.shift());
+ if(P.length)out.push(P.shift());
+ const rest=shuffle([...A,...U,...P]);
+ while(out.length<3&&rest.length)out.push(rest.shift());
+ return shuffle(out);
+}
+function optInfo(p,o){
+ const [k,id]=o.split(':');
+ if(k==='p')return{tag:'패시브',cls:'kc',name:pasName(id),desc:pasDesc(id)};
+ const s=SK[id],lv=k==='a'?1:p.act[id]+1;
+ if(k==='a')return{tag:`액티브 · 새로${s.tier?` · ${s.tier}단계`:''}`,cls:'kw',name:s.name,desc:`${s.d1} (전투당 ${s.uses}번)`,lv3:`Lv3: ${s.d3}`};
+ return{tag:`액티브 · Lv${lv}`,cls:'ks',name:s.name,desc:lv===2?`Lv2: ${s.lv2}`:`Lv3: ${s.d3}`,lv3:lv===2?`나중에 Lv3: ${s.d3}`:''};
+}
+function kitLine(p){
+ const a=Object.entries(p.act).map(([id,lv])=>`${SK[id].name}${lv>1?' Lv'+lv:''}`);
+ return `액티브 ${a.length}/4${a.length?': '+a.join(', '):''}${p.pas.length?` · 패시브: ${p.pas.map(pasName).join(', ')}`:''}`;
+}
+let pickSel=[];
+/* 레벨업 후보는 그 고르기 차례가 왔을 때 만든다(앞에서 고른 것이 반영되도록) */
+function prepPick(){const pk=F&&F.picks[0];if(!pk||pk.opts)return;if(pk.type==='level')pk.opts=F.party.map(p=>levelOpts(p,!!pk.start));else if(pk.type==='scroll'){pk.opts=levelOpts(F.party[pk.member]);if(!pk.opts.length){F.picks.shift();prepPick()}}}
+function showPick(){
+ prepPick();
+ const m=$('pick');
+ if(!F||S||F.over||!F.picks.length){m.hidden=true;return}
+ const pk=F.picks[0];m.hidden=false;
+ if(pk.type==='level'){
+  if(pickSel.length!==F.party.length)pickSel=F.party.map(()=>null);
+  $('pickBox').innerHTML=(pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 4칸까지, 다 차면 가진 액티브의 레벨업만 나온다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
+   F.party.map((p,i)=>`<div class="prow"><b>${p.name}</b> <span class="mute small">${kitLine(p)}</span><div class="opts">${pk.opts[i].map(o=>{const L=optInfo(p,o);return `<button class="opt" type="button" data-lv="${i}|${o}" aria-pressed="${pickSel[i]===o}"><span class="k ${L.cls}">${L.tag}</span><b>${L.name}</b><small>${L.desc}</small>${L.lv3?`<small>${L.lv3}</small>`:''}</button>`}).join('')}</div></div>`).join('')+
+   `<div class="row" style="margin-top:14px"><button class="btn pri" id="pickOk" type="button"${pickSel.every(Boolean)?'':' disabled'}>확정</button></div>`;
+ }else if(pk.type==='mate'){
+  $('pickBox').innerHTML=`<h2>동료 조우</h2><p class="mute small">${CH().intro||''} ${pk.opts.length>1?'한 명을 고른다.':'함께 가겠다고 한다.'}${F.level>1?` 파티 레벨 Lv ${F.level}에 맞춰 합류한 뒤 레벨업 몫을 고른다.`:''}</p><div class="opts">`+
+   pk.opts.map(id=>{const c=CHARS[id],W=WEAPONS[c.weapons[0]],sg=SK[id+'_sig'];return `<button class="opt" type="button" data-mate="${id}"><span class="k kc">동료</span><b>${c.name}</b><small>${c.role}</small><small>체력 ${c.hp} · 공격 ${c.atk} · 이동 ${c.move} · ${W.name}: ${W.desc}</small><small>고유 기술 ${sg.name}: ${sg.d1} (전투당 2번)</small><small>특성 ${c.trait[0]}: ${c.trait[1]}</small></button>`}).join('')+`</div>`;
+ }else if(pk.type==='scroll'){
+  const p=F.party[pk.member];
+  $('pickBox').innerHTML=(pk.catchup?`<h2>합류 준비 · ${p.name} (${pk.catchup.k}/${pk.catchup.n})</h2><p class="mute small">파티 레벨 Lv ${F.level}에 맞춰 레벨업 몫을 한꺼번에 고른다. ${kitLine(p)}</p>`:`<h2>스킬 두루마리 · ${p.name}</h2><p class="mute small">${kitLine(p)}</p>`)+`<div class="opts">`+
+   pk.opts.map(o=>{const L=optInfo(p,o);return `<button class="opt" type="button" data-sc="${o}"><span class="k ${L.cls}">${L.tag}</span><b>${L.name}</b><small>${L.desc}</small>${L.lv3?`<small>${L.lv3}</small>`:''}</button>`}).join('')+`</div>`;
+ }else{
+  $('pickBox').innerHTML=`<h2>${pk.title}</h2><p class="mute small">${pk.sub}</p><div class="opts">`+pk.opts.map((o,j)=>lootCard(o,j)).join('')+
+   `</div><div class="row" style="margin-top:14px"><button class="btn" id="pickSkip" type="button">두고 간다</button></div>`;
+ }
+}
+/* 전리품: 흔한 것 / 장비 / 스킬 두루마리 / 유니크. 요기 단계별 비중 */
+const LOOT_W=[[70,20,10,0],[60,25,13,2],[50,28,16,6],[42,32,18,8],[35,35,20,10]];
+function randWeapon(){const c=[];for(const p of F.party)for(const w of p.d.weapons)if(!p.weapons.includes(w))c.push(w);return c.length?c[rint(0,c.length-1)]:null}
+function randItem(u){const ks=Object.keys(ITEMS).filter(k=>!!ITEMS[k].unique===u);return ks[rint(0,ks.length-1)]}
+function rollLoot(stage,minTier){
+ const w=LOOT_W[st5(stage)-1].slice();for(let t=0;t<minTier;t++)w[t]=0;
+ let r=Math.random()*w.reduce((a,b)=>a+b,0),t=0;while(t<3&&r>=w[t]){r-=w[t];t++}
+ if(t===0){const c=rint(0,3);return c===0?{kind:'potion',n:1}:c===1?{kind:'potion',n:2}:c===2?{kind:'atk'}:{kind:'hp'}}
+ if(t===1){if(Math.random()<.3){const w=randWeapon();if(w)return{kind:'weapon',key:w}}return{kind:'item',key:randItem(false)}}
+ if(t===2)return{kind:'scroll'};
+ return{kind:'item',key:randItem(true)};
+}
+const sameLoot=(a,b)=>a.kind===b.kind&&a.key===b.key&&a.n===b.n;
+function lootOpts(stage,elite){const o=[];for(let i=0;i<3;i++){let x,g=0;do{x=rollLoot(stage,elite&&i===0?1:0)}while(g++<20&&o.some(y=>sameLoot(x,y)));o.push(x)}return o}
+function itemOpts(){const o=[];for(let i=0;i<3;i++){let x,g=0;do{const w=Math.random()<.2?randWeapon():null;x=w?{kind:'weapon',key:w}:{kind:'item',key:randItem(Math.random()<.1)}}while(g++<20&&o.some(y=>sameLoot(x,y)));o.push(x)}return o}
+function lootInfo(o){
+ if(o.kind==='potion')return{tag:'흔함',cls:'kc',name:`회복약 ×${o.n}`,desc:`하나에 체력 ${T.potion} 회복. 필드에서 쓴다.`};
+ if(o.kind==='atk')return{tag:'흔함',cls:'kc',name:'공격 부적',desc:'고른 아군 공격 +1.',target:true};
+ if(o.kind==='hp')return{tag:'흔함',cls:'kc',name:'체력 부적',desc:'고른 아군 최대 체력 +6 (체력도 +6).',target:true};
+ if(o.kind==='weapon'){const W=WEAPONS[o.key],oi=F.party.findIndex(p=>p.d.id===W.owner);return{tag:'무기 · '+CHARS[W.owner].name,cls:'kw',name:W.name,desc:W.desc+' 기본 공격만 바뀐다. 파티 창에서 바꿔 든다.',target:true,owner:oi}}
+ if(o.kind==='scroll')return{tag:'두루마리',cls:'kw',name:'스킬 두루마리',desc:'고른 아군이 액티브·패시브를 하나 더 고른다.',target:true};
+ const it=ITEMS[o.key];return{tag:(it.unique?'유니크 · ':'')+SLOT_NAME[it.slot],cls:it.unique?'ku':'ki',name:it.name,desc:it.desc,target:true,item:o.key};
+}
+function lootCard(o,j){
+ const L=lootInfo(o);
+ const btns=L.owner!=null?`<button class="btn sm" type="button" data-lt="${j}:${L.owner}">${F.party[L.owner].name}에게</button>`:L.target?F.party.map((p,i)=>{let rep=null;if(L.item){const it=ITEMS[L.item];rep=it.slot==='armor'?p.armor:(p.acc.length>=2?p.acc[0]:null)}return `<button class="btn sm" type="button" data-lt="${j}:${i}">${p.name}${rep?` (${ITEMS[rep].name}와 교체)`:''}</button>`}).join(''):`<button class="btn sm" type="button" data-lt="${j}:-1">받기</button>`;
+ return `<div class="opt${L.cls==='ku'?' uq':''}"><span class="k ${L.cls}">${L.tag}</span><b>${L.name}</b><small>${L.desc}</small><div class="row" style="margin-top:8px">${btns}</div></div>`;
+}
+function applyOpt(p,o){
+ const [k,id]=o.split(':');
+ if(k==='p'){p.pas.push(id);addLog(`${p.name}: 패시브 ${pasName(id)}`);return}
+ if(k==='a'){if(Object.keys(p.act).length>=4||p.act[id])return;p.act[id]=1;addLog(`${p.name}: 액티브 ${SK[id].name}`);return}
+ if(k==='u'&&p.act[id]&&p.act[id]<3){p.act[id]++;addLog(`${p.name}: ${SK[id].name} Lv${p.act[id]}`)}
+}
+function applyLevel(sel){
+ const pk=F.picks[0];if(!pk||pk.type!=='level')return;
+ F.party.forEach((p,i)=>{const o=sel[i];if(o)withMax(p,()=>applyOpt(p,o))});
+ F.picks.shift();prepPick();pickSel=[];showPick();renderAll();
+}
+function equip(p,k){withMax(p,()=>{const it=ITEMS[k];if(it.slot==='armor')p.armor=k;else{if(p.acc.length>=2)p.acc.shift();p.acc.push(k)}})}
+function applyLoot(j,i){
+ const pk=F.picks[0];if(!pk||pk.type!=='loot')return;F.picks.shift();
+ if(j!=null){const o=pk.opts[j],p=i>=0?F.party[i]:F.party[0];let m;
+  if(o.kind==='potion'){F.potions+=o.n;m=`회복약 ${o.n}개`}
+  else if(o.kind==='atk'){p.atkBase++;m=`${p.name} 공격 +1`}
+  else if(o.kind==='hp'){withMax(p,()=>{p.hpBase+=6});m=`${p.name} 최대 체력 +6`}
+  else if(o.kind==='scroll'){const opts=levelOpts(p);if(opts.length)F.picks.unshift({type:'scroll',member:F.party.indexOf(p),opts});m=`${p.name}: 스킬 두루마리`}
+  else if(o.kind==='weapon'){const W=WEAPONS[o.key],q=F.party.find(x=>x.d.id===W.owner);q.weapons.push(o.key);m=`${q.name}: ${W.name}을(를) 얻었다. 파티 창에서 바꿔 든다`}
+  else{equip(p,o.key);m=`${p.name}에게 ${ITEMS[o.key].name}`}
+  addLog(m);fmsg(m)}
+ showPick();renderAll();
+}
+const applyItem=applyLoot;
+function applyMate(id){
+ const pk=F.picks[0];if(!pk||pk.type!=='mate'||!pk.opts.includes(id))return;
+ const c=CHARS[id],m=member(c);m.hpBase+=T.lvHp*(F.level-1);m.atkBase+=T.lvAtk*(F.level-1);m.hp=m.hpBase;
+ F.party.push(m);F.picks.shift();
+ const n=F.level-1,mi=F.party.length-1;
+ if(n>0)F.picks.unshift(...[...Array(n)].map((_,k)=>({type:'scroll',member:mi,opts:null,catchup:{k:k+1,n}})));
+ prepPick();
+ addLog(`${c.name}이(가) 길동무가 됐다`);fmsg(`${c.name}이(가) 동료가 됐다`);showPick();renderAll();
+}
+function switchWeapon(i){if(S||!F)return;const p=F.party[i];if(p.weapons.length<2)return;withMax(p,()=>{p.weapon=p.weapons[(p.weapons.indexOf(p.weapon)+1)%p.weapons.length]});addLog(`${p.name}: ${WEAPONS[p.weapon].name}을(를) 든다`);renderAll()}
+function applyScroll(o){const pk=F.picks[0];if(!pk||pk.type!=='scroll')return;const p=F.party[pk.member];withMax(p,()=>applyOpt(p,o));F.picks.shift();showPick();renderAll()}
+$('pick').addEventListener('click',e=>{
+ const lv=e.target.closest('[data-lv]');if(lv){const [i,o]=lv.dataset.lv.split('|');pickSel[+i]=o;showPick();return}
+ const lt=e.target.closest('[data-lt]');if(lt){const [j,i]=lt.dataset.lt.split(':').map(Number);applyLoot(j,i);return}
+ const sc=e.target.closest('[data-sc]');if(sc){applyScroll(sc.dataset.sc);return}
+ const mt=e.target.closest('[data-mate]');if(mt){applyMate(mt.dataset.mate);return}
+ if(e.target.closest('#pickOk')){if(pickSel.every(Boolean))applyLevel(pickSel);return}
+ if(e.target.closest('#pickSkip'))applyLoot(null);
+});
+function fieldPath(tx,ty){
+ const isT=(x,y)=>x===tx&&y===ty;
+ const ok=(x,y)=>(F.noFog||F.rev[mk(x,y)]||isT(x,y))&&(walkable(x,y)||isT(x,y));
+ const m=mbfs(F.t,{x:F.px,y:F.py},ok),tk=mk(tx,ty);
+ if(!m.has(tk))return null;
+ const path=[];let k=tk;while(k!==mk(F.px,F.py)){path.push(mun(k));k=m.get(k)}
+ return path.reverse();
+}
+async function walk(path){
+ const tok=++walkTok;
+ for(const [x,y] of path){
+  if(tok!==walkTok||!F||F.over||S)return;
+  if(tryStep(x-F.px,y-F.py)!=='step')return;
+  await sleep(70);
+ }
+}
+
+/* =================== 화면 =================== */
+const boardEl=$('board');let cells=[];
+function buildBoard(){
+ const w=$('bw').clientWidth||800;
+ const nw=w>=600?15:11,nh=11;
+ if(nw===VW&&nh===VH&&cells.length)return;
+ VW=nw;VH=nh;
+ boardEl.innerHTML='';cells=[];
+ boardEl.style.gridTemplateColumns=`repeat(${VW},minmax(0,1fr))`;boardEl.style.gridTemplateRows=`repeat(${VH},minmax(0,1fr))`;
+ boardEl.style.aspectRatio=`${VW}/${VH}`;
+ for(let i=0;i<VW*VH;i++){
+  const c=document.createElement('button');c.type='button';c.className='c';
+  c.addEventListener('click',()=>onTap(cam.x+i%VW,cam.y+((i/VW)|0)));
+  c.addEventListener('mouseenter',()=>onHover(cam.x+i%VW,cam.y+((i/VW)|0)));
+  boardEl.appendChild(c);cells.push(c);
+ }
+ if(F){if(S)camOn(S.ar.x0+(AW>>1),S.ar.y0+(AH>>1));else camOn(F.px,F.py);renderAll()}
+}
+function setMode(){
+ const b=!!S;
+ $('bbar').hidden=!b;$('acts').hidden=!b;$('skbar').hidden=!b;$('fxLegend').hidden=!b;
+ $('padNote').textContent=b?'전투 중: 방향키·화살표로 고른 아군을 옮긴다(행동하기 전까지 몇 번이든). 숫자 1~5는 스킬, Shift+방향키는 화면 이동':'';
+ document.querySelectorAll('.bt').forEach(e=>e.hidden=!b);
+}
+function onTap(x,y){
+ if(S){onCell(x,y);return}
+ if(!F||F.over)return;if(x===F.px&&y===F.py)return;
+ if(man(x,y,F.px,F.py)===1){walkTok++;tryStep(x-F.px,y-F.py);return}
+ const p=fieldPath(x,y);if(p)walk(p);else fmsg('아직 가는 길을 모르는 곳이다. 가까이 가서 안개를 걷어야 한다.');
+}
+
+function tileClass(x,y){
+ const k=mk(x,y),t=F.t[k];
+ if(S){const f=S.fx.get(k);
+  if(f){if(f.ot>0){if(f.o==='pole')return' pole';if(f.o==='icewall')return' iw';if(f.o==='earth')return' earth';if(f.o==='water')return' water';if(f.o==='bridge')return' br'}
+   if(f.gt>0&&t!==TREE&&t!==ROCK){if(f.g==='ice')return' ice';if(f.g==='mud')return' mud';if(f.g==='fire')return' fire';if(f.g==='wet')return(t===WATER?' water':((x+y)%2?' k':''))+' wet'}}}
+ return t===TREE?' tree':t===WATER?' water':t===ROCK?' rock':((x+y)%2?' k':'');
+}
+const FXNAME={earth:'흙벽',pole:'꽂은 여의봉',icewall:'얼음 벽',water:'물',bridge:'뗏목',ice:'얼음',mud:'진흙',fire:'불',wet:'젖은 바닥'};
+function render(){
+ if(!F||QUIET)return;
+ if(S)battleCam();
+ const u=S?curU():null;
+ const mv=new Set(),tg=new Set(),tg2=new Set(),sk=new Set(),sk2=new Set(),th=new Set(),ie=new Set(),it=new Set();
+ let insp=null;
+ if(S){
+  if(u&&!S.mode){
+   const r=reachFrom(u);
+   r.forEach(t=>{if(t.x!==u.x||t.y!==u.y)mv.add(key(t.x,t.y))});
+   for(const e of alive('enemy')){if(canHit(u,u.x,u.y,e.x,e.y))tg.add(key(e.x,e.y));else if(r.some(t=>canHit(u,t.x,t.y,e.x,e.y)))tg2.add(key(e.x,e.y))}
+  }
+  if(u&&S.mode)skillPreview(u,sk,sk2);
+  insp=S.inspect&&S.inspect.hp>0?S.inspect:null;
+  if(!S.over&&S.phase==='player'){
+   if(showThreat)alive('enemy').forEach(e=>threat(e).forEach(k=>th.add(k)));else if(insp&&insp.side==='enemy')threat(insp).forEach(k=>th.add(k));
+  }
+ }
+ const pv=S&&u&&!S.over&&S.phase==='player'?previewAct(u):null;
+ const gOpen=gateOpen();
+ cells.forEach((c,i)=>{
+  const x=cam.x+i%VW,y=cam.y+((i/VW)|0),k=mk(x,y),t=F.t[k];
+  let cls='c'+tileClass(x,y),h='',label=`${x+1}열 ${y+1}행`;
+  if(t===TREE)label+=' 나무';else if(t===WATER)label+=' 물';else if(t===ROCK)label+=' 바위';
+  if(S){const f=S.fx.get(k);if(f){if(f.ot>0)label+=' '+FXNAME[f.o];if(f.gt>0)label+=' '+FXNAME[f.g]}}
+  if(mv.has(k))cls+=' mv';if(sk2.has(k))cls+=' sk2';if(sk.has(k))cls+=' sk';if(th.has(k))cls+=' th';if(tg.has(k))cls+=' tg';if(tg2.has(k))cls+=' tg2';if(ie.has(k))cls+=' ie';if(it.has(k))cls+=' it';
+  const o=S?unitAt(x,y):null;
+  const m=F.mids.find(m=>!m.dead&&m.x===x&&m.y===y);
+  if(pv&&pv.moves.has(k)){cls+=' pvm';if(!o){const g=pv.moves.get(k);h=`<span class="gh">${g.short}</span>`;label+=` ${g.name}이(가) 올 칸`}}
+  if(o){let pb='';if(pv&&(pv.dmg.has(o)||pv.stun.has(o))){const dh=pv.dmg.get(o)||0,ko=o.hp+dh<=0,sn=pv.stun.has(o)&&!ko;pb=ko?'<em class="pv k">KO</em>':`<em class="pv${dh>0?' h':''}">${dh>0?'+'+dh:dh||''}${sn?(dh?' ':'')+'기절':pv.imm.has(o)?' 면역':''}</em>`;label+=` 예상 ${ko?'쓰러짐':(dh||'')+(sn?' 기절':'')}`}h=unitHTML(o,pb);label+=` ${o.name} 체력 ${o.hp}`}
+  else if(!S&&x===F.px&&y===F.py){h='<span class="u ally lead"><b>오</b></span>';label+=' 일행'}
+  else if(x===F.gate.x&&y===F.gate.y&&!(S&&B.kind==='final')){h=`<span class="bz gate${gOpen?' open':''}">${BOSSES[CH().final].short}</span>`;label+=gOpen?` 최종보스 ${BOSSES[CH().final].name}`:' 봉인된 최종보스 문'}
+  else if(m&&!(S&&B.mid===m)){h=`<span class="bz" style="background:${BOSSES[m.key].color}">${BOSSES[m.key].short}</span>`;label+=` 중간보스 ${BOSSES[m.key].name}`}
+  else{
+   const ch=F.chests.find(c=>c.x===x&&c.y===y);
+   const sh=F.shrines.find(s=>s.x===x&&s.y===y);
+   if(ch){h=ch.opened?'<span class="op"></span>':`<span class="cs${ch.gold?' gold':''}"></span>`;label+=ch.opened?' 열린 상자':ch.gold?' 보물 상자':' 상자'}
+   else if(sh){h=`<span class="sh${sh.used?' used':''}">사</span>`;label+=sh.used?' 쓴 사당':' 사당'}
+  }
+  c.className=cls;c.innerHTML=h;c.setAttribute('aria-label',label);
+ });
+ renderHud();renderParty();drawMini();
+ if(S)renderBattlePanel(u,insp);
+}
+function renderHud(){
+ const st=stage(),inSt=(F.yogi%T.yogiPer)/T.yogiPer;
+ $('ygs').innerHTML=YCOL.map((col,i)=>`<i><em style="background:${col};width:${i<st-1?100:i===st-1?(st>=5?100:Math.round(inSt*100)):0}%"></em></i>`).join('');
+ $('ygt').textContent=`${st>5?`5단계 · 폭주 +${st-5}`:`${st}단계`} · 조우 ${(encRate()*100).toFixed(1)}%/걸음`;
+ $('hs').innerHTML=`<span>챕터 <b>${F.ch+1}/${CHAPTERS.length}</b> ${CH().name}</span><span>중간보스 <b>${midsDead()}/${F.mids.length}</b></span><span>상자 <b>${F.chests.filter(c=>c.opened).length}/${F.chests.length}</b></span><span>걸음 <b>${F.steps}</b></span><span>전투 <b>${F.battles}</b>${F.flees?` · 도망 <b>${F.flees}</b>`:''}</span>`;
+}
+function drawMini(){
+ const cv=$('mini');const g=cv.getContext&&cv.getContext('2d');if(!g)return;
+ const s=3;cv.width=MW*s;cv.height=MH*s;
+ const col=['#d8cfc0','#3d7a35','#1f8f8a','#8b8079'];
+ g.fillStyle='#231d1a';g.fillRect(0,0,cv.width,cv.height);
+ for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const k=mk(x,y);if(!(F.noFog||F.rev[k]))continue;g.fillStyle=col[F.t[k]];g.fillRect(x*s,y*s,s,s)}
+ const dot=(x,y,c,r=1)=>{g.fillStyle=c;g.fillRect(x*s-(r-1)*s/2,y*s-(r-1)*s/2,s*r,s*r)};
+ for(const c of F.chests)if(!c.opened&&(F.noFog||F.rev[mk(c.x,c.y)]))dot(c.x,c.y,c.gold?'#ffe14a':'#b5762e',c.gold?2:1);
+ for(const sh of F.shrines)if(!sh.used&&(F.noFog||F.rev[mk(sh.x,sh.y)]))dot(sh.x,sh.y,'#fff2d6');
+ for(const m of F.mids)if(!m.dead)dot(m.x,m.y,'#ff3b1f',2);
+ dot(F.gate.x,F.gate.y,gateOpen()?'#ff3b1f':'#f0ad14',2);
+ const ld=S?S.units.find(u=>u.ref===F.party[0]):null;
+ dot(ld?ld.x:F.px,ld?ld.y:F.py,'#4f8dff',2);
+ g.strokeStyle='#fff';g.lineWidth=1;g.strokeRect(cam.x*s+.5,cam.y*s+.5,VW*s-1,VH*s-1);
+}
+function renderParty(){
+ const inB=!!S;
+ $('party').innerHTML=`<b>파티 · Lv ${F.level}</b><div class="xp"><i style="width:${Math.min(100,F.xp/xpNeed()*100)}%"></i></div>
+<p class="mute small">경험치 ${F.xp}/${xpNeed()} · 레벨업해도 체력은 회복되지 않는다</p>`+
+ F.party.map((p,i)=>{const u=inB?S.units.find(u=>u.ref===p):null;const s=st(p),hp=u?u.hp:p.hp;
+  const gear=[p.armor,...p.acc].filter(Boolean).map(k=>ITEMS[k].name);const sg=SK[p.d.id+'_sig'];
+  return `<div class="pm"><div><b>${p.name}</b> <span class="mute">${WEAPONS[p.weapon].name} · 공격 ${s.atk} · 이동 ${s.move} · 기본 공격 ${s.ranged?s.L+'칸 원거리':s.L===1?'인접':'일직선 '+s.L+'칸'}</span></div><div class="hpb"><i style="width:${hp/s.max*100}%"></i><span>${hp}/${s.max}</span></div>`+
+   `<div class="tagl"><span class="tgi kt" title="${p.d.trait[1]}">${p.d.trait[0]}</span><span class="tgi ks" title="${sg.d1}">${sg.name}</span>${Object.entries(p.act).map(([id,lv])=>`<span class="tgi kw" title="${SK[id].d1}${lv>=3?' / Lv3: '+SK[id].d3:''}">${SK[id].name}${lv>1?' '+lv:''}</span>`).join('')}${p.pas.map(id=>`<span class="tgi kc" title="${pasDesc(id)}">${pasName(id)}</span>`).join('')}${gear.map(n=>`<span class="tgi ki">${n}</span>`).join('')}</div>`+
+   `${inB?'':`<div class="row"><button class="btn sm" type="button" data-pot="${i}"${F.potions&&hp<s.max&&!F.over?'':' disabled'}>회복약 쓰기 (+${T.potion})</button>${p.weapons.length>1?`<button class="btn sm" type="button" data-wsw="${i}">무기 바꾸기 → ${WEAPONS[p.weapons[(p.weapons.indexOf(p.weapon)+1)%p.weapons.length]].name}</button>`:''}</div>`}</div>`}).join('')+
+ `<p class="mute small">회복약 ${F.potions}개${inB?' · 전투 중에는 못 쓴다':''} · 태그에 마우스를 올리면 설명</p>`;
+}
+function usePotion(i){if(S||!F||F.over||!F.potions)return;const p=F.party[i],mx=st(p).max;if(p.hp>=mx)return;p.hp=Math.min(mx,p.hp+T.potion);F.potions--;addLog(`${p.name}에게 회복약`);renderAll()}
+$('party').addEventListener('click',e=>{const b=e.target.closest('[data-pot]');if(b){usePotion(+b.dataset.pot);return}const w=e.target.closest('[data-wsw]');if(w)switchWeapon(+w.dataset.wsw)});
+
+let runs=[];try{runs=JSON.parse(localStorage.getItem("m5-runs"))||[]}catch(e){}
+const saveRuns=()=>{try{localStorage.setItem("m5-runs",JSON.stringify(runs))}catch(e){}};
+const fmtT=m=>`${Math.floor(m)}:${String(Math.round((m%1)*60)).padStart(2,'0')}`;
+function renderRuns(){
+ $('runs').innerHTML=runs.length?`<tr><th>결과</th><th>챕터</th><th>동료</th><th>시간</th><th>걸음</th><th>전투</th><th>상자</th><th>요기</th><th>Lv</th></tr>`+runs.map(r=>`<tr><td>${r.win?'돌파':'전멸'}</td><td>${r.ch||1}</td><td>${r.mate||''}</td><td>${fmtT(r.time)}</td><td>${r.steps}</td><td>${r.battles}${r.flees?`+${r.flees}도망`:''}</td><td>${r.chests}</td><td>${r.yogi}</td><td>${r.level}</td></tr>`).join(''):'<tr><td class="mute">아직 없음</td></tr>';
+}
+$('runsReset').onclick=()=>{runs=[];saveRuns();renderRuns()};
+let ovMode='battle';
+function runOver(){
+ F.over=true;walkTok++;
+ const mins=(Date.now()-F.t0)/60000;
+ runs.unshift({win:F.cleared,ch:F.ch+1,mate:F.party.slice(1).map(p=>p.short).join(''),time:mins,steps:F.steps,battles:F.battles,flees:F.flees,chests:F.chestsOpened,total:F.chests.length,yogi:stage(),level:F.level});
+ runs.length=Math.min(runs.length,20);saveRuns();
+ ovMode='run';
+ $('ovT').textContent=F.cleared?'영산 도착 · 런 돌파':`전멸 · 챕터 ${F.ch+1} ${CH().name}`;
+ $('ovP').innerHTML=`<p>${fmtT(mins)} · 걸음 ${F.steps} · 전투 ${F.battles}${F.flees?` · 도망 ${F.flees}`:''}</p><p>챕터 ${F.ch+1}/${CHAPTERS.length} · 연 상자 ${F.chestsOpened} · Lv ${F.level}</p>`+F.party.map(p=>`<p>${p.name}: ${kitLine(p)}</p>`).join('');
+ $('ovBtn').textContent='새 런';$('ov').hidden=false;renderAll();
+}
+$('ovBtn').onclick=()=>{if(ovMode==='run')newRun();else backToField()};
+function renderAll(){render();renderRuns()}
+
+document.querySelectorAll('.pad [data-d]').forEach(b=>b.addEventListener('click',()=>{const [dx,dy]=b.dataset.d.split(',').map(Number);if(S){if(curU())moveSel(dx,dy);else panCam(dx,dy);return}walkTok++;tryStep(dx,dy)}));
+const KEYS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+document.addEventListener('keydown',e=>{
+ if(e.target&&e.target.tagName==='INPUT')return;
+ if(S){
+  if(e.key==='Escape'&&S.phase==='player'){if(S.mode)S.mode=null;else S.inspect=null;render();return}
+  if(/^[1-5]$/.test(e.key)){const u=curU();if(u){const id=slotIds(u)[+e.key-1];if(id)pressSkill(id)}return}
+  const pd=KEYS[e.key];if(pd){e.preventDefault();if(e.shiftKey||!curU())panCam(pd[0],pd[1]);else moveSel(pd[0],pd[1])}return}
+ const d=KEYS[e.key];if(d&&F&&!F.over){e.preventDefault();walkTok++;tryStep(d[0],d[1])}
+});
+
+/* =================== 필드 위 전투 =================== */
+const alive=side=>S.units.filter(u=>u.hp>0&&(!side||u.side===side));
+const heroes=()=>S.units.filter(u=>u.hp>0&&u.side==='ally'&&!u.summon);
+const unitAt=(x,y)=>S.units.find(u=>u.hp>0&&u.x===x&&u.y===y);
+const enemyAt=(x,y)=>{const o=unitAt(x,y);return o&&o.side==='enemy'?o:null};
+const curU=()=>(S&&S.phase==='player'&&!S.over&&S.sel&&!S.sel.acted&&S.sel.hp>0&&!S.sel.summon)?S.sel:null;
+const inSpawn=(x,y)=>!!S&&x>=S.ar.x0&&x<=S.ar.x1&&y>=S.ar.y0&&y<=S.ar.y1;
+const ST=(u,k)=>(u&&u.st&&u.st[k])||0;
+/* 파티 전체에 걸리는 패시브(빙판·깊은 물 등)는 파티에 그 패시브가 있으면, 근처 효과는 살아 있는 주인이 있어야 */
+const hasPas=id=>!!S&&S.units.some(u=>u.side==='ally'&&!u.summon&&u.pas.has(id));
+const heroWith=id=>S.units.find(u=>u.hp>0&&u.side==='ally'&&!u.summon&&u.pas.has(id));
+
+/* ---------- 지형 효과 ----------
+ S.fx: 칸 -> {g:바닥(mud|ice|fire|wet), gt:남은 턴, trap:진흙 묶기, o:위(pole|icewall|water|bridge), ot:남은 턴} */
+const fxOf=(x,y)=>S?S.fx.get(mk(x,y)):null;
+const gAt=(x,y)=>{const f=fxOf(x,y);return f&&f.gt>0?f.g:null};
+const oAt=(x,y)=>{const f=fxOf(x,y);return f&&f.ot>0?f.o:null};
+function fxRec(x,y){const k=mk(x,y);let f=S.fx.get(k);if(!f){f={g:null,gt:0,trap:false,o:null,ot:0};S.fx.set(k,f)}return f}
+function isWater(x,y){if(!inMap(x,y))return false;const o=oAt(x,y);if(o==='bridge'||gAt(x,y)==='ice')return false;return o==='water'||F.t[mk(x,y)]===WATER}
+function hardBlock(x,y){if(!inMap(x,y))return true;const t=F.t[mk(x,y)];if(t===TREE||t===ROCK)return true;if(!S)return false;const o=oAt(x,y);return o==='pole'||o==='icewall'||o==='earth'||S.block.has(mk(x,y))}
+function blocksShot(x,y){const t=F.t[mk(x,y)];if(t===TREE||t===ROCK)return true;const o=oAt(x,y);return o==='pole'||o==='icewall'||o==='earth'}
+function terrainOK(u,x,y){if(hardBlock(x,y))return false;return !isWater(x,y)||!!(u&&u.swim)}
+const freeT=(x,y)=>terrainOK(null,x,y)&&!unitAt(x,y);
+function setG(x,y,type,t,trap){
+ if(!inMap(x,y))return;const tt=F.t[mk(x,y)];if(tt===TREE||tt===ROCK)return;
+ const f=fxRec(x,y),cur=f.gt>0?f.g:null,water=tt===WATER||(f.ot>0&&f.o==='water');
+ if(type==='wet'){if(cur==='fire'){f.g=null;f.gt=0;return}if(water||cur==='ice'||cur==='mud')return}
+ if(type==='fire'){if(water||cur==='wet')return;if(cur==='ice'){f.g='wet';f.gt=2;return}}
+ if(type==='mud'&&water)return;
+ f.trap=type==='mud'&&(!!trap||(cur==='mud'&&f.trap));
+ f.gt=type===cur?Math.max(f.gt,t):t;f.g=type;
+}
+function setO(x,y,type,t){
+ if(!inMap(x,y))return;const tt=F.t[mk(x,y)];if(tt===TREE||tt===ROCK)return;
+ const f=fxRec(x,y);
+ if(type==='bridge'&&!(tt===WATER||(f.ot>0&&f.o==='water')))return;
+ if((type==='pole'||type==='icewall'||type==='earth')&&unitAt(x,y))return;
+ f.o=type;f.ot=t;
+ if(type==='water'&&f.g!=='ice'){f.g=null;f.gt=0}
+}
+const byWater=u=>[[u.x,u.y],...N4(u.x,u.y)].some(([x,y])=>isWater(x,y)||gAt(x,y)==='wet');
+
+/* ---------- 칸 고르기 도우미 ---------- */
+const N4=(x,y)=>D4.map(([dx,dy])=>[x+dx,y+dy]).filter(([a,b])=>inMap(a,b));
+const A8=(x,y)=>{const t=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if((dx||dy)&&inMap(x+dx,y+dy))t.push([x+dx,y+dy]);return t};
+function within(cx,cy,r,f){const t=[];for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.abs(dx)+Math.abs(dy)>r)continue;const x=cx+dx,y=cy+dy;if(inMap(x,y)&&(!f||f(x,y)))t.push([x,y])}return t}
+function sq(cx,cy,r,f){const t=[];for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=cx+dx,y=cy+dy;if(inMap(x,y)&&(!f||f(x,y)))t.push([x,y])}return t}
+function foes(ts){const s=new Set();for(const [x,y] of ts){const o=unitAt(x,y);if(o&&o.side==='enemy')s.add(o)}return[...s]}
+function pals(ts){const s=new Set();for(const [x,y] of ts){const o=unitAt(x,y);if(o&&o.side==='ally')s.add(o)}return[...s]}
+const foesWithin=(u,r,needLos)=>alive('enemy').filter(e=>{const d=man(u.x,u.y,e.x,e.y);return d<=r&&(!needLos||d===1||los(u.x,u.y,e.x,e.y))}).map(e=>[e.x,e.y]);
+const alliesWithin=(u,r)=>alive('ally').filter(a=>man(u.x,u.y,a.x,a.y)<=r).map(a=>[a.x,a.y]);
+const awayDir=(f,t)=>{const dx=t.x-f.x,dy=t.y-f.y;return Math.abs(dx)>=Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)]};
+const away8=(cx,cy,t)=>[Math.sign(t.x-cx),Math.sign(t.y-cy)];
+function lineT(u,d,len){const [dx,dy]=D4[d],t=[];for(let i=1;i<=len;i++){const x=u.x+dx*i,y=u.y+dy*i;if(!inMap(x,y)||blocksShot(x,y))break;t.push([x,y])}return t}
+function firstInLines(u,len){const out=[];for(const [dx,dy] of D4)for(let i=1;i<=len;i++){const x=u.x+dx*i,y=u.y+dy*i;if(!inMap(x,y)||blocksShot(x,y))break;const o=unitAt(x,y);if(o){if(o.side==='enemy')out.push(o);break}}return out}
+function throwSpot(u,e){const dx=u.x-e.x,dy=u.y-e.y;let best=null;for(let k=1;k<=3;k++){const x=u.x+dx*k,y=u.y+dy*k;if(!inMap(x,y))break;if(hardBlock(x,y)||unitAt(x,y))continue;best=[x,y]}return best}
+function vaultSpot(u,e){const x=2*u.x-e.x,y=2*u.y-e.y;return inMap(x,y)&&!hardBlock(x,y)&&!unitAt(x,y)?[x,y]:null}
+function flyLine(u,d,max){const [dx,dy]=D4[d],path=[],tiles=[];let land=[u.x,u.y],ram=null;
+ for(let i=1;i<=max;i++){const x=u.x+dx*i,y=u.y+dy*i;if(hardBlock(x,y))break;const o=unitAt(x,y);if(o){if(o.side==='enemy'){ram=o;tiles.push([x,y])}break}path.push([x,y]);tiles.push([x,y]);if(terrainOK(u,x,y))land=[x,y]}
+ return{path,tiles,land,ram}}
+function gallop(u,d,preview){const [dx,dy]=D4[d],perp=dx?[[0,1],[0,-1]]:[[1,0],[-1,0]],tiles=[],path=[],pushed=[];let land=[u.x,u.y];
+ for(let i=1;i<=6;i++){const x=u.x+dx*i,y=u.y+dy*i;if(hardBlock(x,y)||(isWater(x,y)&&!u.swim))break;const o=unitAt(x,y);
+  if(o){if(o.side!=='enemy'||o.heavy)break;const side=perp.find(([px,py])=>!hardBlock(x+px,y+py)&&!unitAt(x+px,y+py));if(!side)break;
+   if(!preview){push(o,side[0],side[1],1,u,{noExtra:true});pushed.push(o);if(unitAt(x,y))break}}
+  tiles.push([x,y]);path.push([x,y]);land=[x,y]}
+ return{tiles,path,land,pushed}}
+/* 태워 주기: 아군을 내려 줄 칸 -> 삼장이 설 칸과 지나는 길 */
+function carryMap(u,al){
+ const ax=al.x,ay=al.y;al.x=-99;al.y=-99;const m=bfs(u,mvOf(u));al.x=ax;al.y=ay;
+ const out=new Map();
+ for(const [k,v] of m){const [px,py]=unkey(k);const o=unitAt(px,py);if(o&&o!==u&&o!==al)continue;
+  for(const [dx,dy] of N4(px,py)){if(!terrainOK(al,dx,dy))continue;const q=unitAt(dx,dy);if(q&&q!==u&&q!==al)continue;const dk=mk(dx,dy),c=out.get(dk);if(!c||v.d<c.d)out.set(dk,{d:v.d,p:[px,py],k})}}
+ for(const r of out.values()){const path=[];let k=r.k;while(k!=null){path.push(unkey(k));k=m.get(k).prev}r.path=path.reverse()}
+ return out;
+}
+const freeNear=(x,y,r)=>shuffle(sq(x,y,r,(a,b)=>freeT(a,b)));
+const nearE=([x,y],en)=>en.length?Math.min(...en.map(e=>man(x,y,e.x,e.y))):99;
+
+/* ---------- 상태 ---------- */
+function bindU(u,n){if(!u||u.hp<=0)return;u.st.bind=Math.max(ST(u,'bind'),n);float(u,'묶임','fx')}
+function freezeU(u,n){if(!u||u.hp<=0)return;const ex=u.side==='enemy'&&ST(u,'wet')&&hasPas('sj_p1')?1:0;u.st.frozen=Math.max(ST(u,'frozen'),n+ex);float(u,'얼음','fx')}
+function wetU(u,n){if(!u||u.hp<=0)return;u.st.wet=Math.max(ST(u,'wet'),n);if(ST(u,'burn')){u.st.burn=0;float(u,'불이 꺼진다','fx')}chill(u)}
+function chill(u){if(u&&u.side==='enemy'&&u.hp>0&&ST(u,'wet')&&gAt(u.x,u.y)==='ice'&&!ST(u,'frozen'))freezeU(u,1)}
+function calmU(u){if(!u||u.hp<=0)return;u.st.calm=Math.max(ST(u,'calm'),1);float(u,'설법','fx')}
+function weakU(u){if(!u||u.hp<=0)return;u.st.weaken=1;float(u,'공격 -2','fx')}
+/* 출혈·독·화상·동상 */
+function bleedU(u,n){if(!u||u.hp<=0)return;u.st.bleed=Math.max(ST(u,'bleed'),n);float(u,'출혈','fx')}
+function poisonU(u,n){if(!u||u.hp<=0)return;u.st.poison=ST(u,'poison')+n;float(u,'독 +'+n,'fx')}
+function burnU(u,n){if(!u||u.hp<=0)return;if(ST(u,'wet')){float(u,'젖어서 안 탄다','fx');return}if(u.side==='ally'&&u.pas.has('wk_p2'))return;
+ if(ST(u,'frozen')){u.st.frozen=0;u.st.wet=2;float(u,'얼음이 녹는다','fx');return}u.st.burn=Math.max(ST(u,'burn'),n);float(u,'화상','fx')}
+/* 냉기: 불을 끄거나, 젖었거나 동상이면 얼리고, 아니면 동상 */
+function coldU(u){if(!u||u.hp<=0)return;if(ST(u,'burn')){u.st.burn=0;float(u,'불이 꺼진다','fx');return}
+ const wet=ST(u,'wet')&&!(u.side==='ally'&&hasPas('sj_p7'));if(wet||ST(u,'frost')){u.st.frost=0;freezeU(u,1);return}u.st.frost=2;float(u,'동상','fx')}
+/* 독·화상은 자기 차례 시작에 피해. 쓰러지면 true */
+function dotTick(u){
+ if(ST(u,'poison')){const d=u.st.poison;u.st.poison--;log(`${u.name} 독 ${d}`);hit(u,d,null)}
+ if(u.hp>0&&ST(u,'burn')){u.st.burn--;log(`${u.name} 화상 2`);hit(u,2,null)}
+ return u.hp<=0}
+function bleedMove(u,n){if(n>0&&ST(u,'bleed')&&u.hp>0){log(`${u.name} 출혈 ${n}`);hit(u,n,null)}}
+function cleanse(t){t.st.bind=0;t.st.frozen=0;t.st.bleed=0;t.st.poison=0;t.st.burn=0;t.st.frost=0;const f=fxOf(t.x,t.y);if(f&&f.g==='fire'&&f.gt>0){f.g=null;f.gt=0}}
+function heal(t,n){if(!t||t.hp<=0||n<=0)return 0;if(t.pas&&t.pas.has('pg_p11'))n+=3;const b=t.hp;t.hp=Math.min(t.max,t.hp+n);const g=t.hp-b;if(g)float(t,'+'+g,'heal');return g}
+function shieldU(t,n){if(!t||t.hp<=0||n<=0)return;t.st.shield=ST(t,'shield')+n;float(t,'보호막 +'+n,'fx')}
+function burn(u){burnU(u,3)}
+/* 물에 빠지면 묶이고 젖은 채 가까운 물가로 기어 나온다 */
+function fallWater(u){
+ if(u.hp<=0||u.swim)return;
+ const n=u.side==='enemy'?1+(hasPas('sj_p8')?1:0)+(hasPas('pg_p10')?1:0):1;
+ u.st.bind=Math.max(ST(u,'bind'),n);u.st.wet=Math.max(ST(u,'wet'),2);
+ const seen=new Set([mk(u.x,u.y)]),q=[[u.x,u.y]];let spot=null;
+ while(q.length&&!spot){const [x,y]=q.shift();for(const [nx,ny] of N4(x,y)){const k=mk(nx,ny);if(seen.has(k))continue;seen.add(k);if(hardBlock(nx,ny))continue;if(!isWater(nx,ny)&&!unitAt(nx,ny)){spot=[nx,ny];break}q.push([nx,ny])}}
+ if(spot){u.x=spot[0];u.y=spot[1]}
+ log(`${u.name} 물에 빠졌다! ${n}턴 묶임`);float(u,'풍덩','fx');
+}
+function place(e,x,y){e.x=x;e.y=y;if(isWater(x,y)&&!e.swim){fallWater(e);return}if(gAt(x,y)==='fire')burn(e);chill(e)}
+function landFx(u){u.skMoved=true;if(u.pas.has('wk_p6'))foes(A8(u.x,u.y)).forEach(e=>sdmg(u,e,2))}
+
+/* 밀기: (dx,dy)로 n칸. 막히면 멈추고 무조건 충돌 피해(부딪힌 유닛도). 얼음 위에서 멈추면 더 미끄러진다 */
+const BUMP=3;
+function push(t,dx,dy,n,src,o={}){
+ if(!t||t.hp<=0||n<=0||(!dx&&!dy)||t.heavy)return 0;
+ if(src&&src.side==='ally'&&src.pas&&(src.pas.has('pg_p1')||src.pas.has('ws_far'))&&!o.noExtra&&!o.pull)n++;
+ if(src&&src.shoved)src.shoved.add(t);if(src&&src.force===2&&!o.noExtra&&!o.pull)n++;
+ let moved=0,r=1;
+ const step=()=>{const nx=t.x+dx,ny=t.y+dy;
+  if(hardBlock(nx,ny)||(isWater(nx,ny)&&!t.swim)){if(!o.pull)bump(t,null,src,o,dx,dy,nx,ny);return 0}
+  const b=unitAt(nx,ny);if(b){if(!o.pull)bump(t,b,src,o,dx,dy,nx,ny);return 0}
+  t.x=nx;t.y=ny;moved++;
+  bleedMove(t,1);if(t.hp<=0)return 0;
+  if(isWater(nx,ny)&&!t.swim){fallWater(t);return 2}
+  if(gAt(nx,ny)==='fire')burn(t);
+  return t.hp>0?1:0};
+ for(let i=0;i<n&&r===1;i++)r=step();
+ if(r===1&&moved&&gAt(t.x,t.y)==='ice'){const more=hasPas('sj_p0')?30:1;for(let i=0;i<more&&r===1;i++)r=step()}
+ if(r!==2&&t.hp>0){chill(t);const f=fxOf(t.x,t.y);if(t.side==='enemy'&&f&&f.g==='mud'&&f.gt>0&&f.trap)bindU(t,1)}
+ return moved;
+}
+/* 충돌: 민 쪽이 아군이면 처치 공로는 그 아군. 언 유닛은 산산조각(2배). 얼음 벽은 깨지며 파편, 박히는 흙벽은 묶는다 */
+/* 충돌: 밀리다 막히면 부딪힌 둘 다 피해 + 기절. 민 쪽이 아군이면 처치 공로는 그 아군 */
+function bump(t,b,src,o,dx,dy,wx,wy){
+ const ally=src&&src.side==='ally'?src:null;if(ally&&ally.bumped)ally.bumped.add(t);
+ const d=Math.max(T.bump,o.impact||0)+(ally&&ally.pas.has('pg_p0')?2:0)+(ally&&ally.pas.has('ws_impact')?1:0);
+ const dd=u=>Math.max(0,d-(u.pas&&u.pas.has('ws_tough')?1:0));
+ log(`쾅! ${t.name}${b?' · '+b.name:''} 충돌 ${d}`);
+ const crash=v=>{if(ally&&ally.later&&v.side==='enemy')ally.later.push([v,0,dd(v)]);else hit(v,dd(v),v.side==='enemy'?ally:null);stunU(v)};
+ crash(t);
+ if(b){crash(b);
+  if(b.side==='enemy'&&b.hp>0&&ally&&ally.pas.has('pg_p4')&&!o.chain)push(b,dx,dy,1,ally,{chain:true,noExtra:true})}
+}
+/* 기절: 다음 자기 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다 */
+function stunU(u){if(!u||u.hp<=0||!T.stun)return;if(ST(u,'stunImm')){if(QUIET)u.st.immHit=1;float(u,'기절 면역','fx');log(`${u.name}: 방금 깨어나 이번에는 기절하지 않는다`);return}if(!ST(u,'stun')){float(u,'기절','fx');log(`${u.name} 기절`)}u.st.stun=1}
+function shatter(x,y){const f=fxOf(x,y);f.o=null;f.ot=0;log('얼음 벽이 깨진다! 파편이 튄다');for(const o of alive().filter(o=>cheb(o.x,o.y,x,y)===1)){hit(o,2,null);coldU(o)}}
+
+/* 피해 처리. 실제 피해를 돌려준다 */
+function hit(t,dmg,src){
+ if(!t||t.hp<=0)return 0;
+ if(t.side==='ally'){
+  if(ST(t,'inv'))dmg=0;
+  else if(src&&src.side==='enemy'){
+   if(t.pas.has('wk_p4')&&!t.stood){const c=alive('ally').find(a=>a.decoy&&cheb(a.x,a.y,t.x,t.y)<=2);if(c){t.stood=true;log(`${c.name}이(가) ${t.name} 대신 맞았다`);return hit(c,dmg,src)}}
+   const red=redOf(t,src.x,src.y);
+   dmg=Math.max(1,dmg-red);
+   if(ST(t,'half'))dmg=Math.ceil(dmg/2);
+  }
+  if(ST(t,'shield')&&dmg>0){const a=Math.min(t.st.shield,dmg);t.st.shield-=a;dmg-=a;float(t,'◆-'+a,'fx');if(!t.st.shield&&src&&src.side==='enemy'&&src.hp>0&&hasPas('sz_p4')){log('보호막 되받기 2');hit(src,2,null)}}
+  if(dmg>=t.hp&&t.pas.has('sj_p11')&&!t.necklace){t.necklace=true;dmg=t.hp-1;log(`${t.name} 해골 목걸이로 버틴다`)}
+ }else if(gAt(t.x,t.y)==='mud'&&hasPas('pg_p7'))dmg+=1;
+ t.hp=Math.max(0,t.hp-dmg);
+ if(t.side==='ally'&&!t.summon)S.taken+=dmg;
+ if(dmg)float(t,'-'+dmg);
+ if(src&&src.side==='ally'&&t.side==='enemy'&&!t.hp&&src.hp>0){src.kt=(src.kt||0)+1;if(src.drain)heal(src,src.drain)}
+ if(!t.hp)onDeath(t);
+ else if(src&&src.side==='enemy'&&t.side==='ally'&&src.hp>0&&man(src.x,src.y,t.x,t.y)===1){
+  if(t.counter){log(`${t.name} 반격 ${t.counter}`);hit(src,t.counter,null)}
+  if(ST(t,'chill')&&src.hp>0)freezeU(src,1);
+ }
+ if(t.side==='ally'&&!t.summon&&t.hp>0&&t.hp<t.max/4&&t.d.id!=='sz'&&!S.bond&&heroWith('sz_p10')){S.bond=true;log(`인연: ${t.name}에게 보호막 4`);shieldU(t,4)}
+ return dmg;
+}
+/* 요괴의 공격이 (sx,sy)에서 날아올 때 아군이 덜 받는 피해 */
+function redOf(t,sx,sy){
+ const far=man(sx,sy,t.x,t.y)>1;let red=(t.red||0)+(far?(t.redR||0):0);
+ if(S.mercy>0)red+=2;
+ if(t.pas.has('wk_p11')&&t.hp<t.max/4)red+=2;
+ if(t.pas.has('pg_p2')&&gAt(t.x,t.y)==='mud')red+=2;
+ if(t.pas.has('sj_p9')){const z=heroes().find(a=>a.d.id==='sz');if(z&&cheb(z.x,z.y,t.x,t.y)<=2)red+=2}
+ if(t.pas.has('sj_p10')&&gAt(t.x,t.y)==='ice')red+=2;
+ if(t.pas.has('sz_p6'))red+=2;
+ const pg=heroWith('pg_p8');if(pg&&pg!==t&&cheb(pg.x,pg.y,t.x,t.y)<=2)red+=1;
+ return red}
+function onDeath(t){
+ log(`${t.name} 쓰러짐`);
+ if(ST(t,'poison')){t.st.poison=0;const ns=alive().filter(o=>cheb(o.x,o.y,t.x,t.y)===1);if(ns.length)log('독이 번진다');ns.forEach(o=>poisonU(o,2))}
+ if(t.boom){const b=t.boom;t.boom=0;log(`${t.name}이(가) 터진다! 주변에 ${b} 피해`);foes(A8(t.x,t.y)).forEach(e=>hit(e,b,t.owner&&t.owner.hp>0?t.owner:null))}
+}
+/* 아군이 줄 때의 추가 피해 (묶인 놈 패기, 얼음 깨기) */
+function dmgTo(u,t,base){let d=base;if(t.side!=='enemy'||!u.pas)return d;
+ if(u.pas.has('wk_p9')&&(ST(t,'bind')||ST(t,'frozen')))d+=3;
+ if(u.pas.has('sj_p4')&&ST(t,'frozen')){d+=3;t.st.frozen=0;float(t,'얼음 깨짐','fx')}
+ return d}
+const sdmg=(u,t,base)=>{if(!t||t.hp<=0)return 0;if(u.struck)u.struck.add(t);if(u.later){u.later.push([t,base]);return 0}return hit(t,dmgTo(u,t,base+(u.sd||0)),u)};
+/* 먼저 밀고 때리기: 직접 피해와 충돌 피해를 모아 두었다가 밀기가 다 끝난 뒤에 준다. 그때까지 아무도 쓰러지지 않으므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸린다 */
+function flushLater(u){const L=u.later;u.later=null;if(L)for(const [t,base,raw] of L)if(t.hp>0)hit(t,raw!=null?raw:dmgTo(u,t,base+(u.sd||0)),u)}
+/* 기본 공격 피해: 공격 + 장비 + 이번 턴 버프 + 근처 아군 효과 */
+function atkOf(u){
+ if(u.summon)return u.atk;
+ let a=u.atk+(u.bb||0);for(const b of u.buffs)a+=b.v;
+ const wk=heroWith('wk_p3');if(wk&&wk!==u&&cheb(wk.x,wk.y,u.x,u.y)<=2)a+=1;
+ const sz=heroWith('sz_p1');if(sz&&sz!==u&&u.d.id!=='sz'&&cheb(sz.x,sz.y,u.x,u.y)<=2)a+=1;
+ if(ST(u,'shield')&&hasPas('sz_p9'))a+=1;
+ if(u.pas.has('pg_p9')&&u.x===u.ox&&u.y===u.oy&&!u.skMoved)a+=2;
+ if(S.eyes&&(S.eyes.all||S.eyes.u===u))a+=2;
+ return a;
+}
+const SUMMON={clone:{name:'분신',short:'분',hp:1,atk:0,move:0,decoy:true,color:'#7aa6ea'},hair:{name:'털 분신',short:'털',hp:1,atk:0,move:0,decoy:true,life:1,color:'#a9c4ef'},monkey:{name:'원숭이',short:'원',hp:6,atk:3,move:3,color:'#a0703a'}};
+function spawnUnit(kind,owner,x,y){const K=SUMMON[kind];const u={uid:S.uid++,side:'ally',summon:kind,owner,d:{id:kind,color:K.color},name:K.name,short:K.short,x,y,hp:K.hp,max:K.hp,atk:K.atk,bb:0,move:K.move,L:1,ranged:false,decoy:!!K.decoy,life:K.life||0,boom:0,st:{},buffs:[],pas:new Set(),uses:{},act:{},red:0,redR:0,drain:0,counter:0,sd:0,acted:true,pop:Date.now()+200};S.units.push(u);float(u,K.name,'fx');return u}
+
+/* 전투 카메라 */
+function battleCam(){
+ if(S.manualCam)return;
+ const us=alive();if(!us.length)return;
+ const xs=us.map(u=>u.x),ys=us.map(u=>u.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ if(x1-x0<=VW-1&&y1-y0<=VH-1){camOn(Math.round((x0+x1)/2),Math.round((y0+y1)/2));return}
+ const f=S.phase==='enemy'?S.acting:S.sel;if(f)camOn(f.x,f.y);
+}
+function panCam(dx,dy){if(!S)return;S.manualCam=true;cam.x=clamp(cam.x+dx*3,0,MW-VW);cam.y=clamp(cam.y+dy*3,0,MH-VH);revealView();render()}
+
+function randomSpec(){
+ const st=stage(),L=LEVELS[st5(st)-1],C=CH(),oh=(1+.15*over(st))*C.hp,oa=over(st)+C.atk,pool=L.pool.concat(C.extra);
+ const types=[...Array(L.count+C.add)].map(()=>pool[rint(0,pool.length-1)]);
+ if(!types.some(t=>ENEMIES[t].range===1))types[0]='grunt';
+ const el=new Set(shuffle(types.map((_,i)=>i)).slice(0,L.elite+(C.elite||0)));
+ return{kind:'random',stage:st,list:types.map((t,i)=>{const d=ENEMIES[t],e=el.has(i);return{d,elite:e,hp:Math.round(d.hp*L.hp*oh*(e?1.5:1)),atk:Math.max(1,d.atk+L.atk+oa+(e?1:0))+(C.up||0)}})};
+}
+function bossSpec(kind,bk,where){
+ const st=stage(),L=LEVELS[st5(st)-1],bs=BOSS_SCALE[st5(st)-1],b=BOSSES[bk],boost=(kind==='final'&&st>=5?1.3:1)*(1+.15*over(st)),oa=over(st);
+ const CB=CH(),list=[{d:b,boss:true,hp:Math.round(b.hp*bs.hp*boost*(CB.bh||1)),atk:Math.max(1,b.atk+bs.atk+oa+(CB.ba||0))+(CB.up||0),at:{x:where.x,y:where.y}}];
+ const C=CH(),pool=['grunt','archer','rock','fox',...C.extra],mh=(1+.15*oa)*C.hp;
+ for(let i=0;i<BOSS_MINIONS[kind]+(F.party.length>=3?1:0);i++){const d=ENEMIES[pool[rint(0,pool.length-1)]];list.push({d,hp:Math.round(d.hp*L.hp*mh),atk:Math.max(1,d.atk+L.atk+oa+C.atk)+(C.up||0)})}
+ return{kind,stage:st,list,mid:kind==='mid'?where:null,center:{x:Math.round((where.x+F.px)/2),y:Math.round((where.y+F.py)/2)}};
+}
+function allyUnit(p,x,y,pop){
+ const s=st(p);
+ const u={uid:S.uid++,side:'ally',d:p.d,ref:p,name:p.name,short:p.short,x,y,hp:Math.min(p.hp,s.max),max:s.max,atk:s.atk,move:s.move,L:s.L,ranged:s.ranged,bb:s.bb,sd:s.sd,red:s.red,redR:s.redR,drain:s.drain,counter:s.counter,bell:s.bell,
+  swim:p.d.id==='sj',chain:!!p.d.chain,fly:!!p.d.fly,force:p.d.id==='wk'?(T.trait===2?1:T.trait===3?2:0):0,pushAtk:p.d.pushAtk||0,heavy:p.pas.includes('pg_p5'),pas:new Set(p.pas),act:{...p.act},uses:{},st:{},buffs:[],acted:false,chainN:0,lock:false,freeUsed:false,skMoved:false,mvCap:null,ox:x,oy:y,kt:0,pop};
+ u.mvNow=u.move;
+ u.uses[p.d.id+'_sig']=s.sigUses;
+ for(const [id,lv] of Object.entries(p.act))u.uses[id]=SK[id].uses+(lv>=2?1:0)+(id==='sz_a1'&&u.pas.has('sz_p3')?1:0);
+ return u;
+}
+async function startBattle(spec){
+ walkTok++;gen++;const g=gen;B=spec;
+ const c=spec.center||{x:F.px,y:F.py};
+ const x0=clamp(c.x-(AW>>1),0,MW-AW),y0=clamp(c.y-(AH>>1),0,MH-AH);
+ const ar={x0,y0,x1:x0+AW-1,y1:y0+AH-1};
+ const block=new Set();
+ if(spec.kind!=='final')block.add(mk(F.gate.x,F.gate.y));
+ for(const m of F.mids)if(!m.dead&&m!==spec.mid)block.add(mk(m.x,m.y));
+ S={units:[],ar,block,fx:new Map(),uid:0,turn:1,phase:'intro',sel:null,mode:null,inspect:null,acting:null,taken:0,over:null,result:[],manualCam:true,mercy:0,eyes:null,sutra:null,bond:false};
+ for(let y=ar.y0;y<=ar.y1;y++)for(let x=ar.x0;x<=ar.x1;x++)F.rev[mk(x,y)]=1;
+ camOn(x0+(AW>>1),y0+(AH>>1));setMode();$('ov').hidden=true;$('pick').hidden=true;
+ addLog(spec.kind==='random'?`요괴 ${spec.list.length}마리와 마주쳤다! (요기 ${spec.stage}단계)`:`${spec.kind==='mid'?'중간보스':'최종보스'} ${spec.list[0].d.name}이(가) 나타났다!`);
+ S.units.push(allyUnit(F.party[0],F.px,F.py));
+ render();
+ const R=new Map([[mk(F.px,F.py),0]]);{const q=[[F.px,F.py]];while(q.length){const [x,y]=q.shift();for(const [dx,dy] of D4){const nx=x+dx,ny=y+dy,k=mk(nx,ny);if(R.has(k)||!terrainOK(null,nx,ny)||!inSpawn(nx,ny))continue;R.set(k,R.get(mk(x,y))+1);q.push([nx,ny])}}}
+ const freeR=()=>[...R.keys()].map(mun).filter(([x,y])=>!unitAt(x,y));
+ for(const p of F.party.slice(1)){
+  await sleep(dl(220));if(g!==gen)return;
+  const opts=shuffle(freeR()).sort((a,b)=>R.get(mk(a[0],a[1]))-R.get(mk(b[0],b[1])));
+  let spot=opts.find(([x,y])=>R.get(mk(x,y))>=1);
+  if(!spot){const seen=new Set([mk(F.px,F.py)]),q=[[F.px,F.py]];while(q.length&&!spot){const [cx,cy]=q.shift();for(const [dx,dy] of D4){const nx=cx+dx,ny=cy+dy,k=mk(nx,ny);if(seen.has(k)||!terrainOK(null,nx,ny))continue;seen.add(k);if(!unitAt(nx,ny)){spot=[nx,ny];break}q.push([nx,ny])}}}
+  if(!spot)continue;
+  S.units.push(allyUnit(p,spot[0],spot[1],Date.now()+200));
+  render();
+ }
+ const cnt={},seen={};spec.list.forEach(e=>{if(!e.boss)cnt[e.d.short]=(cnt[e.d.short]||0)+1});
+ const bossAt=spec.list[0].boss?spec.list[0].at:null;
+ for(const e of spec.list){
+  await sleep(dl(300));if(g!==gen)return;
+  let pos=null;
+  if(e.at)pos=[e.at.x,e.at.y];
+  else{
+   const fr=freeR(),allies=alive('ally');
+   const far=([x,y])=>Math.min(...allies.map(a=>man(a.x,a.y,x,y)));
+   const spaced=([x,y])=>!alive('enemy').some(o=>cheb(o.x,o.y,x,y)<2);
+   const tries=bossAt?[c=>man(c[0],c[1],bossAt.x,bossAt.y)<=3&&far(c)>=3,c=>far(c)>=3,()=>true]:[c=>far(c)>=4&&far(c)<=7,c=>far(c)>=3,()=>true];
+   for(const f of tries){const o=shuffle(fr.filter(c=>f(c)&&spaced(c)));if(o.length){pos=o[0];break}const o2=shuffle(fr.filter(f));if(o2.length){pos=o2[0];break}}
+  }
+  if(!pos)continue;
+  let n='';if(!e.boss&&cnt[e.d.short]>1){seen[e.d.short]=(seen[e.d.short]||0)+1;n=seen[e.d.short]}
+  S.units.push({uid:S.uid++,side:'enemy',d:e.d,elite:!!e.elite,boss:!!e.boss,name:(e.elite?'정예 ':'')+e.d.name+(n?' '+n:''),short:e.d.short+n,x:pos[0],y:pos[1],hp:e.hp,max:e.hp,atk:e.atk,move:e.d.move,range:e.d.range,chase:0,heavy:!!e.d.heavy,st:{},buffs:[],pas:new Set(),pop:Date.now()+200});
+  render();
+ }
+ await sleep(dl(250));if(g!==gen)return;
+ /* 화염산: 전투마다 불길이 번져 있다 */
+ if(CH().fire){shuffle(freeR()).slice(0,CH().fire).forEach(([x,y])=>setG(x,y,'fire',3));log('사방에 불길이 번져 있다');render()}
+ /* 털 한 가닥: 공짜 분신 */
+ for(const a of heroes())if(a.pas.has('wk_p5')){const s=N4(a.x,a.y).find(([x,y])=>freeT(x,y));if(s){spawnUnit('clone',a,s[0],s[1]).boom=a.pas.has('wk_p1')?3:0;log('털 한 가닥: 분신이 선다')}}
+ const bell=heroes().reduce((n,a)=>n+a.bell,0);
+ if(bell){addLog(`자금방울이 울린다! 요괴 전체에 ${bell} 피해`);alive('enemy').forEach(e=>hit(e,bell,null));render();await sleep(dl(400));if(g!==gen)return;if(checkEnd())return}
+ for(const a of heroes())a.mvNow=a.move+(a.pas.has('sj_p6')&&isWater(a.x,a.y)?2:0)+(a.pas.has('pg_p10')&&byWater(a)?1:0);
+ S.phase='player';S.sel=heroes()[0];S.manualCam=false;render();
+}
+
+/* ---------- 이동과 범위 ---------- */
+function occ(){const m=new Map();for(const u of S.units)if(u.hp>0)m.set(key(u.x,u.y),u);return m}
+/* 칸마다 이동 비용이 있는 넓이 우선 탐색(요괴는 진흙 칸 2) */
+function bfs(u,max){
+ const O=occ(),m=new Map([[key(u.x,u.y),{d:0,prev:null}]]),bk=[[[u.x,u.y]]];
+ for(let c=0;c<bk.length;c++){const bb=bk[c];if(!bb)continue;
+  for(const [x,y] of bb){const cur=m.get(key(x,y));if(cur.d!==c)continue;if(max!=null&&c>=max)continue;
+   for(const [dx,dy] of D4){const nx=x+dx,ny=y+dy;if(!terrainOK(u,nx,ny)&&!(u.fly&&inMap(nx,ny)&&!S.block.has(key(nx,ny))))continue;const o=O.get(key(nx,ny));if(o&&o.side!==u.side)continue;
+    const nd=c+(u.side==='enemy'&&gAt(nx,ny)==='mud'?2:1);if(max!=null&&nd>max)continue;const k=key(nx,ny),ex=m.get(k);if(ex&&ex.d<=nd)continue;m.set(k,{d:nd,prev:key(x,y)});(bk[nd]||(bk[nd]=[])).push([nx,ny])}}}
+ return m;
+}
+const CHASE_MAX=2;
+const mvOf=u=>Math.max(0,(u.side==='enemy'?u.move+(u.chase||0)-(ST(u,'soggy')&&ST(u,'wet')?1:0):(u.mvCap!=null?u.mvCap:(u.mvNow!=null?u.mvNow:u.move)))-(ST(u,'frost')?1:0));
+function reach(u){const O=occ(),out=[];for(const [k,v] of bfs(u,mvOf(u))){const o=O.get(k),[x,y]=unkey(k);if(o===u||(!o&&terrainOK(u,x,y)))out.push({x,y,d:v.d})}return out}
+/* 아군은 이번 턴 시작 칸에서 이동력만큼 어디로든 옮겨 볼 수 있다. 행동해야 차례가 끝난다 */
+function reachFrom(u){
+ if(u.lock||ST(u,'rooted'))return[{x:u.x,y:u.y,d:0}];
+ const sx=u.x,sy=u.y;u.x=u.ox;u.y=u.oy;const r=reach(u);u.x=sx;u.y=sy;
+ if(!r.some(t=>t.x===sx&&t.y===sy))r.push({x:sx,y:sy,d:0});
+ return r;
+}
+function moveSel(dx,dy){const u=curU();if(!u||S.mode)return false;const nx=u.x+dx,ny=u.y+dy;if(!reachFrom(u).some(t=>t.x===nx&&t.y===ny))return false;u.x=nx;u.y=ny;S.inspect=null;S.manualCam=false;render();return true}
+function los(ax,ay,bx,by){
+ const n=Math.max(Math.abs(bx-ax),Math.abs(by-ay))*8;
+ const opts=v=>Math.abs(v%1-.5)<1e-9?[Math.floor(v),Math.ceil(v)]:[Math.round(v)];
+ for(let i=1;i<n;i++){
+  const px=ax+(bx-ax)*i/n,py=ay+(by-ay)*i/n;let all=true;
+  for(const cx of opts(px))for(const cy of opts(py)){const end=(cx===ax&&cy===ay)||(cx===bx&&cy===by);if(end||!blocksShot(cx,cy))all=false}
+  if(all)return false;
+ }
+ return true;
+}
+function canHit(u,fx,fy,tx,ty){
+ const dx=Math.abs(tx-fx),dy=Math.abs(ty-fy),d=dx+dy;if(!d)return false;
+ if(u.side==='enemy')return d<=u.range&&(d===1||los(fx,fy,tx,ty));
+ if(ST(u,'giant'))return Math.max(dx,dy)<=1;
+ if(u.ranged)return d<=u.L&&(d===1||los(fx,fy,tx,ty));
+ return(dx===0||dy===0)&&d<=u.L&&(d===1||los(fx,fy,tx,ty));
+}
+function threat(e){
+ const out=new Set(),O=occ();
+ for(const [k] of bfs(e,mvOf(e))){const o=O.get(k);if(o&&o!==e)continue;const [x,y]=unkey(k);
+  for(let dy=-e.range;dy<=e.range;dy++)for(let dx=-e.range;dx<=e.range;dx++){const d=Math.abs(dx)+Math.abs(dy);if(d<1||d>e.range)continue;const tx=x+dx,ty=y+dy;if(!inMap(tx,ty)||hardBlock(tx,ty))continue;if(d>1&&!los(x,y,tx,ty))continue;out.add(key(tx,ty))}}
+ return out;
+}
+
+/* ---------- 행동 ---------- */
+/* 한 유닛에 글자가 여럿 뜨면 겹치지 않게 차례로 띄운다 */
+const floatAt=new Map();
+function float(t,txt,cls){if(QUIET)return;const s=document.createElement('span');s.className='fl '+(cls||t.side);s.textContent=txt;s.style.left=((t.x-cam.x+.5)/VW*100)+'%';s.style.top=((t.y-cam.y)/VH*100+1)+'%';
+ const now=Date.now(),at=Math.max(now,(floatAt.get(t)||0)+320);floatAt.set(t,at);setTimeout(()=>{$('bw').appendChild(s);setTimeout(()=>s.remove(),950)},at-now)}
+/* 쓰러진 요괴가 밀려난 길을 따라 날아가며 사라지는 모습 */
+const flyFrom=()=>QUIET?null:new Map(alive('enemy').map(e=>[e,{x:e.x,y:e.y}]));
+function flyShow(from){
+ if(QUIET||!from)return;
+ for(const [e,b] of from)if(e.hp<=0&&(e.x!==b.x||e.y!==b.y))setTimeout(()=>{if(!S)return;
+  const g=document.createElement('span');g.className='flyer';g.textContent=e.short;const at=(x,y)=>{g.style.left=((x-cam.x)/VW*100)+'%';g.style.top=((y-cam.y)/VH*100)+'%'};
+  g.style.width=(100/VW)+'%';g.style.height=(100/VH)+'%';g.style.setProperty('--uc',e.d.color);at(b.x,b.y);$('bw').appendChild(g);void g.offsetWidth;
+  setTimeout(()=>{at(e.x,e.y);g.classList&&g.classList.add('go')},30);setTimeout(()=>g.remove(),760)},0);
+}
+/* 한 번의 행동 전후를 비교해 맞힌 수·처치를 센다 (연타, 일망타진, 기세) */
+function actStart(u){if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Set()}return new Map(alive('enemy').map(e=>[e,{hp:e.hp,stun:ST(e,'stun')}]))}
+function actEnd(u,before,id){
+ let n=0,kills=0;for(const [e,b] of before){if(e.hp<b.hp||(!b.stun&&ST(e,'stun')))n++;if(e.hp<=0)kills++}
+ if(n&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,n);
+ if(id&&n>=3&&u.pas.has('ws_sweep')){u.uses[id]=(u.uses[id]||0)+1;log(`일망타진! ${SK[id].name} 횟수를 돌려받았다`)}
+ if(u.chain&&kills&&u.hp>0&&alive('enemy').length&&(u.chainN||0)<(u.pas.has('ws_combo2')||u.pas.has('wk_p0')?2:1)){u.chainN=(u.chainN||0)+1;u.acted=false;u.lock=true;log(`${u.name} 연타! 한 번 더`)}
+ return n;
+}
+/* 주체할 수 없는 힘: 스킬이 밀지 않은, 맞고 살아남은 요괴를 1칸 민다(먼 쪽부터). 줄 스킬은 그 방향, 나머지는 손오공에게서 멀어지는 쪽 */
+function forcePush(u,a){
+ const es=[...u.struck].filter(e=>e.hp>0&&!u.shoved.has(e)&&!u.bumped.has(e)).sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y));
+ for(const e of es){if(e.hp<=0)continue;const [dx,dy]=a.dir!=null?D4[a.dir]:away8(u.x,u.y,e);push(e,dx,dy,1+(u.pas.has('ws_far')?1:0),u,{noExtra:true})}
+}
+/* 기본 공격. 손오공은 여의봉 찌르기: 2 피해 + 1칸 밀기 */
+function doAttack(u,t){
+ const b=actStart(u);let d=atkOf(u);
+ log(`${u.name} 찌르기 → ${t.name} ${d} 피해`);
+ const shove=()=>{if(u.pushAtk&&t.hp>0){const [dx,dy]=awayDir(u,t);push(t,dx,dy,u.pushAtk,u)}},strike=()=>{if(t.hp>0)hit(t,dmgTo(u,t,d),u)};
+ const from=flyFrom();
+ if(T.first){u.later=[];shove();flushLater(u);strike()}else{strike();shove()}
+ flyShow(from);
+ u.acted=true;
+ actEnd(u,b,null);
+}
+function attack(u,t){doAttack(u,t);afterAction()}
+const lvOf=(u,id)=>SK[id].sig?1:(u.act[id]||0);
+const slotIds=u=>[u.d.id+'_sig',...Object.keys(u.act)];
+function canCast(u,id){const s=SK[id];if(!s||(u.uses[id]||0)<=0)return false;if(s.free&&(u.freeUsed||u.lock||ST(u,'rooted')))return false;return true}
+function cast(u,id,a){
+ const s=SK[id],lv=lvOf(u,id),b=actStart(u);
+ log(`${u.name} ${s.name}${lv>1?' Lv'+lv:''}!`);
+ u.uses[id]--;
+ const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);flyShow(from);
+ if(s.free){u.freeUsed=true;u.lock=true}
+ else{u.acted=true;actEnd(u,b,id)}
+}
+function useSkill(u,id,a){if(!canCast(u,id))return false;cast(u,id,a);afterAction();return true}
+/* 봇·검사용: 스킬을 쓸 수 있는 대상 목록 */
+function skTargets(u,id){
+ const s=SK[id],lv=lvOf(u,id);
+ if(s.tgt==='self')return[{x:u.x,y:u.y}];
+ if(s.tgt==='dir')return[0,1,2,3].filter(d=>s.line(u,lv,d).length).map(d=>({dir:d}));
+ if(s.tgt==='carry'){const out=[];for(const [x,y] of s.opts(u,lv)){const al=unitAt(x,y);for(const [dx,dy] of s.opts2(u,lv,al))out.push({x:dx,y:dy,data:al})}return out}
+ return s.opts(u,lv).map(([x,y])=>({x,y}));
+}
+function dirPick(u,s,lv,x,y){for(let d=0;d<4;d++){const [dx,dy]=D4[d];if((x===u.x+dx&&y===u.y+dy)||s.line(u,lv,d).some(([a,b])=>a===x&&b===y))return d}return -1}
+function pressSkill(id){
+ const u=curU();if(!u)return;
+ if(S.mode&&S.mode.id===id){if(SK[id].tgt==='self'){useSkill(u,id,{x:u.x,y:u.y});return}S.mode=null;render();return}
+ if(!canCast(u,id))return;
+ const s=SK[id],lv=lvOf(u,id);
+ if((s.tgt==='unit'||s.tgt==='tile'||s.tgt==='carry')&&!s.opts(u,lv).length){$('hint').textContent=`${s.name}: 지금 쓸 수 있는 대상이 없다.`;return}
+ S.mode={id,step:1,data:null,hx:null,hy:null};S.inspect=null;render();
+}
+function skillPreview(u,sk,sk2){
+ const M=S.mode,s=SK[M.id],lv=lvOf(u,M.id),add=(set,ts)=>ts.forEach(([x,y])=>set.add(key(x,y)));
+ if(s.tgt==='self'){add(sk,[[u.x,u.y],...(s.area?s.area(u,lv):[])]);return}
+ if(s.tgt==='dir'){const hd=M.hx!=null?dirPick(u,s,lv,M.hx,M.hy):-1;for(let d=0;d<4;d++)add(d===hd?sk:sk2,s.line(u,lv,d));return}
+ if(s.tgt==='carry'&&M.step===2){const o=s.opts2(u,lv,M.data);add(sk2,o);if(M.hx!=null&&o.some(([a,b])=>a===M.hx&&b===M.hy)){const r=carryMap(u,M.data).get(mk(M.hx,M.hy));add(sk,[[M.hx,M.hy]]);if(r)add(sk,[r.p])}return}
+ const o=s.opts(u,lv);add(sk2,o);
+ if(M.hx!=null&&o.some(([a,b])=>a===M.hx&&b===M.hy))add(sk,s.area?s.area(u,lv,{x:M.hx,y:M.hy}):[[M.hx,M.hy]]);
+}
+/* 내 행동 미리보기: 지금 겨눈 대상으로 실제로 한 번 써 보고 되돌린다(요괴의 다음 행동은 보여 주지 않는다) */
+/* 내 행동 미리보기: 지금 겨눈 스킬(또는 마우스를 올린 요괴에 대한 찌르기)을 실제로 한 번 해 보고 되돌린다. 요괴의 다음 행동은 보여 주지 않는다 */
+function simAct(fn){
+ const before=new Map(S.units.map(o=>[o,{hp:o.hp,x:o.x,y:o.y,stun:ST(o,'stun')}]));
+ QUIET++;const sn=snapS();let out=null;
+ try{fn();out={dmg:new Map(),moves:new Map(),stun:new Set(),imm:new Set(),n:0};
+  for(const [o,b] of before){const dh=o.hp-b.hp;if(dh)out.dmg.set(o,dh);if(o.hp>0&&ST(o,'stun')&&!b.stun)out.stun.add(o);if(o.hp>0&&ST(o,'immHit'))out.imm.add(o);if(o.hp>0&&(o.x!==b.x||o.y!==b.y))out.moves.set(key(o.x,o.y),o);if(o.side==='enemy'&&(dh<0||(o.hp>0&&ST(o,'stun')&&!b.stun)))out.n++}
+ }catch(err){out=null}
+ restoreS(sn);QUIET--;return out;
+}
+function previewAct(u){
+ const M=S.mode;
+ if(!M){const h=S.hov,o=h&&unitAt(h.x,h.y);if(!o||o.side!=='enemy')return null;
+  let t=canHit(u,u.x,u.y,o.x,o.y)?{x:u.x,y:u.y}:reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];
+  if(!t)return null;return simAct(()=>{u.x=t.x;u.y=t.y;doAttack(u,o)})}
+ const s=SK[M.id],lv=lvOf(u,M.id);let a=null;
+ if(s.tgt==='self')a={x:u.x,y:u.y};
+ else if(M.hx==null)return null;
+ else if(s.tgt==='dir'){const d=dirPick(u,s,lv,M.hx,M.hy);if(d>=0&&s.line(u,lv,d).length)a={dir:d}}
+ else if(s.opts(u,lv).some(([x,y])=>x===M.hx&&y===M.hy))a={x:M.hx,y:M.hy};
+ if(!a)return null;
+ return simAct(()=>cast(u,M.id,a));
+}
+function checkEnd(){
+ if(S.over)return true;
+ if(!alive('enemy').length){finish(true);return true}
+ if(!heroes().length){finish(false);return true}
+ return false;
+}
+function gainXp(x){
+ F.xp+=x;let ups=0;
+ while(F.xp>=xpNeed()){F.xp-=xpNeed();F.level++;ups++;
+  for(const p of F.party){p.hpBase+=T.lvHp;p.atkBase+=T.lvAtk}
+  F.picks.push({type:'level',lv:F.level,opts:null})}
+ return ups;
+}
+/* 전투 결과를 파티에 반영: 쓰러진 아군은 체력 1, 전투 뒤 회복 효과 */
+function writeBack(win){
+ let healed=0;const west=win&&hasPas('sz_p2'),left=hasPas('sz_p5');
+ for(const u of S.units)if(u.side==='ally'&&!u.summon){const p=u.ref,s=st(p);p.hp=Math.max(1,Math.min(s.max,u.hp));
+  let r=s.rest+(west?3:0)+(left?ST(u,'shield'):0);if(r&&u.pas.has('pg_p11'))r+=3;
+  if(r){const b=p.hp;p.hp=Math.min(s.max,p.hp+r);healed+=p.hp-b}}
+ return healed;
+}
+function finish(win){
+ S.over={win};S.sel=null;S.mode=null;S.acting=null;
+ const res=[];
+ if(win){
+  const healed=writeBack(true);F.battles++;addYogi(T.yogiBattle);
+  if(healed)res.push(`전투 뒤 회복 +${healed}`);
+  let xp,note='';
+  if(B.kind==='random'){xp=Math.round(T.xpRandom*(1+T.xpYogi/100*(B.stage-1))*CH().xp);if(B.stage>1)note=` (요기 ${B.stage}단계)`;}
+  else if(B.kind==='mid'){xp=Math.round(T.xpMid*CH().xp);B.mid.dead=true}
+  else{xp=Math.round(T.xpFinal*CH().xp);if(F.ch<CHAPTERS.length-1){F.chDone=true;F.picks.push({type:'loot',title:`${B.list[0].d.name}의 보물`,sub:'장비 하나를 골라 누구에게 줄지 정한다.',opts:itemOpts()});res.push(`${CH().name} 돌파! 보물을 고르고 ${CHAPTERS[F.ch+1].name}(으)로 간다`)}else F.cleared=true}
+  const ups=gainXp(xp);
+  res.push(`경험치 +${xp}${note}`);
+  if(ups)res.push(`레벨 업! Lv ${F.level} · 필드로 돌아가면 스킬을 고른다`);
+  if(B.kind==='mid')res.push(`중간보스 ${midsDead()}/${F.mids.length}${gateOpen()?` · ${BOSSES[CH().final].name}의 봉인이 풀렸다`:''}`);
+  res.push(`요기 +${T.yogiBattle}`);
+  res.push(F.party.map(p=>`${p.name} ${p.hp}/${st(p).max}`).join(' · '));
+  addLog(B.kind==='final'?`${B.list[0].d.name}을(를) 쓰러뜨렸다!`:'승리');
+ }else{F.dead=true;addLog('전멸')}
+ S.result=res;showResult();
+}
+function flee(){
+ if(!S||S.over||S.phase!=='player'||B.kind!=='random')return;
+ writeBack(false);F.flees++;addYogi(T.yogiFlee);
+ S.over={fled:true};S.sel=null;S.mode=null;
+ S.result=[`요기 +${T.yogiFlee}`,'경험치 없음',F.party.map(p=>`${p.name} ${p.hp}/${st(p).max}`).join(' · ')];
+ addLog('도망쳤다');showResult();
+}
+function showResult(){
+ render();ovMode='battle';
+ $('ovT').textContent=S.over.fled?'도망쳤다':S.over.win?(B.kind==='final'?`${B.list[0].d.name} 격파`:'승리'):'전멸';
+ $('ovP').innerHTML=S.result.map(l=>`<p>${l}</p>`).join('');
+ $('ovBtn').textContent=F.cleared||F.dead?'런 결과 보기':F.chDone?'다음 챕터로':'필드로';
+ $('ov').hidden=false;
+}
+function backToField(){
+ if(!S||!S.over)return;
+ const end=F.cleared||F.dead;
+ S=null;gen++;$('ov').hidden=true;setMode();
+ if(end){F.picks=[];showPick();runOver();return}
+ if(F.chDone){nextChapter();return}
+ F.grace=T.grace;camOn(F.px,F.py);renderAll();showPick();
+}
+/* 다음 챕터: 새 필드, 요기 0, 잃은 체력의 절반 회복, 남은 동료가 있으면 합류 */
+function nextChapter(){
+ if(!F||F.ch>=CHAPTERS.length-1)return;
+ F.ch++;const C=CH(),g=genMap(F.ch);
+ Object.assign(F,{t:g.t,start:g.start,gate:g.gate,mids:g.mids,chests:g.chests,shrines:g.shrines,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),yogi:0,grace:T.grace,sealMsg:false,chDone:false});
+ for(const p of F.party){const mx=st(p).max;p.hp=Math.min(mx,p.hp+Math.ceil((mx-p.hp)/2))}
+ const left=MATES.filter(id=>!F.party.some(p=>p.d.id===id));
+ if(left.length&&F.ch<3)F.picks.push({type:'mate',opts:shuffle(left)});
+ walkTok++;addLog(`챕터 ${F.ch+1} ${C.name}에 들어섰다. ${C.desc}. 중간보스 셋을 쓰러뜨리면 ${BOSSES[C.final].name}의 봉인이 풀린다.`);
+ fmsg(`${C.name} · 잃은 체력의 절반을 회복했다`);
+ camOn(F.px,F.py);renderAll();showPick();
+}
+function afterAction(){
+ S.mode=null;S.inspect=null;S.manualCam=false;
+ if(checkEnd())return;
+ if(!curU())S.sel=heroes().find(a=>!a.acted)||null;
+ render();
+ if(!heroes().some(a=>!a.acted)){const g=gen;setTimeout(()=>{if(g===gen&&S&&S.phase==='player'&&!S.over)enemyPhase()},dl(250))}
+}
+
+/* ---------- 요괴 AI: 도망 없음, 가장 가까운 아군에게 다가가 친다. 분신·도발을 먼저, 변신한 아군은 못 본다 ---------- */
+const lexLt=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false};
+/* 요괴는 예고 없이 자기 차례에 판단한다: 갈 수 있는 칸마다, 칠 수 있는 아군마다 점수를 매겨 가장 이득인 수를 고른다 */
+function estHit(e,a,x,y){
+ if(ST(a,'inv'))return{loss:0,kill:false};
+ let d=Math.max(1,e.atk-(ST(e,'weaken')?2:0));
+ if(!a.summon){d=Math.max(1,d-redOf(a,x,y));if(ST(a,'half'))d=Math.ceil(d/2)}
+ const loss=Math.max(0,d-ST(a,'shield'));return{loss,kill:loss>=a.hp}}
+function tileRisk(e,x,y,d){
+ let r=0;const f=fxOf(x,y),g=f&&f.gt>0?f.g:null;
+ if(g==='fire'&&!ST(e,'wet'))r+=5;
+ if(g==='mud'&&f.trap)r+=5;
+ if(g==='ice'&&(ST(e,'wet')||ST(e,'frost')))r+=4;
+ if(ST(e,'bleed'))r+=d;
+ if(e.range>1&&heroes().some(a=>man(a.x,a.y,x,y)===1))r+=2;
+ if(!e.boss&&N4(x,y).some(([a,b])=>isWater(a,b))&&heroes().some(h=>man(h.x,h.y,x,y)<=3))r+=1;
+ return r}
+function attackVal(e,x,y,a){
+ const h=estHit(e,a,x,y);let v=h.loss+(h.kill?15:0);
+ if(a.decoy)v+=12;else if((ST(a,'taunt')&&man(a.x,a.y,e.x,e.y)<=3)||(a.pas&&a.pas.has('sz_p6')))v+=8;
+ if(ST(a,'inv'))v-=10;
+ if(e.d.push&&!a.heavy&&!a.summon){const [dx,dy]=awayDir({x,y},a),nx=a.x+dx,ny=a.y+dy,o=inMap(nx,ny)?unitAt(nx,ny):null;if(hardBlock(nx,ny)||(o&&o!==e))v+=BUMP;else if(isWater(nx,ny)&&!a.swim)v+=4}
+ if((e.d.bleed&&!ST(a,'bleed'))||(e.d.burn&&!ST(a,'burn')&&!ST(a,'wet'))||e.d.poison||e.d.cold||(e.d.wet&&!ST(a,'wet')))v+=2;
+ if(e.d.hits)v+=h.loss*(e.d.hits-1);
+ if(!a.summon)v+=2*(1-a.hp/a.max);
+ return v}
+function enemyPlan(e){
+ const allies=alive('ally').filter(a=>!ST(a,'stealth'));
+ if(!allies.length)return{path:[],target:null};
+ const mv=mvOf(e),m=bfs(e,30),O=occ(),stand=k=>{const o=O.get(k);return !o||o===e};
+ let best=null,far=null;
+ for(const [k,v] of m){if(!stand(k))continue;const [x,y]=unkey(k);let risk=null;
+  for(const a of allies){if(!canHit(e,x,y,a.x,a.y))continue;
+   if(v.d<=mv){if(risk==null)risk=tileRisk(e,x,y,v.d);const sc=attackVal(e,x,y,a)-risk-v.d*0.05;if(!best||sc>best.sc)best={k,a,sc}}
+   else if(!far||v.d<far.d)far={k,d:v.d}}}
+ const pathTo=k=>{const seq=[];while(k!=null){seq.push(k);k=m.get(k).prev}return seq.reverse()};
+ if(best&&best.sc>=0)return{path:pathTo(best.k).slice(1).map(unkey),target:best.a};
+ /* 칠 수는 있지만 위험이 더 크다(불 위에서 쳐야 하는 식): 안전한 칸으로 다가가기만 한다 */
+ if(best){const tg=best.a;let bk=key(e.x,e.y),bd=1e9;for(const [k,v] of m){if(v.d>mv||!stand(k))continue;const [x,y]=unkey(k);const dd=man(x,y,tg.x,tg.y)+2*tileRisk(e,x,y,v.d);if(dd<bd){bd=dd;bk=k}}
+  const q=unkey(bk),sq2=pathTo(bk).slice(1).map(unkey);return{path:sq2,target:canHit(e,q[0],q[1],tg.x,tg.y)?tg:null}}
+ /* 이번 턴엔 못 친다: 다가가되 위험한 칸에서는 멈추지 않는다 */
+ let seq,stop=0;
+ if(far){seq=pathTo(far.k);let bs=1e9;for(let i=0;i<seq.length;i++){const v=m.get(seq[i]);if(v.d>mv)break;if(!stand(seq[i]))continue;const [x,y]=unkey(seq[i]);const sc=(far.d-v.d)+tileRisk(e,x,y,v.d);if(sc<=bs){bs=sc;stop=i}}}
+ else{const tg=allies.slice().sort((a,b)=>man(e.x,e.y,a.x,a.y)-man(e.x,e.y,b.x,b.y))[0];let bk=key(e.x,e.y),bd=1e9;
+  for(const [k,v] of m){if(v.d>mv||!stand(k))continue;const [x,y]=unkey(k);const dd=man(x,y,tg.x,tg.y)+tileRisk(e,x,y,v.d);if(dd<bd){bd=dd;bk=k}}
+  seq=pathTo(bk);stop=seq.length-1}
+ return{path:seq.slice(1,stop+1).map(unkey),target:null};
+}
+function enemyPre(e){
+ if(dotTick(e))return 'dead';
+ if(ST(e,'stun')){e.st.stun=0;e.st.stunImm=2;float(e,'기절해 있다','fx');return 'skip'}
+ if(ST(e,'frozen')){e.st.frozen--;float(e,'얼어 있다','fx');return 'skip'}
+ if(ST(e,'bind')){e.st.bind--;float(e,'묶여 있다','fx');return 'skip'}
+ if(ST(e,'calm')){e.st.calm--;float(e,'설법을 듣는다','fx');return 'calm'}
+ return 'act';
+}
+function enemyArrive(e,steps){if(e.hp<=0)return;bleedMove(e,steps||0);if(e.hp<=0)return;if(isWater(e.x,e.y)&&!e.swim){fallWater(e);return}if(gAt(e.x,e.y)==='fire')burnU(e,3);chill(e);const f=fxOf(e.x,e.y);if(f&&f.g==='mud'&&f.gt>0&&f.trap)bindU(e,1)}
+function enemyStrike(e,t){
+ for(let h=0;h<(e.d.hits||1);h++){
+  if(t.hp<=0||e.hp<=0||!canHit(e,e.x,e.y,t.x,t.y))break;
+  const a=Math.max(1,e.atk-(ST(e,'weaken')?2:0)),tn=t.name,tx=t.x,ty=t.y;
+  const d=hit(t,a,e);log(`${e.name} → ${tn} ${d} 피해`);
+  if(t.hp>0&&d>0){if(e.d.bleed)bleedU(t,e.d.bleed);if(e.d.poison)poisonU(t,e.d.poison);if(e.d.burn)burnU(t,3);if(e.d.wet)wetU(t,2);if(e.d.cold)coldU(t)}
+  if(e.d.fire)setG(tx,ty,'fire',2);
+  if(e.d.push&&t.hp>0&&!t.summon&&e.hp>0){const [dx,dy]=awayDir(e,t);if(push(t,dx,dy,e.d.push,e))log(`${tn}이(가) 밀려났다`)}
+  if(e.d.pull&&t.hp>0&&!t.summon&&man(e.x,e.y,t.x,t.y)>1){const [dx,dy]=awayDir(t,e);if(push(t,dx,dy,man(e.x,e.y,t.x,t.y)-1,e,{pull:true}))log(`${tn}이(가) 끌려왔다`)}
+ }
+}
+function enemyPost(e){if(ST(e,'stunImm'))e.st.stunImm--;if(ST(e,'bleed'))e.st.bleed--;if(ST(e,'frost'))e.st.frost--;if(ST(e,'wet')){e.st.wet--;if(!e.st.wet)e.st.soggy=0}if(ST(e,'weaken'))e.st.weaken--}
+/* 원숭이·털 분신(Lv3)은 아군 차례가 끝날 때 스스로 싸운다 */
+function summonAct(m){
+ if(m.hp<=0||!m.atk)return;
+ const en=alive('enemy');if(!en.length)return;
+ let tgt=en.find(e=>man(e.x,e.y,m.x,m.y)===1);
+ if(!tgt&&m.move){const r=reach(m);let best=null;
+  for(const t of r)for(const e of en)if(man(t.x,t.y,e.x,e.y)===1&&(!best||e.hp<best.e.hp))best={t,e};
+  if(best){m.x=best.t.x;m.y=best.t.y;tgt=best.e}
+  else{const e=en.slice().sort((a,b)=>man(a.x,a.y,m.x,m.y)-man(b.x,b.y,m.x,m.y))[0];const t=r.sort((p,q)=>man(p.x,p.y,e.x,e.y)-man(q.x,q.y,e.x,e.y))[0];if(t){m.x=t.x;m.y=t.y}}}
+ if(tgt){log(`${m.name} → ${tgt.name} ${m.atk} 피해`);hit(tgt,m.atk,m)}
+}
+function fireTick(side){for(const u of alive(side))if(gAt(u.x,u.y)==='fire')burn(u)}
+function roundEnd(){
+ for(const f of S.fx.values()){if(f.gt>0&&--f.gt===0){f.g=null;f.trap=false}if(f.ot>0&&--f.ot===0){f.o=null;f.stick=false}}
+ if(S.mercy>0)S.mercy--;
+ for(const u of alive())if(isWater(u.x,u.y)&&!u.swim)fallWater(u);
+}
+function newRound(){
+ S.turn++;S.phase='player';
+ for(const u of S.units)if(u.hp>0&&u.summon==='hair'&&--u.life<=0){u.hp=0;log('털 분신이 사라졌다');onDeath(u)}
+ if(S.eyes&&--S.eyes.t<=0)S.eyes=null;
+ if(S.sutra){const z=S.sutra.u;if(z.hp>0)pals([[z.x,z.y],...A8(z.x,z.y)]).forEach(t=>heal(t,S.sutra.amt));if(--S.sutra.t<=0)S.sutra=null}
+ for(const m of alive('ally').filter(a=>a.summon))dotTick(m);
+ for(const a of heroes()){
+  if(dotTick(a))continue;
+  if(ST(a,'stunImm'))a.st.stunImm--;
+  if(ST(a,'bleed'))a.st.bleed--;if(ST(a,'frost'))a.st.frost--;
+  for(const k of ['half','stealth','inv','taunt','chill','rooted','giant','ambush'])if(a.st[k])a.st[k]--;
+  a.buffs=a.buffs.filter(b=>--b.t>0);
+  if((a.kt||0)>=2&&a.pas.has('wk_p10')){a.buffs.push({v:3,t:1});log(`${a.name} 제천대성의 기세! 기본 공격 +3`)}
+  a.kt=0;a.acted=false;a.chainN=0;a.lock=false;a.freeUsed=false;a.skMoved=false;a.mvCap=null;a.ox=a.x;a.oy=a.y;
+  a.mvNow=a.move+(a.pas.has('sj_p6')&&isWater(a.x,a.y)?2:0)+(a.pas.has('pg_p10')&&byWater(a)?1:0);
+  if(ST(a,'stun')){a.st.stun=0;a.st.stunImm=1;a.acted=true;log(`${a.name} 기절해서 이번 턴을 쉰다`)}
+  else if(ST(a,'frozen')||ST(a,'bind')){if(ST(a,'frozen'))a.st.frozen--;else a.st.bind--;a.acted=true;log(`${a.name} 묶여서 이번 턴을 쉰다`)}
+  if(ST(a,'wet'))a.st.wet--;
+ }
+ S.sel=heroes().find(a=>!a.acted)||null;
+}
+async function enemyPhase(){
+ const g=gen;S.phase='enemy';S.sel=null;S.mode=null;S.inspect=null;S.manualCam=false;
+ for(const a of heroes())if(!a.acted&&a.pas.has('sz_p11'))a.zen=true;
+ for(const a of heroes())bleedMove(a,man(a.ox,a.oy,a.x,a.y));
+ render();if(checkEnd())return;
+ for(const m of alive('ally').filter(a=>a.summon&&a.atk)){S.acting=m;summonAct(m);render();await sleep(dl(220));if(g!==gen)return;if(checkEnd())return}
+ S.acting=null;fireTick('ally');render();if(checkEnd())return;
+ await sleep(dl(250));if(g!==gen)return;
+ for(const e of S.units.slice()){
+  if(e.side!=='enemy'||e.hp<=0)continue;
+  S.acting=e;render();await sleep(dl(180));if(g!==gen)return;
+  const act=enemyPre(e);
+  if(act==='dead'){S.acting=null;render();if(checkEnd())return;continue}
+  if(act==='skip'){render();await sleep(dl(200));if(g!==gen)return}
+  else{
+   const p=enemyPlan(e);
+   for(const [x,y] of p.path){e.x=x;e.y=y;render();await sleep(dl(120));if(g!==gen)return}
+   enemyArrive(e,p.path.length);
+   if(act==='act'&&p.target&&e.hp>0&&p.target.hp>0&&canHit(e,e.x,e.y,p.target.x,p.target.y)){enemyStrike(e,p.target);render();await sleep(dl(420));if(g!==gen)return}
+   if(act==='act')e.chase=p.target?0:Math.min(CHASE_MAX,e.chase+1);
+  }
+  enemyPost(e);S.acting=null;
+  if(checkEnd())return;
+ }
+ fireTick('enemy');roundEnd();
+ if(checkEnd())return;
+ newRound();
+ if(checkEnd())return;
+ render();
+ if(!heroes().some(a=>!a.acted))setTimeout(()=>{if(g===gen&&S&&S.phase==='player'&&!S.over)enemyPhase()},dl(600));
+}
+/* 봇의 수 읽기용: 요괴 차례를 애니메이션 없이 한 번에 */
+function simEnemyPhase(){
+ for(const a of heroes())bleedMove(a,man(a.ox,a.oy,a.x,a.y));
+ for(const m of alive('ally').filter(a=>a.summon&&a.atk))summonAct(m);
+ fireTick('ally');
+ for(const e of S.units.slice()){
+  if(e.side!=='enemy'||e.hp<=0)continue;if(!heroes().length)break;
+  const act=enemyPre(e);if(act==='dead')continue;
+  if(act!=='skip'){const p=enemyPlan(e);if(p.path.length){const [x,y]=p.path[p.path.length-1];e.x=x;e.y=y}enemyArrive(e,p.path.length);
+   if(act==='act'&&p.target&&e.hp>0&&p.target.hp>0&&canHit(e,e.x,e.y,p.target.x,p.target.y))enemyStrike(e,p.target)}
+  enemyPost(e);
+ }
+ fireTick('enemy');roundEnd();
+}
+function snapS(){return{units:S.units.map(u=>[u,{...u,st:{...u.st},buffs:u.buffs.map(b=>({...b})),uses:{...u.uses}}]),fx:[...S.fx].map(([k,f])=>[k,{...f}]),misc:{taken:S.taken,mercy:S.mercy,eyes:S.eyes&&{...S.eyes},sutra:S.sutra&&{...S.sutra},bond:S.bond,uid:S.uid,turn:S.turn,phase:S.phase,sel:S.sel}}}
+function restoreS(s){
+ S.units=s.units.map(([u,c])=>{for(const k of Object.keys(u))if(!(k in c))delete u[k];Object.assign(u,c,{st:{...c.st},buffs:c.buffs.map(b=>({...b})),uses:{...c.uses}});return u});
+ S.fx=new Map(s.fx.map(([k,f])=>[k,{...f}]));Object.assign(S,s.misc,{eyes:s.misc.eyes&&{...s.misc.eyes},sutra:s.misc.sutra&&{...s.misc.sutra}});
+}
+
+/* ---------- 전투 입력 ---------- */
+function onCell(x,y){
+ if(!S||S.over||S.phase!=='player')return;
+ const o=unitAt(x,y),u=curU();
+ if(S.mode&&u){
+  const id=S.mode.id,s=SK[id],lv=lvOf(u,id),has=(ts)=>ts.some(([a,b])=>a===x&&b===y);
+  if(s.tgt==='self'){if((x===u.x&&y===u.y)||has(s.area?s.area(u,lv):[]))useSkill(u,id,{x:u.x,y:u.y});else{S.mode=null;render()}return}
+  if(s.tgt==='dir'){const d=dirPick(u,s,lv,x,y);if(d>=0&&s.line(u,lv,d).length){useSkill(u,id,{dir:d});return}}
+  else if(s.tgt==='carry'&&S.mode.step===1){if(o&&has(s.opts(u,lv))){S.mode.step=2;S.mode.data=o;render();return}}
+  else if(s.tgt==='carry'){if(has(s.opts2(u,lv,S.mode.data))){useSkill(u,id,{x,y,data:S.mode.data});return}}
+  else if(has(s.opts(u,lv))){useSkill(u,id,{x,y});return}
+  if(x===u.x&&y===u.y){S.mode=null;render();return}
+  $('hint').textContent='노란 칸 중에서 고른다. 자신을 누르거나 Esc를 누르면 취소.';return;
+ }
+ if(o&&o.side==='ally'){if(o.summon){S.inspect=o;render();return}S.sel=o;S.mode=null;S.inspect=null;S.manualCam=false;render();return}
+ if(o&&o.side==='enemy'){
+  if(u){
+   if(canHit(u,u.x,u.y,o.x,o.y)){attack(u,o);return}
+   const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){u.x=opt.x;u.y=opt.y;attack(u,o);return}
+  }
+  S.inspect=S.inspect===o?null:o;render();return;
+ }
+ if(u&&(x!==u.x||y!==u.y)&&reachFrom(u).some(t=>t.x===x&&t.y===y)){u.x=x;u.y=y;S.inspect=null;S.manualCam=false;render();return}
+ S.inspect=null;render();
+}
+function onHover(x,y){if(!S)return;if(S.mode){if(S.mode.hx===x&&S.mode.hy===y)return;S.mode.hx=x;S.mode.hy=y;render();return}
+ const was=S.hov&&unitAt(S.hov.x,S.hov.y),now=unitAt(x,y);S.hov={x,y};if((was&&was.side==='enemy')||(now&&now.side==='enemy'))render()}
+$('skbar').addEventListener('click',e=>{const b=e.target.closest('[data-sk]');if(b&&!b.disabled)pressSkill(b.dataset.sk)});
+$('waitBtn').onclick=()=>{const u=curU();if(!u)return;u.acted=true;if(u.pas.has('sz_p11'))u.zen=true;addLog(`${u.name} 대기`);afterAction()};
+$('endBtn').onclick=()=>{if(!S||S.phase!=='player'||S.over)return;heroes().forEach(a=>{if(!a.acted&&a.pas.has('sz_p11'))a.zen=true;a.acted=true});S.sel=null;S.mode=null;enemyPhase()};
+$('fleeBtn').onclick=flee;
+$('threatBtn').onclick=()=>{showThreat=!showThreat;if(S)render()};
+$('speedBtn').onclick=()=>{speed=speed===1?2:speed===2?4:1;if(S)render()};
+
+/* ---------- 전투 화면 ---------- */
+function chips(o){const s=o.st||{},c=[];
+ if(s.shield)c.push(`<span class="x sh">${s.shield}</span>`);if(s.bind)c.push('<span class="x b">묶</span>');if(s.frozen)c.push('<span class="x f">얼</span>');
+ if(s.calm)c.push('<span class="x c">설</span>');if(s.weaken)c.push('<span class="x g">약</span>');if(s.wet)c.push('<span class="x w">젖</span>');
+ if(s.bleed)c.push('<span class="x bl">피</span>');if(s.poison)c.push(`<span class="x ps">독${s.poison}</span>`);if(s.burn)c.push('<span class="x bn">화</span>');if(s.frost)c.push('<span class="x fr">동</span>');
+ if(s.half)c.push('<span class="x h">½</span>');if(s.taunt)c.push('<span class="x u">도</span>');if(s.rooted)c.push('<span class="x g">거</span>');
+ if(o.buffs&&o.buffs.length)c.push(`<span class="x u">+${o.buffs.reduce((n,b)=>n+b.v,0)}</span>`);
+ return c.join('')}
+function statusText(u){const s=u.st||{},t=[];
+ if(s.stun)t.push('기절: 다음 차례를 통째로 쉰다');if(s.stunImm)t.push('기절 면역: 이번엔 부딪혀도 기절하지 않는다');
+ if(s.shield)t.push(`보호막 ${s.shield}`);if(s.bind)t.push(`묶임 ${s.bind}턴`);if(s.frozen)t.push(`얼음 ${s.frozen}턴`);if(s.calm)t.push('설법: 다음 차례에 공격 안 함');if(s.weaken)t.push('다음 공격 -2');
+ if(s.bleed)t.push(`출혈 ${s.bleed}턴: 칸을 옮길 때마다 1 피해`);if(s.poison)t.push(`독 ${s.poison}`);if(s.burn)t.push(`화상 ${s.burn}턴`);if(s.frost)t.push('동상: 이동 -1, 냉기를 또 받으면 언다');
+ if(s.wet)t.push(`젖음 ${s.wet}`);if(s.soggy&&s.wet)t.push('이동 -1');if(s.half)t.push(`받는 피해 절반 ${s.half}턴`);if(s.stealth)t.push('변신: 노려지지 않음');if(s.inv)t.push('바위: 받는 피해 0');
+ if(s.taunt)t.push('3칸 안 요괴를 끌어들임');if(s.rooted)t.push('거인: 이동 못 함');if(s.giant)t.push('거인: 기본 공격이 주변 8칸');if(s.ambush)t.push('기습: 첫 기본 공격 2배');if(s.chill)t.push('차가운 숨');
+ if(u.buffs&&u.buffs.length)t.push(`공격 +${u.buffs.reduce((n,b)=>n+b.v,0)}`);if(u.zen)t.push('참선: 다음 독경 2배');
+ return t.join(' · ')}
+function unitHTML(o,pb){
+ const cls=['u',o.side];
+ if(o.summon)cls.push('sum');
+ if(o===S.sel&&S.phase==='player'&&!S.over)cls.push('sel');
+ if(o.side==='ally'&&!o.summon&&o.acted&&S.phase==='player')cls.push('done');
+ if(o===S.acting)cls.push('act');
+ if(o===S.inspect)cls.push('insp');
+ if(o.elite)cls.push('elite');if(o.boss)cls.push('boss');
+ if(ST(o,'stun'))cls.push('stunned');else if(ST(o,'stunImm'))cls.push('imm');
+ if(ST(o,'stealth'))cls.push('ghost');if(ST(o,'inv'))cls.push('stone');
+ if(o.pop&&Date.now()<o.pop)cls.push('pop');
+ const top=(o.elite?'★':'')+(o.chase?`<span class="cz">»${o.chase}</span>`:'')+chips(o);
+ const col=o.side==='enemy'||o.summon?o.d.color:null;
+ return `<span class="${cls.join(' ')}"${col?` style="--uc:${col}"`:''}>${top?`<s>${top}</s>`:''}<b>${o.short}</b><small>${o.hp}</small><i><em style="width:${o.hp/o.max*100}%"></em></i>${pb||''}</span>`;
+}
+function cardHTML(c){
+ const sx=statusText(c);
+ if(c.side==='ally'&&!c.summon){
+  const stx=c.acted?'이번 턴 행동 끝':c.lock?'제자리에서 한 번 더 행동':'이동은 자유, 행동하면 차례 끝';
+  const p=c.ref,gear=[p.armor,...p.acc].filter(Boolean).map(k=>ITEMS[k].name),sg=SK[c.d.id+'_sig'];
+  return `<div class="nm">${c.name}<span class="tag" style="background:var(--ally)">아군</span></div>
+<div>체력 ${c.hp}/${c.max} · 기본 공격 ${atkOf(c)} · 이동 ${mvOf(c)} · ${c.ranged?`${c.L}칸 원거리`:c.L===1?'인접 4칸':`일직선 ${c.L}칸`}</div>
+<div class="kl">특성 <b>${c.d.trait[0]}</b>: ${c.d.trait[1]}</div>
+<div class="kl">고유 <b>${sg.name}</b> (남은 ${c.uses[sg.id]||0}): ${sg.d1}</div>
+${Object.entries(c.act).map(([id,lv])=>{const s=SK[id];return `<div class="kl">액티브 <b>${s.name}${lv>1?' Lv'+lv:''}</b> (남은 ${c.uses[id]||0}): ${s.d1}${lv>=3?` · Lv3: ${s.d3}`:''}</div>`}).join('')}
+${p.pas.length?`<div class="kl mute">패시브: ${p.pas.map(pasName).join(', ')}</div>`:''}
+${sx?`<div class="kl">${sx}</div>`:''}${gear.length?`<div class="kl mute">${gear.join(', ')}</div>`:''}
+<div class="mute">${c.hp?stx:'쓰러짐'}</div>`;
+ }
+ if(c.summon)return `<div class="nm">${c.name}<span class="tag" style="background:${c.d.color}">부른 것</span></div><div>체력 ${c.hp}/${c.max}${c.atk?` · 공격 ${c.atk}`:''}${c.move?` · 이동 ${c.move}`:''}</div><div class="mute">${c.decoy?'요괴가 먼저 노린다. ':''}${c.summon==='hair'?'다음 턴 시작에 사라진다. ':''}${c.boom?`사라질 때 주변에 ${c.boom} 피해. `:''}${c.atk?'아군 차례가 끝날 때 스스로 싸운다.':''}</div>`;
+ return `<div class="nm">${c.name}<span class="tag" style="background:${c.d.color}">${c.boss?'보스':'요괴'}</span></div>
+<div>체력 ${c.hp}/${c.max} · 공격 ${c.atk} · 이동 ${mvOf(c)}${c.chase?` (추격 +${c.chase})`:''} · 사거리 ${c.range}</div>
+<div>${c.d.desc}${c.elite?' 정예라서 체력 ×1.5, 공격 +2.':''}</div>
+${sx?`<div class="kl">${sx}</div>`:''}
+${c.chase?'<div>지난 턴에 공격하지 못해서 빨라졌다. 공격하면 원래대로 돌아간다.</div>':''}
+<div class="mute">빗금 칸: 다음 요괴 차례에 이 요괴의 공격이 닿는 곳</div>`;
+}
+const HOW={self:'노란 칸이나 자신을 누르면(또는 같은 스킬을 한 번 더) 발동',dir:'방향을 골라 그 줄을 누른다',unit:'노란 칸의 대상을 누른다',tile:'노란 칸을 누른다'};
+function renderBattlePanel(u,insp){
+ const kind=B.kind==='random'?'랜덤 전투':B.kind==='mid'?'중간보스전':'최종보스전';
+ $('status').textContent=`${kind} · 요기 ${B.stage}단계 · `+(S.over?(S.over.fled?'도망':S.over.win?'승리':'전멸'):S.phase==='intro'?'요괴가 나타난다':`${S.turn}턴 · ${S.phase==='player'?'아군 차례':'요괴 차례'}`)+(S.mercy?' · 자비':'')+(S.eyes?' · 화안금정':'');
+ let hint='';
+ if(S.over||S.phase==='intro')hint='';
+ else if(S.phase==='enemy')hint='요괴가 움직이는 중…';
+ else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${s.name}: ${s.d1}${lv>=3?` · Lv3: ${s.d3}`:''} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):HOW[s.tgt]}. Esc 취소`}
+ else if(u)hint=u.lock?(u.freeUsed?'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.':'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~5: 스킬';
+ else hint='행동할 아군을 누른다.';
+ if(u&&!S.over&&S.phase==='player'){const pv=previewAct(u);if(pv)hint+=` · 맞는 요괴 ${pv.n}${pv.stun.size?` · 기절 ${pv.stun.size}`:''}`}
+ $('hint').textContent=hint;
+ const bar=$('skbar');
+ bar.innerHTML=u?slotIds(u).map((id,i)=>{const s=SK[id],lv=lvOf(u,id),n=u.uses[id]||0,on=!!(S.mode&&S.mode.id===id);return `<button class="btn skb${s.sig?' sig':''}${s.free?' free':''}" type="button" data-sk="${id}" aria-pressed="${on}"${canCast(u,id)?'':' disabled'} title="${s.d1}${lv>=3?' / Lv3: '+s.d3:''}"><span>${i+1}. ${s.name}${lv>1?' Lv'+lv:''}</span><small>남은 ${n}${s.free?' · 이동 대신':''}</small></button>`}).join(''):'<span class="mute small">스킬: 행동할 아군을 고르면 나온다</span>';
+ $('waitBtn').disabled=!u;
+ $('endBtn').disabled=S.phase!=='player'||!!S.over;
+ const fb=$('fleeBtn');fb.hidden=B.kind!=='random';fb.textContent=`도망 (요기 +${T.yogiFlee})`;fb.disabled=S.phase!=='player'||!!S.over;
+ const c=insp||(S.sel&&S.sel.hp>0?S.sel:null);
+ $('card').innerHTML=c?cardHTML(c):'<span class="mute">유닛을 누르면 정보가 나온다.</span>';
+ $('threatBtn').setAttribute('aria-pressed',String(showThreat));
+ $('speedBtn').textContent=`적 턴 ×${speed}`;
+}
+
+/* =================== 디버그 패널 =================== */
+$('tune').innerHTML=TUNE.map(([k,l])=>`<label for="t_${k}">${l}</label><input id="t_${k}" type="number" step="any" value="${T[k]}">`).join('');
+TUNE.forEach(([k])=>$('t_'+k).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(!isNaN(v)){T[k]=v;saveT();if(F)renderAll()}}));
+$('dbgReset').onclick=()=>{T={...BASE};saveT();TUNE.forEach(([k])=>{$('t_'+k).value=T[k]});if(F)renderAll()};
+$('dbgFog').onclick=()=>{F.noFog=!F.noFog;$('dbgFog').setAttribute('aria-pressed',String(F.noFog));render()};
+$('dbgYogi').onclick=()=>{if(!F||F.over)return;F.yogi+=T.yogiPer;addLog(`(디버그) 요기 ${stage()}단계`);render()};
+$('dbgWin').onclick=()=>{if(!S||S.over||S.phase==='intro')return;S.units.forEach(u=>{if(u.side==='enemy')u.hp=0});gen++;S.phase='player';checkEnd()};
+$('dbgLv').onclick=()=>{if(!F||F.over||S)return;gainXp(xpNeed()-F.xp);addLog(`(디버그) Lv ${F.level}`);showPick();renderAll()};
+$('dbgNew').onclick=newRun;
+
+window.addEventListener('resize',()=>buildBoard());
+window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePotion,flee,onCell,reach,reachFrom,canHit,enemyPlan,
+ applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,st,heroes,alive,unitAt,atkOf,
+ slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,
+ quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
+buildBoard();newRun();
+})();
+</script>
+</body>
+</html>

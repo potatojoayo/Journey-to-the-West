@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>서유기 로그라이크 기획</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday design doc with game-manual warmth: decisions first, calm text, pixel pictures
+   IDEA a 90s PC game box manual: vermilion cover band, framed game screen, sprite plates
+   PICTURE the field: 손오공 and 저팔계 walk a forest path, chests and mid-boss marks around, a sealed gate up top, 요기 gauge in the corner, an encounter "!" pops
+   COLOUR white / night ink ground, vermilion #c92f1b dominant, jade #17806a support, gold #f0ad14 accent, 요기 purple only for the pressure gauge
+   TYPE Black Han Sans display + Noto Sans KR text
+   LAYOUT laptop: title across vermilion band, field left, spec plate right; phone: title, field, spec */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15100e);--ink:light-dark(#1d1412,#f3ebe3);--mute:light-dark(#6b5d57,#b9aaa1);--line:light-dark(#e8dfda,#3a2f2a);--panel:light-dark(#faf6f3,#1f1815);--red:#c92f1b;--jade:light-dark(#17806a,#3fbf9c);--gold:#f0ad14;--screen:#1b1210}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5.4vw,52px)}
+h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:14px}
+h3{font-size:20px;margin-bottom:8px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.cover{background:var(--red);color:#fff}
+.cover .lead{font-size:18px;max-width:62ch;opacity:.95;margin-top:14px}
+.tag{display:inline-block;font-size:14px;background:#0003;padding:2px 10px;border-radius:4px;margin-bottom:14px}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:stretch}
+.screen{background:var(--screen);border:6px solid #2b1a14;border-radius:10px;box-shadow:inset 0 0 0 3px #4a2a1e,0 10px 0 #7a1d10;padding:12px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.screen svg{width:100%;height:auto;aspect-ratio:16/10;display:block;shape-rendering:crispEdges}
+.screen .cap{color:#f3d9b8;font-size:14px;line-height:1.45}
+.spec{background:#fff;color:#1d1412;border-radius:10px;padding:18px 20px;display:grid;align-content:space-between;box-shadow:0 10px 0 #7a1d10}
+.spec div{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid #eee2dc;align-items:baseline}
+.spec div:last-child{border-bottom:0}
+.spec b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:20px;white-space:nowrap;color:#a3220f}
+.spec span{color:#5b4a43;font-size:15px}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);max-width:1240px;margin:0 auto}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;border-radius:6px;min-height:44px;display:flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{background:var(--panel);outline:2px solid var(--gold);outline-offset:-2px}
+.scroll{overflow-x:auto}
+.st{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:4px;white-space:nowrap;vertical-align:2px}
+.ok{background:var(--jade);color:#fff}
+.pr{background:var(--gold);color:#2a1a00}
+.q{border:1.5px solid var(--red);color:var(--red)}
+:root[data-theme=dark] .q{color:#ff7a62;border-color:#ff7a62}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-bottom:18px}
+.changes{border:2px solid var(--gold);border-radius:8px;padding:14px 18px;margin-bottom:34px;background:color-mix(in srgb,var(--gold) 9%,transparent)}
+.changes ul{margin:6px 0 0;padding-left:20px}
+.changes li{margin-bottom:2px}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,36px)}
+.pillars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:8px}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+.pill h3{font-size:19px}
+.pill p{font-size:15px;margin:0;color:var(--mute)}
+.pill svg{width:40px;height:40px;shape-rendering:crispEdges;margin-bottom:8px}
+.run{display:flex;gap:4px;margin:10px 0 6px}
+.ch{flex:13 1 0;background:var(--red);color:#fff;border-radius:6px;padding:12px 10px 10px;position:relative}
+.ch:nth-child(2){background:#a9261a}.ch:nth-child(3){background:#d9531b}.ch:nth-child(4){background:#6e1a12}
+.ch.spare{flex:8 1 0;background:transparent;border:1.5px dashed var(--line);color:var(--mute)}
+.ch b{display:block;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:18px}
+.ch small{font-size:13px;opacity:.9}
+.ch .mate{position:absolute;top:-11px;left:8px;background:var(--gold);color:#2a1a00;font-size:12px;font-weight:700;padding:0 6px;border-radius:3px;white-space:nowrap}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.flow{display:flex;gap:4px;margin-top:22px;flex-wrap:nowrap}
+.node{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--jade);border-radius:6px;padding:10px 8px;font-size:14px;line-height:1.35}
+.node.f{border-top-color:var(--red)}.node.b{border-top-color:#6e1a12}.node.m{border-top-color:var(--gold)}
+.node b{display:block;font-size:15px}
+.node i{font-style:normal;color:var(--mute);font-size:13px;white-space:nowrap}
+.rules{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.rules li{padding:12px 14px;background:var(--panel);border-radius:8px;border:1px solid var(--line)}
+.alt .rules li{background:var(--bg)}
+.rules li b{display:block}
+.yogi{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:10px}
+.lv{border-radius:6px;padding:8px;font-size:13px;line-height:1.35;color:#fff}
+.lv b{display:block;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:17px}
+.lv:nth-child(1){background:#ddd0f0;color:#2b1650}.lv:nth-child(2){background:#b89ee0;color:#2b1650}.lv:nth-child(3){background:#8a55c4}.lv:nth-child(4){background:#6b3aa3}.lv:nth-child(5){background:#4a1f7a}
+.xpbar{display:flex;gap:3px;margin-top:6px}
+.seg{border-radius:6px;padding:10px 8px;color:#fff;min-height:64px;line-height:1.3}
+.seg b{display:block;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:20px}
+.seg small{font-size:13px;opacity:.92}
+.minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.mini{background:var(--screen);border-radius:8px;padding:10px;border:4px solid #2b1a14}
+.mini svg{width:100%;aspect-ratio:2/1;display:block;shape-rendering:crispEdges}
+.mini p{color:#f3d9b8;font-size:14px;margin:8px 0 0}
+.rngs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rng{background:var(--screen);border:4px solid #2b1a14;border-radius:8px;padding:8px}
+.rng svg{width:100%;aspect-ratio:1;display:block;shape-rendering:crispEdges}
+.rng p{color:#f3d9b8;font-size:13px;margin:6px 0 0;line-height:1.35}
+.party{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--panel)}
+.alt .card{background:var(--bg)}
+.card .who{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.card svg{width:44px;height:44px;flex:none;shape-rendering:crispEdges;background:var(--screen);border-radius:6px;padding:4px}
+.card b{display:block;font-size:16px}
+.card small{color:var(--mute);font-size:13px}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.slot{border:1.5px dashed var(--line);border-radius:6px;padding:6px 8px;font-size:13px;line-height:1.3}
+.slot.on{border-style:solid;border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.slot em{display:block;font-style:normal;color:var(--mute);font-size:12px}
+.pools{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.3fr);gap:16px;align-items:center}
+.pool{border-radius:8px;padding:12px 14px;margin-bottom:8px;color:#fff}
+.pool b{display:block}
+.pool small{opacity:.92;font-size:13px}
+.pw{background:var(--red)}.pc{background:#17806a}
+.arrow{font-family:"Black Han Sans",sans-serif;font-size:30px;color:var(--gold)}
+.picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pick{background:var(--screen);color:#f3e6d6;border:3px solid #4a2a1e;border-radius:8px;padding:12px;min-height:150px;display:flex;flex-direction:column;gap:6px}
+.pick.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.pick b{font-size:16px}
+.pick small{font-size:13px;color:#d8c2ad}
+.pick .k{font-size:12px;font-weight:700;align-self:flex-start;padding:1px 7px;border-radius:3px}
+.kw{background:var(--red);color:#fff}.kc{background:#3fbf9c;color:#062a20}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:500}
+td:last-child{white-space:nowrap}
+#xp td:last-child,#kit td:last-child,#risk td:last-child,#field td:last-child{white-space:normal}
+.kit-d{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-top:8px;background:var(--panel)}
+.kit-d summary{cursor:pointer;font-weight:700;min-height:28px}
+.kit-d table{margin-top:8px}
+#kit .cols2>div,#xp .cols2>div{min-width:0}
+.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.meta>div{border-radius:10px;padding:18px;border:1px solid var(--line)}
+.meta .yes{border:2px solid var(--jade)}
+.meta ul{margin:8px 0 0;padding-left:20px}
+.meta li{margin-bottom:4px}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:10px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:8px}
+.steps li::before{counter-increment:s;content:"M" counter(s);font-family:"Black Han Sans",sans-serif;font-size:22px;color:var(--red);line-height:1.2}
+.steps li:first-child{border:2px solid var(--red);background:color-mix(in srgb,var(--red) 6%,transparent)}
+.qs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:0}
+.qs li{padding:12px 14px;border-left:4px solid var(--red);background:var(--bg);border-radius:0 8px 8px 0}
+.note{font-size:13px;color:var(--mute)}
+.alt{background:var(--panel)}
+footer{background:var(--red);color:#fff;font-size:14px}
+@keyframes pop{0%{opacity:0;transform:translateY(3px)}15%,85%{opacity:1;transform:translateY(0)}100%{opacity:0}}
+.alert{animation:pop 1.8s ease-out infinite}
+@media(prefers-reduced-motion:reduce){.alert{animation:none}}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.pillars{grid-template-columns:repeat(2,minmax(0,1fr))}.party{grid-template-columns:repeat(2,minmax(0,1fr))}.pools{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg);justify-self:center}}
+@media(max-width:600px){.cols2,.minis,.meta,.qs,.yogi{grid-template-columns:minmax(0,1fr)}.party,.pillars{grid-template-columns:minmax(0,1fr)}.picks{grid-template-columns:minmax(0,1fr)}.pick{min-height:0}.flow{flex-wrap:wrap}.flow .node{flex:1 1 30% !important}.ch{padding:12px 6px 8px}.ch b{font-size:14px}.ch small{font-size:11px}.rngs{gap:6px}.rng{padding:5px;border-width:3px}.rng p{font-size:12px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;white-space:normal}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band cover">
+<div class="wrap">
+<span class="tag">기획 초안 v2 · 가제 미정 · 2026년 12월</span>
+<h1>넓게 털고 빨리 빠지는<br>서유기 로그라이크</h1>
+<p class="lead">어릴 적 환상서유기처럼 넓은 필드를 돌아다니다 랜덤 인카운터로 턴제 전투에 들어간다. 디아블로처럼 맵을 뒤져 파밍하고, 챕터마다 중간보스들과 최종보스를 잡는다. 오래 싸울수록 손해인 구조라서 레벨업 노가다 대신 "어디까지 털고 언제 빠질지"가 실력이 된다. 한 판은 1시간 안에 끝나고, 무기·스킬·동료 조합으로 매번 다른 빌드가 나온다.</p>
+<div class="hero">
+<div class="screen">
+<svg id="hero" role="img" aria-label="필드 예시. 손오공과 저팔계가 숲길을 걷고, 주변에 상자 세 개와 중간보스 두 마리가 있으며, 위쪽에 봉인된 최종보스 문이 있다. 오른쪽 위에 요기 게이지가 2단계까지 차 있고, 손오공 머리 위에 조우 표시가 떠 있다"></svg>
+<div class="cap">예시 장면. 필드를 돌아다니며 상자를 털다가 랜덤 인카운터(!)가 터지면 턴제 전투로 넘어간다. 붉은 원은 중간보스, 위쪽 봉인문 너머가 최종보스다. 오른쪽 위 요기 게이지는 이 챕터에 오래 머물수록 차오른다(제안).</div>
+</div>
+<div class="spec">
+<div><span>한 판 길이</span><b>1시간 이내</b></div>
+<div><span>런 구성</span><b>여러 챕터</b></div>
+<div><span>챕터</span><b>필드 + 보스들</b></div>
+<div><span>전투 진입</span><b>랜덤 인카운터</b></div>
+<div><span>유리한 플레이</span><b>덜 싸우고 빨리</b></div>
+<div><span>파티</span><b>최대 4명</b></div>
+<div><span>성장 방식</span><b>수평 해금</b></div>
+<div><span>아트</span><b>픽셀</b></div>
+</div>
+</div>
+</div>
+</header>
+
+<nav class="nav" aria-label="섹션"><div class="scroll">
+<a href="#pillars">핵심 기둥</a><a href="#run">런 구조</a><a href="#field">필드</a><a href="#xp">경험치</a><a href="#battle">전투</a><a href="#build">빌드</a><a href="#kit">빌드의 틀</a><a href="#meta">메타 진행</a><a href="#decisions">결정 현황</a><a href="#risk">리스크</a><a href="#next">다음 단계</a>
+</div></nav>
+
+<section class="band" id="pillars"><div class="wrap">
+<div class="changes"><b>v2에서 바뀐 것</b>
+<ul>
+<li>필드 탐험과 랜덤 인카운터 구조를 넣었다. 챕터마다 중간보스들과 최종보스가 있다.</li>
+<li>덜 싸우고 빨리 끝낼수록 유리한 구조와 경험치 분배 방식을 새로 잡았다.</li>
+<li>밀치기, 충돌, 협공, 몸막기 같은 위치 규칙과 턴 되돌리기를 모두 뺐다. 전투는 이동, 공격, 스킬만 남는다.</li>
+</ul>
+</div>
+<h2>네 개의 기둥이 이 게임을 정의한다</h2>
+<p>하데스와 비슷한 빌드 시스템에 환상서유기식 필드 탐험을 붙였다. 고민의 깊이는 전투 횟수가 아니라 "저 상자까지 털고 갈까, 지금 보스로 갈까"에서 나온다.</p>
+<div class="pillars" id="pil"></div>
+</div></section>
+
+<section class="band alt" id="run"><div class="wrap">
+<h2>한 판은 길게, 챕터 단위로 끊어진다</h2>
+<div class="legend"><span><span class="st ok">확정</span> 함께 정한 것</span><span><span class="st pr">제안</span> 권장안, 아직 확정 아님</span><span><span class="st q">미정</span> 결정 필요</span></div>
+<p>여러 챕터, 챕터마다 중간보스들과 최종보스는 <span class="st ok">확정</span>. 런은 1시간 제한을 없애고 훨씬 길게, 챕터 하나도 훨씬 길게 간다 <span class="st ok">확정</span>. 출발 액티브 없이 레벨업으로 빌드를 쌓아 가는 맛을 살리기 위해서다. 챕터는 일단 넷(흑풍산 → 통천하 → 화염산 → 영산)으로 하고 나중에 늘린다 <span class="st ok">확정</span>. 길어지는 만큼 챕터 사이 저장이 필요하다. 챕터 하나는 필드 100×64(전 60×40), 중간보스 셋, 상자 45개(보물 상자 14), 사당 넷 <span class="st pr">제안</span>. M4 프로토타입 자동 플레이 기준 적당히 털면 런 하나에 걸음 1,500여 번, 전투 50번 안팎이다. 사람이 하면 2~3시간으로 짐작하고, 직접 재 본다.</p>
+<div class="run" id="chs"></div>
+<div class="axis"><span>런 시작</span><span>런 끝 · 챕터는 나중에 더 늘린다</span></div>
+<h3 style="margin-top:30px">챕터 하나의 흐름 <span class="st pr">제안</span></h3>
+<p>효율적으로 플레이하면 약 13분. 너비는 걸리는 시간에 비례한다. 필드 탐험 구간은 플레이어가 길이를 정한다. 오래 털수록 길어지지만 요기가 올라 불리해지므로, 구조 자체가 런을 1시간 안으로 당긴다.</p>
+<div class="flow" id="flow"></div>
+<p class="note" style="margin-top:12px">중간보스는 필드 곳곳에 있어서 실제로는 탐험 도중에 만난다. 위 그림은 시간 비중만 보여 준다. 동료 조우를 챕터 시작에 두는 이유: 받자마자 그 챕터에서 바로 써볼 수 있어 시너지를 실험할 수 있다. 처음 하는 플레이어는 1.5배쯤 걸린다고 보면 약 78분이지만, 로그라이크 첫 런은 대개 중간 챕터에서 끝나므로 실제로 넘칠 일은 적다. M4에서 실측한다.</p>
+</div></section>
+
+<section class="band" id="field"><div class="wrap">
+<h2>필드는 넓게 털고, 머무는 시간은 짧게</h2>
+<div class="cols2">
+<div>
+<ul class="rules">
+<li><b>디아블로식 넓은 필드 <span class="st ok">확정</span></b>챕터마다 넓은 맵을 돌아다니며 상자, 숨은 곳, 상인, 사당을 찾는다. 필드에는 나무, 물, 바위 같은 지형이 있다. 화면은 대표 캐릭터를 중심으로 따라 움직이고, 싸우지 않을 때는 대표 캐릭터 하나만 보인다 <span class="st ok">확정</span>. 이동은 칸 단위를 <span class="st pr">제안</span>한다. 걸음 수로 요기를 재기 쉽다.</li>
+<li><b>랜덤 인카운터 <span class="st ok">확정</span></b>필드를 걷다 보면 무작위로 전투가 터진다. 필드에 요괴가 보이지 않으니 길만 잘 골라서는 전투를 피할 수 없다. 많이 걸을수록 많이 싸운다. 전투 화면으로 넘어가지 않고 그 자리에서 요괴가 하나둘 나타나고, 파티가 흩어져 싸운다 <span class="st ok">확정</span>. 필드의 지형이 그대로 전투 지형이 된다.</li>
+<li><b>챕터마다 중간보스들과 최종보스 <span class="st ok">확정</span></b>중간보스는 필드 곳곳에 있다. 챕터당 2마리, 둘 다 쓰러뜨려야 최종보스의 봉인이 풀리는 방식을 <span class="st pr">제안</span>한다.</li>
+<li><b>챕터마다 보스 후보 2~3명 <span class="st ok">확정</span></b>챕터(장소)마다 원전에서 그 장소에 나오는 요괴 2~3명을 보스 후보로 둔다. 런마다 후보 중 하나가 최종보스가 되고 나머지가 중간보스 자리를 채운다. 파티에 있는 인물은 후보에서 빠지고 다음 후보가 올라선다. 같은 챕터라도 런마다 보스가 달라지고, 보스였던 인물이 동료가 되어도 충돌이 없다.</li>
+<li><b>체력은 전투가 끝나도 회복되지 않는다 <span class="st pr">제안</span></b>랜덤 전투가 시간뿐 아니라 체력도 깎아야 "덜 싸우는 게 이득"이 성립한다. 회복은 사당, 소모품, 레벨업으로만.</li>
+<li><b>도망은 가능, 대가는 요기 <span class="st pr">제안</span></b>원작은 도망이 없어서 보스를 잡은 직후 잡몹에게 전멸하는 일이 잦았다. 빨리 빠지는 게 핵심인 게임이라 도망은 열어 두되 공짜로 두지 않는다.</li>
+<li><b>맵은 런마다 새로 <span class="st pr">제안</span></b>손으로 만든 방 조각을 무작위로 이어 붙인다. 혼자 만들 수 있는 범위에서 매번 다른 배치를 얻는 현실적인 방법이다.</li>
+</ul>
+</div>
+<div>
+<h3>오래 머물수록 손해: 요기 게이지 <span class="st pr">제안</span></h3>
+<p>덜 싸우고 빨리 끝낼수록 유리한 구조는 <span class="st ok">확정</span>. 이를 만드는 장치로 요기(妖氣) 게이지를 제안한다. 챕터에 오래 머물수록 요기가 짙어지고, 요괴들이 일행의 냄새를 맡고 몰려든다.</p>
+<div class="yogi" id="yogi"></div>
+<p class="note" style="margin-top:6px">단계별 효과는 예시다.</p>
+<ul class="rules" style="margin-top:12px">
+<li><b>무엇이 요기를 올리나</b>필드에서 걸은 거리와 치른 전투 수. 실제 시간이 아니라 게임 안의 행동으로 재서, 전투에서 오래 고민해도 손해가 없다.</li>
+<li><b>요기가 오르면</b>조우 확률과 요괴 능력치가 같이 오른다. 오래 머물수록 더 자주, 더 세게 싸운다. 요기는 챕터마다 초기화된다.</li>
+</ul>
+<p class="note" style="margin-top:12px">참고: Risk of Rain 시리즈도 시간이 갈수록 적이 강해져서 "더 털까, 지금 갈까"를 계속 고민하게 만든다.</p>
+</div>
+</div>
+<h3 style="margin-top:30px">보스 후보 예시 <span class="st pr">제안</span></h3>
+<table class="stack">
+<thead><tr><th>챕터</th><th>보스 후보 (원전)</th><th>그 인물이 파티에 있으면</th></tr></thead>
+<tbody>
+<tr><td>흑풍산</td><td>흑풍대왕, 능허자, 백의수사, 금지장로(관음원의 늙은 주지. 가사를 탐내 절에 불을 질렀다)</td><td>흑풍대왕을 데려왔으면 능허자가 흑풍산을 차지한 대왕으로 올라서고, 백의수사가 중간보스가 된다</td></tr>
+<tr><td>화염산</td><td>우마왕, 철선공주, 옥면공주(우마왕의 첩), 만세호왕(옥면공주의 아비, 늙은 여우왕)</td><td>우마왕을 데려왔으면 철선공주가, 철선공주까지 데려왔으면 옥면공주가 최종보스가 된다</td></tr>
+<tr><td>통천하</td><td>영감대왕(관음 연못의 금붕어 요괴), 궐파(쏘가리 할멈, 강을 얼리라는 꾀를 냈다), 게 장군·메기 장수(영감대왕의 물고기·게 병사에서 따옴)</td><td>동료 후보가 아니라 충돌이 없다</td></tr>
+<tr><td>영산</td><td>육이미후(가짜 손오공, 영산에서 여래가 정체를 밝힌다), 사타령 세 마왕(청사자·백상·대붕)</td><td>동료 후보가 아니라 충돌이 없다</td></tr>
+</tbody></table>
+<p class="note" style="margin-top:8px">아이디어 <span class="st pr">제안</span>: 옛 근거지 이벤트. 흑풍대왕을 데리고 흑풍산에 가면 옛 부하인 능허자나 백의수사가 반응하고, 중간보스 하나를 설득해 싸우지 않고 넘길 수 있다. 동료 선택이 챕터 진행에도 영향을 준다. 나중에 붙인다.</p>
+<h3 style="margin-top:30px">플레이어가 계속 하는 판단</h3>
+<p>"저 상자까지만 털고 중간보스로 갈까?" 상자를 하나 더 열면 장비가 좋아지지만, 그만큼 걷고 싸워서 요기가 오르고 체력이 깎인다. 이 판단이 이 게임의 실력이다. 그러려면 상자 보상이 보스전을 확실히 쉽게 만들 만큼 좋아야 한다. 아니면 아무도 필드를 털지 않는다.</p>
+<p><b>M2 자동 플레이로 확인한 것.</b> 60×40 필드에서 세 가지 방식을 각각 40~50번씩 돌렸다. 보스로 곧장 가면 승률 45~48%, 가까운 상자만 챙기고 가면 78~82%, 상자를 전부 털면 요기 5단계까지 차올라 45~62%였다(전투 중 이동 제한을 없앤 뒤에도 같은 모양). 전부 털기보다 적당히 털고 빠지는 쪽이 가장 유리하게 나왔다. M3에서 보상을 세게 하면서 방향을 바꿨다. <b>다 털기도 허용한다</b> <span class="st ok">확정</span>. 지금 M3 수치로는 가까운 상자만 챙기기 90%, 다 털기 93%로 비슷하고, 필요 이상 더 싸우면 요기 폭주에 40%로 떨어진다. 수치는 상자 18개, 요기 단계 간격 75걸음, 상자 부적은 아군 1명에게만 적용이다 <span class="st pr">제안</span>.</p>
+<p>조우 확률을 낮추는 스킬이나 장비는 넣지 않는다 <span class="st ok">확정</span>.</p>
+</div></section>
+
+<section class="band alt" id="xp"><div class="wrap">
+<h2>경험치는 싸운 만큼, 노가다는 체력과 요기가 막는다</h2>
+<p>노가다가 불리한 구조는 <span class="st ok">확정</span>. 처음에는 경험치를 깎는 기대 레벨 보정으로 막으려 했지만 뺐다 <span class="st ok">확정</span>. 체력은 전투 사이에 회복되지 않고 레벨업해도 회복되지 않으니 <span class="st ok">확정</span>, 많이 싸울수록 경험치는 늘지만 그만큼 위험해진다. 아래 비중과 수치는 <span class="st pr">제안</span>이다.</p>
+<h3 style="margin-top:22px">챕터 하나의 경험치 구성 <span class="st pr">제안</span></h3>
+<div class="xpbar" id="xpbar"></div>
+<p class="note" style="margin-top:8px">v2 초안의 비중이다. 보정을 빼면서 랜덤 전투 비중은 플레이 방식에 따라 달라진다. 보스 경험치는 누구나 똑같이 받는다.</p>
+<div class="cols2" style="margin-top:22px">
+<div>
+<ul class="rules">
+<li><b>레벨업해도 체력은 회복되지 않는다 <span class="st ok">확정</span></b>최대 체력만 조금 오른다. 강해지는 건 스킬 고르기로.</li>
+<li><b>보스가 뼈대 <span class="st pr">제안</span></b>중간보스와 최종보스가 챕터 경험치의 약 4분의 3을 준다. 누구나 같은 양을 받으니 레벨 곡선이 예측되고 밸런스를 잡기 쉽다.</li>
+<li><b>요기가 짙을수록 경험치와 전리품도 커진다 <span class="st pr">제안</span></b>랜덤 전투 경험치는 요기 단계마다 +25%. 이기면 전리품 3개 중 하나를 고르는데, 요기가 짙을수록 장비·스킬 두루마리·유니크가 잘 나온다. 빌드를 맞추려고 요기를 끝까지 채우는 플레이도 선택지다 <span class="st ok">확정</span>.</li>
+<li><b>파티 전원이 똑같이 받는다 <span class="st pr">제안</span></b>경험치를 인원수로 나누지 않는다. 나누면 동료가 늘수록 레벨업이 느려져서 동료를 받는 게 손해처럼 느껴진다. 늦게 합류한 동료는 파티 레벨로 들어온다.</li>
+</ul>
+</div>
+<div>
+<h3>노가다를 막는 장치 <span class="st pr">제안</span></h3>
+<p>보정을 빼자 M3 자동 플레이에서 "상자를 다 털고 200걸음 더 싸우기"가 3판 중 3판을 이겼다. 평균 레벨 15를 넘겼고 챕터 하나가 40분을 넘었다. 체력 소모보다 성장이 빨랐다. 그래서 세 가지를 넣었다.</p>
+<table class="stack">
+<thead><tr><th>장치</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td>요기 폭주</td><td>5단계를 넘어도 요기가 계속 오르고, 한 단계마다 요괴 체력 +15%, 공격 +1</td></tr>
+<tr><td>경험치 곡선</td><td>레벨업에 필요한 경험치가 100, 125, 150…으로 늘어난다. 챕터를 늘리면서 레벨마다 +50에서 +25로 완화했다</td></tr>
+<tr><td>스킬 중첩 제한</td><td>단련·기합처럼 여러 번 고르는 스킬은 3번까지</td></tr>
+</tbody></table>
+<p class="note" style="margin-top:8px">넣은 뒤 30판씩: 곧장 33%, 가까운 상자만 90%, 다 털기 93%, 다 털고 더 싸우기 40%. 필요 이상 싸우면 폭주에 죽는다.</p>
+</div>
+</div>
+<p style="margin-top:22px"><b>레벨업 리듬.</b> 챕터당 약 3~4번(중간보스 둘, 최종보스, 랜덤 전투 합쳐 한 번), 런 전체로 약 14번이다. 3택1은 캐릭터마다 한다 <span class="st ok">확정</span>. 파티가 커질수록 한 번에 고르는 횟수가 늘어서 런 전체로는 약 45번 고른다. 한 번에 10초씩이면 7~8분으로, 런 시간 여유 8분을 거의 다 쓴다. 그래서 레벨업은 전투 직후 한 화면에 파티 전원의 후보를 나란히 보여 주고 한꺼번에 확정하게 한다 <span class="st pr">제안</span>. 챕터 시간 배분은 M4 실측 때 이 시간까지 넣어 다시 본다.</p>
+</div></section>
+
+<section class="band" id="battle"><div class="wrap">
+<h2>전투는 짧고 단순하게, 섬멸 하나뿐</h2>
+<div class="cols2">
+<div>
+<ul class="rules">
+<li><b>턴제 그리드, 지형지물 있음 <span class="st ok">확정</span></b>랜덤 인카운터가 터지면 필드 그 자리가 그리드 전투판이 된다. 공간을 넓게 쓰고 지형지물이 있어야 더 재미있겠다는 판단으로 M1 도중 바꿨다. 지형은 나무·바위와 물을 <span class="st pr">제안</span>한다. 나무와 바위는 이동과 원거리·직선 공격을 막고, 물은 이동만 막는다.</li>
+<li><b>힘겨루기가 아니라 배치와 조합 <span class="st ok">확정</span></b>턴제 전투는 결국 수치 싸움으로 흐르기 쉽다. 이 게임은 그걸 피하고, 다양한 효과와 배치·전술로 이득을 보게 한다. 충돌·지형·상태 피해는 공격력과 상관없이 고정이다. 파워만 올리는 빌드도 가능하지만, 그쪽으로 맞추기는 어렵게 한다.</li>
+<li><b>가장 먼저 배우는 것: 한 번에 여럿 맞히기 <span class="st ok">확정</span></b>시스템은 많지만 플레이어가 해 보며 배우는 순서가 중요하다. 첫 번째는 한 번의 스킬로 여러 요괴를 맞히는 것, 그러려면 내가 움직이거나 요괴를 밀어 범위 안에 모은다. 스킬도 가장 단순한 모양부터 단계별로 열린다.</li>
+<li><b>밀리면 무조건 충돌, 충돌하면 기절 <span class="st ok">확정</span></b>밀린 유닛이 나무·바위·물·벽·다른 유닛·맵 끝에 막히면 부딪힌 둘 다 피해를 받고 둘 다 기절한다(아군도). 기절하면 다음 자기 차례를 통째로 쉬고, 깨어난 차례에는 다시 기절하지 않는다. 보스도 예외가 없다. 기절에 피해 보너스는 없다. 그 자리에 묶여 있으니 이번 턴에 밀어 모은 배치가 다음 턴까지 남는 게 값이다. 기절을 쓰지 못하면 깨기 어렵게, 요괴의 수와 공격으로 맞춘다. 충돌 피해 2 <span class="st pr">제안</span>.</li>
+<li><b>기본 공격이 민다, 배치 스킬도 행동을 쓴다 <span class="st ok">확정</span></b>밀기는 처음부터 늘 쓸 수 있어야 한다. 손오공의 기본 공격은 여의봉 찌르기(2 피해 + 1칸 밀기). 밀기 스킬도 공격처럼 행동을 쓰고, 그 대신 직접 피해 + 충돌 + 기절로 값을 한다. 쓰러뜨리면 한 번 더 행동하는 연타는 검증판에서 너무 강해서 뺐다 <span class="st ok">확정</span>.</li>
+<li><b>참고 게임 <span class="st ok">확정</span></b>밀치기·충돌·미리보기는 Into the Breach, 상태·바닥·원소 반응은 디비니티 오리지널 신 2를 참고한다. 이야기와 소재는 서유기. 디비니티의 물리·마법 방어구, 행동점, 학파 공유 스킬은 가져오지 않는다.</li>
+<li><b>내 행동은 미리 보인다 <span class="st pr">제안</span></b>스킬을 겨누면 피해량과 요괴가 밀려날 칸이 판 위에 미리 보인다(Into the Breach 참고). 요괴의 다음 행동은 보이지 않는다.</li>
+<li><b>승리 조건은 섬멸만 <span class="st ok">확정</span></b>규칙이 단순해서 짧은 전투와 맞는다. 다양성은 요괴 조합과 우리 파티 조합이 만든다.</li>
+<li><b>적은 도망치지 않는다 <span class="st ok">확정</span></b>요괴는 항상 아군에게 다가온다. 잔당을 쫓아다니느라 턴을 버리지 않는다.</li>
+<li><b>요괴는 예고 없이 즉흥적으로 <span class="st ok">확정</span></b>요괴의 다음 행동은 미리 보이지 않는다. 아군처럼 자기 차례에 상황을 보고 판단한다. 해치울 수 있는 아군, 벽·물 쪽으로 밀어붙일 수 있는 아군을 노리고, 불·진흙 함정을 피하고, 원거리 요괴는 아군에게 붙지 않으려 한다. 위험이 더 크면 치지 않고 안전한 칸으로 다가오기만 한다.</li>
+<li><b>원거리 요괴는 사거리에서 멈춘다 <span class="st pr">제안</span></b>도망은 없지만 근접 요괴와 다른 움직임을 만든다.</li>
+<li><b>전투 중 이동 제한 없음 <span class="st ok">확정</span>, 적 2~4마리 <span class="st pr">제안</span></b>필드 위에서 싸우므로 따로 전투 맵이 없고, 전투 중에도 맵 어디로든 움직일 수 있다. 요괴는 일행 주변 11×9칸 안에 나타난다 <span class="st pr">제안</span>. 화면은 싸우는 유닛들을 따라간다. 요괴 수는 요기 단계에 따라 2~4마리. 랜덤 전투는 자주 터지니 한 판이 짧아야 한다. 목표는 랜덤 전투 1~2분, 중간보스 약 2분, 최종보스 약 3분. M1에서 6×6을 8×8로 넓히고 지형을 넣자 자동 플레이 기준 전투가 평균 약 5턴에서 6턴 남짓으로 길어졌다. 이 길이가 괜찮은지 직접 플레이로 확인해야 한다.</li>
+<li><b>따돌리기는 막는다 <span class="st ok">확정</span></b>요괴는 도망치지 않고 항상 다가오므로, 아군이 더 빠르면 옆으로 피하며 피해 없이 끝없이 시간을 끌 수 있었다(M1에서 발견). 막는 방법으로 추격을 <span class="st pr">제안</span>한다. 공격하지 못하고 턴을 마친 요괴는 다음 턴 이동이 1 늘고(최대 +2), 공격하면 원래대로 돌아간다. M1 자동 플레이에서 끝나지 않는 판이 사라졌다.</li>
+<li><b>행동하기 전까지 이동은 자유 <span class="st ok">확정</span></b>한 번 옮겼다고 자리가 굳지 않는다. 이번 턴 시작 칸에서 이동력 안이라면 몇 번이든 옮겨 볼 수 있고, 공격·스킬·대기 중 하나를 해야 그 아군의 차례가 끝난다. 키보드 방향키로도 움직인다 <span class="st ok">확정</span>.</li>
+<li><b>빠른 조작 <span class="st pr">제안</span></b>타일 한 번 탭으로 이동과 공격, 적 턴 배속.</li>
+</ul>
+</div>
+<div>
+<div class="minis">
+<div class="mini"><svg id="m1" role="img" aria-label="근접 요괴가 가장 가까운 손오공에게 다가간다"></svg><p>근접 요괴: 가장 가까운 아군 옆까지 곧장 다가와 공격한다.</p></div>
+<div class="mini"><svg id="m2" role="img" aria-label="원거리 요괴가 사거리 3칸에 들어오면 멈춘다"></svg><p>원거리 요괴: 사거리(붉은 칸)에 아군이 들어오면 멈추고 쏜다.</p></div>
+</div>
+<h3 style="margin-top:22px">스킬마다 공격 범위가 다르다 <span class="st pr">제안</span></h3>
+<div class="rngs">
+<div class="rng"><svg id="r1" role="img" aria-label="기본 공격: 상하좌우 인접 1칸"></svg><p>기본 공격<br>인접 4칸</p></div>
+<div class="rng"><svg id="r2" role="img" aria-label="늘어나는 봉: 상하좌우 일직선 2칸"></svg><p>늘어나는 봉<br>일직선 2칸</p></div>
+<div class="rng"><svg id="r3" role="img" aria-label="넓은 휘두르기: 주변 8칸"></svg><p>넓은 휘두르기<br>주변 8칸</p></div>
+</div>
+<p class="note" style="margin-top:8px">손오공 예시. 위치 규칙을 뺐어도 "어디서 치느냐"는 남는다. 전투의 차이는 지형, 공격 범위 조합, 요괴 조합에서 나온다. 바위 뒤에 숨으면 활 요괴의 화살을 피할 수 있다. 원작도 캐릭터마다 공격 범위가 달랐다.</p>
+</div>
+</div>
+<p style="margin-top:22px"><b>짧은 전투가 스킬 설계에 주는 제약.</b> 전투가 4~5턴이면 유닛 하나가 전투당 몇 번밖에 행동하지 않는다. 쿨타임 3턴짜리 스킬은 한 번 쓰고 끝난다. 그래서 스킬은 패시브나 매 턴 쓰는 기본기를 바꾸는 쪽(예: "기본 공격이 일직선 2칸까지 닿음")이 중심이 되어야 한다.</p>
+</div></section>
+
+<section class="band alt" id="build"><div class="wrap">
+<h2>빌드는 동료, 장비, 스킬 세 축이 서로 걸려서 완성된다</h2>
+<h3>파티: 혼자 출발해 최대 4명 <span class="st ok">확정</span></h3>
+<p>주인공 1명으로 시작해 동료를 최대 3명까지 얻는다. 4명이 차면 더는 동료를 얻지 않는다. 동료 조우가 런 전체에서 딱 세 번이라 하나하나가 빌드를 크게 정한다. 조우 때 후보 2~3명 중 고르는 방식을 <span class="st pr">제안</span>한다. 완전 랜덤 1명이면 운 나쁜 조우 한 번에 런이 망했다고 느끼고 리셋하게 된다.</p>
+<div class="party" id="party"></div>
+<p class="note" style="margin-top:10px">장비 슬롯은 무기, 갑옷, 장신구 2개 <span class="st ok">확정</span>. 아이템 이름은 서유기 원전에서 따온 예시다. 장비는 적게 떨어지되 하나하나가 고유 효과나 스킬군을 가져서, 숫자 비교가 아니라 빌드 결정이 되게 한다 <span class="st ok">확정</span>. 필드 파밍으로 상자를 자주 열게 되니, 상자는 주로 재화와 소모품을 주고 장비는 드물게 나오게 해서 "적게, 굵게"를 지킨다 <span class="st pr">제안</span>.</p>
+<p style="margin-top:16px"><b>보상은 세게, 고르는 건 플레이어가 <span class="st ok">확정</span></b> M2를 해 보니 강해질 길 없이 요기만 차올라서 압박이 너무 셌다. 보상을 세게 하고 스킬로 강해지게 해야 버틸 만하다. 런 도중에 "아이템도 잘 나오고 스킬도 잘 맞았다"면 더 털고, "망했다"면 빨리 끝내고 다음 챕터에서 기회를 본다. 이 판단이 필드의 "더 털까, 지금 갈까"와 이어진다. M3에서는 상자 18개 중 6개를 눈에 띄는 보물 상자로 두고, 열면 장비 3개 중 하나를 골라 받을 아군까지 정하게 했다 <span class="st pr">제안</span>. 레벨업으로 오르는 능력치는 조금만 두고, 강해지는 건 주로 스킬 고르기로 한다 <span class="st pr">제안</span>.</p>
+
+<h3 style="margin-top:34px">스킬: 레벨업마다 캐릭터별로 3개 중 1개 <span class="st ok">확정</span></h3>
+<p>액티브와 패시브가 섞여 나온다. 처음에는 무기 전용 스킬군과 무기와 무관한 스킬군 두 갈래로 나눴지만, M3를 해 보니 무기 전용 스킬군은 오히려 독이었다. 더 좋은 무기가 나오면 지난 무기에 찍은 스킬이 쓸모없어진다. 그래서 <b>무기 전용 스킬군은 없앤다</b> <span class="st ok">확정</span>. 레벨업으로 고르는 스킬은 무기를 바꿔도 그대로 남는다. 무기는 기본 공격 모양과 수치, 고유 기술처럼 들고 있는 동안의 성격만 바꾸는 쪽을 <span class="st pr">제안</span>한다.</p>
+<div class="pools">
+<div>
+<div class="pool pw"><b>무기 · 들고 있는 동안만 <span class="st" style="background:#fff3;color:#fff">제안</span></b><small>기본 공격 모양과 수치, 고유 기술. 바꾸면 바로 바뀌고 잃는 건 없다.</small></div>
+<div class="pool pc"><b>스킬 · 무기와 무관 <span class="st" style="background:#fff3;color:#fff">확정</span></b><small>레벨업으로 고르고 런 끝까지 남는다. 캐릭터마다 다른지는 미정.</small></div>
+</div>
+<div class="arrow" aria-hidden="true">▶</div>
+<div>
+<div class="picks" id="picks"></div>
+<p class="note" style="margin-top:8px">레벨업 화면 예시. 스킬 이름과 효과는 예시다.</p>
+</div>
+</div>
+<p style="margin-top:16px"><b>M3에서 붙인 동료와 무기 <span class="st pr">제안</span></b> 런을 시작하면 저팔계(튼튼한 앞잡이), 사오정(자신과 주변 아군 치료), 백룡마(빠른 원거리) 중 한 명을 고른다. 캐릭터마다 무기가 둘이다. 손오공은 여의봉과 화첨창, 저팔계는 구치정파와 항마저, 사오정은 항요장과 월아산, 백룡마는 여의주와 용린이다. 두 번째 무기는 전리품과 보물 상자에서 나오고, 필드에서 언제든 바꿔 든다. 무기마다 기본 공격 모양(인접·일직선·원거리)과 무기 스킬 3~4개가 다르다. 이후 백룡마는 동료에서 빼고 삼장법사의 스킬로 옮겼고, 무기 스킬군도 없앴다. 프로토타입은 빌드의 틀에 맞춰 다시 만들 때 바꾼다.</p>
+<p style="margin-top:16px"><b>스킬은 수치가 아니라 행동을 바꾼다 <span class="st ok">확정</span></b> M3를 해 보니 스킬과 아이템의 다양성이 너무 부족했다(나중에 채운다). 다양성은 공격력 +1 같은 수치가 아니라, 판 위의 위치와 지형을 바꾸는 스킬에서 나와야 한다. 지형지물을 활용하게 하는 쪽으로 간다.</p>
+<table class="stack">
+<thead><tr><th>스킬 예시</th><th>하는 일</th><th>어울리는 조합</th></tr></thead>
+<tbody>
+<tr><td>밀치기</td><td>적을 1칸 민다</td><td>일직선 스킬 앞에 요괴들을 한 줄로 몰아 넣기</td></tr>
+<tr><td>던지기</td><td>적을 멀리 집어 던진다</td><td>원거리 요괴를 떼어 놓거나 물 건너로 보내기</td></tr>
+<tr><td>불 지피기</td><td>바닥에 불을 지펴 지나가거나 머무는 적에게 피해</td><td>요괴가 다가오는 길목 막기</td></tr>
+<tr><td>장애물 만들기</td><td>바위를 세워 길과 화살을 막는다</td><td>원거리 요괴의 시야 끊기, 길 좁히기</td></tr>
+<tr><td>얼음</td><td>바닥을 얼리거나 적을 얼린다</td><td>밀치기와 함께 미끄러뜨리기, 묶어 두기</td></tr>
+</tbody></table>
+<p class="note" style="margin-top:8px">일직선 여러 칸에 작용하는 스킬은 동료가 밀쳐서 줄을 세워 줄 때 가장 강하다. v2에서 밀치기·충돌을 기본 규칙에서 뺀 건 그대로다. 기본 전투는 단순하게 두고, 위치를 바꾸는 힘은 빌드로 얻는다 <span class="st pr">제안</span>. 구체적인 스킬 목록과 수치는 <span class="st pr">제안</span>이다.</p>
+</div></section>
+
+<section class="band" id="kit"><div class="wrap">
+<h2>빌드의 틀: 액티브, 패시브, 아이템, 동료</h2>
+<p>네 가지가 각자 다른 일을 하고 서로 엮이게 한다. 다양성을 채우기 전에 이 틀부터 정한다. 이 섹션 전체가 <span class="st pr">제안</span>이다.</p>
+<ul class="rules">
+<li><b>축마다 하는 일이 다르다</b>액티브는 판을 바꾸는 행동, 패시브는 규칙을 바꾸는 반응, 아이템은 조합의 열쇠, 동료는 빌드의 방향을 정한다.</li>
+<li><b>얻은 건 사라지지 않는다</b>배운 스킬은 무기와 무관해서 무기를 바꿔도 남는다. 무기는 들고 있는 동안의 성격만 바꾼다.</li>
+<li><b>수치만 올리는 건 줄인다</b>공격 +1 같은 수치형은 캐릭터 패시브에 조금만 두고, 나머지는 판 위의 위치와 지형을 바꾸는 쪽으로 만든다.</li>
+</ul>
+
+<h3 style="margin-top:30px">한 캐릭터가 가진 칸</h3>
+<table class="stack">
+<thead><tr><th>칸</th><th>개수</th><th>얻는 곳</th><th>메모</th></tr></thead>
+<tbody>
+<tr><td>기본 공격</td><td>1</td><td>무기가 정함</td><td>무기를 바꾸면 모양이 바뀐다(인접·일직선·원거리)</td></tr>
+<tr><td>고유 기술</td><td>1</td><td>캐릭터</td><td>휘두르기·내려찍기·수호·독경 등. 패시브로 강화된다</td></tr>
+<tr><td>액티브</td><td>최대 4칸 <span class="st ok">확정</span></td><td>레벨업·두루마리</td><td>고를 수 있는 액티브는 12종 <span class="st ok">확정</span>. 4칸이 차면 새 액티브는 더 나오지 않고, 가진 액티브의 레벨업만 나온다 <span class="st ok">확정</span></td></tr>
+<tr><td>패시브</td><td>12종 중에서</td><td>레벨업·두루마리</td><td>캐릭터 전용 <span class="st ok">확정</span>. 각각 한 번씩 고른다 <span class="st pr">제안</span></td></tr>
+<tr><td>장비</td><td>무기·갑옷·장신구 2</td><td>전리품·보물 상자·중간보스</td><td>칸 구성은 확정</td></tr>
+</tbody></table>
+<p class="note" style="margin-top:8px">액티브는 쿨타임이 아니라 전투당 횟수(보통 2회)로 쓴다. 4~6턴짜리 전투에서는 쿨타임이 의미가 없다.</p>
+
+<div style="margin-top:26px">
+<div>
+<h3>액티브: 판을 바꾼다</h3>
+<p>액티브 하나는 모양(범위) × 효과 × 횟수로 정한다. 효과는 다섯 계열이다. 같은 액티브를 다시 고르면 레벨이 오른다. 최대 3레벨을 <span class="st pr">제안</span>한다. 2레벨은 수치(피해·거리·횟수)가 오르고, 3레벨은 성질이 바뀐다(예: 밀치기가 2칸 밀기, 불이 번짐). M3 키트 프로토타입에서는 2레벨을 전투당 횟수 +1로 통일해서 시험한다.</p>
+<table class="stack">
+<thead><tr><th>계열</th><th>하는 일</th><th>예시</th></tr></thead>
+<tbody>
+<tr><td>피해</td><td>범위 안 요괴에게 피해</td><td>휘두르기, 내려찍기</td></tr>
+<tr><td>위치</td><td>밀치기·끌어오기·던지기·자리 바꾸기</td><td>여의봉 찌르기(1칸 밀기), 업어치기(인접 요괴를 등 뒤 3칸으로 던짐), 갈고리(일직선 3칸 안 요괴를 끌어옴)</td></tr>
+<tr><td>지형</td><td>바닥과 장애물을 만든다</td><td>용의 불길(일직선 바닥에 불), 유사하 물결(주변 바닥을 얼림), 분신(빈 칸에 분신을 세움), 바위 세우기</td></tr>
+<tr><td>상태</td><td>요괴를 묶거나 끈다</td><td>정신술(定身法: 요괴 하나를 1턴 묶음), 도발</td></tr>
+<tr><td>지원</td><td>아군을 돕는다</td><td>수호(치유), 근두운 태우기(아군 하나를 멀리 옮김)</td></tr>
+</tbody></table>
+<p style="margin-top:16px">고를 수 있는 액티브 12종은 모두 그 캐릭터 전용이다. 공용 스킬은 없다 <span class="st ok">확정</span>. 목록은 아래 "캐릭터별 스킬 초안"에 있다.</p>
+</div>
+<div style="margin-top:26px">
+<h3>패시브: 규칙을 바꾼다</h3>
+<p>언제 터지는지(조건)로 나눈다. 액티브가 만든 상황에 반응해서 조합을 만든다.</p>
+<table class="stack">
+<thead><tr><th>조건</th><th>예시</th></tr></thead>
+<tbody>
+<tr><td>밀린 요괴가 부딪힐 때</td><td>충격: 저팔계가 민 요괴의 충돌 피해 +2. 충돌 피해 자체는 기본 규칙이 됐다</td></tr>
+<tr><td>지형 위에서</td><td>불씨: 불 위 요괴가 받는 피해 +2 / 빙판: 얼음 위에서 밀린 요괴는 멈출 때까지 미끄러진다</td></tr>
+<tr><td>쓰러뜨릴 때</td><td>연타, 요기 흡수</td></tr>
+<tr><td>맞을 때</td><td>반격</td></tr>
+<tr><td>수치형</td><td>캐릭터 패시브에 조금만(예: 받는 피해 -1)</td></tr>
+</tbody></table>
+</div>
+</div>
+
+<h3 style="margin-top:30px">아이템: 칸마다 역할이 다르다</h3>
+<table class="stack">
+<thead><tr><th>칸</th><th>역할</th><th>예시</th></tr></thead>
+<tbody>
+<tr><td>무기</td><td>기본 공격 모양 + 무기 특성(들고 있는 동안만). 무기 전용 스킬군은 없다</td><td>화첨창: 기본 공격이 맞은 칸에 불을 남긴다 / 항마저: 기본 공격이 1칸 밀친다 / 여의주: 원거리</td></tr>
+<tr><td>갑옷</td><td>버티기와 반응</td><td>쇄자황금갑(받는 피해 감소), 금란가사(전투 뒤 회복)</td></tr>
+<tr><td>장신구</td><td>조합의 열쇠: 다른 스킬과 엮이는 효과</td><td>파초선: 불이 한 칸 번진다 / 얼음 지속 +1턴 / 밀치기 거리 +1</td></tr>
+<tr><td>유니크</td><td>빌드를 정하는 규칙 변경</td><td>충돌 피해 +3, 분신이 사라질 때 터진다</td></tr>
+</tbody></table>
+
+<h3 style="margin-top:30px">동료: 역할과 속성</h3>
+<p>캐릭터마다 속성 둘을 갖는다. 레벨업 후보는 그 캐릭터의 속성 쪽으로 기운다(예: 60%는 자기 속성, 40%는 공용). 그래서 동료마다 개성이 생기고, 다른 속성과의 조합은 동료 구성과 장신구로 만든다.</p>
+<table class="stack">
+<thead><tr><th>캐릭터</th><th>역할</th><th>속성</th><th>고유 기술</th><th>잘 맞는 조합</th></tr></thead>
+<tbody>
+<tr><td>손오공</td><td>공격·교란</td><td>분신, 연타</td><td>휘두르기</td><td>분신으로 길을 막아 요괴를 한 곳에 모은다</td></tr>
+<tr><td>저팔계</td><td>앞잡이</td><td>밀치기, 던지기</td><td>내려찍기</td><td>요괴를 불·얼음 위로, 일직선으로 몰아 넣는다</td></tr>
+<tr><td>사오정</td><td>지원</td><td>물·얼음, 치유</td><td>수호</td><td>얼음 바닥에 밀어 미끄러뜨린다</td></tr>
+<tr><td>삼장법사</td><td>지원·기동</td><td>보호막, 기동(백룡마)</td><td>독경</td><td>백룡마에 아군을 태워 위험에서 빼내거나 요괴 뒤로 옮긴다</td></tr>
+</tbody></table>
+<p class="note" style="margin-top:8px">예: 저팔계가 요괴들을 한 줄로 밀어 넣고 내려찍기로 쓴다. 사오정이 얼린 바닥에서 저팔계가 밀면 요괴가 물까지 미끄러진다. 손오공의 분신이 요괴를 끌어 모으면 휘두르기 한 번에 여럿을 친다.</p>
+<h3 style="margin-top:26px">동료 후보 초안 <span class="st pr">제안</span></h3>
+<p>모두 서유기 원전의 인물이다. 원전에서 삼장 일행을 돕거나, 싸운 뒤 항복해 편이 된 이들로 골랐다. 처음에는 삼장 일행(삼장법사·저팔계·사오정)만 후보에 있고, 나머지는 수평 해금으로 풀린다. 원전에서 항복한 요괴는 그 요괴가 나오는 챕터를 깨면 풀리게 하면, 보스가 다음 런의 동료가 된다. 그 인물을 데려간 런에서는 필드 섹션의 보스 후보 규칙대로 다른 보스가 나온다.</p>
+<table class="stack">
+<thead><tr><th>이름</th><th>원전에서</th><th>역할</th><th>속성</th><th>고유 기술 아이디어</th><th>후보에 드는 때</th></tr></thead>
+<tbody>
+<tr><td>저팔계</td><td>천봉원수, 구치정파</td><td>앞잡이</td><td>밀치기, 던지기</td><td>내려찍기: 일직선 3칸 피해</td><td>처음부터</td></tr>
+<tr><td>사오정</td><td>유사하의 권렴대장, 항요장</td><td>지원</td><td>물·얼음, 치유</td><td>수호: 자신과 주변 아군 치료</td><td>처음부터</td></tr>
+<tr><td>삼장법사</td><td>당나라 승려, 금란가사·석장. 흰 말 백룡마(서해 용왕의 셋째 아들)를 타고 간다</td><td>지원·기동</td><td>보호막, 기동(백룡마)</td><td>독경: 주변 아군에게 보호막. 백룡마를 타서 이동이 길다. 백룡마는 스킬로 쓴다: 태워 주기(인접 아군을 태워 함께 옮김), 백룡 변신(위기 때 용으로 변해 주변 요괴를 밀쳐냄). 손오공과 함께면 긴고주로 손오공을 몰아붙인다(공격↑ 체력↓)</td><td>처음부터</td></tr>
+<tr><td>홍해아</td><td>우마왕의 아들, 삼매진화. 관음에게 항복해 선재동자가 된다</td><td>화력</td><td>불</td><td>삼매진화: 앞쪽 부채꼴에 불길, 바닥에 불이 남는다</td><td>해금</td></tr>
+<tr><td>나타 태자</td><td>탁탑천왕의 셋째 아들, 삼두육비, 박요삭</td><td>기동·연타</td><td>연타, 묶기</td><td>삼두육비: 인접 요괴 하나를 세 번 연달아 친다</td><td>해금</td></tr>
+<tr><td>이랑진군</td><td>삼첨양인도, 효천견. 손오공을 사로잡은 장수</td><td>원거리·소환</td><td>소환, 꿰뚫기</td><td>효천견 풀기: 요괴를 쫓아가 무는 개를 부른다</td><td>해금</td></tr>
+<tr><td>철선공주</td><td>나찰녀, 파초선 한 번에 사람을 멀리 날려 보낸다</td><td>제어</td><td>바람, 날리기</td><td>파초선: 일직선 요괴를 막힐 때까지 날려 보낸다</td><td>해금</td></tr>
+<tr><td>탁탑천왕 이정</td><td>영롱보탑을 든 천계의 대장</td><td>제어·버팀목</td><td>봉인, 장애물</td><td>영롱보탑: 요괴 하나를 탑에 2턴 가둔다. 탑은 장애물이 된다</td><td>해금</td></tr>
+<tr><td>진원대선</td><td>오장관의 신선, 인삼과 나무, 소매 속 건곤</td><td>제어·지원</td><td>자리 바꾸기, 회복</td><td>수리건곤: 요괴나 아군 하나를 소매에 넣었다가 다른 빈 칸에 꺼낸다</td><td>해금</td></tr>
+<tr><td>은각대왕</td><td>평정산의 요괴, 자금홍호로. 태상노군의 동자였다</td><td>마무리</td><td>봉인, 흡수</td><td>자금홍호로: 체력이 적게 남은 요괴 하나를 빨아들인다(전투당 1회)</td><td>해금 (평정산 챕터)</td></tr>
+<tr><td>흑풍대왕</td><td>흑풍산의 곰 요괴. 관음에게 항복해 산을 지킨다</td><td>버팀목</td><td>바람, 반격</td><td>흑풍: 주변 요괴를 2칸 밀어낸다</td><td>해금 (흑풍산을 깨면)</td></tr>
+</tbody></table>
+<p class="note" style="margin-top:8px">백룡마는 따로 동료로 두지 않고 삼장법사의 스킬로 녹인다 <span class="st ok">확정</span>. 원전에서도 싸우기보다 삼장을 태우는 말이라서다. 그래서 후보는 11명이다. 속성이 바람·봉인·소환·보호막·기동까지 늘어나므로, 고를 수 있는 액티브 12종은 동료 스킬을 정할 때 속성에 맞춰 다시 짠다.</p>
+<h3 style="margin-top:30px">캐릭터별 스킬 초안 <span class="st pr">제안</span></h3>
+<p>공용 스킬은 없다 <span class="st ok">확정</span>. 모든 스킬은 그 캐릭터 전용이다. 캐릭터마다 고유 기술 1개와 타고난 특성 1개를 갖고 시작하고, 레벨업에서 전용 액티브 12종과 전용 패시브 12종이 나온다 <span class="st ok">확정</span>. 먼저 기본 넷(손오공·저팔계·사오정·삼장법사)을 완성하고 <span class="st ok">확정</span>, 나머지 여덟은 액티브만 짜 둔 초안이다. 이름은 되도록 원전의 보물과 술법에서 따왔다. 캐릭터를 눌러 펼친다.</p>
+<table class="stack"><thead><tr><th>캐릭터</th><th>고유 기술</th><th>특성</th></tr></thead><tbody>
+<tr><td>손오공 (주인공)</td><td><b>휘두르기</b>: 주변 8칸의 요괴에게 피해</td><td><b>연타</b>: 기본 공격으로 쓰러뜨리면 한 번 더 행동(턴당 1번)</td></tr>
+<tr><td>저팔계</td><td><b>내려찍기</b>: 일직선 3칸의 요괴에게 피해</td><td><b>두꺼운 살</b>: 받는 피해 -1</td></tr>
+<tr><td>사오정</td><td><b>수호</b>: 자신과 주변 아군 치료</td><td><b>유사하 출신</b>: 물 위를 걸을 수 있다</td></tr>
+<tr><td>삼장법사</td><td><b>독경</b>: 주변 아군에게 보호막 3</td><td><b>백룡마를 탄다</b>: 이동 4, 직접 공격은 약하다</td></tr>
+<tr><td>홍해아</td><td><b>삼매진화</b>: 앞쪽 부채꼴 3칸에 불길, 바닥에 불이 남는다</td><td><b>불의 아이</b>: 불 바닥에 피해를 받지 않는다</td></tr>
+<tr><td>나타 태자</td><td><b>삼두육비</b>: 인접 요괴 하나를 세 번 연달아 친다</td><td><b>날랜 몸</b>: 행동한 뒤에도 1칸 움직일 수 있다</td></tr>
+<tr><td>이랑진군</td><td><b>효천견 풀기</b>: 요괴를 쫓아가 무는 개를 부른다</td><td><b>삼첨양인도</b>: 기본 공격이 일직선 2칸을 꿰뚫는다</td></tr>
+<tr><td>철선공주</td><td><b>파초선</b>: 일직선의 요괴를 막힐 때까지 날려 보낸다</td><td><b>나찰녀의 바람</b>: 그녀가 날린 요괴가 부딪히면 둘 다 3 피해</td></tr>
+<tr><td>탁탑천왕 이정</td><td><b>영롱보탑</b>: 요괴 하나를 탑에 2턴 가둔다. 탑은 장애물</td><td><b>천왕의 위엄</b>: 근처 요괴가 그를 먼저 노린다</td></tr>
+<tr><td>진원대선</td><td><b>수리건곤</b>: 요괴나 아군 하나를 소매에 넣었다가 다른 빈 칸에 꺼낸다</td><td><b>오장관의 주인</b>: 전투가 끝나면 파티 체력 3 회복</td></tr>
+<tr><td>은각대왕</td><td><b>자금홍호로</b>: 체력이 적게 남은 요괴 하나를 빨아들인다(전투당 1번)</td><td><b>호로의 기운</b>: 빨아들이면 체력 5 회복</td></tr>
+<tr><td>흑풍대왕</td><td><b>흑풍</b>: 주변 요괴를 2칸 밀어낸다</td><td><b>곰 가죽</b>: 근접 공격을 받으면 3 피해로 되받는다</td></tr>
+</tbody></table>
+<details class="kit-d"><summary>손오공 (주인공) · 액티브 12 · 패시브 12</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>여의봉 늘리기</td><td>일직선 4칸을 꿰뚫어 친다</td><td>맞은 요괴를 1칸 민다</td></tr>
+<tr><td>분신술</td><td>인접 빈 칸에 분신(체력 1, 요괴가 먼저 노림)</td><td>분신 둘, 사라질 때 터진다</td></tr>
+<tr><td>근두운</td><td>이동 대신 5칸 안 어디로든 날아간다</td><td>내린 곳 주변 요괴를 1칸 민다</td></tr>
+<tr><td>정신술</td><td>3칸 안 요괴 하나를 1턴 묶는다</td><td>주변 요괴까지 묶는다</td></tr>
+<tr><td>털 분신</td><td>털을 불어 빈 칸 셋에 작은 분신을 1턴 세운다</td><td>넷, 분신도 공격한다</td></tr>
+<tr><td>여의봉 꽂기</td><td>3칸 안 한 칸에 봉을 꽂아 2턴 장애물로 만들고 주변 요괴를 1칸 민다</td><td>3턴</td></tr>
+<tr><td>화안금정</td><td>2턴 동안 기본 공격 +2, 맞은 요괴는 화상</td><td>아군 모두에게</td></tr>
+<tr><td>칠십이변</td><td>1턴 동안 요괴로 변해 노려지지 않는다</td><td>변한 동안 첫 공격 피해 2배</td></tr>
+<tr><td>법천상지</td><td>거인이 되어 주변 8칸 요괴에게 피해, 다음 턴 이동 못 함</td><td>2턴 동안 거인</td></tr>
+<tr><td>원숭이 무리</td><td>화과산 원숭이 둘을 부른다</td><td>셋</td></tr>
+<tr><td>근두운 박치기</td><td>일직선 끝까지 날아가며 처음 부딪힌 요괴를 2칸 민다</td><td>지나간 요괴 모두 피해</td></tr>
+<tr><td>여의봉 넘기기</td><td>인접 요괴를 들어 반대편으로 넘긴다</td><td>넘긴 요괴를 1턴 묶는다</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>쉼 없는 연타</td><td>연타가 턴당 2번까지</td></tr>
+<tr><td>분신 폭발</td><td>분신이 사라질 때 주변 요괴에게 3 피해</td></tr>
+<tr><td>금강불괴</td><td>받는 피해 -1, 화상에 걸리지 않는다(팔괘로에서 단련된 몸)</td></tr>
+<tr><td>미후왕</td><td>근처 아군의 공격 +1</td></tr>
+<tr><td>분신 대역</td><td>손오공이 맞을 때 근처 분신이 대신 맞는다(전투당 1번)</td></tr>
+<tr><td>털 한 가닥</td><td>전투가 시작되면 분신 하나를 공짜로 세운다</td></tr>
+<tr><td>근두운 착지</td><td>근두운으로 내린 칸 주변 요괴에게 2 피해</td></tr>
+<tr><td>여의봉 길이</td><td>꿰뚫기 스킬의 사거리 +1</td></tr>
+<tr><td>재주넘기</td><td>연타로 다시 행동할 때 1칸 움직일 수도 있다</td></tr>
+<tr><td>묶인 놈 패기</td><td>묶인 요괴에게 주는 피해 +3</td></tr>
+<tr><td>제천대성의 기세</td><td>한 턴에 요괴 둘 이상을 쓰러뜨리면 다음 턴 공격 +3</td></tr>
+<tr><td>오행산의 인내</td><td>체력이 4분의 1 아래면 받는 피해 -2(오행산에 500년 갇혀 버틴 몸)</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>저팔계 · 액티브 12 · 패시브 12</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>쇠스랑 밀기</td><td>일직선 2칸 안 요괴 하나에 피해, 2칸 민다</td><td>밀기 전에 출혈을 건다</td></tr>
+<tr><td>업어치기</td><td>인접 요괴를 등 뒤 3칸 안 빈 곳으로 던진다</td><td>떨어진 곳 주변에도 피해</td></tr>
+<tr><td>배치기</td><td>인접 4칸 요괴를 모두 1칸 민다</td><td>2칸</td></tr>
+<tr><td>진흙탕 구르기</td><td>주변 8칸 바닥을 진흙으로(요괴 이동 -1, 2턴)</td><td>진흙에서 멈춘 요괴는 1턴 묶인다</td></tr>
+<tr><td>쇠스랑 긁기</td><td>일직선 3칸 안 요괴 하나에 출혈을 걸고 끌어온다(끌려오는 칸마다 출혈 피해)</td><td>끌어온 요괴를 1턴 묶는다</td></tr>
+<tr><td>돼지 돌진</td><td>3칸 돌진하며 앞의 요괴를 끝까지 밀고 간다(막히면 충돌)</td><td>5칸</td></tr>
+<tr><td>엉덩방아</td><td>제자리에서 뛰어 주변 8칸에 피해, 바닥이 진흙이 된다</td><td>진흙 위 요괴 1턴 묶임</td></tr>
+<tr><td>먹어 치우기</td><td>체력이 30% 아래인 인접 요괴를 먹고 체력 회복(전투당 1번)</td><td>체력이 절반 아래면 먹는다</td></tr>
+<tr><td>서른여섯 변화</td><td>1턴 동안 큰 바위로 변한다(받는 피해 0, 장애물)</td><td>변한 동안 근처 요괴가 그를 노린다</td></tr>
+<tr><td>흙둑 쌓기</td><td>쇠스랑으로 흙을 긁어 올려 일직선 3칸에 흙벽(3턴, 부딪히면 충돌 피해)</td><td>흙벽에 부딪힌 요괴는 1턴 묶인다</td></tr>
+<tr><td>쇠스랑 던지기</td><td>4칸 안 요괴 하나에 피해, 1칸 민다</td><td>돌아오며 한 번 더 친다</td></tr>
+<tr><td>천봉원수의 물결</td><td>일직선 4칸을 적시고 1칸 민다</td><td>젖은 요괴 이동 -1</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>충격</td><td>저팔계가 민 요괴의 충돌 피해 +2</td></tr>
+<tr><td>멀리 밀기</td><td>모든 밀치기가 1칸 더 민다</td></tr>
+<tr><td>진흙 목욕</td><td>진흙 위에서 받는 피해 -2</td></tr>
+<tr><td>배부름</td><td>요괴를 쓰러뜨릴 때마다 체력 3 회복</td></tr>
+<tr><td>연쇄 충격</td><td>저팔계가 민 요괴에 부딪힌 요괴도 1칸 밀린다</td></tr>
+<tr><td>무거운 몸</td><td>밀치기·날리기에 밀리지 않는다</td></tr>
+<tr><td>던지기 명수</td><td>던진 요괴가 떨어질 때 주변 요괴에게 2 피해</td></tr>
+<tr><td>진흙 장인</td><td>진흙이 1턴 더 남고, 진흙 위 요괴가 받는 피해 +1</td></tr>
+<tr><td>앞잡이</td><td>저팔계 근처 아군이 받는 피해 -1</td></tr>
+<tr><td>게으름뱅이</td><td>이동하지 않은 턴에는 공격 +2</td></tr>
+<tr><td>천봉원수의 수군</td><td>물·젖은 칸에서 이동 +1, 물가로 밀린 요괴는 1턴 묶인다</td></tr>
+<tr><td>식탐</td><td>받는 회복량 +3</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>사오정 · 액티브 12 · 패시브 12</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>유사하 물결</td><td>주변 8칸 바닥을 얼린다(3턴)</td><td>그 안의 요괴도 1턴 언다</td></tr>
+<tr><td>얼음 창</td><td>일직선 3칸 첫 요괴에게 피해와 냉기(동상, 젖었거나 이미 동상이면 언다)</td><td>뒤의 요괴까지 꿰뚫는다</td></tr>
+<tr><td>물보라</td><td>일직선 3칸을 적신다(젖은 요괴는 얼음에 닿으면 바로 언다)</td><td>적신 요괴를 1칸 민다</td></tr>
+<tr><td>자리 바꾸기</td><td>3칸 안 아군과 자리를 바꾼다</td><td>바꾼 아군 체력 4 회복</td></tr>
+<tr><td>항요장 치기</td><td>인접 요괴에게 피해, 1칸 민다</td><td>2칸</td></tr>
+<tr><td>해골 뗏목</td><td>물 위에 3칸 다리를 놓아 아군이 건너게 한다(3턴)</td><td>5칸</td></tr>
+<tr><td>강물 끌어올리기</td><td>주변 8칸을 2턴 동안 물로 만든다(지나갈 수 없다)</td><td>그 안 요괴가 젖는다</td></tr>
+<tr><td>얼음 감옥</td><td>요괴 하나를 2턴 얼린다</td><td>주변 요괴까지</td></tr>
+<tr><td>소용돌이</td><td>3칸 안 한 칸으로 주변 요괴를 1칸씩 끌어당긴다</td><td>2칸</td></tr>
+<tr><td>맑은 물</td><td>아군 하나 체력 6 회복, 상태 이상(묶임·얼음·출혈·독·화상·동상)을 푼다</td><td>주변 아군까지</td></tr>
+<tr><td>얼음 벽</td><td>일직선 3칸에 얼음 벽(2턴). 부딪히면 깨지며 주변 8칸에 파편 피해와 냉기</td><td>3턴</td></tr>
+<tr><td>수호 결계</td><td>아군 하나에게 보호막 5</td><td>주변 아군까지</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>빙판</td><td>얼음 위에서 밀린 요괴는 멈출 때까지 미끄러진다</td></tr>
+<tr><td>물먹은 요괴</td><td>젖은 요괴는 얼면 1턴 더 언다</td></tr>
+<tr><td>물가의 힘</td><td>물이나 젖은 칸 옆에서 수호 회복량 +3</td></tr>
+<tr><td>오래가는 얼음</td><td>얼음 바닥과 얼음 벽이 1턴 더 남는다</td></tr>
+<tr><td>얼음 깨기</td><td>언 요괴를 치면 피해 +3, 얼음이 깨진다</td></tr>
+<tr><td>차가운 숨</td><td>수호로 치료받은 아군을 다음 턴에 근접 공격한 요괴가 언다</td></tr>
+<tr><td>강의 흐름</td><td>물 위에 있으면 이동 +2</td></tr>
+<tr><td>물의 막</td><td>젖은 아군은 냉기에 얼지 않는다</td></tr>
+<tr><td>깊은 물</td><td>밀려서 물에 빠진 요괴가 2턴 묶인다</td></tr>
+<tr><td>권렴대장</td><td>삼장법사가 근처에 있으면 받는 피해 -2(옥황상제의 호위였던 몸)</td></tr>
+<tr><td>서리 갑옷</td><td>얼음 위에 서 있으면 받는 피해 -2</td></tr>
+<tr><td>해골 목걸이</td><td>쓰러질 공격을 한 번 체력 1로 버틴다(전투당 1번)</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>삼장법사 · 액티브 12 · 패시브 12</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>태워 주기</td><td>인접 아군을 태워 함께 옮긴 뒤 내려 준다</td><td>내려 준 아군이 한 번 더 행동</td></tr>
+<tr><td>백룡 변신</td><td>전투당 1번, 백룡마가 용으로 변해 주변 요괴를 2칸 밀어낸다</td><td>밀린 요괴가 젖고 피해를 입는다</td></tr>
+<tr><td>긴고주</td><td>손오공(없으면 아군 하나)의 이번 턴 공격 +4, 대신 체력 -3</td><td>체력을 잃지 않는다</td></tr>
+<tr><td>금란가사 덮기</td><td>아군 하나가 2턴 동안 받는 피해 절반</td><td>주변 아군까지</td></tr>
+<tr><td>구환석장</td><td>인접 요괴를 1칸 밀고 1턴 묶는다</td><td>주변 8칸</td></tr>
+<tr><td>설법</td><td>3칸 안 요괴 하나가 1턴 동안 싸우지 않는다</td><td>두 마리</td></tr>
+<tr><td>백룡마 질주</td><td>일직선 끝까지 달리며 지나는 요괴를 옆으로 1칸 민다</td><td>태운 아군과 함께 달린다</td></tr>
+<tr><td>정화</td><td>주변 아군의 상태 이상(묶임·얼음·출혈·독·화상·동상)을 풀고 체력 3 회복</td><td>체력 6</td></tr>
+<tr><td>염주 던지기</td><td>4칸 안 요괴 하나에 피해, 1턴 공격 -2</td><td>근처 요괴로 튄다</td></tr>
+<tr><td>자비</td><td>이번 턴 모든 아군이 받는 피해 -2</td><td>2턴</td></tr>
+<tr><td>경 읽기</td><td>2턴 동안 매 턴 주변 아군 체력 3 회복</td><td>4씩</td></tr>
+<tr><td>백룡의 물</td><td>백룡마가 일직선 3칸에 물을 뿜어 적시고 1칸 민다</td><td>2칸</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>두꺼운 보호막</td><td>독경 보호막 +2</td></tr>
+<tr><td>제자 사랑</td><td>손오공·저팔계·사오정이 근처에 있으면 그들의 공격 +1</td></tr>
+<tr><td>서천 가는 길</td><td>전투가 끝나면 파티 체력 3 회복</td></tr>
+<tr><td>백룡의 비늘</td><td>받는 피해 -1, 백룡 변신을 한 번 더 쓸 수 있다</td></tr>
+<tr><td>보호막 되받기</td><td>보호막이 깨질 때 때린 요괴에게 2 피해</td></tr>
+<tr><td>남은 보호막</td><td>전투가 끝날 때 남은 보호막만큼 체력 회복</td></tr>
+<tr><td>삼장의 고기</td><td>요괴들이 삼장을 먼저 노린다. 대신 삼장이 받는 피해 -2(원전에서 요괴들이 노리는 것)</td></tr>
+<tr><td>백룡마 발굽</td><td>태워 주기·백룡마 질주로 지나간 요괴가 1턴 묶인다</td></tr>
+<tr><td>긴고주 숙련</td><td>긴고주로 잃는 체력이 1로 줄어든다</td></tr>
+<tr><td>경전의 힘</td><td>보호막이 있는 아군의 공격 +1</td></tr>
+<tr><td>인연</td><td>동료의 체력이 4분의 1 아래로 떨어지면 그 동료에게 바로 보호막 4(전투당 1번)</td></tr>
+<tr><td>참선</td><td>이번 턴 행동하지 않으면 다음 턴 독경 보호막 2배</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>홍해아 · 액티브 12 · 패시브 4 (초안, 나중에 채운다)</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>화첨창 찌르기</td><td>일직선 2칸을 꿰뚫고 맞은 칸에 불</td><td>3칸</td></tr>
+<tr><td>불 수레</td><td>4칸 돌진하며 지나간 칸에 불</td><td>부딪힌 요괴를 1칸 민다</td></tr>
+<tr><td>불씨 던지기</td><td>4칸 안 한 칸과 십자 칸에 불</td><td>불 위 요괴가 받는 피해 +2</td></tr>
+<tr><td>매운 연기</td><td>주변 칸에 연기(원거리 공격을 막는다, 2턴)</td><td>연기 안 아군이 받는 피해 -2</td></tr>
+<tr><td>불기둥</td><td>3칸 안 한 칸과 그 위아래에 피해, 불</td><td>십자</td></tr>
+<tr><td>불바다</td><td>주변 8칸 바닥에 불</td><td>불이 3턴 남는다</td></tr>
+<tr><td>코에서 불</td><td>코를 쳐서 일직선 4칸에 불을 뿜는다</td><td>5칸</td></tr>
+<tr><td>다섯 수레</td><td>빈 칸 다섯에 수레를 세운다(장애물). 수레를 치면 터져 불</td><td>터질 때 피해 +2</td></tr>
+<tr><td>화운동 연기</td><td>3×3칸에 연기</td><td>연기 안 요괴에게 매 턴 피해</td></tr>
+<tr><td>창 돌리기</td><td>화첨창을 돌려 주변 8칸에 피해, 1칸 민다</td><td>맞은 칸에 불</td></tr>
+<tr><td>붉은 아이의 화</td><td>체력이 절반 아래면 이번 턴 공격 +4</td><td>공격한 칸에 불</td></tr>
+<tr><td>불씨 심기</td><td>요괴 하나에 불씨, 2턴 뒤 터져 주변에 피해와 불</td><td>1턴 뒤에 터진다</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>불씨</td><td>불 위 요괴가 받는 피해 +2</td></tr>
+<tr><td>번지는 불</td><td>불이 턴마다 이웃 한 칸으로 번질 수 있다</td></tr>
+<tr><td>불의 힘</td><td>불 위에 서 있으면 공격 +2</td></tr>
+<tr><td>오래가는 불</td><td>불이 1턴 더 남는다</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>나타 태자 · 액티브 12 · 패시브 4 (초안, 나중에 채운다)</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>박요삭</td><td>3칸 안 요괴 하나를 끌어와 1턴 묶는다</td><td>2턴</td></tr>
+<tr><td>수구아 던지기</td><td>4칸 안 요괴를 맞히고 근처 요괴로 한 번 튄다</td><td>두 번 튄다</td></tr>
+<tr><td>화륜아</td><td>일직선 3칸에 피해, 지나간 칸에 불</td><td>끝에서 되돌아온다</td></tr>
+<tr><td>육비 난무</td><td>주변 8칸의 요괴를 두 번씩 친다</td><td>세 번씩</td></tr>
+<tr><td>참요검</td><td>일직선 2칸을 꿰뚫는다</td><td>3칸</td></tr>
+<tr><td>감요도</td><td>인접 요괴에게 피해, 체력이 절반 아래면 2배</td><td>쓰러뜨리면 한 번 더 행동</td></tr>
+<tr><td>항요저</td><td>3칸 안 한 칸에 내리꽂아 피해, 1턴 묶는다</td><td>주변까지</td></tr>
+<tr><td>연꽃 몸</td><td>이번 턴 받는 피해 0</td><td>주변 아군 받는 피해 -2</td></tr>
+<tr><td>세 머리 경계</td><td>1턴 동안 다가오는 요괴를 먼저 친다</td><td>2턴</td></tr>
+<tr><td>선봉 돌격</td><td>4칸 돌진, 끝에서 주변 요괴를 1칸 민다</td><td>6칸</td></tr>
+<tr><td>박요삭 휘감기</td><td>일직선 3칸의 요괴를 모두 1턴 묶는다</td><td>2턴</td></tr>
+<tr><td>여섯 무기 던지기</td><td>4칸 안 요괴에게 여섯 번 무작위로 맞힌다</td><td>여덟 번</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>연속 타격</td><td>요괴를 쓰러뜨리면 한 번 더 행동(턴당 1번)</td></tr>
+<tr><td>묶인 적 사냥</td><td>묶인 요괴에게 주는 피해 +3</td></tr>
+<tr><td>날랜 발</td><td>이동 +1</td></tr>
+<tr><td>세 머리</td><td>어느 쪽에서 맞아도 2 피해로 되받는다</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>이랑진군 · 액티브 12 · 패시브 4 (초안, 나중에 채운다)</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>매 날리기</td><td>5칸 안 요괴 하나에 피해, 1턴 원거리 공격을 못 하게 한다</td><td>두 마리</td></tr>
+<tr><td>초두신 부르기</td><td>빈 칸 둘에 초두신 병사를 부른다</td><td>셋</td></tr>
+<tr><td>몰이</td><td>요괴 하나를 효천견 쪽으로 2칸 밀어 보낸다</td><td>효천견이 바로 문다</td></tr>
+<tr><td>꿰뚫는 창</td><td>일직선 4칸을 꿰뚫어 친다</td><td>맞은 요괴를 1칸 민다</td></tr>
+<tr><td>물어뜯기</td><td>효천견이 요괴 하나를 물어 1턴 묶는다</td><td>2턴</td></tr>
+<tr><td>탄궁</td><td>5칸 안 요괴 하나를 쏘아 피해, 1칸 민다</td><td>두 발</td></tr>
+<tr><td>개와 매</td><td>효천견과 매가 같은 요괴를 함께 친다</td><td>쓰러뜨리면 한 번 더 행동</td></tr>
+<tr><td>초두신 그물</td><td>일직선 3칸에 그물</td><td>3×3칸</td></tr>
+<tr><td>변신 추격</td><td>요괴 하나 옆으로 순식간에 옮겨 가 친다</td><td>친 뒤 제자리로</td></tr>
+<tr><td>신장의 눈</td><td>2턴 동안 아군 원거리 사거리 +1</td><td>나무·바위 너머도 보인다</td></tr>
+<tr><td>사냥감 표시</td><td>요괴 하나가 받는 피해 +2</td><td>쓰러지면 다음 요괴로 옮겨 간다</td></tr>
+<tr><td>관강구의 물</td><td>일직선 3칸을 적시며 꿰뚫어 친다</td><td>4칸</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>충성스러운 개</td><td>효천견 체력 +6</td></tr>
+<tr><td>몰이꾼</td><td>효천견 근처 요괴가 받는 피해 +2</td></tr>
+<tr><td>초두신 군대</td><td>부르는 병사 +1</td></tr>
+<tr><td>꿰뚫는 눈</td><td>꿰뚫기 피해 +2</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>철선공주 · 액티브 12 · 패시브 4 (초안, 나중에 채운다)</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>회오리</td><td>주변 8칸 요괴를 1칸씩 밀어낸다</td><td>2칸</td></tr>
+<tr><td>부채질</td><td>불을 바람 방향으로 2칸 번지게 한다</td><td>번진 불의 피해 +2</td></tr>
+<tr><td>돌풍</td><td>일직선 3칸의 아군과 요괴를 모두 1칸 민다</td><td>고른 쪽만 민다</td></tr>
+<tr><td>식히는 바람</td><td>주변 불을 끄고 아군 체력 3 회복</td><td>끈 자리가 얼음이 된다</td></tr>
+<tr><td>큰 부채질</td><td>3×3칸 요괴를 고른 방향으로 2칸 민다</td><td>3칸</td></tr>
+<tr><td>팔만사천 리</td><td>요괴 하나를 전투 밖으로 날려 보낸다(보스 제외, 전투당 1번)</td><td>2번</td></tr>
+<tr><td>바람 칼</td><td>일직선 4칸에 바람 피해</td><td>꿰뚫고 1칸 민다</td></tr>
+<tr><td>회오리 기둥</td><td>3칸 안 한 칸에 회오리(2턴), 들어간 요괴를 아무 쪽으로 1칸 민다</td><td>피해도 준다</td></tr>
+<tr><td>산들바람</td><td>아군 하나를 3칸 밀어 옮긴다</td><td>둘</td></tr>
+<tr><td>바람 장막</td><td>주변 칸이 2턴 동안 원거리 공격을 막는다</td><td>3턴</td></tr>
+<tr><td>세 번 부치기</td><td>3×3칸에 비를 부른다: 불을 끄고 요괴를 적신다(원전: 한 번에 불이 꺼지고 두 번에 바람, 세 번에 비)</td><td>5×5칸</td></tr>
+<tr><td>불부채</td><td>일직선 3칸에 불</td><td>불이 번진다</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>거센 바람</td><td>모든 밀치기가 1칸 더 민다</td></tr>
+<tr><td>바람 타기</td><td>밀치기를 쓴 턴에 이동 +2</td></tr>
+<tr><td>불 키우기</td><td>불 피해 +1</td></tr>
+<tr><td>가족의 인연</td><td>홍해아가 파티에 있으면 둘 다 공격 +2</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>탁탑천왕 이정 · 액티브 12 · 패시브 4 (초안, 나중에 채운다)</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>천병 소집</td><td>빈 칸 둘에 천병을 부른다</td><td>셋</td></tr>
+<tr><td>보탑 내려치기</td><td>3칸 안 한 칸에 탑을 떨어뜨려 피해, 그 칸은 2턴 장애물</td><td>주변에도 피해</td></tr>
+<tr><td>천라지망</td><td>3×3칸에 그물, 들어오는 요괴는 1턴 묶인다</td><td>2턴</td></tr>
+<tr><td>방패 벽</td><td>앞쪽 3칸에 바위 벽(2턴)</td><td>3턴</td></tr>
+<tr><td>보탑 방패</td><td>이번 턴 받는 피해 0, 주변 아군 -2</td><td>2턴</td></tr>
+<tr><td>천왕의 칼</td><td>인접 요괴에게 피해, 1칸 민다</td><td>2칸</td></tr>
+<tr><td>남천문</td><td>빈 칸 둘을 잇는 문을 연다. 아군이 한쪽에서 다른 쪽으로 건너간다</td><td>요괴도 끌어들인다</td></tr>
+<tr><td>보탑의 빛</td><td>탑 주변 2칸 요괴에게 피해</td><td>1턴 묶는다</td></tr>
+<tr><td>방진</td><td>2턴 동안 붙어 선 천병들이 받는 피해 -2</td><td>공격 +2</td></tr>
+<tr><td>호령</td><td>주변 요괴의 공격 -2(1턴)</td><td>2턴</td></tr>
+<tr><td>셋째 아들</td><td>나타가 잠깐 나타나 일직선 3칸을 친다</td><td>맞은 요괴를 묶는다</td></tr>
+<tr><td>천계 칙령</td><td>요괴 하나를 2턴 행동하지 못하게 한다(전투당 1번)</td><td>3턴</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>탑의 무게</td><td>가둔 요괴가 풀려날 때 3 피해</td></tr>
+<tr><td>천병의 대장</td><td>천병 체력·공격 +2</td></tr>
+<tr><td>철벽</td><td>받는 피해 -1</td></tr>
+<tr><td>깃발</td><td>근처 아군이 받는 피해 -1</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>진원대선 · 액티브 12 · 패시브 4 (초안, 나중에 채운다)</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>인삼과</td><td>아군 하나 체력 8 회복, 전투당 1번</td><td>주변 아군 4씩</td></tr>
+<tr><td>소매 털기</td><td>소매에 넣은 요괴를 원하는 칸에 떨어뜨리며 피해</td><td>떨어진 곳 주변에도 피해</td></tr>
+<tr><td>바꿔치기</td><td>4칸 안 두 유닛의 자리를 바꾼다(아군·요괴 상관없이)</td><td>두 쌍</td></tr>
+<tr><td>불로장생</td><td>아군 하나가 다음에 쓰러질 때 체력 1로 버틴다</td><td>주변 아군까지</td></tr>
+<tr><td>큰 소매</td><td>주변 요괴 둘을 소매에 넣었다가 다른 칸에 꺼낸다</td><td>셋</td></tr>
+<tr><td>땅 일으키기</td><td>3칸 안 빈 칸에 흙더미(장애물, 3턴)</td><td>둘</td></tr>
+<tr><td>인삼과 나무</td><td>빈 칸에 나무를 심는다(장애물). 2턴마다 열매가 열려 주변 아군 체력 3</td><td>매 턴 열매</td></tr>
+<tr><td>의형제</td><td>손오공과 자리를 바꾸고 둘 다 보호막 3</td><td>5</td></tr>
+<tr><td>소매 바람</td><td>일직선 3칸 요괴를 2칸 민다</td><td>3칸</td></tr>
+<tr><td>청풍과 명월</td><td>두 제자를 부른다</td><td>제자가 아군을 회복한다</td></tr>
+<tr><td>천지 위패</td><td>2턴 동안 아군 받는 피해 -1, 요괴 이동 -1</td><td>3턴</td></tr>
+<tr><td>소매 속에 가두기</td><td>소매에 넣은 요괴를 2턴 동안 전투에서 뺀다</td><td>3턴</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>넓은 소매</td><td>수리건곤을 한 번 더 쓸 수 있다</td></tr>
+<tr><td>인삼과의 향</td><td>회복량 +2</td></tr>
+<tr><td>바꿔치기의 대가</td><td>자리를 바꿀 때 요괴에게 2 피해</td></tr>
+<tr><td>장수</td><td>전투 뒤 회복 +3</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>은각대왕 · 액티브 12 · 패시브 4 (초안, 나중에 채운다)</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>양지옥정병</td><td>일직선 3칸을 적시고 1칸 민다</td><td>2칸</td></tr>
+<tr><td>칠성검</td><td>인접 요괴에게 큰 피해</td><td>쓰러뜨리면 홍호로를 한 번 더 쓸 수 있다</td></tr>
+<tr><td>황금승</td><td>3칸 안 요괴 하나를 2턴 묶는다</td><td>묶인 요괴가 받는 피해 +2</td></tr>
+<tr><td>이름 부르기</td><td>4칸 안 요괴 하나를 바로 앞으로 끌어온다</td><td>끌어온 요괴를 1턴 묶는다</td></tr>
+<tr><td>금각 부르기</td><td>형 금각대왕이 1턴 나타나 일직선을 친다</td><td>2턴 머문다</td></tr>
+<tr><td>정병 빨아들이기</td><td>일직선 3칸의 요괴를 모두 앞으로 끌어온다</td><td>1턴 묶는다</td></tr>
+<tr><td>산 옮기기</td><td>3칸 안 한 칸에 산을 떨어뜨린다(3턴 장애물). 그 칸 요괴는 짓눌려 피해와 묶임</td><td>산 둘</td></tr>
+<tr><td>칠성검 휘두르기</td><td>주변 8칸에 피해</td><td>쓰러뜨리면 홍호로 충전</td></tr>
+<tr><td>가짜 이름</td><td>요괴 하나를 속여 이번 턴 다른 요괴를 치게 한다</td><td>두 마리</td></tr>
+<tr><td>황금승 조이기</td><td>묶인 요괴에게 큰 피해</td><td>묶임이 1턴 늘어난다</td></tr>
+<tr><td>요기 빨기</td><td>주변 요괴의 체력을 2씩 빼앗아 회복</td><td>3씩</td></tr>
+<tr><td>호로 뒤집기</td><td>빨아들였던 요괴를 뱉어 일직선에 피해</td><td>맞은 칸에 불</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>호로 충전</td><td>자금홍호로를 전투당 2번</td></tr>
+<tr><td>묶인 먹잇감</td><td>묶인 요괴가 받는 피해 +2</td></tr>
+<tr><td>노군의 동자</td><td>받는 피해 -1</td></tr>
+<tr><td>보물 욕심</td><td>보물 상자에서 장비 4개 중 하나를 고른다</td></tr>
+</tbody></table></details>
+<details class="kit-d"><summary>흑풍대왕 · 액티브 12 · 패시브 4 (초안, 나중에 채운다)</summary>
+<table class="stack"><thead><tr><th>액티브</th><th>1레벨</th><th>3레벨에서 바뀌는 것</th></tr></thead><tbody>
+<tr><td>흑영창</td><td>일직선 2칸을 꿰뚫고 1칸 민다</td><td>3칸</td></tr>
+<tr><td>검은 연기</td><td>주변 칸에 연기(원거리 공격을 막는다, 2턴)</td><td>연기 안 요괴의 공격 -2</td></tr>
+<tr><td>곰의 포효</td><td>주변 3칸 요괴가 1턴 동안 그를 노린다</td><td>그동안 받는 피해 -2</td></tr>
+<tr><td>바위 던지기</td><td>3칸 안 빈 칸에 바위를 세우고 인접 요괴에게 피해</td><td>바위 둘</td></tr>
+<tr><td>돌개바람</td><td>3칸 안 한 칸으로 주변 요괴를 끌어당긴다</td><td>끌려온 요괴에게 피해</td></tr>
+<tr><td>곰 발바닥</td><td>인접 요괴에게 큰 피해, 2칸 민다</td><td>부딪히면 피해</td></tr>
+<tr><td>바람 몰이</td><td>일직선 4칸의 요괴를 끝까지 민다</td><td>부딪히면 피해</td></tr>
+<tr><td>동굴 지키기</td><td>2턴 동안 받는 피해 절반, 되받는 피해 2배</td><td>3턴</td></tr>
+<tr><td>검은 바람 장막</td><td>3×3칸에 연기, 그 안 요괴를 1칸 민다</td><td>1턴 묶는다</td></tr>
+<tr><td>겨울잠</td><td>다음 턴까지 쉬는 대신 체력 10 회복</td><td>15</td></tr>
+<tr><td>옛 벗 부르기</td><td>능허자(늑대)와 백의수사(뱀)의 넋을 부른다</td><td>더 강해진다</td></tr>
+<tr><td>산지기</td><td>2턴 동안 주변 아군이 받는 피해 -1</td><td>되받기도 나눠 준다</td></tr>
+</tbody></table>
+<table class="stack" style="margin-top:8px"><thead><tr><th>패시브</th><th>효과</th></tr></thead><tbody>
+<tr><td>거친 반격</td><td>되받는 피해 +2</td></tr>
+<tr><td>두꺼운 털</td><td>받는 피해 -1</td></tr>
+<tr><td>바위 같은 몸</td><td>밀치기·날리기에 밀리지 않는다</td></tr>
+<tr><td>검은 바람</td><td>흑풍이 1칸 더 민다</td></tr>
+</tbody></table></details>
+<p class="note" style="margin-top:8px">기본 넷은 액티브 48종 + 패시브 48종이다. 다 채우면 12명 기준 액티브 144종 + 패시브 144종이 된다. 프로토타입에는 기본 넷부터 넣어 조합이 실제로 재미있는지 본다.</p>
+
+<h3 style="margin-top:30px">새로 필요한 지형·상태 규칙</h3>
+<table class="stack">
+<thead><tr><th>이름</th><th>규칙</th></tr></thead>
+<tbody>
+<tr><td>밀치기</td><td>막히면 그 자리에서 멈추고 무조건 충돌 피해 3. 다른 유닛에 부딪히면 그 유닛도 3(아군도). 언 유닛은 2배</td></tr>
+<tr><td>흙벽</td><td>흙둑 쌓기·꽂은 여의봉. 이동과 원거리를 막는다. 부딪히면 충돌 피해만</td></tr>
+<tr><td>얼음 벽</td><td>이동과 원거리를 막는다. 부딪히면 바로 깨지고, 주변 8칸에 파편 2 피해와 냉기</td></tr>
+<tr><td>불 바닥</td><td>2턴. 밀려 들어가거나 그 위에서 턴을 마치면 화상. 아군도 걸린다</td></tr>
+<tr><td>얼음 바닥</td><td>3턴. 그 위에서 밀리면 한 칸 더 미끄러진다(빙판 패시브가 있으면 멈출 때까지)</td></tr>
+<tr><td>세운 바위</td><td>이동과 원거리를 막는다. 3턴 뒤 무너진다</td></tr>
+<tr><td>분신</td><td>체력 1. 근처 요괴가 먼저 노린다. 공격하지 않는다</td></tr>
+<tr><td>묶기</td><td>1턴 동안 행동하지 못한다</td></tr>
+<tr><td>젖음</td><td>2턴. 얼음 위에 있거나 냉기를 받으면 언다. 화상을 끄고 화상에 걸리지 않는다</td></tr>
+<tr><td>출혈</td><td>3턴. 움직이거나 밀려서 한 칸 옮길 때마다 1 피해. 밀기와 엮인다</td></tr>
+<tr><td>독</td><td>쌓인다. 자기 차례 시작에 쌓인 만큼 피해를 받고 1 줄어든다. 독에 걸린 채 쓰러지면 주변 8칸에 독 2가 번진다(아군도)</td></tr>
+<tr><td>화상</td><td>3턴. 자기 차례 시작에 2 피해. 부딪힌 상대에게 옮는다. 젖으면 꺼진다. 언 유닛에 붙으면 얼음만 녹는다</td></tr>
+<tr><td>동상·냉기</td><td>냉기를 받으면 동상(2턴, 이동 -1). 젖었거나 이미 동상이면 바로 언다. 화상은 냉기에 꺼진다</td></tr>
+<tr><td>진흙 바닥</td><td>2턴. 그 위의 요괴는 이동 -1</td></tr>
+<tr><td>연기</td><td>2턴. 연기 칸을 지나는 원거리 공격이 막힌다</td></tr>
+<tr><td>그물</td><td>들어오는 요괴가 1턴 묶인다</td></tr>
+<tr><td>부른 유닛</td><td>분신·효천견·초두신·천병. 체력이 낮고, 전투가 끝나면 사라진다</td></tr>
+<tr><td>물에 빠짐</td><td>밀려서 물에 들어간 요괴는 1턴 묶이고 가장 가까운 물가로 올라온다</td></tr>
+</tbody></table>
+
+<h3 style="margin-top:30px">원소 반응 초안 (디비니티 참고) <span class="st pr">제안</span></h3>
+<p>상태와 바닥은 스킬마다 따로 붙이지 않고, 누가 썼든 같은 규칙으로 반응한다. 스킬은 "모양 × 원소(× 밀기)"로 짧아지고 재미는 반응에서 나온다. 기절(위치로 묶기) 다음에 배우는 두 번째 길(원소로 묶기)이다. 지금 검증판에는 넣지 않았다.</p>
+<table class="stack"><thead><tr><th>원소</th><th>바닥·구름</th><th>상태</th><th>반응</th></tr></thead><tbody>
+<tr><td>물</td><td>물 바닥, 김</td><td>젖음</td><td>불을 끈다. 냉기를 받으면 얼고, 번개를 받으면 감전</td></tr>
+<tr><td>냉기</td><td>얼음 바닥</td><td>동상 → 한 번 더 받으면 얼음</td><td>물을 얼린다. 불에 녹아 물이 된다</td></tr>
+<tr><td>불</td><td>불 바닥</td><td>화상</td><td>물을 만나면 김. 독을 만나면 폭발</td></tr>
+<tr><td>번개</td><td>감전된 물·김</td><td>감전 → 한 번 더 받으면 기절</td><td>물·김·젖은 유닛을 타고 번진다 (손오공이 뇌공·우사를 부리는 원전과 맞다)</td></tr>
+<tr><td>독</td><td>독 늪, 독안개</td><td>독</td><td>불을 만나면 폭발</td></tr>
+<tr><td>흙</td><td>진흙, 흙벽</td><td>—</td><td>진흙은 느려지고, 흙벽은 충돌</td></tr>
+</tbody></table>
+<h3 style="margin-top:30px">한 런에서 얻는 리듬</h3>
+<ul class="rules">
+<li><b>동료</b>챕터 시작마다 한 명(런에서 세 번)</li>
+<li><b>레벨업</b>챕터당 2~3번, 캐릭터마다 3택1. 새 액티브, 가진 액티브의 레벨업, 패시브가 섞여 나온다. 액티브 4칸이 차면 새 액티브는 빠진다</li>
+<li><b>전리품</b>이긴 랜덤 전투마다 3택1(흔한 것, 장비, 두루마리, 드물게 유니크)</li>
+<li><b>보물 상자·중간보스</b>장비 3택1</li>
+</ul>
+</div></section>
+
+<section class="band" id="meta"><div class="wrap">
+<h2>런 밖 성장은 강해지는 게 아니라 선택지가 넓어지는 것</h2>
+<p>런마다 모은 재화로 새 동료, 아이템, 전반적인 설정 등을 해금한다 <span class="st ok">확정</span>. 해금 방식은 수평 해금으로 정했다 <span class="st ok">확정</span>.</p>
+<div class="meta">
+<div class="yes"><h3>수평 해금 · 채택</h3><p>새로운 것을 해볼 수 있게 된다. 리플레이 동기로 바로 이어진다.</p><ul><li>새 동료가 후보 풀에 추가</li><li>새 무기·장비, 즉 새 무기 스킬군</li><li>시작 옵션, 리롤 같은 선택지 확장</li><li>새 챕터 필드·요괴 조합</li></ul></div>
+<div><h3>수직 해금 · 최소화</h3><p>공격력 +5%, 시작 체력 증가 같은 영구 강화. 런 안에서 체력 소모와 요기 폭주로 노가다를 막아도, 런 밖에서 스탯이 쌓이면 결국 숫자로 밀어붙이게 되고 "빨리 털고 빠지기" 판단이 무뎌진다.</p><ul><li>쓰더라도 아주 작게</li><li>경험치·요기 설계를 흔들지 않는 범위로</li></ul></div>
+</div>
+<p style="margin-top:16px"><b>주의할 함정.</b> 동료를 해금할수록 후보 풀이 커져서 원하는 시너지 조합을 만날 확률은 오히려 떨어진다. 이번 런 후보를 직접 고르게 하거나, 첫 동료와 어울리는 후보에 가중치를 주는 방식을 <span class="st pr">제안</span>한다.</p>
+</div></section>
+
+<section class="band alt" id="decisions"><div class="wrap">
+<h2>결정 현황</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>항목</th><th>내용</th><th>상태</th></tr></thead>
+<tbody id="dec"></tbody>
+</table>
+</div>
+<h3 style="margin-top:30px">아직 정할 것</h3>
+<ul class="qs">
+<li>무기와 무관한 스킬군이 캐릭터마다 다른가, 전원 공용인가</li>
+<li>무기만의 고유 기술은 무엇으로 할지 (무기 전용 스킬군을 없앤 뒤 무기의 개성)</li>
+<li>지형 스킬(불·얼음·장애물)이 필드에도 남는지, 전투 안에서만인지</li>
+<li>캐릭터마다 액티브 12종·패시브 12종이면 12명 기준 290개가 넘는다. 기본 넷 다음으로 누구를 먼저 채울지</li>
+<li>액티브가 3레벨을 다 채우면 그다음 레벨업에 무엇이 나오는지 (패시브만? 회복?)</li>
+<li>아군도 불·얼음의 영향을 받는지 (제안: 받는다)</li>
+<li>레벨업 후보가 자기 속성 쪽으로 얼마나 기울지</li>
+<li>"전반적인 설정" 해금의 구체적인 범위</li>
+<li>보스로 곧장 가는 플레이(긴 챕터에서 자동 플레이 승률 52%)도 살릴지: 빌드가 망했을 때 빨리 빠지는 선택지</li>
+<li>챕터를 몇 개까지 늘릴지(지금 4), 챕터 사이 저장 방식</li>
+<li>캐릭터 특화: 스킬 유형(공격·상태이상·지형·유틸)을 캐릭터마다 주·부·약으로 나누는 안. 손오공 검증 뒤에 정한다</li>
+<li>복잡도 줄이기: 상태를 공용 8가지로, 캐릭터당 액티브 8·패시브 8로, 파티 최대 3명으로 (검토 중)</li>
+<li>주인공은 누구인가, 동료 후보 풀은 몇 명인가</li>
+<li>플랫폼: PC인지 모바일인지 (조작과 화면 크기가 달라진다)</li>
+</ul>
+</div></section>
+
+<section class="band" id="risk"><div class="wrap">
+<h2>리스크는 대부분 범위와 반복에서 온다</h2>
+<table class="stack">
+<thead><tr><th>리스크</th><th>왜 위험한가</th><th>대응</th></tr></thead>
+<tbody>
+<tr><td>아트 병목</td><td>혼자 만들면 코드보다 아트가 훨씬 오래 걸린다. 넓은 필드는 타일이 많이 든다</td><td>8~16px 작은 스프라이트, 챕터당 타일셋 하나, 재미 검증 후에 아트</td></tr>
+<tr><td>IP</td><td>환상서유기는 날아라 슈퍼보드(허영만 원작)를 바탕으로 한 게임이다. 이름·캐릭터 디자인·음악은 물론, 슈퍼보드를 탄 손오공 같은 캐릭터 해석도 쓸 수 없다</td><td>퍼블릭 도메인인 서유기 원전 인물·지명만 쓰고, 원전 묘사를 기준으로 디자인</td></tr>
+<tr><td>노가다가 최적해</td><td>플레이어는 재미가 없어도 가장 안전한 방법을 고른다. 노가다가 안전하면 모두 노가다한다</td><td>체력은 전투 사이·레벨업 때 회복되지 않음, 요기 폭주, 경험치 곡선, 스킬 중첩 3회</td></tr>
+<tr><td>필드가 무의미해짐</td><td>반대로 빨리 끝내는 게 너무 유리하면 아무도 필드를 털지 않는다</td><td>상자 보상이 보스전을 확실히 쉽게 만들 만큼 좋게</td></tr>
+<tr><td>랜덤 인카운터 피로</td><td>전투가 잦고 길면 귀찮아진다. 원작은 도망까지 없었다</td><td>랜덤 전투 1~2분, 적 턴 배속, 도망 허용</td></tr>
+<tr><td>전투가 수치 싸움이 됨</td><td>턴제는 결국 공격력·체력 싸움으로 흐르기 쉽다</td><td>충돌·벽·상태 이상처럼 공격력과 상관없는 고정 피해를 늘리고, 요괴도 상황을 보고 움직이게 했다. 파워만 올리는 빌드는 가능하되 맞추기 어렵게. M3 키트에서 확인 중</td></tr>
+<tr><td>쿨타임 스킬 무의미</td><td>전투가 짧아 쿨타임 스킬이 한 번 쓰고 끝난다</td><td>패시브와 기본기 변형 중심의 스킬 설계</td></tr>
+<tr><td>런이 길다</td><td>런과 챕터를 크게 늘리기로 했다. 다 털면 챕터 하나가 1시간 가까이 걸릴 수 있다</td><td>챕터 사이 저장. 요기로 다 털기를 억제(단계 간격 115). M4에서 런 전체를 실측</td></tr>
+<tr><td>맵 생성 비용</td><td>넓은 맵을 무작위로 만드는 건 손이 많이 간다</td><td>손으로 만든 방 조각을 이어 붙이는 방식</td></tr>
+<tr><td>밸런스 테스트 비용</td><td>런 하나 검증에 시간이 많이 든다</td><td>챕터 점프, 빌드 강제 지정, 요기·경험치 수치 조절 패널을 초기에</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band alt" id="next"><div class="wrap">
+<h2>다음 단계: 전투 한 판, 그다음 필드 한 바퀴</h2>
+<p>구조가 필드와 전투 두 층이 됐다. 전투가 재미없으면 필드를 털 이유가 없고, "더 털까, 지금 갈까" 판단이 재미없으면 전투만 남는다. 그래서 두 층을 각각 회색 박스로 먼저 검증한다. 엔진은 Godot을 <span class="st pr">제안</span>한다. 2D 타일맵, 애니메이션, 에디터 쪽이 Flutter의 Flame보다 훨씬 빠르다.</p>
+<ol class="steps">
+<li><div><b>회색 박스 전투 · 통과</b><br>8×8 맵에 바위와 물, 손오공과 저팔계 2명, 요괴 3~4마리. 이동·공격·스킬만 있고 둘의 공격 범위가 다르다. 아트 없이 네모로. 프로토타입: prototype/m1-battle.html (난이도 1~5, 추격 규칙 포함).</div></li>
+<li><div><b>회색 박스 필드 · 진행 중</b><br>60×40 필드 하나에 상자, 사당, 랜덤 인카운터, 중간보스 2마리, 최종보스. 화면이 대표 캐릭터를 따라가고, 전투는 필드 그 자리에서 벌어진다. 요기 게이지와 경험치 규칙을 붙이고 "더 털까, 지금 갈까" 고민이 실제로 생기는지 본다. 수치는 디버그 패널에서 바로 바꿀 수 있다. 프로토타입: prototype/m2-field.html.</div></li>
+<li><div><b>빌드 축 붙이기 · 진행 중</b><br>레벨업 3택1, 무기 2종과 각 무기 스킬군, 무기와 무관한 스킬 열 개 안팎, 동료 조우. M2 필드 위에 레벨업 스킬 3택1, 보물 상자·전리품 3택1(장비 13종, 유니크 3종 포함), 동료 조우(런 시작에 저팔계·사오정·백룡마 중 1명), 캐릭터마다 무기 2종과 무기별 스킬군을 붙였다. 프로토타입: prototype/m3-build.html. 첫 런 후기: 재미있게 끝냈다. 다만 스킬·아이템 다양성이 너무 부족하고(나중에 채움), 무기별 스킬군은 없애기로 했다. 다음 다양성은 지형을 활용하는 스킬로 채운다.</div></li>
+<li><div><b>M3 키트 · 진행 중</b><br>기본 넷(손오공·저팔계·사오정·삼장법사)의 고유 기술·특성과 전용 액티브 12종·패시브 12종을 모두 넣었다. 프로토타입: prototype/m3-kit.html (이전 M3는 m3-build.html로 남겨 둠). 무기 스킬군은 없앴고 무기는 기본 공격만 바꾼다. 동료는 저팔계·사오정·삼장법사 중 1명이고, 출발 액티브는 없다 <span class="st ok">확정</span>. 고유 기술만 들고 시작하고 액티브는 모두 레벨업으로 얻는다. 레벨업의 재미를 위해서다(출발 1개 → 2개를 거쳐 없음으로 정했다). 4칸 상한은 유지한다(전투가 4~5턴이라 행동 수보다 스킬 횟수가 이미 많다). 액티브는 4칸까지, Lv3까지 오르고 Lv2는 전투당 횟수 +1. 전투 중에는 스킬 바(숫자 키 1~5)로 고유 기술과 액티브를 고른다.<br>
+전투에 지형과 상태를 붙였다. 밀기·끌기·던지기·물에 빠짐(묶이고 물가로 기어 나옴), 진흙(요괴 이동 2)·얼음(더 미끄러짐, 젖은 요괴가 얼어붙음)·불·젖음·얼음 벽·꽂은 여의봉·뗏목·끌어올린 물, 묶임·얼음·설법·약화·보호막·피해 절반, 분신·털 분신·원숭이. 요괴 쪽에는 바위 요괴(때리면 1칸 밀기), 흑풍대왕(검은 바람 2칸), 불 요괴(맞힌 칸에 불, 요기 2단계부터)를 넣었다.<br>
+프로토타입에서 정한 것 <span class="st pr">제안</span>: 근두운은 행동을 쓰지 않고 이동만 대신한다(턴당 1번). 먹어 치우기 Lv3는 "체력이 절반 아래면 먹는다"(Lv2가 이미 2번이라서). 보스도 묶임·얼음·설법에 걸린다. 끌어올린 물은 빈 칸에만 생긴다. 근처 = 2칸 안.<br>
+자동 플레이(봇도 스킬을 쓴다, 정책마다 20런, 바로 보스 / 적당히 / 다 털기): 저팔계 80 / 100 / 75%, 사오정 65 / 85 / 85%, 삼장법사 70 / 85 / 80%. 이전 M3(저팔계 60 / 92 / 72)보다 바로 보스 승률이 올랐고, 적당히 털기가 여전히 가장 낫다. 봇은 고유 기술과 털 분신·원숭이 무리·법천상지를 많이 쓰고, 지형을 까는 스킬(진흙탕 구르기, 얼음 벽, 소용돌이, 쇠스랑 긁기)은 거의 쓰지 않는다. 1턴 앞만 보는 봇의 한계일 수 있어서 직접 해 보며 확인한다.<br>출발 액티브 2개로 바꾼 뒤(정책마다 20런): 저팔계 70 / 85 / 85%, 사오정 80 / 90 / 85%, 삼장법사 70 / 100 / 70%. 승률은 오차 안에서 비슷하고, 런이 끝날 때 보유 액티브는 평균 2개에서 2.4~3.4개로, 4칸을 채운 런은 적당히 털기 15~40%, 다 털기 30~60%로 늘었다.<br>
+<b>2차: 충돌·벽·상태 이상·즉흥 요괴</b> 밀리면 무조건 충돌 피해(3, 부딪힌 유닛도, 언 유닛 2배). 흙벽(저팔계 흙둑 쌓기, 낮잠 대신)은 충돌 피해만, 얼음 벽은 부딪히면 깨지며 주변 8칸에 파편 2와 냉기. 출혈·독·화상·동상을 넣었다: 저팔계 쇠스랑은 출혈, 손오공 화안금정은 화상(요괴 행동을 보여 주던 효과는 뺐다), 사오정 얼음 창·얼음 벽은 냉기(동상, 젖었거나 동상이면 언다). 요괴 쪽은 활 요괴 독 1, 불 요괴 화상, 능허자 출혈, 백의수사 독 3. 요괴는 예고 없이 자기 차례에 칸마다 점수를 매겨 움직인다(해치울 아군, 벽·물 쪽으로 밀어붙일 아군을 노리고 불·함정을 피한다). 스킬을 겨누면 피해량과 밀려날 칸이 미리 보인다.<br>
+자동 플레이(정책마다 20런, 바로 보스 / 적당히 / 다 털기): 저팔계 75 / 90 / 50%, 사오정 40 / 100 / 65%, 삼장법사 65 / 60 / 70%. 9개 평균이 82%에서 68%로 내려갔다. 요괴가 약한 아군(특히 삼장)을 노리고, 충돌·상태 피해가 아군에게도 들어오기 때문이다. 봇은 여전히 1턴 앞만 봐서 흙둑 쌓기·쇠스랑 긁기·얼음 벽 같은 배치 스킬을 거의 쓰지 않는다. 미리보기를 보며 직접 해 보는 쪽이 정확하다.<br>
+<b>3차: 출발 액티브 없음, 챕터 길게</b> 출발 액티브는 없앴다(고유 기술만 들고 시작). 흑풍산 한 챕터만 있는 프로토타입에서는 9개 평균 승률이 68%에서 46%로 떨어졌는데, 첫 레벨업 전에 끝나는 런이 많아서다. 그래서 액티브를 앞당기는 대신 챕터를 늘렸다: 필드 100×64, 중간보스 셋(능허자·백의수사·금지장로), 상자 45(보물 14), 사당 넷, 경험치 곡선 레벨마다 +25. 요기 단계 간격은 180·140·115를 비교해 115로 정했다. 180이면 다 털기가 가장 유리해진다.<br>
+자동 플레이(요기 간격 115, 정책마다 60런): 바로 보스 52%(걸음 210, 전투 7, Lv 5.3), 적당히 92%(걸음 390, 전투 13, Lv 6.3), 다 털기 87%(걸음 880, 전투 31, Lv 10.7). 적당히 털기가 다시 가장 낫고, 바로 보스는 위험한 지름길, 다 털기는 오래 걸리는 대신 레벨이 가장 높다.</div></li>
+<li><div><b>런 구조 · 진행 중</b><br>프로토타입: prototype/m4-run.html (M3 키트 위에 챕터를 이었다). 흑풍산 → 통천하 → 화염산 → 영산 네 챕터. 최종보스를 쓰러뜨리면 보물을 고르고 다음 챕터로 간다: 요기 0, 잃은 체력의 절반 회복, 레벨·스킬·장비·회복약은 이어진다. 동료는 챕터 1·2·3 시작에 한 명씩 합류하고, 늦게 합류하면 파티 레벨만큼 레벨업 몫을 "합류 준비"로 한꺼번에 고른다. 챕터마다 일반 요괴의 체력·공격·수·정예, 보스 체력·공격, 경험치 배율이 오른다. 통천하는 물이 많고 새우 병사·메기 장수가 적시고 궐파·영감대왕이 냉기를 건다. 화염산은 전투마다 불길 6칸이 번져 있고 철선공주는 3칸 날리고 우마왕은 밀리지 않는다. 영산의 육이미후는 한 차례에 두 번 친다.<br>자동 플레이(적당히 털기, 동료마다 8~12런): 챕터 배율이 약하면 런 승률 83~92%인데 죽는 곳이 거의 1챕터뿐이고 2~4챕터는 받는 피해가 8~11%로 너무 쉽다. 파티가 넷, Lv 16까지 크기 때문이다. 세게 올린 값은 38%(죽는 챕터가 1~4에 고르게 퍼진다), 더 센 값은 13%. 지금 값은 그 사이로 런 승률 60% 안팎을 노렸다 <span class="st pr">제안</span>: 일반 요괴 체력 ×1.6 / 2.2 / 2.8, 공격 +3 / +5 / +7, 마리 +1 / +2 / +3, 정예 +1 / +1 / +2, 보스 체력 ×1.5 / 2 / 2.5, 공격 +2 / +4 / +5, 경험치 ×1.3 / 1.6 / 1.9(챕터 2 / 3 / 4). 이 값 자체는 아직 자동 플레이로 돌려 보지 않았다. 적당히 털면 런 하나에 걸음 1,300~1,500번, 전투 45~50번, 끝날 때 Lv 14~16.</div></li>
+<li><div><b>M5 손오공 혼자 · 기절 검증 · 진행 중</b><br>프로토타입: prototype/m5-solo.html. 손오공 혼자 흑풍산 한 챕터. 상태이상·바닥 효과·장비·무기·전리품을 빼고(상자는 회복약) 스킬부터 검증한다. 기본 공격 여의봉 찌르기(2 피해 + 1칸 밀기), 충돌하면 부딪힌 둘 다 2 피해 + 기절, 특성은 연타와 근두운 걸음을 거쳐 주체할 수 없는 힘(밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다, 안 밀 수는 없다)을 써 보는 중 <span class="st q">미정</span>. 고유 기술은 여의봉 늘리기(일직선 4칸에서 처음 맞은 요괴 하나만 2 피해, 최대 범위 + 1칸인 5칸째까지 밀려난다, 막히면 충돌 <span class="st ok">확정</span>). 액티브 8종을 단계별로 연다: 1단계(Lv2~3) 휘두르기·쓸어치기·내려꽂기, 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기, 3단계(Lv6~) 바람 부르기·법천상지. 패시브는 일망타진·충격·멀리 밀기·긴 여의봉·기세·단단한 몸. 스킬을 겨누거나 요괴에 마우스를 올리면 피해·밀려날 칸·기절·맞는 수가 미리 보인다. 숫자는 Into the Breach처럼 작게: 요괴 체력 2~5, 공격 1~2.<br>
+자동 플레이(정책마다 20런, 바로 보스 / 적당히 / 다 털기): 처음 숫자(손오공 체력 15, 찌르기 1)로는 0%였다. 손오공 체력 30, 찌르기 2, 레벨업 체력 +3, 회복약 10으로 맞추니 기절 켬 70 / 50 / 20%, 기절 끔 45 / 35 / 0%. 이 측정에서는 기절이 승률을 15~25%포인트 올렸다(정책마다 20런이라 오차가 ±11%포인트쯤 된다). 봇은 한 턴 앞만 봐서 밀기 스킬(밀어내기·넘기기·회오리)을 거의 쓰지 않으니, 직접 해 보며 확인한다.<br>요괴를 많고 약하게 바꿨다: 랜덤 전투 4~7마리(요기 단계별 4·5·5·6·7), 졸개·활·여우 체력 2 공격 1, 바위 요괴 체력 4 공격 2, 보스 곁 졸개 중간 3·최종 4. 세 가지 설정을 돌렸고 그중 둘만 기절을 끈 판과 비교해, 적당히 털기에서 차이가 큰 쪽을 골랐다(20런씩이라 차이 자체가 우연일 수 있다). 기절 켬 40 / 55 / 10%, 기절 끔 35 / 25 / 0%. 맞힐 요괴가 많아지니 봇도 휘두르기를 두 배 넘게 쓰고(300번 → 730번), 근두운 박치기·넘기기·밀어내기 같은 밀기 스킬도 훨씬 자주 쓴다.<br>연타를 빼고 고유 기술을 여의봉 늘리기로, 특성을 근두운 걸음으로 바꾼 뒤 정책마다 60런으로 다시 쟀다(바로 보스 / 적당히, 오차 ±6%포인트쯤). 기절 켬 50 / 60%, 기절 끔 38 / 45%. 두 정책을 합치면 기절이 승률을 13%포인트쯤 올린다. 앞의 20런 측정보다 작은 차이라 "기절을 못 쓰면 깨기 어렵다"에는 아직 못 미친다. 여의봉 늘리기 피해를 1로 낮춰도 기절의 이점은 커지지 않았다(켬 42 / 47%, 끔 40 / 28%).<br>근두운 걸음은 너무 세다: 특성을 빼면 48 / 38%로, 합쳐서 12%포인트쯤 낮다. 더 큰 문제는 따돌리기다. 공격 없이 도망만 다니는 봇이 12턴 동안 받은 피해가 걸어 다닐 때 27.8, 근두운 걸음이 있으면 9.1로 3분의 1이고, 전투의 15%는 한 대도 맞지 않았다(없을 때 0%). M1에서 막기로 한 따돌리기가 되살아나므로 뺐다 <span class="st ok">확정</span>.<br>
+<b>특성 비교</b> 여의봉의 울림(부딪힌 자리 상하좌우 요괴 1 피해)은 정책마다 100런에서 특성이 없을 때보다 나은 점이 보이지 않았다(바로 보스 40 / 적당히 37%, 없을 때 48 / 44%, 옛 체력 기준). 그래서 뺐다 <span class="st ok">확정</span>. 디버그 패널의 "특성"으로 바꿔 가며 비교한다: 없음, 주체할 수 없는 힘 A(밀기가 없던 타격만 1칸), B(원래 미는 스킬도 1칸 더).<br>
+<b>주체할 수 없는 힘</b> 기본값은 A. 휘두르기가 무리를 흩뜨리는 것은 써 보고 정한다 <span class="st q">미정</span>. 회오리는 A에서 휘두르기보다 모든 면에서 못해서 바람 부르기로 바꿨다 <span class="st ok">확정</span>: 3칸 안 한 칸으로 주변 2칸(5×5) 요괴를 1칸씩(Lv3은 2칸) 끌어모으고, 서로 부딪히면 충돌 <span class="st pr">제안</span>. 모든 스킬이 밀어내기만 하므로 모으는 수단을 하나 둔 것이다.<br>
+<b>1챕터 요괴</b> 체력을 늘리고 공격을 1 낮췄다 <span class="st ok">확정</span>. 체력은 1.5배로 졸개·활·여우 3, 바위 6, 능허자 15, 금지장로·백의수사 12, 흑풍대왕 24(요기 1단계) <span class="st pr">제안</span>. 공격은 1 아래로 내려가지 않아 졸개·활·여우는 1 그대로이고 바위 요괴 1, 능허자 2, 금지장로·백의수사 1, 흑풍대왕 2가 됐다. 해 보니 체력이 너무 많아서 다시 낮췄다 <span class="st ok">확정</span>. 처음에는 요기 단계 배율만 줄였는데 초반 전투 길이가 6.7턴 그대로였다. 종류별로 나눠 활·여우 2, 졸개 3, 바위 요괴 5~6(요기 5단계에 활·여우 3, 졸개 4), 능허자 13, 금지장로·백의수사 10, 흑풍대왕 20으로 정했다 <span class="st pr">제안</span>.<br>
+<b>먼저 밀고 때리기</b> 체력만 낮추면 요괴가 밀리기 전에 죽어 부딪힘이 사라진다(전부 2로 낮추면 전투당 2.6에서 0.6). 그래서 손오공에게 맞아 죽을 요괴에게도 밀림이 걸린다 <span class="st ok">확정</span>. 직접 피해와 충돌 피해를 모아 두었다가 그 행동의 밀기가 모두 끝난 뒤에 주는 방식이다 <span class="st pr">제안</span>. 한 방에 쓰러질 요괴도, 다른 요괴와 부딪혀 먼저 죽을 요괴도 끝까지 밀리고 부딪힌다. 쓰러진 요괴는 밀려난 길을 따라 날아가며 사라진다. 디버그 패널에서 끌 수 있다. 시작 키트 250판: 전투 6.8턴에서 5.5턴, 부딪힘을 낼 수 있는 턴 38%에서 55%, 전투당 부딪힘 2.6에서 2.5. 승률(200런씩, 차이의 오차 ±4%포인트쯤): 지금 87%, 기절 끔 79%, 먼저 밀고 때리기 끔 86%. 체력을 낮추기 전 59%(기절 끔 24%)에서 크게 올라 너무 쉽고, 기절을 꺼도 8%포인트만 떨어져 "기절을 못 쓰면 깨기 어렵게"에서 멀어졌다. 먼저 밀고 때리기는 승률을 거의 바꾸지 않았다. 그래서 체력은 두고 1챕터 요괴의 공격을 모두 1씩 올렸다 <span class="st ok">확정</span>: 졸개·활·여우·바위 2, 능허자 3, 금지장로·백의수사 2, 흑풍대왕 3(요기 1단계), 요기가 오르면 바위 3, 정예 3~4. 공격을 올린 뒤 승률(200런씩, 차이의 오차 ±5%포인트쯤): 58%(바로 보스 47%, 적당히 69%), 기절 끔 20%. 기절을 끄면 38%포인트 떨어져 지금까지 중 차이가 가장 크고, 전투는 6턴이다.<br>
+<b>스킬 한 번의 값</b> 요기 3단계 요괴 5마리를 손오공 둘레 7×7에 흩어 놓은 120판에서 스킬마다 가장 좋은 자리를 골라 한 번씩 썼다(깎은 체력 / 산 채 기절). 1레벨: 찌르기 4.1 / 0.6, 여의봉 늘리기 5.6 / 0.4, 휘두르기 6.3 / 0.8, 쓸어치기 3.9 / 1.3, 내려꽂기 5.4 / 1.4, 여의봉 밀어내기 3.3 / 0.9, 여의봉 넘기기 3.5 / 1.3, 근두운 박치기 4.0 / 1.5, 바람 부르기 7.0 / 2.4, 법천상지 12.4 / 0.8. 여의봉 밀어내기는 횟수 제한이 없는 찌르기와 거의 다르지 않아 손볼 후보다. 법천상지는 3레벨이 1레벨과 값이 같다(벌칙만 사라진다).<br>
+<b>새 숫자의 승률</b> 바로 보스와 적당히 털기를 합쳐 200런씩(차이의 오차 ±5%포인트쯤). 특성 없음 38%, 주체할 수 없는 힘 A 48%, A에서 기절 끔 27%, B 72%. A는 특성이 없을 때보다 10%포인트쯤 높고, 기절을 끄면 21%포인트 떨어져 "기절을 못 쓰면 깨기 어렵게"에 가까워졌다. B는 A보다 24%포인트 높아 너무 쉬운 쪽이다. 전투는 5턴 반에서 7턴으로 길어졌다. 봇의 런은 대개 Lv 4~5에서 끝나 Lv6부터 열리는 3단계 스킬은 거의 나오지 않았고, 바람 부르기는 A의 200런에서 한 번도 쓰이지 않았다. 그러니 바람 부르기는 아직 런 안에서 검증되지 않았다 <span class="st q">미정</span>: 3단계를 더 일찍 열지.<br>
+<b>부딪힘 기회</b> 직접 해 보니 부딪힘을 낼 순간이 잘 안 나온다. 재 보니 시작 키트로 칠 수 있는 턴은 97%인데 부딪힘을 낼 수 있는 턴은 27~30%다(150판, 요기 1~3단계, 무작위 자리). 원인은 1칸만 밀리고 뒤에 부딪힐 것이 없는 것. 시작 키트 기준 낼 수 있는 턴 / 전투당 실제 부딪힘 / 전투 길이: 지금 27% / 2.0 / 7.5턴, 찌르기 2칸 밀기 46% / 2.9 / 6.3턴, 바위 8개 더 35% / 2.5 / 7.3턴, 바위 14개 더 33% / 2.5 / 7.9턴, 요괴가 붙어서 나타나기 38% / 2.1 / 5.0턴, 주체할 수 없는 힘+ 49% / 3.0 / 6.1턴, 힘+와 붙어서 나타나기 50% / 2.6 / 4.6턴. 바위를 늘리는 것은 효과가 작고, 붙어서 나타나면 요괴끼리 부딪힘이 31%에서 68~78%로 는다. 추천은 힘+와 붙어서 나타나기이고, 힘+는 승률이 72%로 쉬우니 요괴를 더 세게 맞춰야 한다 <span class="st q">미정</span>.<br>
+<b>여의봉 늘리기 바꾸기</b> 광역 피해를 없애고 처음 맞은 요괴 하나만 2 피해를 받아 봉 끝까지 밀려나게 했다 <span class="st ok">확정</span>. 밀려나는 거리에는 멀리 밀기와 특성이 더해지지 않는다(긴 여의봉은 끝을 1칸 늘린다) <span class="st pr">제안</span>. 시작 키트에서 부딪힘을 낼 수 있는 턴이 27%에서 42%로, 전투당 부딪힘이 2.0에서 2.8로 늘고 전투는 7.5턴에서 6.7턴이 됐다(150판). 전투당 2번이라 다 쓰면 찌르기만 남아 부딪힘을 낼 수 있는 턴은 26%로 돌아간다. 승률(설정마다 200런, 차이의 오차 ±5%포인트쯤): 주체할 수 없는 힘 A 59%(전 48%), A에서 기절 끔 24%(전 27%), B 83%(전 72%). 기절을 끄면 35%포인트 떨어져 차이가 전(21%포인트)보다 커졌다.</div></li>
+<li><div><b>메타 진행</b><br>재화, 수평 해금, 챕터 사이 저장.</div></li>
+<li><div><b>픽셀 아트 입히기</b><br>재미가 확인된 뒤에 스프라이트와 타일셋 제작.</div></li>
+</ol>
+</div></section>
+
+<footer class="band"><div class="wrap">서유기 로그라이크 · 기획 초안 v2. 챕터 이름, 아이템, 스킬, 수치는 예시이며 확정되지 않았다.</div></footer>
+
+<script>
+{
+const P={k:'#24160f',f:'#a8652a',s:'#f3c48e',Y:'#f2b21b',r:'#d6341c',p:'#f4a3a8',n:'#d9737c',b:'#4b5a78',G:'#4fa043',y:'#ffe14a',w:'#fff6e0',h:'#e8dcc4',V:'#8a55c4',x:'#6d625c'};
+const SP={
+wk:["..kkkk..",".kffffk.","kYYYYYYk","kskssksk","kssssssk",".krrrrk.",".rrYYrr.",".kk..kk."],
+pg:[".kkkkkk.","kppppppk","kpkppkpk","kppnnppk","kpnkknpk",".kbbbbk.",".bbbbbb.",".kk..kk."],
+dm:["h......h",".hkkkkh.","kGGGGGGk","kGyGGyGk","kGGGGGGk","kGwwwwGk",".kGGGGk.",".kk..kk."],
+ar:["h......h",".hkkkkh.","kVVVVVVk","kVyVVyVk","kVVVVVVk","kVwwwwVk",".kVVVVk.",".kk..kk."],
+bs:["h......h","hh....hh",".kkkkkk.","krYrrYrk","krrrrrrk","krwrrwrk",".krrrrk.",".kk..kk."],
+cs:["........","..kkkk..",".kffffk.","kYYYYYYk","kffkkffk","kffYYffk","kffffffk",".kkkkkk."]
+};
+const spr=(id,x,y,px,mono)=>SP[id].map((row,r)=>[...row].map((c,i)=>c==='.'?'':`<rect x="${x+i*px}" y="${y+r*px}" width="${px+.02}" height="${px+.02}" fill="${mono&&c!=='k'?mono:P[c]}"/>`).join('')).join('');
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const T={g:['#62a84c','#4d8f3b'],d:['#c9a26b','#b08850'],w:['#2e78c8','#8cc8ff'],r:['#62a84c','#8b8079'],t:['#62a84c','#2f6b2a']};
+const tile=(t,x,y,grid)=>{
+ const [a,b]=T[t];let o=`<rect x="${x}" y="${y}" width="16.02" height="16.02" fill="${a}"/>`;
+ if(t==='g'||t==='d'){for(let i=0;i<3;i++)o+=`<rect x="${x+2+Math.floor(rnd()*11)}" y="${y+2+Math.floor(rnd()*11)}" width="2" height="1" fill="${b}"/>`}
+ if(t==='w'){for(let i=0;i<3;i++)o+=`<rect x="${x+1+Math.floor(rnd()*10)}" y="${y+2+i*5}" width="4" height="1" fill="${b}"/>`}
+ if(t==='r'){o+=`<rect x="${x+2}" y="${y+4}" width="12" height="10" fill="${b}"/><rect x="${x+2}" y="${y+4}" width="12" height="2" fill="#a89d95"/><rect x="${x+10}" y="${y+6}" width="4" height="8" fill="#5e554f"/><rect x="${x+1}" y="${y+14}" width="14" height="1" fill="#0004"/>`}
+ if(t==='t'){o+=`<rect x="${x+3}" y="${y+14}" width="10" height="1.5" fill="#0003"/><rect x="${x+7}" y="${y+11}" width="2" height="4" fill="#6b4423"/><rect x="${x+3}" y="${y+1}" width="10" height="2" fill="${b}"/><rect x="${x+1}" y="${y+3}" width="14" height="7" fill="${b}"/><rect x="${x+3}" y="${y+10}" width="10" height="2" fill="${b}"/><rect x="${x+4}" y="${y+3}" width="4" height="2" fill="#4fa043"/>`}
+ return grid?o+`<rect x="${x+.2}" y="${y+.2}" width="15.6" height="15.6" fill="none" stroke="#0003" stroke-width=".4"/>`:o;
+};
+const arrow=(x1,y1,x2,y2,c)=>{const d=Math.sign(x2-x1);return `<line x1="${x1}" y1="${y1}" x2="${x2-d*3}" y2="${y2}" stroke="${c}" stroke-width="1.2" stroke-dasharray="2 1.5"/><path d="M${x2} ${y2} l${-d*4} -3 v6z" fill="${c}"/>`};
+const board=(el,map,body,grid=true)=>{
+ const R=map.length,C=map[0].length;let o='';
+ map.forEach((row,r)=>[...row].forEach((t,c)=>o+=tile(t,c*16,r*16,grid)));
+ el.setAttribute('viewBox',`0 0 ${C*16} ${R*16}`);el.innerHTML=o+body;
+};
+const at=(id,c,r,extra)=>`<g${extra||''}>${`<rect x="${c*16+3}" y="${r*16+13}" width="10" height="2" fill="#0005"/>`+spr(id,c*16+2,r*16+1.5,1.5)}</g>`;
+
+/* hero: the field */
+const chest=(c,r)=>`<rect x="${c*16+3}" y="${r*16+13}" width="10" height="2" fill="#0005"/>`+spr('cs',c*16+3,r*16+3,1.25);
+const boss=(c,r)=>`<circle cx="${c*16+8}" cy="${r*16+8}" r="10.5" fill="#d6341c" opacity=".2"/><circle cx="${c*16+8}" cy="${r*16+8}" r="10.5" fill="none" stroke="#ff5a3c" stroke-width="1" stroke-dasharray="2 1.5"/>`+at('bs',c,r);
+const gate=`<rect x="109" y="1" width="38" height="2" fill="#6e1a12"/><rect x="111" y="3" width="34" height="2.5" fill="#c92f1b"/><rect x="114" y="5.5" width="3" height="10.5" fill="#a9261a"/><rect x="139" y="5.5" width="3" height="10.5" fill="#a9261a"/><rect x="117" y="9" width="22" height="1" fill="#8b8079"/><rect x="124.5" y="6" width="7" height="9" fill="#f2b21b"/><rect x="126" y="8" width="4" height="1" fill="#d6341c"/><rect x="127.5" y="9" width="1" height="4.5" fill="#d6341c"/>`;
+const hud=`<rect x="183" y="3" width="70" height="22" rx="2" fill="#1b1210" opacity=".88"/><text x="187" y="11.6" font-size="6" fill="#f3d9b8" font-family="Noto Sans KR,sans-serif">요기</text>`+[0,1,2,3,4].map(i=>`<rect x="${205+i*9.4}" y="7.4" width="8" height="4" fill="${i<2?'#a678e0':'#3a2f2a'}"/>`).join('')+`<text x="187" y="20.8" font-size="6" fill="#f3d9b8" font-family="Noto Sans KR,sans-serif">중간보스 0/2</text>`;
+const bubble=`<g class="alert"><rect x="132" y="101" width="7" height="10" fill="#fff6e0" stroke="#24160f" stroke-width=".8"/><rect x="134.5" y="102.6" width="2" height="4.4" fill="#d6341c"/><rect x="134.5" y="108" width="2" height="2" fill="#d6341c"/></g>`;
+board(document.getElementById('hero'),[
+ "tttttttddttttttt",
+ "tggggttddtgggrgt",
+ "tgggggtddggggggt",
+ "tggrgggddgggtggt",
+ "twwggggdddddgggt",
+ "twwwgggggggdgggt",
+ "tgwwwgggggddggrt",
+ "tggwwddddddggggt",
+ "tgggwdgggggggtgt",
+ "ttttwdtttttttttt"],
+ gate+boss(2,2)+boss(13,2)+chest(1,8)+chest(13,5)+chest(14,8)+at('pg',7,7)+at('wk',8,7)+bubble+hud,false);
+
+board(document.getElementById('m1'),["gggggg","gggggg","gggggg"],at('wk',0,1)+at('dm',4,0)+arrow(66,8,12,8,'#f2b21b')+`<rect x=".5" y=".5" width="15" height="15" fill="none" stroke="#f2b21b" stroke-dasharray="2 1.5"/>`);
+board(document.getElementById('m2'),["gggggg","gggggg","gggggg"],[0,1,2].map(c=>`<rect x="${c*16}" y="16" width="16" height="16" fill="#d6341c" opacity=".35"/>`).join('')+at('wk',0,1)+at('ar',5,1)+arrow(86,24,56,24,'#f2b21b')+`<rect x="48.5" y="16.5" width="15" height="15" fill="none" stroke="#f2b21b" stroke-dasharray="2 1.5"/>`);
+
+/* attack ranges */
+const g5=["ggggg","ggggg","ggggg","ggggg","ggggg"];
+const hl=cells=>cells.map(([c,r])=>`<rect x="${c*16}" y="${r*16}" width="16" height="16" fill="#d6341c" opacity=".5"/>`).join('');
+const rng={
+ r1:[[2,1],[1,2],[3,2],[2,3]],
+ r2:[[2,1],[2,0],[1,2],[0,2],[3,2],[4,2],[2,3],[2,4]],
+ r3:[[1,1],[2,1],[3,1],[1,2],[3,2],[1,3],[2,3],[3,3]]};
+for(const id in rng)board(document.getElementById(id),g5,hl(rng[id])+at('wk',2,2));
+
+const icon=(id,mono)=>`<svg viewBox="0 0 12 12">${spr(id,0,0,1.5,mono)}</svg>`;
+const pil=[
+ ['wk','넓은 필드 파밍','디아블로처럼 넓은 맵을 돌며 상자와 숨은 곳을 턴다. 전투는 랜덤 인카운터로 들어간다.'],
+ ['ar','빨리 끝낼수록 유리','오래 머물고 많이 싸울수록 손해다. 노가다가 아니라 무엇을 털고 무엇을 버릴지가 실력이다.'],
+ ['dm','힘이 아니라 배치','밀어서 부딪히게 하면 피해와 기절. 모아서 한 번에 친다. 충돌·지형·상태 피해는 공격력과 상관없이 고정이라 수치 싸움이 아니라 자리와 조합으로 이긴다.'],
+ ['pg','세 축의 빌드','동료, 장비, 스킬이 서로 걸려 매 런 다른 조합이 나온다.']];
+document.getElementById('pil').innerHTML=pil.map(([s,t,d])=>`<div class="pill">${icon(s)}<h3>${t}</h3><p>${d}</p></div>`).join('');
+
+const chs=[['챕터 1','흑풍산'],['챕터 2','통천하'],['챕터 3','화염산'],['챕터 4','영산']];
+document.getElementById('chs').innerHTML=chs.map(([a,b],i)=>`<div class="ch">${i<3?'<span class="mate">동료 합류</span>':''}<b>${b}</b><small>${a}</small></div>`).join('');
+
+const fl=[['m','동료 조우','후보 중 1명',1],['','필드 탐험','파밍 · 랜덤 전투 2~3회 · 상인 · 사당',5,'5분~'],['f','중간보스','',2],['f','중간보스','',2],['b','최종보스','봉인 해제 후',3]];
+document.getElementById('flow').innerHTML=fl.map(([k,a,b,m,l])=>`<div class="node ${k}" style="flex:${m} 1 0"><b>${a}</b>${b}${b?'<br>':''}<i>${l||m+'분'}</i></div>`).join('');
+
+const yg=[['1 맑음','챕터 시작'],['2 옅음','조우 확률 ↑'],['3 짙음','요괴 능력치 ↑'],['4 자욱함','정예 요괴 등장'],['5 폭주','최종보스 강화']];
+document.getElementById('yogi').innerHTML=yg.map(([a,b])=>`<div class="lv"><b>${a}</b>${b}</div>`).join('');
+
+const xp=[['20%','중간보스 1',20,'#a9261a'],['20%','중간보스 2',20,'#a9261a'],['35%','최종보스',35,'#6e1a12'],['25%','랜덤 전투',25,'#17806a']];
+document.getElementById('xpbar').innerHTML=xp.map(([a,b,w,c])=>`<div class="seg" style="flex:${w} 1 0;background:${c}"><b>${a}</b><small>${b}</small></div>`).join('');
+
+const party=[
+ ['wk','주인공 (예시: 손오공)','처음부터',['여의봉','쇄자황금갑','긴고아','']],
+ ['pg','동료 1 (예시: 저팔계)','챕터 1 시작',['구치정파','','','']],
+ ['x','동료 2','챕터 2 시작',['','','','']],
+ ['x','동료 3','챕터 3 시작',['','','','']]];
+const sn=['무기','갑옷','장신구','장신구'];
+document.getElementById('party').innerHTML=party.map(([s,n,w,it])=>`<div class="card"><div class="who">${s==='x'?icon('wk','#6d625c'):icon(s)}<div><b>${n}</b><small>${w}</small></div></div><div class="slots">${sn.map((l,i)=>`<div class="slot${it[i]?' on':''}"><em>${l}</em>${it[i]||'비어 있음'}</div>`).join('')}</div></div>`).join('');
+
+const picks=[['kw','무기 · 여의봉','늘어나는 봉','기본 공격이 일직선 2칸까지 닿는다. 패시브.'],['kc','무기 무관','넓은 휘두르기','기본 공격이 주변 8칸에 닿는다. 패시브.'],['kc','무기 무관','근두운 태우기','아군 하나를 멀리 옮긴다. 전투당 1회.']];
+document.getElementById('picks').innerHTML=picks.map(([k,t,n,d],i)=>`<div class="pick${i===0?' sel':''}"><span class="k ${k}">${t}</span><b>${n}</b><small>${d}</small></div>`).join('');
+
+const dec=[
+ ['장르','필드 탐험 + 턴제 그리드 전투 로그라이크 RPG','ok'],
+ ['참고작','환상서유기(필드·랜덤 인카운터·파티 전투), 디아블로(넓은 맵 파밍), 하데스(빌드)','ok'],
+ ['아트','픽셀','ok'],
+ ['런 길이','1시간 제한 없이 훨씬 길게. 일단 4챕터(흑풍산·통천하·화염산·영산), 나중에 늘린다','ok'],
+ ['챕터 사이','요기 0으로, 잃은 체력의 절반 회복, 최종보스의 보물 하나','pr'],
+ ['동료 합류','런은 손오공 혼자 시작(확정). 동료가 언제 합류할지는 검증 뒤에 정한다','ok'],
+ ['챕터 난이도','챕터마다 일반 요괴 체력·공격·수·정예와 보스 체력·공격이 오르고 경험치도 늘어난다(수치는 M4에서 조정 중)','pr'],
+ ['챕터 길이','훨씬 길게. M3 키트: 필드 100×64, 중간보스 3, 상자 45, 사당 4','ok'],
+ ['요기 단계 간격','115 (챕터를 늘리며 75에서 조정, 다 털기가 적당히 털기보다 불리하도록)','pr'],
+ ['경험치 곡선','레벨마다 +25 (챕터를 늘리며 +50에서 완화)','pr'],
+ ['필드','넓은 맵 자유 탐험과 파밍','ok'],
+ ['필드 화면','대표 캐릭터를 따라가는 화면, 평소엔 대표 캐릭터 하나만','ok'],
+ ['필드 이동','칸 단위','pr'],
+ ['전투 장소','화면 전환 없이 필드 그 자리, 요괴가 하나둘 나타나고 파티가 흩어진다','ok'],
+ ['전투 중 이동','구역 제한 없음, 맵 어디로든','ok'],
+ ['전투 후 모이는 곳','전투를 시작한 자리 (도망 포함)','ok'],
+ ['안개','본 화면에는 없음, 지도(미니맵)에만. 화면에 들어온 곳이 밝혀진다','ok'],
+ ['전투 진입','랜덤 인카운터','ok'],
+ ['챕터 보스','중간보스 여럿 + 최종보스','ok'],
+ ['중간보스','챕터당 2마리, 둘 다 잡아야 최종보스 봉인 해제','pr'],
+ ['보스 후보','챕터마다 원전의 요괴 2~3명, 런마다 하나가 최종보스, 파티에 있는 인물은 빠진다','ok'],
+ ['핵심 동기','덜 싸우고 빨리 털고 빨리 끝낼수록 유리','ok'],
+ ['압박 장치','요기 게이지: 머문 만큼 조우율·요괴 강화','pr'],
+ ['조우 확률 감소','넣지 않는다 (스킬·장비 모두)','ok'],
+ ['체력','전투 사이에 회복되지 않음','pr'],
+ ['도망','가능, 대가는 요기','pr'],
+ ['맵 생성','손으로 만든 방 조각을 무작위로 연결','pr'],
+ ['경험치','보정 없음, 요기 단계마다 +25%, 전원 동일 지급','ok'],
+ ['레벨업 체력 회복','없음','ok'],
+ ['전투 보상','이길 때마다 전리품 3택1, 요기가 짙을수록 좋은 것','pr'],
+ ['노가다 억제','체력 소모 + 요기 폭주 + 경험치 곡선 + 스킬 중첩 3회','pr'],
+ ['다 털기','허용: 필드를 전부 털어도 손해가 크지 않게','ok'],
+ ['전투 지형','지형지물 있음','ok'],
+ ['지형 종류','나무·바위(이동·원거리 공격 막음), 물(이동만 막음)','pr'],
+ ['위치 규칙','밀리면 무조건 충돌: 부딪힌 둘 다 피해 + 기절(아군도, 보스도)','ok'],
+ ['기절','다음 차례를 통째로 쉰다. 깨어난 차례엔 다시 기절 안 함. 피해 보너스 없음','ok'],
+ ['기본 공격','손오공 여의봉 찌르기: 2 피해 + 1칸 밀기. 배치 스킬도 행동을 쓴다','ok'],
+ ['참고 게임','밀치기는 Into the Breach, 상태·바닥은 디비니티, 이야기는 서유기','ok'],
+ ['학습 순서','한 번에 여럿 맞히기부터. 스킬은 단계(모양 → 밀기 → 크게)별로 열린다','ok'],
+ ['검증 순서','손오공 혼자, 상태이상·장비·전리품을 빼고 스킬부터 검증','ok'],
+ ['요괴 수','많고 약하게: 여럿 맞히기를 배울 만큼 자주 몰려온다(확정). 랜덤 전투 4~7마리, 체력 2~4, 보스 곁에 3~4마리','pr'],
+ ['전투 방향','힘겨루기 지양: 효과·배치·전술로 이득. 파워 빌드는 가능하지만 맞추기 어렵게','ok'],
+ ['충돌 피해','2 (기절과 함께)','pr'],
+ ['벽','흙벽은 충돌 피해만, 얼음 벽은 깨지며 파편 피해','ok'],
+ ['상태 이상','출혈·독·화상·동상 (젖음·얼음·묶임과 엮인다)','ok'],
+ ['행동 미리보기','내 스킬 결과만 미리 보이고 요괴 행동은 안 보임','pr'],
+ ['턴 되돌리기','없음','ok'],
+ ['전투 중 자리 옮기기','행동 전까지 자유, 키보드로도','ok'],
+ ['공격 범위','캐릭터·스킬마다 다름','pr'],
+ ['전투 승리 조건','섬멸만, 짧고 빠르게','ok'],
+ ['적 AI','도망 없음, 예고 없이 자기 차례에 상황 판단(해치울 아군·밀어붙일 아군을 노리고 위험 칸을 피함)','ok'],
+ ['원거리 적','사거리 안에 들어오면 정지','pr'],
+ ['따돌리기','막는다','ok'],
+ ['따돌리기 방지 방법','추격: 공격 못 한 요괴는 다음 턴 이동 +1 (최대 +2)','pr'],
+ ['맵·적 규모','필드 60×40, 요괴는 일행 주변 11×9칸에 등장, 적 2~4마리','pr'],
+ ['조작','탭 한 번 이동+공격, 적 턴 배속','pr'],
+ ['파티','주인공 1 + 동료 최대 3','ok'],
+ ['동료 조우','챕터 시작, 후보 2~3명 중 선택 (M3: 3명 중 1명)','pr'],
+ ['레벨업','캐릭터마다 3개 중 1개, 액티브와 패시브','ok'],
+ ['레벨업 화면','전투 직후 파티 전원의 후보를 한 화면에','pr'],
+ ['스킬군','무기와 무관한 스킬만 (무기 전용 스킬군 폐지)','ok'],
+ ['스킬 방향','수치보다 행동: 밀치기·던지기·불·장애물·얼음 등 지형 활용','ok'],
+ ['스킬·아이템 다양성','지금은 부족, 나중에 채움','q'],
+ ['무기','캐릭터마다 2종, 기본 공격 모양 + 무기 특성(들고 있는 동안만)','pr'],
+ ['액티브 칸','고유 기술 1 + 액티브 최대 4칸','ok'],
+ ['출발 액티브','없음. 고유 기술만 들고 시작하고 액티브는 레벨업으로 얻는다(레벨업의 재미를 위해)','ok'],
+ ['액티브 종류','고를 수 있는 것 12종, 4칸이 차면 가진 액티브 레벨업만 나옴','ok'],
+ ['공용 스킬','없음. 모든 스킬은 캐릭터 전용','ok'],
+ ['액티브 구성','캐릭터마다 전용 액티브 12종 + 고유 기술 1 + 특성 1','ok'],
+ ['패시브 구성','캐릭터마다 전용 패시브 12종','ok'],
+ ['스킬 작업 순서','기본 넷(손오공·저팔계·사오정·삼장법사)부터 완성, 나머지 여덟은 나중에','ok'],
+ ['액티브 레벨','최대 3레벨, 2레벨 전투당 횟수 +1(M3 키트에서 시험) · 3레벨 성질 변화, 전투당 횟수로 사용','pr'],
+ ['패시브','조건형 중심(부딪힘·지형·처치·피격·필드), 수치형은 일부','pr'],
+ ['동료 속성','손오공 분신·연타 / 저팔계 밀치기·던지기 / 사오정 얼음·치유 / 삼장법사 보호막·기동','pr'],
+ ['백룡마','동료가 아니라 삼장법사의 스킬(태워 주기, 백룡 변신)','ok'],
+ ['동료 후보','11명: 처음부터 삼장 일행 셋, 나머지 여덟은 해금','pr'],
+ ['지형·상태','밀치기·충돌, 흙벽·얼음 벽, 불·얼음·진흙 바닥, 분신, 묶기, 물에 빠짐, 출혈·독·화상·동상','pr'],
+ ['장비','무기, 갑옷, 장신구 2개. 적게, 굵게','ok'],
+ ['파밍 보상','상자는 주로 재화·소모품, 장비는 드물게','pr'],
+ ['보상 고르기','보상은 세게, 고르는 건 플레이어','ok'],
+ ['보물 상자','상자 18개 중 6개, 장비 3개 중 1개 + 받을 아군 선택','pr'],
+ ['레벨업 성장','능력치는 조금, 강해지는 건 주로 스킬로','pr'],
+ ['메타 진행','런 재화로 동료·아이템·설정 수평 해금','ok'],
+ ['엔진','Godot','pr']];
+const lab={ok:'확정',pr:'제안',q:'미정'};
+document.getElementById('dec').innerHTML=dec.map(([a,b,s])=>`<tr><td>${a}</td><td>${b}</td><td><span class="st ${s}">${lab[s]}</span></td></tr>`).join('');
+}
+</script>
+</body>
+</html>

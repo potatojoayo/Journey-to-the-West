@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>서유기 로그라이크 기획</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday design doc with game-manual warmth: decisions first, calm text, pixel pictures
+   IDEA a 90s PC game box manual: vermilion cover band, framed game screen, sprite plates
+   PICTURE the grid battle itself: 손오공 extends 여의봉 and shoves a demon into another demon
+   COLOUR white / night ink ground, vermilion #c92f1b dominant, jade #17806a support, gold #f0ad14 accent
+   TYPE Black Han Sans display + Noto Sans KR text
+   LAYOUT laptop: title across vermilion band, board left, spec plate right; phone: title, board, spec */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15100e);--ink:light-dark(#1d1412,#f3ebe3);--mute:light-dark(#6b5d57,#b9aaa1);--line:light-dark(#e8dfda,#3a2f2a);--panel:light-dark(#faf6f3,#1f1815);--red:#c92f1b;--jade:light-dark(#17806a,#3fbf9c);--gold:#f0ad14;--screen:#1b1210}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5.4vw,52px)}
+h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:14px}
+h3{font-size:20px;margin-bottom:8px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.cover{background:var(--red);color:#fff}
+.cover .lead{font-size:18px;max-width:60ch;opacity:.95;margin-top:14px}
+.tag{display:inline-block;font-size:14px;background:#0003;padding:2px 10px;border-radius:4px;margin-bottom:14px}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:stretch}
+.screen{background:var(--screen);border:6px solid #2b1a14;border-radius:10px;box-shadow:inset 0 0 0 3px #4a2a1e,0 10px 0 #7a1d10;padding:12px;display:flex;flex-direction:column;gap:10px}
+.screen svg{width:min(100%,520px);margin-inline:auto;aspect-ratio:1;display:block;shape-rendering:crispEdges}
+.screen .cap{color:#f3d9b8;font-size:14px;line-height:1.45}
+.spec{background:#fff;color:#1d1412;border-radius:10px;padding:18px 20px;display:grid;align-content:space-between;box-shadow:0 10px 0 #7a1d10}
+.spec div{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid #eee2dc;align-items:baseline}
+.spec div:last-child{border-bottom:0}
+.spec b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:22px;white-space:nowrap;color:#a3220f}
+.spec span{color:#5b4a43;font-size:15px}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);max-width:1240px;margin:0 auto}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;border-radius:6px;min-height:44px;display:flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{background:var(--panel);outline:2px solid var(--gold);outline-offset:-2px}
+.scroll{overflow-x:auto}
+.st{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:4px;white-space:nowrap;vertical-align:2px}
+.ok{background:var(--jade);color:#fff}
+.pr{background:var(--gold);color:#2a1a00}
+.q{border:1.5px solid var(--red);color:var(--red)}
+:root[data-theme=dark] .q{color:#ff7a62;border-color:#ff7a62}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-bottom:18px}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,36px)}
+.pillars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:8px}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+.pill h3{font-size:19px}
+.pill p{font-size:15px;margin:0;color:var(--mute)}
+.pill svg{width:40px;height:40px;shape-rendering:crispEdges;margin-bottom:8px}
+.run{display:flex;gap:4px;margin:10px 0 6px}
+.ch{flex:1;background:var(--red);color:#fff;border-radius:6px;padding:12px 10px 10px;position:relative}
+.ch:nth-child(2){background:#a9261a}.ch:nth-child(3){background:#d9531b}.ch:nth-child(4){background:#6e1a12}
+.ch b{display:block;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:18px}
+.ch small{font-size:13px;opacity:.9}
+.ch .mate{position:absolute;top:-11px;left:8px;background:var(--gold);color:#2a1a00;font-size:12px;font-weight:700;padding:0 6px;border-radius:3px;white-space:nowrap}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.flow{display:flex;gap:4px;margin-top:22px;flex-wrap:nowrap}
+.node{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--jade);border-radius:6px;padding:10px 8px;font-size:14px;line-height:1.35}
+.node.f{border-top-color:var(--red)}.node.b{border-top-color:#6e1a12}.node.m{border-top-color:var(--gold)}
+.node b{display:block;font-size:15px}
+.node i{font-style:normal;color:var(--mute);font-size:13px;white-space:nowrap}
+.rules{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.rules li{padding:12px 14px;background:var(--panel);border-radius:8px;border:1px solid var(--line)}
+.rules li b{display:block}
+.minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.mini{background:var(--screen);border-radius:8px;padding:10px;border:4px solid #2b1a14}
+.mini svg{width:100%;aspect-ratio:2/1;display:block;shape-rendering:crispEdges}
+.mini p{color:#f3d9b8;font-size:14px;margin:8px 0 0}
+.party{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--panel)}
+.card .who{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.card svg{width:44px;height:44px;flex:none;shape-rendering:crispEdges;background:var(--screen);border-radius:6px;padding:4px}
+.card b{display:block;font-size:16px}
+.card small{color:var(--mute);font-size:13px}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.slot{border:1.5px dashed var(--line);border-radius:6px;padding:6px 8px;font-size:13px;line-height:1.3}
+.slot.on{border-style:solid;border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.slot em{display:block;font-style:normal;color:var(--mute);font-size:12px}
+.pools{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.3fr);gap:16px;align-items:center}
+.pool{border-radius:8px;padding:12px 14px;margin-bottom:8px;color:#fff}
+.pool b{display:block}
+.pool small{opacity:.92;font-size:13px}
+.pw{background:var(--red)}.pc{background:var(--jade)}
+.arrow{font-family:"Black Han Sans",sans-serif;font-size:30px;color:var(--gold)}
+.picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pick{background:var(--screen);color:#f3e6d6;border:3px solid #4a2a1e;border-radius:8px;padding:12px;min-height:150px;display:flex;flex-direction:column;gap:6px}
+.pick.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.pick b{font-size:16px}
+.pick small{font-size:13px;color:#d8c2ad}
+.pick .k{font-size:12px;font-weight:700;align-self:flex-start;padding:1px 7px;border-radius:3px}
+.kw{background:var(--red);color:#fff}.kc{background:#3fbf9c;color:#062a20}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:500}
+td:last-child{white-space:nowrap}
+.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.meta>div{border-radius:10px;padding:18px;border:1px solid var(--line)}
+.meta .yes{border:2px solid var(--jade)}
+.meta ul{margin:8px 0 0;padding-left:20px}
+.meta li{margin-bottom:4px}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:10px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:8px}
+.steps li::before{counter-increment:s;content:"M" counter(s);font-family:"Black Han Sans",sans-serif;font-size:22px;color:var(--red);line-height:1.2}
+.steps li:first-child{border:2px solid var(--red);background:color-mix(in srgb,var(--red) 6%,transparent)}
+.qs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:0}
+.qs li{padding:12px 14px;border-left:4px solid var(--red);background:var(--panel);border-radius:0 8px 8px 0}
+.note{font-size:13px;color:var(--mute)}
+.alt{background:var(--panel)}
+footer{background:var(--red);color:#fff;font-size:14px}
+@keyframes push{0%,25%{transform:translateX(0)}40%,88%{transform:translateX(16px)}100%{transform:translateX(0)}}
+@keyframes burst{0%,38%{opacity:0}40%,70%{opacity:1}72%,100%{opacity:0}}
+.burst{animation:burst 3.6s linear infinite}
+.pushed{animation:push 3.6s ease-in infinite}
+@media(prefers-reduced-motion:reduce){.pushed,.burst{animation:none}}
+@media(max-width:900px){.pillars{grid-template-columns:repeat(2,minmax(0,1fr))}.party{grid-template-columns:repeat(2,minmax(0,1fr))}.pools{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg);justify-self:center}}
+@media(max-width:600px){.hero,.cols2,.minis,.meta,.qs{grid-template-columns:minmax(0,1fr)}.party,.pillars{grid-template-columns:minmax(0,1fr)}.picks{grid-template-columns:minmax(0,1fr)}.pick{min-height:0}.flow{flex-wrap:wrap}.flow .node{flex:1 1 30% !important}.ch b{font-size:15px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;white-space:normal}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band cover">
+<div class="wrap">
+<span class="tag">기획 초안 · 가제 미정 · 2026년 12월</span>
+<h1>지형으로 싸우는<br>서유기 택티컬 로그라이크</h1>
+<p class="lead">어릴 적 환상서유기의 4인 파티 턴제 전투를 요즘 로그라이크 문법으로 다시 짠다. 지형 없이 바닥판 위에서 협공과 밀치기로 요괴를 몰아세우고, 한 판은 1시간 안에 끝나며, 무기·스킬·동료 조합으로 매번 다른 빌드가 나온다.</p>
+<div class="hero">
+<div class="screen">
+<svg id="hero" role="img" aria-label="6×6 그리드 전투 예시. 손오공이 여의봉으로 요괴를 밀어 뒤의 요괴와 부딪히게 한다"></svg>
+<div class="cap">예시 장면. 손오공이 여의봉으로 요괴를 밀어내고, 밀려난 요괴가 뒤의 요괴와 부딪혀 둘 다 피해를 입는다. 지형 없이 유닛끼리의 위치만으로 싸운다.</div>
+</div>
+<div class="spec">
+<div><span>한 판 길이</span><b>1시간 이내</b></div>
+<div><span>런 구성</span><b>여러 챕터</b></div>
+<div><span>파티</span><b>최대 4명</b></div>
+<div><span>전투</span><b>섬멸 · 짧게</b></div>
+<div><span>장비 슬롯</span><b>캐릭터당 4칸</b></div>
+<div><span>레벨업</span><b>3개 중 1개</b></div>
+<div><span>성장 방식</span><b>수평 해금</b></div>
+<div><span>아트</span><b>픽셀</b></div>
+</div>
+</div>
+</div>
+</header>
+
+<nav class="nav" aria-label="섹션"><div class="scroll">
+<a href="#pillars">핵심 기둥</a><a href="#run">런 구조</a><a href="#battle">전투</a><a href="#build">빌드</a><a href="#meta">메타 진행</a><a href="#decisions">결정 현황</a><a href="#risk">리스크</a><a href="#next">다음 단계</a>
+</div></nav>
+
+<section class="band" id="pillars"><div class="wrap">
+<h2>네 개의 기둥이 이 게임을 정의한다</h2>
+<p>하데스와 비슷한 빌드 시스템이지만 템포는 확 낮춘 턴제다. 고민의 깊이는 런 길이가 아니라 결정 하나하나의 무게에서 나온다.</p>
+<div class="pillars" id="pil"></div>
+</div></section>
+
+<section class="band alt" id="run"><div class="wrap">
+<h2>한 판은 1시간 이내, 챕터 단위로 끊어진다</h2>
+<div class="legend"><span><span class="st ok">확정</span> 함께 정한 것</span><span><span class="st pr">제안</span> 권장안, 아직 확정 아님</span><span><span class="st q">미정</span> 결정 필요</span></div>
+<p>런 1시간 이내, 여러 챕터 구성은 <span class="st ok">확정</span>. 아래 챕터 수(4개), 이름, 시간 배분은 <span class="st pr">제안</span> 수치다. 챕터 이름은 서유기 원전의 지명을 예시로 붙였다.</p>
+<div class="run" id="chs"></div>
+<div class="axis"><span>0분</span><span>15</span><span>30</span><span>45</span><span>60분</span></div>
+<h3 style="margin-top:30px">챕터 하나의 흐름 <span class="st pr">제안</span></h3>
+<p>숙련자 기준 약 14분. 너비는 걸리는 시간에 비례한다. 처음 하는 플레이어는 이보다 1.5배 정도 오래 고민한다고 보고 잡았다.</p>
+<div class="flow" id="flow"></div>
+<p class="note" style="margin-top:12px">동료 조우를 챕터 시작에 두는 이유: 받자마자 그 챕터 전투에서 바로 써볼 수 있어 시너지를 실험할 수 있다. 챕터 끝에 두면 새 동료를 써보지도 못하고 다음 챕터로 넘어간다.</p>
+</div></section>
+
+<section class="band" id="battle"><div class="wrap">
+<h2>전투는 짧고, 섬멸 하나뿐이다</h2>
+<div class="cols2">
+<div>
+<ul class="rules">
+<li><b>턴제 그리드, 지형지물 없음 <span class="st ok">확정</span></b>바닥판 위를 이동하며 싸운다. 지형지물은 없고, 전투의 깊이는 유닛끼리의 위치 관계에서 나온다.</li>
+<li><b>승리 조건은 섬멸만 <span class="st ok">확정</span></b>규칙이 단순해서 짧은 전투와 맞는다. 다양성은 요괴 조합과 우리 파티 조합이 만든다.</li>
+<li><b>적은 도망치지 않는다 <span class="st ok">확정</span></b>근접 요괴는 항상 가장 가까운 아군에게 다가간다. 예측할 수 있어서 계획을 세울 수 있다.</li>
+<li><b>원거리 요괴는 사거리에서 멈춘다 <span class="st pr">제안</span></b>도망은 없지만 근접 요괴와 다른 위치 싸움을 만든다.</li>
+<li><b>맵 5×5~6×6, 적 2~4마리 <span class="st pr">제안</span></b>첫 턴부터 접촉해 약 2분, 4~5턴 안에 끝나는 크기.</li>
+<li><b>빠른 조작 <span class="st pr">제안</span></b>타일 한 번 탭으로 이동과 공격, 적 턴 배속, 턴 되돌리기 1회로 실수 때문에 전투를 재시작하는 시간을 없앤다.</li>
+</ul>
+</div>
+<div>
+<div class="minis">
+<div class="mini"><svg id="m1" role="img" aria-label="근접 요괴가 가장 가까운 손오공에게 다가간다"></svg><p>근접 요괴: 가장 가까운 아군 옆까지 곧장 다가와 공격한다.</p></div>
+<div class="mini"><svg id="m2" role="img" aria-label="원거리 요괴가 사거리 3칸에 들어오면 멈춘다"></svg><p>원거리 요괴: 사거리(붉은 칸)에 아군이 들어오면 멈추고 쏜다.</p></div>
+</div>
+<h3 style="margin-top:22px">위치 관계 규칙 <span class="st pr">제안</span></h3>
+<table class="stack">
+<thead><tr><th>규칙</th><th>효과</th><th>예시</th></tr></thead>
+<tbody>
+<tr><td>협공</td><td>적을 두 아군 사이에 두면 추가 피해</td><td>손오공과 저팔계가 양옆에서</td></tr>
+<tr><td>몸막기</td><td>아군이 선 칸은 적이 지나가지 못함</td><td>저팔계가 앞줄을 막아 후열 보호</td></tr>
+<tr><td>충돌</td><td>밀린 유닛이 다른 유닛에 부딪히면 둘 다 피해</td><td>여의봉으로 요괴끼리 박치기</td></tr>
+<tr><td>공격 모양</td><td>스킬마다 일직선·십자·부채꼴 등 범위가 다름</td><td>요괴를 한 줄로 몰아 관통</td></tr>
+</tbody></table>
+<p class="note" style="margin-top:8px">지형이 하던 역할을 동료 조합과 스킬 범위가 넘겨받는다. 그래서 빌드의 세 축이 전투와 더 직접 엮인다.</p>
+</div>
+</div>
+<p style="margin-top:22px"><b>짧은 전투가 스킬 설계에 주는 제약.</b> 전투가 4~5턴이면 유닛 하나가 전투당 몇 번밖에 행동하지 않는다. 쿨타임 3턴짜리 스킬은 한 번 쓰고 끝난다. 그래서 스킬은 패시브나 매 턴 쓰는 기본기를 바꾸는 쪽(예: "여의봉 공격이 2칸 밀어냄")이 중심이 되어야 한다.</p>
+</div></section>
+
+<section class="band alt" id="build"><div class="wrap">
+<h2>빌드는 동료, 장비, 스킬 세 축이 서로 걸려서 완성된다</h2>
+<h3>파티: 혼자 출발해 최대 4명 <span class="st ok">확정</span></h3>
+<p>주인공 1명으로 시작해 동료를 최대 3명까지 얻는다. 4명이 차면 더는 동료를 얻지 않는다. 동료 조우가 런 전체에서 딱 세 번이라 하나하나가 빌드를 크게 정한다. 조우 때 후보 2~3명 중 고르는 방식을 <span class="st pr">제안</span>한다. 완전 랜덤 1명이면 운 나쁜 조우 한 번에 런이 망했다고 느끼고 리셋하게 된다.</p>
+<div class="party" id="party"></div>
+<p class="note" style="margin-top:10px">장비 슬롯은 무기, 갑옷, 장신구 2개 <span class="st ok">확정</span>. 아이템 이름은 서유기 원전에서 따온 예시다. 아이템은 적게 떨어지되 하나하나가 고유 효과나 스킬군을 가져서, 숫자 비교가 아니라 빌드 결정이 되게 한다.</p>
+
+<h3 style="margin-top:34px">스킬: 레벨업마다 3개 중 1개 <span class="st ok">확정</span></h3>
+<p>액티브와 패시브(공격 범위 증가 등)가 섞여 나온다. 후보는 두 스킬군에서 뽑힌다. 무기 전용 스킬군은 지금 들고 있는 무기에 따라 달라지고, 무기와 무관한 스킬군은 무기를 바꿔도 남아서 빌드가 통째로 무너지지 않게 받쳐 준다.</p>
+<div class="pools">
+<div>
+<div class="pool pw"><b>무기 전용 스킬군 <span class="st" style="background:#fff3;color:#fff">확정</span></b><small>장착한 무기마다 다른 후보. 무기를 바꾸면 후보도 바뀐다.</small></div>
+<div class="pool pc"><b>무기와 무관한 스킬군 <span class="st" style="background:#fff3;color:#fff">확정</span></b><small>무기와 상관없이 등장. 캐릭터마다 다른지는 미정.</small></div>
+</div>
+<div class="arrow" aria-hidden="true">▶</div>
+<div>
+<div class="picks" id="picks"></div>
+<p class="note" style="margin-top:8px">레벨업 화면 예시. 스킬 이름과 효과는 예시다.</p>
+</div>
+</div>
+<p style="margin-top:16px"><b>무기를 바꾸면 무기 전용 스킬은? <span class="st q">미정</span></b> 권장안은 "벗으면 꺼지고, 다시 끼면 찍어둔 레벨 그대로 돌아온다"이다. 여의봉을 내려놨는데 여의봉 늘리기가 남아 있으면 무기 전용이라는 의미가 사라진다. 반대로 영구 소실이면 교체가 짜증이 된다.</p>
+</div></section>
+
+<section class="band" id="meta"><div class="wrap">
+<h2>런 밖 성장은 강해지는 게 아니라 선택지가 넓어지는 것</h2>
+<p>런마다 모은 재화로 새 동료, 아이템, 전반적인 설정 등을 해금한다 <span class="st ok">확정</span>. 해금 방식은 수평 해금으로 정했다 <span class="st ok">확정</span>.</p>
+<div class="meta">
+<div class="yes"><h3>수평 해금 · 채택</h3><p>새로운 것을 해볼 수 있게 된다. 리플레이 동기로 바로 이어진다.</p><ul><li>새 동료가 후보 풀에 추가</li><li>새 무기·장비, 즉 새 무기 스킬군</li><li>시작 옵션, 리롤 같은 선택지 확장</li><li>새 챕터·요괴 조합</li></ul></div>
+<div><h3>수직 해금 · 최소화</h3><p>공격력 +5%, 시작 체력 증가 같은 영구 강화. 스탯이 오르면 협공이나 배치를 고민할 이유가 줄고, 핵심인 위치 싸움이 숫자로 밀어붙이기로 바뀐다.</p><ul><li>쓰더라도 아주 작게</li><li>위치 싸움을 대체하지 않는 범위로</li></ul></div>
+</div>
+<p style="margin-top:16px"><b>주의할 함정.</b> 동료를 해금할수록 후보 풀이 커져서 원하는 시너지 조합을 만날 확률은 오히려 떨어진다. 이번 런 후보를 직접 고르게 하거나, 첫 동료와 어울리는 후보에 가중치를 주는 방식을 <span class="st pr">제안</span>한다.</p>
+</div></section>
+
+<section class="band alt" id="decisions"><div class="wrap">
+<h2>결정 현황</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>항목</th><th>내용</th><th>상태</th></tr></thead>
+<tbody id="dec"></tbody>
+</table>
+</div>
+<h3 style="margin-top:30px">아직 정할 것</h3>
+<ul class="qs">
+<li>무기와 무관한 스킬군이 캐릭터마다 다른가, 전원 공용인가</li>
+<li>무기 교체 시 무기 전용 스킬 처리 방식</li>
+<li>"전반적인 설정" 해금의 구체적인 범위</li>
+<li>챕터 수와 각 챕터의 테마·보스</li>
+<li>주인공은 누구인가, 첫 동료 후보 풀은 몇 명인가</li>
+<li>플랫폼: PC인지 모바일인지 (조작과 화면 크기가 달라진다)</li>
+</ul>
+</div></section>
+
+<section class="band" id="risk"><div class="wrap">
+<h2>리스크는 대부분 범위와 반복에서 온다</h2>
+<table class="stack">
+<thead><tr><th>리스크</th><th>왜 위험한가</th><th>대응</th></tr></thead>
+<tbody>
+<tr><td>아트 병목</td><td>혼자 만들면 코드보다 아트가 훨씬 오래 걸린다</td><td>8~16px 작은 스프라이트, 타일셋 재사용, 재미 검증 후에 아트</td></tr>
+<tr><td>IP</td><td>환상서유기의 이름·캐릭터 디자인·음악은 쓸 수 없다</td><td>퍼블릭 도메인인 서유기 원전 인물·지명만 사용</td></tr>
+<tr><td>지형 없는 그리드의 얕음</td><td>지형이 없으면 전투가 숫자 싸움으로 흐르기 쉽다</td><td>협공·충돌 같은 위치 규칙을 프로토타입에서 가장 먼저 검증</td></tr>
+<tr><td>섬멸전 단조로움</td><td>승리 조건이 하나라 전투가 비슷해질 수 있다</td><td>요괴 조합과 공격 모양의 조합으로 다양성 확보</td></tr>
+<tr><td>잔당 추격</td><td>이긴 판에서 마지막 한 마리 잡느라 턴을 날린다</td><td>적은 항상 접근, 작은 맵</td></tr>
+<tr><td>쿨타임 스킬 무의미</td><td>전투가 짧아 쿨타임 스킬이 한 번 쓰고 끝난다</td><td>패시브와 기본기 변형 중심의 스킬 설계</td></tr>
+<tr><td>밸런스 테스트 비용</td><td>런 하나 검증에 시간이 많이 든다</td><td>디버그용 챕터 점프, 빌드 강제 지정 기능을 초기에</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band alt" id="next"><div class="wrap">
+<h2>다음 단계: 전투 한 판이 재밌는지부터</h2>
+<p>전투, 여정, 빌드 세 층 중 전투가 재밌지 않으면 나머지는 의미가 없다. 엔진은 Godot을 <span class="st pr">제안</span>한다. 2D 타일맵, 애니메이션, 에디터 쪽이 Flutter의 Flame보다 훨씬 빠르다.</p>
+<ol class="steps">
+<li><div><b>회색 박스 전투</b><br>6×6 맵, 손오공과 저팔계 2명, 요괴 3마리, 위치 규칙 2개(협공, 충돌). 아트 없이 네모로. 혼자 스무 판을 돌려도 재밌으면 통과.</div></li>
+<li><div><b>빌드 축 붙이기</b><br>레벨업 3택1, 무기 2종과 각 무기 스킬군, 무기와 무관한 스킬 열 개 안팎.</div></li>
+<li><div><b>챕터 하나 완성</b><br>동료 조우, 경로 선택, 상점·이벤트, 보스까지 약 15분짜리 한 챕터.</div></li>
+<li><div><b>런과 메타 진행</b><br>챕터 연결, 재화, 수평 해금. 이 시점에 런 길이 1시간 이내를 실측.</div></li>
+<li><div><b>픽셀 아트 입히기</b><br>재미가 확인된 뒤에 스프라이트와 타일셋 제작.</div></li>
+</ol>
+</div></section>
+
+<footer class="band"><div class="wrap">서유기 택티컬 로그라이크 · 기획 초안. 챕터 이름, 아이템, 스킬은 예시이며 확정되지 않았다.</div></footer>
+
+<script>
+{
+const P={k:'#24160f',f:'#a8652a',s:'#f3c48e',Y:'#f2b21b',r:'#d6341c',p:'#f4a3a8',n:'#d9737c',b:'#4b5a78',G:'#4fa043',y:'#ffe14a',w:'#fff6e0',h:'#e8dcc4',V:'#8a55c4',x:'#6d625c'};
+const SP={
+wk:["..kkkk..",".kffffk.","kYYYYYYk","kskssksk","kssssssk",".krrrrk.",".rrYYrr.",".kk..kk."],
+pg:[".kkkkkk.","kppppppk","kpkppkpk","kppnnppk","kpnkknpk",".kbbbbk.",".bbbbbb.",".kk..kk."],
+dm:["h......h",".hkkkkh.","kGGGGGGk","kGyGGyGk","kGGGGGGk","kGwwwwGk",".kGGGGk.",".kk..kk."],
+ar:["h......h",".hkkkkh.","kVVVVVVk","kVyVVyVk","kVVVVVVk","kVwwwwVk",".kVVVVk.",".kk..kk."]
+};
+const spr=(id,x,y,px,mono)=>SP[id].map((row,r)=>[...row].map((c,i)=>c==='.'?'':`<rect x="${x+i*px}" y="${y+r*px}" width="${px+.02}" height="${px+.02}" fill="${mono&&c!=='k'?mono:P[c]}"/>`).join('')).join('');
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const T={g:['#62a84c','#4d8f3b'],l:['#d94a17','#ffb42e'],w:['#2e78c8','#8cc8ff'],r:['#62a84c','#8b8079']};
+const tile=(t,x,y)=>{
+ const [a,b]=T[t];let o=`<rect x="${x}" y="${y}" width="16" height="16" fill="${a}"/>`;
+ if(t==='g'){for(let i=0;i<3;i++)o+=`<rect x="${x+2+Math.floor(rnd()*11)}" y="${y+2+Math.floor(rnd()*11)}" width="2" height="1" fill="${b}"/>`}
+ if(t==='l'){o+=`<rect x="${x}" y="${y}" width="16" height="16" fill="#a82e0c" opacity=".35"/>`;for(let i=0;i<3;i++)o+=`<rect x="${x+1+Math.floor(rnd()*11)}" y="${y+1+Math.floor(rnd()*12)}" width="3" height="2" fill="${b}"/>`}
+ if(t==='w'){for(let i=0;i<3;i++)o+=`<rect x="${x+1+Math.floor(rnd()*10)}" y="${y+2+i*5}" width="4" height="1" fill="${b}"/>`}
+ if(t==='r'){o+=`<rect x="${x+2}" y="${y+4}" width="12" height="10" fill="${b}"/><rect x="${x+2}" y="${y+4}" width="12" height="2" fill="#a89d95"/><rect x="${x+10}" y="${y+6}" width="4" height="8" fill="#5e554f"/><rect x="${x+1}" y="${y+14}" width="14" height="1" fill="#0004"/>`}
+ return o+`<rect x="${x+.2}" y="${y+.2}" width="15.6" height="15.6" fill="none" stroke="#0003" stroke-width=".4"/>`;
+};
+const arrow=(x1,y1,x2,y2,c)=>{const d=Math.sign(x2-x1);return `<line x1="${x1}" y1="${y1}" x2="${x2-d*3}" y2="${y2}" stroke="${c}" stroke-width="1.2" stroke-dasharray="2 1.5"/><path d="M${x2} ${y2} l${-d*4} -3 v6z" fill="${c}"/>`};
+const board=(el,map,body)=>{
+ const R=map.length,C=map[0].length;let o='';
+ map.forEach((row,r)=>[...row].forEach((t,c)=>o+=tile(t,c*16,r*16)));
+ el.setAttribute('viewBox',`0 0 ${C*16} ${R*16}`);el.innerHTML=o+body;
+};
+const at=(id,c,r,extra)=>`<g${extra||''}>${`<rect x="${c*16+3}" y="${r*16+13}" width="10" height="2" fill="#0005"/>`+spr(id,c*16+2,r*16+1.5,1.5)}</g>`;
+board(document.getElementById('hero'),["gggggg","gggggg","gggggg","gggggg","gggggg","gggggg"],
+ `<rect x="48.5" y="32.5" width="15" height="15" fill="none" stroke="#f2b21b" stroke-width="1" stroke-dasharray="2 1.5"/>`+
+ at('wk',1,2)+`<rect x="27" y="41" width="9" height="1.6" fill="#f2b21b"/><rect x="27" y="41" width="9" height=".6" fill="#fff3b0"/>`+
+ at('pg',3,4)+at('ar',5,0)+at('dm',4,2)+at('dm',2,2,' class="pushed"')+arrow(40,46.5,57,46.5,'#f2b21b')+
+ `<g class="burst">${[[62,36],[66,36],[64,34],[64,38],[60,33],[68,33],[60,39],[68,39]].map(([x,y],i)=>`<rect x="${x}" y="${y}" width="${i<4?2:1.5}" height="${i<4?2:1.5}" fill="${i<4?'#fff3b0':'#f2b21b'}"/>`).join('')}</g>`);
+board(document.getElementById('m1'),["gggggg","gggggg","gggggg"],at('wk',0,1)+at('dm',4,0)+arrow(66,8,12,8,'#f2b21b')+`<rect x=".5" y=".5" width="15" height="15" fill="none" stroke="#f2b21b" stroke-dasharray="2 1.5"/>`);
+board(document.getElementById('m2'),["gggggg","gggggg","gggggg"],[0,1,2].map(c=>`<rect x="${c*16}" y="16" width="16" height="16" fill="#d6341c" opacity=".35"/>`).join('')+at('wk',0,1)+at('ar',5,1)+arrow(86,24,56,24,'#f2b21b')+`<rect x="48.5" y="16.5" width="15" height="15" fill="none" stroke="#f2b21b" stroke-dasharray="2 1.5"/>`);
+const icon=(id,mono)=>`<svg viewBox="0 0 12 12">${spr(id,0,0,1.5,mono)}</svg>`;
+const pil=[
+ ['wk','위치 싸움 전투','지형 없이 유닛끼리의 배치가 전부. 협공, 몸막기, 밀쳐 부딪히기.'],
+ ['dm','짧은 섬멸전','작은 맵, 적은 적, 도망 없는 요괴. 한 전투 약 2분.'],
+ ['pg','세 축의 빌드','동료, 장비, 스킬이 서로 걸려 매 런 다른 조합이 나온다.'],
+ ['ar','수평 해금','런 밖에서는 강해지지 않고 선택지가 넓어진다.']];
+document.getElementById('pil').innerHTML=pil.map(([s,t,d])=>`<div class="pill">${icon(s)}<h3>${t}</h3><p>${d}</p></div>`).join('');
+const chs=[['챕터 1','흑풍산'],['챕터 2','통천하'],['챕터 3','화염산'],['챕터 4','영산']];
+document.getElementById('chs').innerHTML=chs.map(([a,b],i)=>`<div class="ch">${i<3?'<span class="mate">동료 합류</span>':''}<b>${b}</b><small>${a} · 약 15분</small></div>`).join('');
+const fl=[['m','동료 조우','후보 중 1명',1],['f','전투','섬멸',2],['f','전투','섬멸',2],['','갈림길','상점·이벤트·휴식',3],['f','전투','섬멸',2],['b','보스','지형 기믹',4]];
+document.getElementById('flow').innerHTML=fl.map(([k,a,b,m])=>`<div class="node ${k}" style="flex:${m} 1 0"><b>${a}</b>${b}<br><i>${m}분</i></div>`).join('');
+const party=[
+ ['wk','주인공 (예시: 손오공)','처음부터',['여의봉','쇄자황금갑','긴고아','']],
+ ['pg','동료 1 (예시: 저팔계)','챕터 1 시작',['구치정파','','','']],
+ ['x','동료 2','챕터 2 시작',['','','','']],
+ ['x','동료 3','챕터 3 시작',['','','','']]];
+const sn=['무기','갑옷','장신구','장신구'];
+document.getElementById('party').innerHTML=party.map(([s,n,w,it])=>`<div class="card"><div class="who">${s==='x'?icon('wk','#6d625c'):icon(s)}<div><b>${n}</b><small>${w}</small></div></div><div class="slots">${sn.map((l,i)=>`<div class="slot${it[i]?' on':''}"><em>${l}</em>${it[i]||'비어 있음'}</div>`).join('')}</div></div>`).join('');
+const picks=[['kw','무기 · 여의봉','늘어나는 봉','공격이 일직선 2칸 밀어낸다. 패시브.'],['kc','무기 무관','넓은 휘두르기','기본 공격 범위 +1칸. 패시브.'],['kc','무기 무관','근두운','한 전투에 한 번, 장애물 너머로 이동.']];
+document.getElementById('picks').innerHTML=picks.map(([k,t,n,d],i)=>`<div class="pick${i===0?' sel':''}"><span class="k ${k}">${t}</span><b>${n}</b><small>${d}</small></div>`).join('');
+const dec=[
+ ['장르','턴제 그리드 택티컬 로그라이크','ok'],
+ ['지형','지형지물 없음, 바닥판 이동은 유지','ok'],
+ ['전투 깊이의 원천','유닛끼리의 위치 관계','ok'],
+ ['아트','픽셀','ok'],
+ ['참고작','환상서유기의 4인 파티, 하데스식 빌드를 느린 템포로','ok'],
+ ['런 길이','1시간 이내, 여러 챕터','ok'],
+ ['챕터 수·시간','4챕터 × 약 15분','pr'],
+ ['전투 승리 조건','섬멸만, 짧고 빠르게','ok'],
+ ['적 AI','도망 없음, 가장 가까운 아군에게 접근','ok'],
+ ['원거리 적','사거리 안에 들어오면 정지','pr'],
+ ['맵·적 규모','5×5~6×6, 적 2~4마리','pr'],
+ ['조작','탭 한 번 이동+공격, 배속, 턴 되돌리기 1회','pr'],
+ ['파티','주인공 1 + 동료 최대 3','ok'],
+ ['동료 조우','챕터 시작, 후보 2~3명 중 선택','pr'],
+ ['레벨업','3개 중 1개, 액티브와 패시브','ok'],
+ ['스킬군','무기 전용 + 무기와 무관','ok'],
+ ['무기 교체 시 무기 스킬','꺼지고 재장착 시 복구 (권장안)','q'],
+ ['장비','무기, 갑옷, 장신구 2개. 적게, 굵게','ok'],
+ ['메타 진행','런 재화로 동료·아이템·설정 수평 해금','ok'],
+ ['위치 규칙','협공, 몸막기, 충돌, 공격 모양','pr'],
+ ['엔진','Godot','pr']];
+const lab={ok:'확정',pr:'제안',q:'미정'};
+document.getElementById('dec').innerHTML=dec.map(([a,b,s])=>`<tr><td>${a}</td><td>${b}</td><td><span class="st ${s}">${lab[s]}</span></td></tr>`).join('');
+}
+</script>
+</body>
+</html>
