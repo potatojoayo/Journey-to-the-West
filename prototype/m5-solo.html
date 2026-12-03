@@ -55,8 +55,6 @@ h1{font-size:20px;margin:0}
 .c>span:not(.u){position:absolute;display:grid;place-items:center;font-weight:800;font-size:clamp(9px,1.6vw,16px);line-height:1}
 .c .cs{inset:26%;background:#a8652a;border:2px solid #f2b21b;border-radius:2px}
 .c .op{inset:40%;border-radius:1px;background:#a8652a66}
-.c .sh{inset:14%;border-radius:4px;background:#f3d9b8;color:#6e1a12}
-.c .sh.used{opacity:.35}
 .c .bz{inset:6%;border-radius:5px;color:#fff;box-shadow:0 0 0 2px #ffd23f}
 .c .bz.gate{background:#1f1a18;box-shadow:0 0 0 2px #f0ad14;outline:2px dashed #f0ad14;outline-offset:1px}
 .c .bz.gate.open{outline-style:solid;background:#6e1a12}
@@ -202,7 +200,7 @@ div.opt{cursor:default}
 <button class="btn" type="button" data-d="1,0" aria-label="오른쪽으로">▶</button>
 </div>
 <p class="mute small" id="padNote" style="text-align:center"></p>
-<p class="tl"><span><i style="background:#a8652a;outline:2px solid #f2b21b"></i>상자</span><span><i style="background:#f2b21b;outline:2px solid #a8652a"></i>보물 상자</span><span><i style="background:#f3d9b8"></i>사당</span><span><i style="background:#c92f1b"></i>중간보스</span><span><i style="background:#1f1a18;outline:2px dashed #f0ad14"></i>봉인문</span><span><i style="background:#3d7a35"></i>나무·<i style="background:#8b8079;margin-left:2px"></i>바위: 이동·원거리 막음</span><span><i style="background:#1f8f8a"></i>물: 이동만 막음, 밀려 빠지면 묶임</span></p>
+<p class="tl"><span><i style="background:#a8652a;outline:2px solid #f2b21b"></i>상자</span><span><i style="background:#f2b21b;outline:2px solid #a8652a"></i>보물 상자</span><span><i style="background:#c92f1b"></i>중간보스</span><span><i style="background:#1f1a18;outline:2px dashed #f0ad14"></i>봉인문</span><span><i style="background:#3d7a35"></i>나무·<i style="background:#8b8079;margin-left:2px"></i>바위: 이동·원거리 막음</span><span><i style="background:#1f8f8a"></i>물: 이동만 막음, 밀려 빠지면 묶임</span></p>
 <p class="tl" id="fxLegend" hidden><span>밀려 부딪히면 둘 다 2 피해 + 기절</span><span>★ 회색으로 기운 요괴: 기절(다음 차례를 쉰다)</span><span>흰 점선 테두리 유닛: 방금 깨어나 이번에는 기절하지 않는다</span><span>흰 점선 칸·숫자: 결과 미리보기</span></p>
 </section>
 
@@ -240,7 +238,7 @@ div.opt{cursor:default}
 <li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·쓸어치기·내려꽂기 → 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 4칸, Lv2는 전투당 횟수 +1, Lv3는 범위·거리가 커진다</li>
 <li>스킬을 겨누거나 요괴에 마우스를 올리면 결과(피해·밀려날 칸·기절·맞는 수)가 미리 보인다. 요괴의 다음 행동은 보이지 않는다</li>
 <li>요괴는 예고 없이 자기 차례에 판단한다. 흑풍대왕의 검은 바람은 2칸 민다(손오공도 벽에 박히면 기절)</li>
-<li>요기·조우·사당은 그대로. 레벨업해도 체력은 회복되지 않는다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
+<li>요기·조우는 그대로. 레벨업해도 체력은 회복되지 않는다. 필드에서 체력을 채우는 길은 상자의 회복약뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
 </ul>
 </details>
 </aside>
@@ -599,7 +597,7 @@ function mbfs(t,s,ok){
  return seen;
 }
 function blob(t,type,x,y,n){for(let i=n;i>0;i--){if(inMap(x,y))t[mk(x,y)]=type;const [dx,dy]=D4[rint(0,3)];if(inMap(x+dx,y+dy)){x+=dx;y+=dy}}}
-/* 챕터 하나를 길게: 100×64 필드, 중간보스 셋, 상자 45(보물 14), 사당 넷. 지형 양은 넓이에 비례 */
+/* 챕터 하나를 길게: 100×64 필드, 중간보스 셋, 상자 수는 T.chests. 지형 양은 넓이에 비례 */
 function genMap(ci){
  const C=CHAPTERS[ci||0],k=MW*MH/2400,P=(a,b)=>Math.round(a*b);
  for(let tries=0;tries<300;tries++){
@@ -618,11 +616,8 @@ function genMap(ci){
   const chests=[];
   for(const [x,y] of cand){if(chests.length>=T.chests)break;if(chests.some(c=>cheb(c.x,c.y,x,y)<5))continue;chests.push({x,y,opened:false,gold:false})}
   shuffle(chests.slice()).slice(0,T.gold).forEach(c=>c.gold=true);
-  const shrines=[];
-  for(const [x,y] of cand){if(shrines.length>=4)break;if(man(x,y,start.x,start.y)<25||chests.some(c=>c.x===x&&c.y===y)||shrines.some(s=>man(s.x,s.y,x,y)<30))continue;shrines.push({x,y,used:false})}
-  if(shrines.length<4)continue;
   const ks=shuffle(C.mids.slice());
-  return{t,start,gate,mids:mids.map((m,i)=>({...m,key:ks[i],dead:false})),chests,shrines};
+  return{t,start,gate,mids:mids.map((m,i)=>({...m,key:ks[i],dead:false})),chests};
  }
  return genMap(ci);
 }
@@ -670,8 +665,6 @@ function tryStep(dx,dy){
 function arriveEvents(x,y){
  const ch=F.chests.find(c=>c.x===x&&c.y===y&&!c.opened);
  if(ch){openChest(ch);return true}
- const sh=F.shrines.find(s=>s.x===x&&s.y===y&&!s.used);
- if(sh){sh.used=true;F.party.forEach(p=>p.hp=st(p).max);addLog('사당에서 기도했다. 파티 체력이 모두 회복됐다.');fmsg('사당: 파티 체력 모두 회복');return true}
  return false;
 }
 function openChest(c){
@@ -899,9 +892,7 @@ function render(){
   else if(m&&!(S&&B.mid===m)){h=`<span class="bz" style="background:${BOSSES[m.key].color}">${BOSSES[m.key].short}</span>`;label+=` 중간보스 ${BOSSES[m.key].name}`}
   else{
    const ch=F.chests.find(c=>c.x===x&&c.y===y);
-   const sh=F.shrines.find(s=>s.x===x&&s.y===y);
    if(ch){h=ch.opened?'<span class="op"></span>':`<span class="cs${ch.gold?' gold':''}"></span>`;label+=ch.opened?' 열린 상자':ch.gold?' 보물 상자':' 상자'}
-   else if(sh){h=`<span class="sh${sh.used?' used':''}">사</span>`;label+=sh.used?' 쓴 사당':' 사당'}
   }
   c.className=cls;c.innerHTML=h;c.setAttribute('aria-label',label);
  });
@@ -922,7 +913,6 @@ function drawMini(){
  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const k=mk(x,y);if(!(F.noFog||F.rev[k]))continue;g.fillStyle=col[F.t[k]];g.fillRect(x*s,y*s,s,s)}
  const dot=(x,y,c,r=1)=>{g.fillStyle=c;g.fillRect(x*s-(r-1)*s/2,y*s-(r-1)*s/2,s*r,s*r)};
  for(const c of F.chests)if(!c.opened&&(F.noFog||F.rev[mk(c.x,c.y)]))dot(c.x,c.y,c.gold?'#ffe14a':'#b5762e',c.gold?2:1);
- for(const sh of F.shrines)if(!sh.used&&(F.noFog||F.rev[mk(sh.x,sh.y)]))dot(sh.x,sh.y,'#fff2d6');
  for(const m of F.mids)if(!m.dead)dot(m.x,m.y,'#ff3b1f',2);
  dot(F.gate.x,F.gate.y,gateOpen()?'#ff3b1f':'#f0ad14',2);
  const ld=S?S.units.find(u=>u.ref===F.party[0]):null;
@@ -1491,7 +1481,7 @@ function backToField(){
 function nextChapter(){
  if(!F||F.ch>=CHAPTERS.length-1)return;
  F.ch++;const C=CH(),g=genMap(F.ch);
- Object.assign(F,{t:g.t,start:g.start,gate:g.gate,mids:g.mids,chests:g.chests,shrines:g.shrines,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),yogi:0,grace:T.grace,sealMsg:false,chDone:false});
+ Object.assign(F,{t:g.t,start:g.start,gate:g.gate,mids:g.mids,chests:g.chests,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),yogi:0,grace:T.grace,sealMsg:false,chDone:false});
  for(const p of F.party){const mx=st(p).max;p.hp=Math.min(mx,p.hp+Math.ceil((mx-p.hp)/2))}
  const left=MATES.filter(id=>!F.party.some(p=>p.d.id===id));
  if(left.length&&F.ch<3)F.picks.push({type:'mate',opts:shuffle(left)});
