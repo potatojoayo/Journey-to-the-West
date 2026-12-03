@@ -239,7 +239,7 @@ div.opt{cursor:default}
 <li>내단: 중간보스를 잡으면 파티원 수만큼 얻는다(혼자면 1개). 하나로 최대 체력의 40%를 회복하거나 스킬 하나를 한 레벨 강화한다. 회복은 전투 중에도 되지만 행동을 쓴다. 강화는 필드에서만, 파티 창의 '스킬 강화'로</li>
 <li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(1레벨 누구를 맞히나, 2레벨 어디로 보내나, 3레벨 마무리). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
 <li>특성은 비교 중이다. 디버그 패널의 '특성' 숫자로 바꾼다(다음 전투부터): 2 주체할 수 없는 힘(기본값, 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다), 3 주체할 수 없는 힘+(원래 미는 스킬도 1칸 더), 0 없음</li>
-<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·쓸어치기·장대 내려꽂기 → 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 4칸. 레벨업은 새 스킬과 패시브만 주고, 4칸이 차면 패시브만 나온다</li>
+<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·쓸어치기·장대 내려꽂기 → 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 개수에는 제한이 없다. 레벨업은 새 스킬과 패시브만 준다</li>
 <li>스킬을 겨누거나 요괴에 마우스를 올리면 결과(피해·밀려날 칸·기절·맞는 수)가 미리 보인다. 요괴의 다음 행동은 보이지 않는다</li>
 <li>요괴는 예고 없이 자기 차례에 판단한다. 흑풍대왕의 검은 바람은 2칸 민다(손오공도 벽에 박히면 기절)</li>
 <li>요기·조우는 그대로. 레벨업해도 체력은 회복되지 않는다. 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
@@ -736,13 +736,13 @@ function tryStep(dx,dy){
 /* =================== 고르기 =================== */
 /* 후보 문자열: 'a:id' 새 액티브, 'u:id' 가진 액티브 레벨업, 'p:id' 패시브 */
 function levelOpts(p,onlyAct){
- const K=KIT[p.d.id],owned=Object.keys(p.act);   // 레벨업은 새 스킬만. 강화는 내단으로
+ const K=KIT[p.d.id];   // 레벨업은 새 스킬만. 강화는 내단으로
  const tmax=F.level<=3?1:F.level<=5?2:3;
- const news=owned.length<4?K.act.filter(id=>!p.act[id]&&(SK[id].tier||1)<=tmax).map(id=>'a:'+id):[];
+ const news=K.act.filter(id=>!p.act[id]&&(SK[id].tier||1)<=tmax).map(id=>'a:'+id);   // 액티브 개수 제한은 없다
  const pas=onlyAct?[]:K.pas.filter(id=>!p.pas.includes(id)).map(id=>'p:'+id);
  const A=shuffle(news.slice()),P=shuffle(pas.slice());
  const out=[];
- /* 4칸이 다 차지 않았으면 새 액티브를 하나, 패시브를 하나 넣고 나머지는 섞어서 */
+ /* 배울 새 액티브가 있으면 하나, 패시브를 하나 넣고 나머지는 섞어서 */
  if(A.length)out.push(A.shift());
  if(P.length)out.push(P.shift());
  const rest=shuffle([...A,...P]);
@@ -757,7 +757,7 @@ function optInfo(p,o){
 }
 function kitLine(p){
  const a=Object.keys(p.act).map(id=>skLabel(p,id));
- return `${skLabel(p,p.d.id+'_sig')} · 액티브 ${a.length}/4${a.length?': '+a.join(', '):''}${p.pas.length?` · 패시브: ${p.pas.map(pasName).join(', ')}`:''}`;
+ return `${skLabel(p,p.d.id+'_sig')} · 액티브 ${a.length}개${a.length?': '+a.join(', '):''}${p.pas.length?` · 패시브: ${p.pas.map(pasName).join(', ')}`:''}`;
 }
 let pickSel=[];
 /* 레벨업 후보는 그 고르기 차례가 왔을 때 만든다(앞에서 고른 것이 반영되도록) */
@@ -774,7 +774,7 @@ function showPick(){
    `<div class="row" style="margin-top:14px"><button class="btn" id="upClose" type="button">닫기</button></div>`;
  }else if(pk.type==='level'){
   if(pickSel.length!==F.party.length)pickSel=F.party.map(()=>null);
-  $('pickBox').innerHTML=(pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 4칸까지, 다 차면 패시브만 나온다. 가진 스킬의 강화는 내단으로 한다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
+  $('pickBox').innerHTML=(pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 몇 개든 배울 수 있다. 가진 스킬의 강화는 내단으로 한다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
    F.party.map((p,i)=>`<div class="prow"><b>${p.name}</b> <span class="mute small">${kitLine(p)}</span><div class="opts">${pk.opts[i].map(o=>{const L=optInfo(p,o);return `<button class="opt" type="button" data-lv="${i}|${o}" aria-pressed="${pickSel[i]===o}"><span class="k ${L.cls}">${L.tag}</span><b>${L.name}</b><small>${L.desc}</small>${L.lv3?`<small>${L.lv3}</small>`:''}</button>`}).join('')}</div></div>`).join('')+
    `<div class="row" style="margin-top:14px"><button class="btn pri" id="pickOk" type="button"${pickSel.every(Boolean)?'':' disabled'}>확정</button></div>`;
  }else if(pk.type==='mate'){
@@ -820,7 +820,7 @@ function lootCard(o,j){
 function applyOpt(p,o){
  const [k,id]=o.split(':');
  if(k==='p'){p.pas.push(id);addLog(`${p.name}: 패시브 ${pasName(id)}`);return}
- if(k==='a'){if(Object.keys(p.act).length>=4||p.act[id])return;p.act[id]=1;addLog(`${p.name}: 액티브 ${SK[id].name}`);return}
+ if(k==='a'){if(p.act[id])return;p.act[id]=1;addLog(`${p.name}: 액티브 ${SK[id].name}`);return}
 }
 function applyLevel(sel){
  const pk=F.picks[0];if(!pk||pk.type!=='level')return;
@@ -900,7 +900,7 @@ function buildBoard(){
 function setMode(){
  const b=!!S;
  $('bbar').hidden=!b;$('acts').hidden=!b;$('skbar').hidden=!b;$('fxLegend').hidden=!b;
- $('padNote').textContent=b?'전투 중: 방향키·화살표로 고른 아군을 옮긴다(행동하기 전까지 몇 번이든). 숫자 1~5는 스킬, Shift+방향키는 화면 이동':'';
+ $('padNote').textContent=b?'전투 중: 방향키·화살표로 고른 아군을 옮긴다(행동하기 전까지 몇 번이든). 숫자 1~9는 스킬, Shift+방향키는 화면 이동':'';
  document.querySelectorAll('.bt').forEach(e=>e.hidden=!b);
 }
 function onTap(x,y){
@@ -1032,7 +1032,7 @@ document.addEventListener('keydown',e=>{
  if(e.target&&e.target.tagName==='INPUT')return;
  if(S){
   if(e.key==='Escape'&&S.phase==='player'){if(S.mode)S.mode=null;else S.inspect=null;render();return}
-  if(/^[1-5]$/.test(e.key)){const u=curU();if(u){const id=slotIds(u)[+e.key-1];if(id)pressSkill(id)}return}
+  if(/^[1-9]$/.test(e.key)){const u=curU();if(u){const id=slotIds(u)[+e.key-1];if(id)pressSkill(id)}return}
   const pd=KEYS[e.key];if(pd){e.preventDefault();if(e.shiftKey||!curU())panCam(pd[0],pd[1]);else moveSel(pd[0],pd[1])}return}
  const d=KEYS[e.key];if(d&&F&&!F.over){e.preventDefault();walkTok++;tryStep(d[0],d[1])}
 });
@@ -1829,7 +1829,7 @@ function renderBattlePanel(u,insp){
  if(S.over||S.phase==='intro')hint='';
  else if(S.phase==='enemy')hint='요괴가 움직이는 중…';
  else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?(S.mode.pull?' [당기기]':' [밀기, 한 번 더 누르면 당기기]'):''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):HOW[s.tgt]}. Esc 취소`}
- else if(u)hint=u.lock?(u.freeUsed?'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.':'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~5: 스킬';
+ else if(u)hint=u.lock?(u.freeUsed?'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.':'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~9: 스킬';
  else hint='행동할 아군을 누른다.';
  if(u&&!S.over&&S.phase==='player'){const pv=previewAct(u);if(pv)hint+=` · 맞는 요괴 ${pv.n}${pv.stun.size?` · 기절 ${pv.stun.size}`:''}`}
  $('hint').textContent=hint;
