@@ -234,9 +234,9 @@ div.opt{cursor:default}
 <li>기본 공격 여의봉 찌르기: 인접 하나에 2 피해, 1칸 민다. 횟수 제한 없음. 요괴는 많고(랜덤 전투 3~6마리, 보스 곁에 3~4마리) 공격은 대부분 2다. 체력은 활·여우 2, 졸개 3, 바위 5~6이다. 활·여우는 2 피해 한 번에, 졸개는 찌르기 + 충돌이면 쓰러진다</li>
 <li>먼저 밀고 때린다: 손오공에게 맞은 요괴는 먼저 밀려나 부딪히고, 그다음 피해를 받는다. 밀기가 다 끝난 뒤에 피해를 한꺼번에 주므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸리고 날아가서 쓰러진다(디버그 패널에서 끌 수 있다)</li>
 <li>충돌: 밀리다 막히면(나무·바위·물·요괴·맵 끝) 부딪힌 둘 다 2 피해, 둘 다 기절. 기절하면 다음 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다. 보스도 예외 없음</li>
-<li>고유 기술 여의봉 늘리기: 일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 손오공에게서 5칸째(최대 범위 + 1)까지 밀어낸다. 중간에 막히면 거기서 충돌하고, 막은 것이 요괴면 그 요괴가 남은 거리만큼 이어서 밀린다. 뒤에 또 요괴가 있으면 줄줄이 부딪힌다(부딪힐 때마다 둘 다 2 피해 + 기절)</li>
+<li>고유 기술 여의봉 늘리기: 일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 손오공에게서 5칸째(최대 범위 + 1)까지 밀어낸다. 중간에 막히면 거기서 충돌하고, 봉에 맞고 끝까지 밀리는 것은 첫 요괴뿐이다. 막은 것이 요괴면 그 요괴는 충돌 피해와 기절을 받고 같은 방향으로 1칸만 밀린다. 그 1칸이 또 요괴에 막히면 거기서도 부딪힌다(부딪힐 때마다 둘 다 2 피해 + 기절)</li>
 <li>쿨타임: 스킬마다 다르다(버튼에 적혀 있다). 2면 1턴에 쓰고 3턴에 다시, 3이면 4턴에 다시 쓴다. 전투가 시작되면 모두 쓸 수 있다. 찌르기는 쿨타임이 없다</li>
-<li>내단: 중간보스를 잡으면 파티원 수만큼 얻는다(혼자면 1개). 하나로 최대 체력의 50%를 회복하거나 스킬 하나를 한 레벨 강화한다. 회복은 전투 중에도 되지만 행동을 쓴다. 강화는 필드에서만, 파티 창의 '스킬 강화'로</li>
+<li>내단: 중간보스를 잡으면 파티원 수만큼 얻는다(혼자면 1개). 하나로 최대 체력의 40%를 회복하거나 스킬 하나를 한 레벨 강화한다. 회복은 전투 중에도 되지만 행동을 쓴다. 강화는 필드에서만, 파티 창의 '스킬 강화'로</li>
 <li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(1레벨 누구를 맞히나, 2레벨 어디로 보내나, 3레벨 마무리). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
 <li>특성은 비교 중이다. 디버그 패널의 '특성' 숫자로 바꾼다(다음 전투부터): 2 주체할 수 없는 힘(기본값, 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다), 3 주체할 수 없는 힘+(원래 미는 스킬도 1칸 더), 0 없음</li>
 <li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·쓸어치기·내려꽂기 → 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 4칸. 레벨업은 새 스킬과 패시브만 주고, 4칸이 차면 패시브만 나온다</li>
@@ -261,7 +261,7 @@ const man=(ax,ay,bx,by)=>Math.abs(ax-bx)+Math.abs(ay-by);
 const cheb=(ax,ay,bx,by)=>Math.max(Math.abs(ax-bx),Math.abs(ay-by));
 
 /* ===== 조정 가능한 수치 (디버그 패널) ===== */
-const BASE={yogiStep:1,yogiBattle:5,yogiFlee:8,yogiPer:115,encBase:2.5,encInc:0.8,grace:8,xpRandom:30,xpMid:100,xpFinal:150,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:50,pillN:1,bump:2,stun:1,trait:2,first:1};
+const BASE={yogiStep:1,yogiBattle:5,yogiFlee:8,yogiPer:115,encBase:2.5,encInc:0.8,grace:8,xpRandom:30,xpMid:100,xpFinal:150,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:40,pillN:1,bump:2,stun:1,trait:2,first:1};
 const TUNE=[['yogiStep','요기: 걸음당'],['yogiBattle','요기: 전투당'],['yogiFlee','요기: 도망당'],['yogiPer','요기: 단계 간격'],
  ['encBase','조우 확률 1단계 (%)'],['encInc','조우 확률 단계당 + (%p)'],['grace','전투 후 안전 걸음'],
  ['xpRandom','경험치: 랜덤 전투'],['xpMid','경험치: 중간보스'],['xpLevel','레벨업 필요 경험치 (Lv1)'],['xpGrow','레벨마다 필요 경험치 +'],
@@ -502,7 +502,7 @@ function pullTo(u,x,y,es,n){
 const laneT=(u,d,len,k)=>{const [dx,dy]=D4[d];return lineT({x:u.x+(dy?k:0),y:u.y+(dx?k:0)},d,len)};
 const backDir=d=>D4.findIndex(([x,y])=>x===-D4[d][0]&&y===-D4[d][1]);
 Object.assign(SK,{
- wk_sig:{ch:'wk',sig:true,cd:2,name:'여의봉 늘리기',d1:'일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 봉 끝(최대 범위 + 1칸)까지 밀어낸다. 요괴에 부딪히면 그 요괴가 남은 거리만큼 이어서 밀려 줄줄이 부딪힌다',tgt:'dir',cdA:true,impB:2,
+ wk_sig:{ch:'wk',sig:true,cd:2,name:'여의봉 늘리기',d1:'일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 봉 끝(최대 범위 + 1칸)까지 밀어낸다. 요괴에 부딪히면 그 요괴는 충돌 피해와 기절을 받고 1칸만 밀린다(바로 뒤에 또 있으면 줄줄이)',tgt:'dir',cdA:true,impB:2,
   up:[['사거리와 봉 끝 +2칸','굵은 봉: 양옆 줄의 첫 요괴도 1칸 민다(피해 없음)'],['밀지, 바로 앞까지 당길지 골라 쓴다(같은 스킬을 한 번 더 누르면 바뀐다)','꿰뚫기: 둘째 요괴도 2 피해를 받고 함께 밀린다'],['쿨타임 -1(매 턴 쓸 수 있다)','이 스킬의 충돌 피해 +2']],
   len:u=>4+(u.pas.has('ws_long')?1:0)+(UP(u,'wk_sig',1)==='A'?2:0),
   lanes(u,d){const L=SK.wk_sig.len(u);return(UP(u,'wk_sig',1)==='B'?[0,-1,1]:[0]).map(k=>laneT(u,d,L,k))},
@@ -602,7 +602,7 @@ for(const c of Object.keys(CHARS))KIT[c]={sig:c+'_sig',act:[...Array(12)].map((_
 Object.assign(PAS,{
  ws_sweep:['일망타진','한 번의 스킬로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 스킬의 쿨타임이 1 줄어든다'],
  ws_impact:['충격','손오공이 민 요괴의 충돌 피해 +1'],ws_far:['멀리 밀기','손오공이 미는 거리 +1(찌르기 포함, 여의봉 늘리기 제외)'],ws_long:['긴 여의봉','여의봉 늘리기·밀어내기 +1칸(늘리기는 밀려나는 끝도 1칸 더)'],
- ws_vigor:['기세','한 번의 행동으로 맞힌 요괴 하나당 체력 1 회복'],ws_chain:['줄줄이','손오공이 민 요괴가 다른 요괴에 부딪히면 그 요괴도 남은 거리만큼 이어서 밀린다(찌르기 포함, 당기기 제외). 여의봉 늘리기는 원래 이렇다']});
+ ws_vigor:['기세','한 번의 행동으로 요괴 둘 이상을 맞히면(충돌·기절 포함) 맞힌 요괴 하나당 체력 1 회복'],ws_chain:['줄줄이','손오공이 민 요괴가 다른 요괴에 부딪히면 그 요괴도 1칸 밀린다. 막히면 또 부딪힌다(찌르기 포함, 당기기 제외). 여의봉 늘리기는 원래 이렇다']});
 KIT.wk={sig:'wk_sig',act:['wn_swing','wn_sweep','wn_slam','wn_shove','wn_vault','wn_ram','wn_wind','wn_giant'],pas:['ws_sweep','ws_impact','ws_far','ws_long','ws_vigor','ws_chain']};
 const pasName=id=>PAS[id][0],pasDesc=id=>PAS[id][1];
 
@@ -1153,13 +1153,13 @@ function push(t,dx,dy,n,src,o={}){
  if(!t||t.hp<=0||n<=0||(!dx&&!dy)||t.heavy)return 0;
  if(src&&src.side==='ally'&&src.pas&&(src.pas.has('pg_p1')||src.pas.has('ws_far'))&&!o.noExtra&&!o.pull)n++;
  if(src&&src.shoved)src.shoved.add(t);if(src&&src.force===2&&!o.noExtra&&!o.pull)n++;
- let moved=0,r=1,left=n;
+ let moved=0,r=1;
  const step=()=>{const nx=t.x+dx,ny=t.y+dy;
   if(hardBlock(nx,ny)||(isWater(nx,ny)&&!t.swim)){if(!o.pull)bump(t,null,src,o,dx,dy,nx,ny);return 0}
   const b=unitAt(nx,ny);if(b){if(!o.pull)bump(t,b,src,o,dx,dy,nx,ny);
-   /* relay: 부딪힌 요괴가 남은 거리만큼 이어서 밀린다. 그 요괴가 또 부딪히면 다시 이어진다 */
-   if(b.side==='enemy'&&(o.relay||(!o.pull&&!o.noRelay&&src&&src.pas&&src.pas.has('ws_chain'))))push(b,dx,dy,left,src,{...o,noExtra:true});return 0}
-  t.x=nx;t.y=ny;moved++;left--;
+   /* relay: 부딪힌 요괴는 같은 방향으로 1칸만 밀린다. 그 1칸이 또 다른 요괴에 막히면 거기서도 부딪히고 이어진다 */
+   if(b.side==='enemy'&&(o.relay||(!o.pull&&!o.noRelay&&src&&src.pas&&src.pas.has('ws_chain'))))push(b,dx,dy,1,src,{...o,noExtra:true});return 0}
+  t.x=nx;t.y=ny;moved++;
   bleedMove(t,1);if(t.hp<=0)return 0;
   if(isWater(nx,ny)&&!t.swim){fallWater(t);return 2}
   if(gAt(nx,ny)==='fire')burn(t);
@@ -1397,7 +1397,7 @@ function flyShow(from){
 function actStart(u){if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Set()}return new Map(alive('enemy').map(e=>[e,{hp:e.hp,stun:ST(e,'stun')}]))}
 function actEnd(u,before,id){
  let n=0,kills=0;for(const [e,b] of before){if(e.hp<b.hp||(!b.stun&&ST(e,'stun')))n++;if(e.hp<=0)kills++}
- if(n&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,n);
+ if(n>=2&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,n);
  if(id&&n>=3){
   if(SK[id].again&&UP(u,id,3)==='A'){u.cool[id]=Math.min(u.cool[id],1);log(`${SK[id].name}: 다음 턴에 바로 다시 쓸 수 있다`)}
   if(id==='wn_swing'&&UP(u,id,3)==='B'){u.mvBonus=2;log('휘두르기: 다음 턴 이동 +2')}
