@@ -53,8 +53,6 @@ h1{font-size:20px;margin:0}
 .c .gh{inset:22%;border:2px dashed #fffc;border-radius:6px;color:#fff;font-size:clamp(9px,1.4vw,13px);background:#0003}
 .c:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 .c>span:not(.u){position:absolute;display:grid;place-items:center;font-weight:800;font-size:clamp(9px,1.6vw,16px);line-height:1}
-.c .cs{inset:26%;background:#a8652a;border:2px solid #f2b21b;border-radius:2px}
-.c .op{inset:40%;border-radius:1px;background:#a8652a66}
 .c .bz{inset:6%;border-radius:5px;color:#fff;box-shadow:0 0 0 2px #ffd23f}
 .c .bz.gate{background:#1f1a18;box-shadow:0 0 0 2px #f0ad14;outline:2px dashed #f0ad14;outline-offset:1px}
 .c .bz.gate.open{outline-style:solid;background:#6e1a12}
@@ -159,13 +157,14 @@ th{color:var(--mute);font-weight:500}
 .mbox h2{font-size:20px;margin:0 0 2px}
 .prow{margin-top:12px}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.opts.two{grid-template-columns:repeat(2,minmax(0,1fr))}.opts.two .opt{min-height:0}
 .opt{text-align:left;border:2px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;min-height:96px;display:block}
 div.opt{cursor:default}
 .opt[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .opt b{display:block;margin:2px 0}.opt small{color:var(--mute);font-size:12px;display:block;line-height:1.4}
 .opt .k{display:inline-block;font-size:11px;font-weight:700;padding:0 5px;border-radius:3px}
 .opt .lv3{color:var(--ink)}
-@media(max-width:600px){.u small{display:none}.u b{margin-top:-6%}.opts{grid-template-columns:minmax(0,1fr)}.opt{min-height:0}}
+@media(max-width:600px){.u small{display:none}.u b{margin-top:-6%}.opts,.opts.two{grid-template-columns:minmax(0,1fr)}.opt{min-height:0}}
 @media(prefers-reduced-motion:reduce){.c.tg .u,.u.pop{animation:none}.fl{animation:none;opacity:0}}
 </style>
 </head>
@@ -190,6 +189,7 @@ div.opt{cursor:default}
 <div class="row" id="skbar" hidden></div>
 <div class="row acts" id="acts" hidden>
 <button class="btn" id="waitBtn" type="button">대기</button>
+<button class="btn" id="pillBtn" type="button">내단 먹기</button>
 <button class="btn" id="fleeBtn" type="button">도망</button>
 <button class="btn pri" id="endBtn" type="button">턴 종료</button>
 </div>
@@ -200,7 +200,7 @@ div.opt{cursor:default}
 <button class="btn" type="button" data-d="1,0" aria-label="오른쪽으로">▶</button>
 </div>
 <p class="mute small" id="padNote" style="text-align:center"></p>
-<p class="tl"><span><i style="background:#a8652a;outline:2px solid #f2b21b"></i>상자</span><span><i style="background:#f2b21b;outline:2px solid #a8652a"></i>보물 상자</span><span><i style="background:#c92f1b"></i>중간보스</span><span><i style="background:#1f1a18;outline:2px dashed #f0ad14"></i>봉인문</span><span><i style="background:#3d7a35"></i>나무·<i style="background:#8b8079;margin-left:2px"></i>바위: 이동·원거리 막음</span><span><i style="background:#1f8f8a"></i>물: 이동만 막음, 밀려 빠지면 묶임</span></p>
+<p class="tl"><span><i style="background:#c92f1b"></i>중간보스</span><span><i style="background:#1f1a18;outline:2px dashed #f0ad14"></i>봉인문</span><span><i style="background:#3d7a35"></i>나무·<i style="background:#8b8079;margin-left:2px"></i>바위: 이동·원거리 막음</span><span><i style="background:#1f8f8a"></i>물: 이동만 막음, 밀려 빠지면 묶임</span></p>
 <p class="tl" id="fxLegend" hidden><span>밀려 부딪히면 둘 다 2 피해 + 기절</span><span>★ 회색으로 기운 요괴: 기절(다음 차례를 쉰다)</span><span>흰 점선 테두리 유닛: 방금 깨어나 이번에는 기절하지 않는다</span><span>흰 점선 칸·숫자: 결과 미리보기</span></p>
 </section>
 
@@ -221,24 +221,28 @@ div.opt{cursor:default}
 <button class="btn sm" id="dbgYogi" type="button">요기 +1단계</button>
 <button class="btn sm" id="dbgWin" type="button">전투 즉시 승리</button>
 <button class="btn sm" id="dbgLv" type="button">레벨 +1</button>
+<button class="btn sm" id="dbgPill" type="button">내단 +1</button>
 <button class="btn sm" id="dbgReset" type="button">기본값으로</button>
 <button class="btn sm" id="dbgNew" type="button">새 런</button>
 </div>
-<p class="mute small">수치는 바로 적용되고 이 브라우저에 저장된다. 상자 수는 다음 런부터.</p>
+<p class="mute small">수치는 바로 적용되고 이 브라우저에 저장된다.</p>
 </details>
 <details class="box" open><summary>M5 규칙</summary>
 <ul>
 <li>배울 것은 하나: 한 번의 스킬로 여럿 맞히기. 내가 움직이거나 요괴를 밀어서 범위 안에 모은다</li>
-<li>손오공 혼자, 흑풍산 한 챕터. 상태이상·바닥 효과·장비·무기·전리품은 일단 없다. 상자는 회복약</li>
+<li>손오공 혼자, 흑풍산 한 챕터. 상태이상·바닥 효과·장비·무기·전리품·상자는 없다</li>
 <li>기본 공격 여의봉 찌르기: 인접 하나에 2 피해, 1칸 민다. 횟수 제한 없음. 요괴는 많고(랜덤 전투 4~7마리, 보스 곁에 3~4마리) 공격은 대부분 2다. 체력은 활·여우 2, 졸개 3, 바위 5~6이다. 활·여우는 2 피해 한 번에, 졸개는 찌르기 + 충돌이면 쓰러진다</li>
 <li>먼저 밀고 때린다: 손오공에게 맞은 요괴는 먼저 밀려나 부딪히고, 그다음 피해를 받는다. 밀기가 다 끝난 뒤에 피해를 한꺼번에 주므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸리고 날아가서 쓰러진다(디버그 패널에서 끌 수 있다)</li>
 <li>충돌: 밀리다 막히면(나무·바위·물·요괴·맵 끝) 부딪힌 둘 다 2 피해, 둘 다 기절. 기절하면 다음 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다. 보스도 예외 없음</li>
-<li>고유 기술 여의봉 늘리기: 일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 손오공에게서 5칸째(최대 범위 + 1)까지 밀어낸다. 중간에 막히면 거기서 충돌. 전투당 2번</li>
+<li>고유 기술 여의봉 늘리기: 일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 손오공에게서 5칸째(최대 범위 + 1)까지 밀어낸다. 중간에 막히면 거기서 충돌</li>
+<li>쿨타임: 스킬마다 다르다(버튼에 적혀 있다). 2면 1턴에 쓰고 3턴에 다시, 3이면 4턴에 다시 쓴다. 전투가 시작되면 모두 쓸 수 있다. 찌르기는 쿨타임이 없다</li>
+<li>내단: 중간보스를 잡으면 파티원 수만큼 얻는다(혼자면 1개). 하나로 최대 체력의 30%를 회복하거나 스킬 하나를 한 레벨 강화한다. 회복은 전투 중에도 되지만 행동을 쓴다. 강화는 필드에서만, 파티 창의 '스킬 강화'로</li>
+<li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(1레벨 누구를 맞히나, 2레벨 어디로 보내나, 3레벨 마무리). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
 <li>특성은 비교 중이다. 디버그 패널의 '특성' 숫자로 바꾼다(다음 전투부터): 2 주체할 수 없는 힘(기본값, 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다), 3 주체할 수 없는 힘+(원래 미는 스킬도 1칸 더), 0 없음</li>
-<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·쓸어치기·내려꽂기 → 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 4칸, Lv2는 전투당 횟수 +1, Lv3는 범위·거리가 커진다</li>
+<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·쓸어치기·내려꽂기 → 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 4칸. 레벨업은 새 스킬과 패시브만 주고, 4칸이 차면 패시브만 나온다</li>
 <li>스킬을 겨누거나 요괴에 마우스를 올리면 결과(피해·밀려날 칸·기절·맞는 수)가 미리 보인다. 요괴의 다음 행동은 보이지 않는다</li>
 <li>요괴는 예고 없이 자기 차례에 판단한다. 흑풍대왕의 검은 바람은 2칸 민다(손오공도 벽에 박히면 기절)</li>
-<li>요기·조우는 그대로. 레벨업해도 체력은 회복되지 않는다. 필드에서 체력을 채우는 길은 상자의 회복약뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
+<li>요기·조우는 그대로. 레벨업해도 체력은 회복되지 않는다. 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
 </ul>
 </details>
 </aside>
@@ -257,11 +261,11 @@ const man=(ax,ay,bx,by)=>Math.abs(ax-bx)+Math.abs(ay-by);
 const cheb=(ax,ay,bx,by)=>Math.max(Math.abs(ax-bx),Math.abs(ay-by));
 
 /* ===== 조정 가능한 수치 (디버그 패널) ===== */
-const BASE={yogiStep:1,yogiBattle:5,yogiFlee:8,yogiPer:115,encBase:2.5,encInc:0.8,grace:8,xpRandom:30,xpMid:100,xpFinal:150,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,potion:10,chests:24,gold:0,bump:2,stun:1,trait:2,first:1};
+const BASE={yogiStep:1,yogiBattle:5,yogiFlee:8,yogiPer:115,encBase:2.5,encInc:0.8,grace:8,xpRandom:30,xpMid:100,xpFinal:150,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:30,pillN:1,bump:2,stun:1,trait:2,first:1};
 const TUNE=[['yogiStep','요기: 걸음당'],['yogiBattle','요기: 전투당'],['yogiFlee','요기: 도망당'],['yogiPer','요기: 단계 간격'],
  ['encBase','조우 확률 1단계 (%)'],['encInc','조우 확률 단계당 + (%p)'],['grace','전투 후 안전 걸음'],
  ['xpRandom','경험치: 랜덤 전투'],['xpMid','경험치: 중간보스'],['xpLevel','레벨업 필요 경험치 (Lv1)'],['xpGrow','레벨마다 필요 경험치 +'],
- ['trait','특성 (0 없음 · 2 힘A · 3 힘B)'],['first','먼저 밀고 때리기 (1 켬, 0 끔)'],['bump','충돌 피해'],['stun','기절 (1 켬, 0 끔)'],['xpYogi','경험치: 요기 단계당 + (%)'],['lvHp','레벨업: 최대 체력 +'],['lvAtk','레벨업: 공격 +'],['potion','회복약 회복량'],['chests','상자 수 (다음 런)'],['gold','그중 보물 상자 수 (다음 런)']];
+ ['trait','특성 (0 없음 · 2 힘A · 3 힘B)'],['first','먼저 밀고 때리기 (1 켬, 0 끔)'],['bump','충돌 피해'],['stun','기절 (1 켬, 0 끔)'],['xpYogi','경험치: 요기 단계당 + (%)'],['lvHp','레벨업: 최대 체력 +'],['lvAtk','레벨업: 공격 +'],['pill','내단: 회복 (최대 체력의 %)'],['pillN','내단: 중간보스마다 파티원당 개수']];
 let T={...BASE};try{Object.assign(T,JSON.parse(localStorage.getItem('m5-tune'))||{})}catch(e){}
 const saveT=()=>{try{localStorage.setItem('m5-tune',JSON.stringify(T))}catch(e){}};
 
@@ -288,7 +292,7 @@ const WEAPONS={
  spade:{owner:'sj',name:'월아산',L:2,atk:1,desc:'기본 공격 일직선 2칸, 공격 +1.'},
  tin:{owner:'sz',name:'석장',L:1,atk:0,desc:'기본 공격 인접 4칸.'},
  bowl:{owner:'sz',name:'자금 바리때',L:3,ranged:true,atk:0,desc:'기본 공격 3칸 안 원거리(나무·바위에 막힘).'}};
-const member=c=>({d:c,name:c.name,short:c.short,hp:c.hp,hpBase:c.hp,atkBase:c.atk,act:{},pas:[],armor:null,acc:[],weapon:c.weapons[0],weapons:[c.weapons[0]]});
+const member=c=>({d:c,name:c.name,short:c.short,hp:c.hp,hpBase:c.hp,atkBase:c.atk,act:{},opt:{},pas:[],armor:null,acc:[],weapon:c.weapons[0],weapons:[c.weapons[0]]});
 
 const ENEMIES={
  grunt:{name:'졸개',short:'졸',hp:3,atk:1,move:3,range:1,color:'#c92f1b',desc:'근접. 가장 가까운 아군에게 곧장 다가온다.'},
@@ -476,43 +480,108 @@ const SK={
   run(u,lv){const amt=lv>=3?4:3;S.sutra={u,t:1,amt};pals([[u.x,u.y],...A8(u.x,u.y)]).forEach(t=>heal(t,amt))}},
  sz_a11:{ch:'sz',name:'백룡의 물',d1:'일직선 3칸에 물을 뿜어 2턴 적시고, 그 줄 요괴를 적시며 1칸 민다',d3:'2칸',tgt:'dir',line:(u,lv,d)=>lineT(u,d,3),
   run(u,lv,a){const L=this.line(u,lv,a.dir),[dx,dy]=D4[a.dir];L.forEach(([x,y])=>setG(x,y,'wet',2));foes(L).sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y)).forEach(e=>{wetU(e,2);push(e,dx,dy,lv>=3?2:1,u)})}}};
-/* ---------- M5 손오공: 모든 스킬은 모양 × 피해·밀기. 단계(tier)마다 레벨업 후보가 열린다 ---------- */
+/* ---------- M5 손오공: 모든 스킬은 모양 × 피해·밀기. 단계(tier)마다 레벨업 후보가 열린다 ----------
+   cd: 쿨타임(3이면 1턴에 쓰고 4턴에 다시). up: 내단으로 고르는 강화 3레벨, 레벨마다 [A, B]
+   1레벨은 누구를 맞히나, 2레벨은 어디로 보내나, 3레벨은 마무리. 뒤 레벨의 선택지는 앞 선택과 상관없이 같다
+   cdA: 3레벨 A가 쿨타임 -1, again: 3레벨 A가 '셋 이상 맞히면 다음 턴에 바로', impB: 3레벨 B의 충돌 피해 + */
+const upOf=(u,id)=>(u.opt&&u.opt[id])||'';
+const UP=(u,id,lv)=>upOf(u,id)[lv-1]||'';
+/* 스킬이 스스로 밀거나 당긴 요괴, 안 밀기로 한 요괴에는 특성의 밀림이 겹치지 않는다 */
+const keepPut=(u,es)=>{if(u.shoved)es.forEach(e=>u.shoved.add(e))};
+const farFirst=(u,es)=>es.slice().sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y));
+const nearFirst=(x,y,es)=>es.slice().sort((p,q)=>cheb(p.x,p.y,x,y)-cheb(q.x,q.y,x,y));
+/* (x,y)로 n칸씩 끌어모은다. 막히면 충돌. 손오공에게는 부딪히지 않는다 */
+function pullTo(u,x,y,es,n){
+ keepPut(u,es);
+ for(const e of nearFirst(x,y,es))for(let i=0;i<n;i++){
+  if(e.hp<=0||ST(e,'stun')||(e.x===x&&e.y===y))break;
+  const dx=Math.sign(x-e.x),dy=Math.sign(y-e.y);if(unitAt(e.x+dx,e.y+dy)===u)break;
+  push(e,dx,dy,1,u,{noExtra:true})}
+}
+/* 손오공을 지나는 줄과 나란한 k번째 줄 */
+const laneT=(u,d,len,k)=>{const [dx,dy]=D4[d];return lineT({x:u.x+(dy?k:0),y:u.y+(dx?k:0)},d,len)};
+const backDir=d=>D4.findIndex(([x,y])=>x===-D4[d][0]&&y===-D4[d][1]);
 Object.assign(SK,{
- wk_sig:{ch:'wk',sig:true,name:'여의봉 늘리기',d1:'일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 봉 끝(최대 범위 + 1칸)까지 밀어낸다. 중간에 막히면 충돌',tgt:'dir',
-  line:(u,lv,d)=>lineT(u,d,4+(u.pas.has('ws_long')?1:0)),
-  /* 봉이 끝까지 늘어나며 밀기 때문에 밀리는 거리는 늘 최대 범위 + 1칸까지다(멀리 밀기·특성이 더해지지 않는다) */
-  run(u,lv,a){const [dx,dy]=D4[a.dir],max=4+(u.pas.has('ws_long')?1:0),e=foes(this.line(u,lv,a.dir)).sort((p,q)=>man(p.x,p.y,u.x,u.y)-man(q.x,q.y,u.x,u.y))[0];if(!e)return;
-   const n=max+1-man(e.x,e.y,u.x,u.y);sdmg(u,e,2);if(e.hp>0)push(e,dx,dy,n,u,{noExtra:true})}},
- wn_swing:{ch:'wk',tier:1,name:'휘두르기',d1:'주변 8칸의 요괴 모두에게 2 피해',d3:'3 피해',tgt:'self',area:u=>A8(u.x,u.y),
-  run(u,lv){foes(A8(u.x,u.y)).forEach(e=>sdmg(u,e,lv>=3?3:2))}},
- wn_sweep:{ch:'wk',tier:1,name:'쓸어치기',d1:'앞쪽 가로 3칸의 요괴에게 1 피해, 앞으로 1칸 민다',d3:'가로 5칸',tgt:'dir',
-  line:(u,lv,d)=>{const [dx,dy]=D4[d],w=lv>=3?2:1,t=[];for(let k=-w;k<=w;k++){const x=u.x+dx+(dy?k:0),y=u.y+dy+(dx?k:0);if(inMap(x,y))t.push([x,y])}return t},
-  run(u,lv,a){const [dx,dy]=D4[a.dir],es=foes(this.line(u,lv,a.dir));es.forEach(e=>sdmg(u,e,1));es.forEach(e=>{if(e.hp>0)push(e,dx,dy,1,u)})}},
- wn_slam:{ch:'wk',tier:1,name:'내려꽂기',d1:'3칸 안 한 칸에 여의봉을 내려꽂아 그 칸 요괴에게 2 피해, 상하좌우 요괴를 바깥으로 1칸 민다',d3:'대각선 요괴까지 민다',tgt:'tile',
-  opts:u=>within(u.x,u.y,3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)),area:(u,lv,a)=>[[a.x,a.y],...(lv>=3?A8(a.x,a.y):N4(a.x,a.y))],
-  run(u,lv,a){const c=enemyAt(a.x,a.y);if(c)sdmg(u,c,2);foes(lv>=3?A8(a.x,a.y):N4(a.x,a.y)).filter(e=>e!==c).forEach(e=>{if(e.hp>0){const [dx,dy]=away8(a.x,a.y,e);push(e,dx,dy,1,u)}})}},
- wn_shove:{ch:'wk',tier:2,name:'여의봉 밀어내기',d1:'일직선 3칸의 요괴를 모두 1 피해, 1칸 민다(먼 쪽부터 밀려 줄줄이 부딪힌다)',d3:'2칸씩 민다',tgt:'dir',
-  line:(u,lv,d)=>lineT(u,d,3+(u.pas.has('ws_long')?1:0)),
-  run(u,lv,a){const [dx,dy]=D4[a.dir],es=foes(this.line(u,lv,a.dir)).sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y));es.forEach(e=>sdmg(u,e,1));es.forEach(e=>{if(e.hp>0)push(e,dx,dy,lv>=3?2:1,u)})}},
- wn_vault:{ch:'wk',tier:2,name:'여의봉 넘기기',d1:'인접 요괴에게 1 피해, 손오공 너머 반대편으로 넘긴다. 떨어질 칸이 막혀 있으면 거기 부딪힌다',d3:'2칸 너머로 넘긴다',tgt:'unit',
-  opts:u=>N4(u.x,u.y).filter(([x,y])=>enemyAt(x,y)),
-  area:(u,lv,a)=>{const e=enemyAt(a.x,a.y);if(!e)return[];const k=lv>=3?2:1;return[[a.x,a.y],[u.x+(u.x-e.x)*k,u.y+(u.y-e.y)*k]]},
-  run(u,lv,a){const e=enemyAt(a.x,a.y);sdmg(u,e,1);if(e.hp<=0)return;const k=lv>=3?2:1,dx=u.x-e.x,dy=u.y-e.y,x=u.x+dx*k,y=u.y+dy*k;
-   if(!inMap(x,y)||hardBlock(x,y)||(isWater(x,y)&&!e.swim)){bump(e,null,u,{},dx,dy,x,y);return}
-   const b=unitAt(x,y);if(b){bump(e,b,u,{},dx,dy,x,y);return}
-   e.x=x;e.y=y}},
- wn_ram:{ch:'wk',tier:2,name:'근두운 박치기',d1:'일직선으로 6칸까지 날아가 처음 부딪힌 요괴에게 1 피해, 2칸 민다',d3:'날아가며 스친 요괴 모두 1 피해',tgt:'dir',
+ wk_sig:{ch:'wk',sig:true,cd:2,name:'여의봉 늘리기',d1:'일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 봉 끝(최대 범위 + 1칸)까지 밀어낸다. 중간에 막히면 충돌',tgt:'dir',cdA:true,impB:2,
+  up:[['사거리와 봉 끝 +2칸','굵은 봉: 양옆 줄의 첫 요괴도 1칸 민다(피해 없음)'],['밀지, 바로 앞까지 당길지 골라 쓴다(같은 스킬을 한 번 더 누르면 바뀐다)','꿰뚫기: 둘째 요괴도 2 피해를 받고 함께 밀린다'],['쿨타임 -1(매 턴 쓸 수 있다)','이 스킬의 충돌 피해 +2']],
+  len:u=>4+(u.pas.has('ws_long')?1:0)+(UP(u,'wk_sig',1)==='A'?2:0),
+  lanes(u,d){const L=SK.wk_sig.len(u);return(UP(u,'wk_sig',1)==='B'?[0,-1,1]:[0]).map(k=>laneT(u,d,L,k))},
+  line:(u,lv,d)=>SK.wk_sig.lanes(u,d).flat(),
+  /* 봉이 끝까지 늘어나며 밀기 때문에 밀리는 거리는 늘 봉 끝까지다(멀리 밀기·특성이 더해지지 않는다) */
+  run(u,lv,a){const [dx,dy]=D4[a.dir],L=this.len(u),di=e=>Math.abs((e.x-u.x)*dx+(e.y-u.y)*dy),o={noExtra:true};
+   this.lanes(u,a.dir).forEach((ln,i)=>{const es=foes(ln).sort((p,q)=>di(p)-di(q)).slice(0,!i&&UP(u,'wk_sig',2)==='B'?2:1);keepPut(u,es);
+    if(i){es.forEach(e=>{if(!a.pull)push(e,dx,dy,1,u,o);else if(di(e)>1)push(e,-dx,-dy,1,u,o)});return}
+    es.forEach(e=>sdmg(u,e,2));
+    if(a.pull)es.forEach(e=>push(e,-dx,-dy,di(e)-1,u,o));else es.reverse().forEach(e=>push(e,dx,dy,L+1-di(e),u,o))})}},
+ wn_swing:{ch:'wk',tier:1,cd:3,name:'휘두르기',d1:'주변 8칸의 요괴 모두에게 2 피해',tgt:'self',cdA:true,
+  up:[['상하좌우로는 2칸째까지 닿는다','피해 +1'],['2칸 민다','밀지 않는다(특성의 밀림도). 대신 피해 +1'],['쿨타임 -1','셋 이상 맞히면 다음 턴 이동 +2']],
+  area:u=>[...A8(u.x,u.y),...(UP(u,'wn_swing',1)==='A'?D4.filter(([x,y])=>!hardBlock(u.x+x,u.y+y)).map(([x,y])=>[u.x+2*x,u.y+2*y]).filter(([x,y])=>inMap(x,y)):[])],
+  run(u){const es=farFirst(u,foes(this.area(u))),o2=UP(u,'wn_swing',2),d=2+(UP(u,'wn_swing',1)==='B'?1:0)+(o2==='B'?1:0);
+   es.forEach(e=>sdmg(u,e,d));
+   if(o2==='B')keepPut(u,es);if(o2==='A')es.forEach(e=>{const [dx,dy]=away8(u.x,u.y,e);push(e,dx,dy,2,u)})}},
+ wn_sweep:{ch:'wk',tier:1,cd:2,name:'쓸어치기',d1:'앞쪽 가로 3칸의 요괴에게 2 피해, 앞으로 1칸 민다',tgt:'dir',again:true,impB:1,
+  up:[['가로 5칸','앞 두 줄(3×2)'],['2칸 민다','앞 대신 옆(나아가는 쪽의 오른편)으로 1칸 밀어 서로 부딪힌다'],['셋 이상 맞히면 다음 턴에 바로 다시 쓴다','이 스킬의 충돌 피해 +1']],
+  line:(u,lv,d)=>{const [dx,dy]=D4[d],o=UP(u,'wn_sweep',1),w=o==='A'?2:1,t=[];for(let r=1;r<=(o==='B'?2:1);r++)for(let k=-w;k<=w;k++){const x=u.x+dx*r+(dy?k:0),y=u.y+dy*r+(dx?k:0);if(inMap(x,y))t.push([x,y])}return t},
+  run(u,lv,a){const [dx,dy]=D4[a.dir],es=farFirst(u,foes(this.line(u,lv,a.dir))),o2=UP(u,'wn_sweep',2);es.forEach(e=>sdmg(u,e,2));
+   if(o2==='B'){const px=-dy,py=dx;keepPut(u,es);es.sort((p,q)=>(p.x*px+p.y*py)-(q.x*px+q.y*py)).forEach(e=>{if(unitAt(e.x+px,e.y+py)!==u)push(e,px,py,1,u)})}
+   else es.forEach(e=>push(e,dx,dy,o2==='A'?2:1,u))}},
+ wn_slam:{ch:'wk',tier:1,cd:3,name:'내려꽂기',d1:'3칸 안 한 칸에 여의봉을 내려꽂아 그 칸 요괴에게 2 피해, 상하좌우 요괴를 바깥으로 1칸 민다',tgt:'tile',cdA:true,
+  up:[['대각선 요괴까지 민다','사거리 5칸'],['2칸 민다','바깥 대신 가운데로 당긴다'],['쿨타임 -1','밀거나 당긴 요괴에게도 1 피해']],
+  opts:u=>within(u.x,u.y,UP(u,'wn_slam',1)==='B'?5:3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)),
+  ring:(u,a)=>UP(u,'wn_slam',1)==='A'?A8(a.x,a.y):N4(a.x,a.y),area:(u,lv,a)=>[[a.x,a.y],...SK.wn_slam.ring(u,a)],
+  run(u,lv,a){const c=enemyAt(a.x,a.y),es=foes(this.ring(u,a)).filter(e=>e!==c),o2=UP(u,'wn_slam',2);if(c)sdmg(u,c,2);if(UP(u,'wn_slam',3)==='B')es.forEach(e=>sdmg(u,e,1));
+   if(o2==='B')pullTo(u,a.x,a.y,es,1);else es.forEach(e=>{const [dx,dy]=away8(a.x,a.y,e);push(e,dx,dy,o2==='A'?2:1,u)})}},
+ wn_shove:{ch:'wk',tier:2,cd:2,name:'여의봉 밀어내기',d1:'일직선 3칸의 요괴 모두에게 2 피해, 2칸 민다(먼 쪽부터 밀려 줄줄이 부딪힌다)',tgt:'dir',again:true,impB:1,
+  up:[['양옆 줄의 요괴도 함께 민다(피해 없음)','뒤쪽 3칸에도 똑같이'],['3칸 민다','손오공 쪽으로 1칸 당긴다(줄줄이 부딪힌다)'],['셋 이상 맞히면 다음 턴에 바로 다시 쓴다','이 스킬의 충돌 피해 +1']],
+  parts(u,d){const L=3+(u.pas.has('ws_long')?1:0),o=UP(u,'wn_shove',1);return{hit:[...lineT(u,d,L),...(o==='B'?lineT(u,backDir(d),L):[])],side:o==='A'?[-1,1].flatMap(k=>laneT(u,d,L,k)):[]}},
+  line:(u,lv,d)=>{const p=SK.wn_shove.parts(u,d);return[...p.hit,...p.side]},
+  run(u,lv,a){const P=this.parts(u,a.dir),g=D4[a.dir],es=farFirst(u,foes([...P.hit,...P.side])),o2=UP(u,'wn_shove',2),way=e=>Math.sign((e.x-u.x)*g[0]+(e.y-u.y)*g[1]);
+   foes(P.hit).forEach(e=>sdmg(u,e,2));
+   if(o2==='B'){keepPut(u,es);es.reverse().forEach(e=>{const w=-way(e);if(unitAt(e.x+g[0]*w,e.y+g[1]*w)!==u)push(e,g[0]*w,g[1]*w,1,u,{noExtra:true})})}
+   else es.forEach(e=>push(e,g[0]*way(e),g[1]*way(e),o2==='A'?3:2,u))}},
+ wn_vault:{ch:'wk',tier:2,cd:2,name:'여의봉 넘기기',d1:'인접 요괴에게 2 피해, 손오공 너머 반대편으로 넘긴다. 떨어질 칸이 막혀 있으면 거기 부딪힌다',tgt:'unit',again:true,impB:2,
+  up:[['1~3칸 너머 중 떨굴 칸을 골라 누른다','떨어진 칸 상하좌우의 요괴에게 1 피해'],['떨어진 칸 둘레 8칸의 요괴를 1칸 민다','떨어진 칸 상하좌우의 요괴를 그 칸으로 당긴다'],['셋 이상 맞히면 다음 턴에 바로 다시 쓴다','이 스킬의 충돌 피해 +2']],
+  /* 기본은 요괴를, 1레벨 A는 떨굴 칸을 누른다. 어느 쪽이든 [던질 요괴, 떨어질 칸]으로 바꾼다 */
+  aim(u,a){if(UP(u,'wn_vault',1)!=='A'){const e=enemyAt(a.x,a.y);return e?[e,2*u.x-e.x,2*u.y-e.y]:null}
+   const dx=Math.sign(a.x-u.x),dy=Math.sign(a.y-u.y),e=enemyAt(u.x-dx,u.y-dy);return e?[e,a.x,a.y]:null},
+  opts:u=>{const es=N4(u.x,u.y).map(([x,y])=>enemyAt(x,y)).filter(Boolean);if(UP(u,'wn_vault',1)!=='A')return es.map(e=>[e.x,e.y]);
+   return es.flatMap(e=>[1,2,3].map(k=>[u.x+(u.x-e.x)*k,u.y+(u.y-e.y)*k])).filter(([x,y])=>inMap(x,y))},
+  near:(u,x,y)=>UP(u,'wn_vault',2)==='B'?N4(x,y):A8(x,y),
+  area:(u,lv,a)=>{const m=SK.wn_vault.aim(u,a);if(!m)return[];const [e,x,y]=m;return[[e.x,e.y],[x,y],...(UP(u,'wn_vault',2)?SK.wn_vault.near(u,x,y):UP(u,'wn_vault',1)==='B'?N4(x,y):[])].filter(([p,q])=>inMap(p,q)&&(p!==u.x||q!==u.y))},
+  run(u,lv,a){const m=this.aim(u,a);if(!m)return;const [e,x,y]=m,dx=Math.sign(u.x-e.x),dy=Math.sign(u.y-e.y),o2=UP(u,'wn_vault',2);sdmg(u,e,2);if(e.hp<=0)return;
+   const b=inMap(x,y)?unitAt(x,y):null;
+   if(!inMap(x,y)||hardBlock(x,y)||(isWater(x,y)&&!e.swim))bump(e,null,u,{},dx,dy,x,y);else if(b)bump(e,b,u,{},dx,dy,x,y);else{e.x=x;e.y=y}
+   const rest=t=>foes(t).filter(o=>o!==e&&o!==b);
+   if(UP(u,'wn_vault',1)==='B')rest(N4(x,y)).forEach(o=>sdmg(u,o,1));
+   if(o2==='A')rest(this.near(u,x,y)).forEach(o=>{const [p,q]=away8(x,y,o);push(o,p,q,1,u)});
+   if(o2==='B')pullTo(u,x,y,rest(this.near(u,x,y)),1)}},
+ wn_ram:{ch:'wk',tier:2,cd:3,name:'근두운 박치기',d1:'일직선으로 6칸까지 날아가 처음 부딪힌 요괴에게 2 피해, 2칸 민다',tgt:'dir',cdA:true,impB:2,
+  up:[['날아가며 스친 요괴 모두 1 피해','부딪힌 요괴의 양옆 요괴도 똑같이'],['4칸 민다','요괴 뒤로 넘어가 날아온 쪽으로 3칸 민다(뒤가 막혔으면 그냥 2칸)'],['쿨타임 -1','이 스킬의 충돌 피해 +2']],
   line:(u,lv,d)=>flyLine(u,d,6).tiles,
-  run(u,lv,a){const [dx,dy]=D4[a.dir],f=flyLine(u,a.dir,6);u.x=f.land[0];u.y=f.land[1];u.skMoved=true;
-   if(lv>=3)foes(f.path.flatMap(([x,y])=>N4(x,y))).filter(e=>e!==f.ram).forEach(e=>sdmg(u,e,1));
-   if(f.ram){sdmg(u,f.ram,1);if(f.ram.hp>0)push(f.ram,dx,dy,2,u)}}},
- wn_wind:{ch:'wk',tier:3,name:'바람 부르기',d1:'3칸 안 한 칸으로 주변 2칸(5×5) 요괴를 1칸씩 끌어모은다. 서로 부딪히면 충돌(피해 + 기절)',d3:'2칸씩 끌어모은다',tgt:'tile',
-  opts:u=>within(u.x,u.y,3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)&&!isWater(x,y)),area:(u,lv,a)=>sq(a.x,a.y,2),
-  run(u,lv,a){const es=foes(sq(a.x,a.y,2)).sort((p,q)=>cheb(p.x,p.y,a.x,a.y)-cheb(q.x,q.y,a.x,a.y));
-   for(const e of es)for(let i=0;i<(lv>=3?2:1);i++){if(e.hp<=0||ST(e,'stun')||(e.x===a.x&&e.y===a.y))break;const dx=Math.sign(a.x-e.x),dy=Math.sign(a.y-e.y);if(unitAt(e.x+dx,e.y+dy)===u)break;push(e,dx,dy,1,u,{noExtra:true})}}},
- wn_giant:{ch:'wk',tier:3,name:'법천상지',d1:'거인이 되어 주변 2칸(5×5) 요괴 모두 3 피해. 다음 턴 이동 못 함',d3:'이동 못 하는 벌칙이 없다',tgt:'self',area:u=>sq(u.x,u.y,2).filter(([x,y])=>x!==u.x||y!==u.y),
-  run(u,lv){foes(sq(u.x,u.y,2)).forEach(e=>sdmg(u,e,3));if(lv<3)u.st.rooted=2}}});
-for(const [id,s] of Object.entries(SK)){s.id=id;if(s.uses==null)s.uses=2;if(!s.lv2)s.lv2='전투당 횟수 +1'}
+  run(u,lv,a){const [dx,dy]=D4[a.dir],f=flyLine(u,a.dir,6),o1=UP(u,'wn_ram',1),o2=UP(u,'wn_ram',2),m=f.ram;u.x=f.land[0];u.y=f.land[1];u.skMoved=true;
+   const side=m&&o1==='B'?foes([[m.x+dy,m.y+dx],[m.x-dy,m.y-dx]]):[];
+   if(o1==='A')foes(f.path.flatMap(([x,y])=>N4(x,y))).filter(e=>e!==m).forEach(e=>sdmg(u,e,1));
+   if(!m)return;const es=[m,...side],bx=m.x+dx,by=m.y+dy;es.forEach(e=>sdmg(u,e,2));
+   if(o2==='B'&&inMap(bx,by)&&!hardBlock(bx,by)&&!isWater(bx,by)&&!unitAt(bx,by)){u.x=bx;u.y=by;es.forEach(e=>push(e,-dx,-dy,3,u));return}
+   es.forEach(e=>push(e,dx,dy,o2==='A'?4:2,u))}},
+ wn_wind:{ch:'wk',tier:3,cd:4,name:'바람 부르기',d1:'3칸 안 한 칸으로 주변 2칸(5×5) 요괴를 1칸씩 끌어모은다. 서로 부딪히면 충돌(피해 + 기절)',tgt:'tile',cdA:true,
+  up:[['범위 7×7','사거리 6칸'],['2칸씩 끌어모은다','끌어모은 뒤 가운데에서 바깥으로 1칸 밀어낸다'],['쿨타임 -1','끌려온 요괴 모두 1 피해']],
+  opts:u=>within(u.x,u.y,UP(u,'wn_wind',1)==='B'?6:3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)&&!isWater(x,y)),area:(u,lv,a)=>sq(a.x,a.y,UP(u,'wn_wind',1)==='A'?3:2),
+  run(u,lv,a){const es=foes(this.area(u,lv,a)),o2=UP(u,'wn_wind',2);if(UP(u,'wn_wind',3)==='B')es.forEach(e=>sdmg(u,e,1));
+   pullTo(u,a.x,a.y,es,o2==='A'?2:1);
+   if(o2==='B')nearFirst(a.x,a.y,es).reverse().forEach(e=>{const [dx,dy]=away8(a.x,a.y,e);if((dx||dy)&&unitAt(e.x+dx,e.y+dy)!==u)push(e,dx,dy,1,u,{noExtra:true})})}},
+ wn_giant:{ch:'wk',tier:3,cd:5,name:'법천상지',d1:'거인이 되어 주변 2칸(5×5) 요괴 모두 3 피해. 다음 턴 이동 못 함',tgt:'self',cdA:true,
+  up:[['다음 턴 이동 못 하는 벌칙이 없다','7×7까지 닿는다(바깥 테두리는 1 피해)'],['2칸 민다','안쪽으로 1칸 당긴다'],['쿨타임 -1','피해 +1']],
+  area:u=>sq(u.x,u.y,UP(u,'wn_giant',1)==='B'?3:2).filter(([x,y])=>x!==u.x||y!==u.y),
+  run(u){const es=farFirst(u,foes(this.area(u))),o2=UP(u,'wn_giant',2),p=UP(u,'wn_giant',3)==='B'?1:0;es.forEach(e=>sdmg(u,e,(cheb(u.x,u.y,e.x,e.y)>2?1:3)+p));
+   if(o2==='A')es.forEach(e=>{const [dx,dy]=away8(u.x,u.y,e);push(e,dx,dy,2,u)});if(o2==='B')pullTo(u,u.x,u.y,es,1);
+   if(UP(u,'wn_giant',1)!=='A')u.st.rooted=2}}});
+for(const [id,s] of Object.entries(SK)){s.id=id;if(s.cd==null)s.cd=3}
+const cdOf=(u,id)=>SK[id].cd-(SK[id].cdA&&UP(u,id,3)==='A'?1:0);
+/* 기본 설명 + 고른 강화 */
+const upText=(u,id)=>[...upOf(u,id)].map((c,i)=>`${i+1}${c} ${SK[id].up[i][c==='A'?0:1]}`);
+const skText=(u,id)=>`${SK[id].d1} (쿨타임 ${cdOf(u,id)})${upText(u,id).map(t=>' · '+t).join('')}`;
+const skLabel=(u,id)=>SK[id].name+(upOf(u,id)?` ${[...upOf(u,id)].join('-')}`:'');
 
 /* ===== 패시브: 캐릭터마다 12종, 각각 한 번 ===== */
 const PAS={
@@ -531,7 +600,7 @@ const PAS={
 const KIT={};
 for(const c of Object.keys(CHARS))KIT[c]={sig:c+'_sig',act:[...Array(12)].map((_,i)=>`${c}_a${i}`),pas:[...Array(12)].map((_,i)=>`${c}_p${i}`)};
 Object.assign(PAS,{
- ws_sweep:['일망타진','한 번의 스킬로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 스킬 횟수를 돌려받는다'],
+ ws_sweep:['일망타진','한 번의 스킬로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 스킬의 쿨타임이 1 줄어든다'],
  ws_impact:['충격','손오공이 민 요괴의 충돌 피해 +1'],ws_far:['멀리 밀기','손오공이 미는 거리 +1(찌르기 포함, 여의봉 늘리기 제외)'],ws_long:['긴 여의봉','여의봉 늘리기·밀어내기 +1칸(늘리기는 밀려나는 끝도 1칸 더)'],
  ws_vigor:['기세','한 번의 행동으로 맞힌 요괴 하나당 체력 1 회복'],ws_tough:['단단한 몸','충돌로 받는 피해 -1']});
 KIT.wk={sig:'wk_sig',act:['wn_swing','wn_sweep','wn_slam','wn_shove','wn_vault','wn_ram','wn_wind','wn_giant'],pas:['ws_sweep','ws_impact','ws_far','ws_long','ws_vigor','ws_tough']};
@@ -597,7 +666,7 @@ function mbfs(t,s,ok){
  return seen;
 }
 function blob(t,type,x,y,n){for(let i=n;i>0;i--){if(inMap(x,y))t[mk(x,y)]=type;const [dx,dy]=D4[rint(0,3)];if(inMap(x+dx,y+dy)){x+=dx;y+=dy}}}
-/* 챕터 하나를 길게: 100×64 필드, 중간보스 셋, 상자 수는 T.chests. 지형 양은 넓이에 비례 */
+/* 챕터 하나를 길게: 100×64 필드, 중간보스 셋. 지형 양은 넓이에 비례 */
 function genMap(ci){
  const C=CHAPTERS[ci||0],k=MW*MH/2400,P=(a,b)=>Math.round(a*b);
  for(let tries=0;tries<300;tries++){
@@ -612,12 +681,8 @@ function genMap(ci){
   for(const p of pts)for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(inMap(p.x+dx,p.y+dy))t[mk(p.x+dx,p.y+dy)]=FLOOR;
   const r=mbfs(t,start);
   if(![gate,...mids].every(p=>r.has(mk(p.x,p.y)))||r.size<MW*MH*.6)continue;
-  const cand=shuffle([...r.keys()].map(mun).filter(([x,y])=>man(x,y,start.x,start.y)>=8&&![gate,...mids].some(p=>cheb(p.x,p.y,x,y)<4)));
-  const chests=[];
-  for(const [x,y] of cand){if(chests.length>=T.chests)break;if(chests.some(c=>cheb(c.x,c.y,x,y)<5))continue;chests.push({x,y,opened:false,gold:false})}
-  shuffle(chests.slice()).slice(0,T.gold).forEach(c=>c.gold=true);
   const ks=shuffle(C.mids.slice());
-  return{t,start,gate,mids:mids.map((m,i)=>({...m,key:ks[i],dead:false})),chests};
+  return{t,start,gate,mids:mids.map((m,i)=>({...m,key:ks[i],dead:false}))};
  }
  return genMap(ci);
 }
@@ -639,7 +704,7 @@ function newRun(){
  const g=genMap(0);
  F={...g,ch:0,chDone:false,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),noFog:F?F.noFog:false,
   party:ALLIES.map(member),
-  level:1,xp:0,yogi:0,potions:0,steps:0,battles:0,flees:0,chestsOpened:0,grace:T.grace,t0:Date.now(),over:false,cleared:false,dead:false,sealMsg:false,picks:[]};
+  level:1,xp:0,yogi:0,pills:0,pillHeal:0,pillUp:0,steps:0,battles:0,flees:0,grace:T.grace,t0:Date.now(),over:false,cleared:false,dead:false,sealMsg:false,picks:[]};
  walkTok++;S=null;gen++;logs=[];pickSel=[];
  addLog(`챕터 1 흑풍산에 들어섰다. ${CHAPTERS[0].desc}. 중간보스 셋을 쓰러뜨리면 ${BOSSES[CHAPTERS[0].final].name}의 봉인이 풀린다.`);
  camOn(F.px,F.py);setMode();$('ov').hidden=true;$('fmsg').textContent='';renderAll();showPick();
@@ -651,7 +716,6 @@ function tryStep(dx,dy){
  const nx=F.px+dx,ny=F.py+dy;
  if(!walkable(nx,ny)){if(nx===F.gate.x&&ny===F.gate.y&&!gateOpen())fmsg(`${BOSSES[CH().final].name}의 봉인문이다. 중간보스를 ${F.mids.length-midsDead()}마리 더 쓰러뜨려야 열린다.`);return 'block'}
  F.px=nx;F.py=ny;F.steps++;addYogi(T.yogiStep);camOn(nx,ny);
- if(arriveEvents(nx,ny)){renderAll();return 'event'}
  const m=F.mids.find(m=>!m.dead&&cheb(m.x,m.y,nx,ny)<=2);
  if(m){startBattle(bossSpec('mid',m.key,m));return 'battle'}
  if(cheb(F.gate.x,F.gate.y,nx,ny)<=2){
@@ -662,64 +726,54 @@ function tryStep(dx,dy){
  else if(Math.random()<encRate()){startBattle(randomSpec());return 'battle'}
  renderAll();return 'step';
 }
-function arriveEvents(x,y){
- const ch=F.chests.find(c=>c.x===x&&c.y===y&&!c.opened);
- if(ch){openChest(ch);return true}
- return false;
-}
-function openChest(c){
- c.opened=true;F.chestsOpened++;
- if(c.gold){F.picks.push({type:'loot',title:'보물 상자',sub:'장비 하나를 골라 누구에게 줄지 정한다. 칸이 차 있으면 바꿔 낀다.',opts:itemOpts()});addLog('보물 상자를 열었다');showPick();return}
- const r=Math.random();let m;
- F.potions++;m='회복약 1개';
- addLog(`상자: ${m}`);fmsg(`상자를 열었다. ${m}`);
-}
 
 /* =================== 고르기 =================== */
 /* 후보 문자열: 'a:id' 새 액티브, 'u:id' 가진 액티브 레벨업, 'p:id' 패시브 */
 function levelOpts(p,onlyAct){
- const K=KIT[p.d.id],owned=Object.keys(p.act);
- const ups=onlyAct?[]:owned.filter(id=>p.act[id]<3).map(id=>'u:'+id);   // 출발 고르기는 새 액티브만
+ const K=KIT[p.d.id],owned=Object.keys(p.act);   // 레벨업은 새 스킬만. 강화는 내단으로
  const tmax=F.level<=3?1:F.level<=5?2:3;
  const news=owned.length<4?K.act.filter(id=>!p.act[id]&&(SK[id].tier||1)<=tmax).map(id=>'a:'+id):[];
  const pas=onlyAct?[]:K.pas.filter(id=>!p.pas.includes(id)).map(id=>'p:'+id);
- const A=shuffle(news.slice()),U=shuffle(ups.slice()),P=shuffle(pas.slice());
+ const A=shuffle(news.slice()),P=shuffle(pas.slice());
  const out=[];
- /* 4칸이 다 차지 않았으면 새 액티브를 하나, 가진 액티브가 있으면 반쯤 레벨업을 하나, 패시브를 하나 넣고 나머지는 섞어서 */
+ /* 4칸이 다 차지 않았으면 새 액티브를 하나, 패시브를 하나 넣고 나머지는 섞어서 */
  if(A.length)out.push(A.shift());
- if(U.length&&(!A.length||Math.random()<.5))out.push(U.shift());
  if(P.length)out.push(P.shift());
- const rest=shuffle([...A,...U,...P]);
+ const rest=shuffle([...A,...P]);
  while(out.length<3&&rest.length)out.push(rest.shift());
  return shuffle(out);
 }
 function optInfo(p,o){
  const [k,id]=o.split(':');
  if(k==='p')return{tag:'패시브',cls:'kc',name:pasName(id),desc:pasDesc(id)};
- const s=SK[id],lv=k==='a'?1:p.act[id]+1;
- if(k==='a')return{tag:`액티브 · 새로${s.tier?` · ${s.tier}단계`:''}`,cls:'kw',name:s.name,desc:`${s.d1} (전투당 ${s.uses}번)`,lv3:`Lv3: ${s.d3}`};
- return{tag:`액티브 · Lv${lv}`,cls:'ks',name:s.name,desc:lv===2?`Lv2: ${s.lv2}`:`Lv3: ${s.d3}`,lv3:lv===2?`나중에 Lv3: ${s.d3}`:''};
+ const s=SK[id];
+ return{tag:`액티브 · 새로${s.tier?` · ${s.tier}단계`:''}`,cls:'kw',name:s.name,desc:`${s.d1} (쿨타임 ${s.cd})`,lv3:s.up?`강화 1레벨: A ${s.up[0][0]} / B ${s.up[0][1]}`:''};
 }
 function kitLine(p){
- const a=Object.entries(p.act).map(([id,lv])=>`${SK[id].name}${lv>1?' Lv'+lv:''}`);
- return `액티브 ${a.length}/4${a.length?': '+a.join(', '):''}${p.pas.length?` · 패시브: ${p.pas.map(pasName).join(', ')}`:''}`;
+ const a=Object.keys(p.act).map(id=>skLabel(p,id));
+ return `${skLabel(p,p.d.id+'_sig')} · 액티브 ${a.length}/4${a.length?': '+a.join(', '):''}${p.pas.length?` · 패시브: ${p.pas.map(pasName).join(', ')}`:''}`;
 }
 let pickSel=[];
 /* 레벨업 후보는 그 고르기 차례가 왔을 때 만든다(앞에서 고른 것이 반영되도록) */
-function prepPick(){const pk=F&&F.picks[0];if(!pk||pk.opts)return;if(pk.type==='level')pk.opts=F.party.map(p=>levelOpts(p,!!pk.start));else if(pk.type==='scroll'){pk.opts=levelOpts(F.party[pk.member]);if(!pk.opts.length){F.picks.shift();prepPick()}}}
+function prepPick(){const pk=F&&F.picks[0];if(!pk||pk.opts)return;if(pk.type==='level'){pk.opts=F.party.map(p=>levelOpts(p,!!pk.start));if(pk.opts.every(o=>!o.length)){F.picks.shift();prepPick()}}else if(pk.type==='scroll'){pk.opts=levelOpts(F.party[pk.member]);if(!pk.opts.length){F.picks.shift();prepPick()}}}
 function showPick(){
  prepPick();
  const m=$('pick');
  if(!F||S||F.over||!F.picks.length){m.hidden=true;return}
  const pk=F.picks[0];m.hidden=false;
- if(pk.type==='level'){
+ if(pk.type==='up'){
+  const p=F.party[pk.member];
+  $('pickBox').innerHTML=`<h2>내단으로 강화 · ${p.name}</h2><p class="mute small">내단 ${F.pills}개. 하나로 스킬 하나를 한 레벨 올린다. A와 B 중 하나를 고르면 바꿀 수 없다.</p>`+
+   upIds(p).map(id=>{const s=SK[id],n=upOf(p,id).length;return `<div class="prow"><b>${skLabel(p,id)}</b> <span class="mute small">${n}/3 · ${skText(p,id)}</span>`+(n>=3?'<p class="mute small">다 올렸다</p>':`<div class="opts two">${['A','B'].map((c,k)=>`<button class="opt" type="button" data-up="${id}|${c}"><span class="k ks">${n+1}레벨 ${c} · ${UPQ[n]}</span><b>${s.up[n][k]}</b></button>`).join('')}</div>${s.up.slice(n+1).map((o,k)=>`<p class="mute small">나중에 ${n+2+k}레벨: A ${o[0]} / B ${o[1]}</p>`).join('')}`)+'</div>'}).join('')+
+   `<div class="row" style="margin-top:14px"><button class="btn" id="upClose" type="button">닫기</button></div>`;
+ }else if(pk.type==='level'){
   if(pickSel.length!==F.party.length)pickSel=F.party.map(()=>null);
-  $('pickBox').innerHTML=(pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 4칸까지, 다 차면 가진 액티브의 레벨업만 나온다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
+  $('pickBox').innerHTML=(pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 4칸까지, 다 차면 패시브만 나온다. 가진 스킬의 강화는 내단으로 한다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
    F.party.map((p,i)=>`<div class="prow"><b>${p.name}</b> <span class="mute small">${kitLine(p)}</span><div class="opts">${pk.opts[i].map(o=>{const L=optInfo(p,o);return `<button class="opt" type="button" data-lv="${i}|${o}" aria-pressed="${pickSel[i]===o}"><span class="k ${L.cls}">${L.tag}</span><b>${L.name}</b><small>${L.desc}</small>${L.lv3?`<small>${L.lv3}</small>`:''}</button>`}).join('')}</div></div>`).join('')+
    `<div class="row" style="margin-top:14px"><button class="btn pri" id="pickOk" type="button"${pickSel.every(Boolean)?'':' disabled'}>확정</button></div>`;
  }else if(pk.type==='mate'){
   $('pickBox').innerHTML=`<h2>동료 조우</h2><p class="mute small">${CH().intro||''} ${pk.opts.length>1?'한 명을 고른다.':'함께 가겠다고 한다.'}${F.level>1?` 파티 레벨 Lv ${F.level}에 맞춰 합류한 뒤 레벨업 몫을 고른다.`:''}</p><div class="opts">`+
-   pk.opts.map(id=>{const c=CHARS[id],W=WEAPONS[c.weapons[0]],sg=SK[id+'_sig'];return `<button class="opt" type="button" data-mate="${id}"><span class="k kc">동료</span><b>${c.name}</b><small>${c.role}</small><small>체력 ${c.hp} · 공격 ${c.atk} · 이동 ${c.move} · ${W.name}: ${W.desc}</small><small>고유 기술 ${sg.name}: ${sg.d1} (전투당 2번)</small><small>특성 ${c.trait[0]}: ${c.trait[1]}</small></button>`}).join('')+`</div>`;
+   pk.opts.map(id=>{const c=CHARS[id],W=WEAPONS[c.weapons[0]],sg=SK[id+'_sig'];return `<button class="opt" type="button" data-mate="${id}"><span class="k kc">동료</span><b>${c.name}</b><small>${c.role}</small><small>체력 ${c.hp} · 공격 ${c.atk} · 이동 ${c.move} · ${W.name}: ${W.desc}</small><small>고유 기술 ${sg.name}: ${sg.d1} (쿨타임 ${sg.cd})</small><small>특성 ${c.trait[0]}: ${c.trait[1]}</small></button>`}).join('')+`</div>`;
  }else if(pk.type==='scroll'){
   const p=F.party[pk.member];
   $('pickBox').innerHTML=(pk.catchup?`<h2>합류 준비 · ${p.name} (${pk.catchup.k}/${pk.catchup.n})</h2><p class="mute small">파티 레벨 Lv ${F.level}에 맞춰 레벨업 몫을 한꺼번에 고른다. ${kitLine(p)}</p>`:`<h2>스킬 두루마리 · ${p.name}</h2><p class="mute small">${kitLine(p)}</p>`)+`<div class="opts">`+
@@ -736,7 +790,7 @@ function randItem(u){const ks=Object.keys(ITEMS).filter(k=>!!ITEMS[k].unique===u
 function rollLoot(stage,minTier){
  const w=LOOT_W[st5(stage)-1].slice();for(let t=0;t<minTier;t++)w[t]=0;
  let r=Math.random()*w.reduce((a,b)=>a+b,0),t=0;while(t<3&&r>=w[t]){r-=w[t];t++}
- if(t===0){const c=rint(0,3);return c===0?{kind:'potion',n:1}:c===1?{kind:'potion',n:2}:c===2?{kind:'atk'}:{kind:'hp'}}
+ if(t===0){const c=rint(0,3);return c===0?{kind:'pill',n:1}:c===1?{kind:'pill',n:2}:c===2?{kind:'atk'}:{kind:'hp'}}
  if(t===1){if(Math.random()<.3){const w=randWeapon();if(w)return{kind:'weapon',key:w}}return{kind:'item',key:randItem(false)}}
  if(t===2)return{kind:'scroll'};
  return{kind:'item',key:randItem(true)};
@@ -745,7 +799,7 @@ const sameLoot=(a,b)=>a.kind===b.kind&&a.key===b.key&&a.n===b.n;
 function lootOpts(stage,elite){const o=[];for(let i=0;i<3;i++){let x,g=0;do{x=rollLoot(stage,elite&&i===0?1:0)}while(g++<20&&o.some(y=>sameLoot(x,y)));o.push(x)}return o}
 function itemOpts(){const o=[];for(let i=0;i<3;i++){let x,g=0;do{const w=Math.random()<.2?randWeapon():null;x=w?{kind:'weapon',key:w}:{kind:'item',key:randItem(Math.random()<.1)}}while(g++<20&&o.some(y=>sameLoot(x,y)));o.push(x)}return o}
 function lootInfo(o){
- if(o.kind==='potion')return{tag:'흔함',cls:'kc',name:`회복약 ×${o.n}`,desc:`하나에 체력 ${T.potion} 회복. 필드에서 쓴다.`};
+ if(o.kind==='pill')return{tag:'흔함',cls:'kc',name:`내단 ×${o.n}`,desc:`하나에 최대 체력의 ${T.pill}% 회복, 또는 스킬 강화 한 번.`};
  if(o.kind==='atk')return{tag:'흔함',cls:'kc',name:'공격 부적',desc:'고른 아군 공격 +1.',target:true};
  if(o.kind==='hp')return{tag:'흔함',cls:'kc',name:'체력 부적',desc:'고른 아군 최대 체력 +6 (체력도 +6).',target:true};
  if(o.kind==='weapon'){const W=WEAPONS[o.key],oi=F.party.findIndex(p=>p.d.id===W.owner);return{tag:'무기 · '+CHARS[W.owner].name,cls:'kw',name:W.name,desc:W.desc+' 기본 공격만 바뀐다. 파티 창에서 바꿔 든다.',target:true,owner:oi}}
@@ -761,7 +815,6 @@ function applyOpt(p,o){
  const [k,id]=o.split(':');
  if(k==='p'){p.pas.push(id);addLog(`${p.name}: 패시브 ${pasName(id)}`);return}
  if(k==='a'){if(Object.keys(p.act).length>=4||p.act[id])return;p.act[id]=1;addLog(`${p.name}: 액티브 ${SK[id].name}`);return}
- if(k==='u'&&p.act[id]&&p.act[id]<3){p.act[id]++;addLog(`${p.name}: ${SK[id].name} Lv${p.act[id]}`)}
 }
 function applyLevel(sel){
  const pk=F.picks[0];if(!pk||pk.type!=='level')return;
@@ -772,7 +825,7 @@ function equip(p,k){withMax(p,()=>{const it=ITEMS[k];if(it.slot==='armor')p.armo
 function applyLoot(j,i){
  const pk=F.picks[0];if(!pk||pk.type!=='loot')return;F.picks.shift();
  if(j!=null){const o=pk.opts[j],p=i>=0?F.party[i]:F.party[0];let m;
-  if(o.kind==='potion'){F.potions+=o.n;m=`회복약 ${o.n}개`}
+  if(o.kind==='pill'){F.pills+=o.n;m=`내단 ${o.n}개`}
   else if(o.kind==='atk'){p.atkBase++;m=`${p.name} 공격 +1`}
   else if(o.kind==='hp'){withMax(p,()=>{p.hpBase+=6});m=`${p.name} 최대 체력 +6`}
   else if(o.kind==='scroll'){const opts=levelOpts(p);if(opts.length)F.picks.unshift({type:'scroll',member:F.party.indexOf(p),opts});m=`${p.name}: 스킬 두루마리`}
@@ -794,6 +847,8 @@ function applyMate(id){
 function switchWeapon(i){if(S||!F)return;const p=F.party[i];if(p.weapons.length<2)return;withMax(p,()=>{p.weapon=p.weapons[(p.weapons.indexOf(p.weapon)+1)%p.weapons.length]});addLog(`${p.name}: ${WEAPONS[p.weapon].name}을(를) 든다`);renderAll()}
 function applyScroll(o){const pk=F.picks[0];if(!pk||pk.type!=='scroll')return;const p=F.party[pk.member];withMax(p,()=>applyOpt(p,o));F.picks.shift();showPick();renderAll()}
 $('pick').addEventListener('click',e=>{
+ if(e.target.closest('#upClose')){if(F.picks[0]&&F.picks[0].type==='up')F.picks.shift();showPick();renderAll();return}
+ const up=e.target.closest('[data-up]');if(up){const pk=F.picks[0];if(pk&&pk.type==='up'){const [id,c]=up.dataset.up.split('|');if(upgrade(pk.member,id,c)){F.picks.shift();showPick();renderAll()}}return}
  const lv=e.target.closest('[data-lv]');if(lv){const [i,o]=lv.dataset.lv.split('|');pickSel[+i]=o;showPick();return}
  const lt=e.target.closest('[data-lt]');if(lt){const [j,i]=lt.dataset.lt.split(':').map(Number);applyLoot(j,i);return}
  const sc=e.target.closest('[data-sc]');if(sc){applyScroll(sc.dataset.sc);return}
@@ -890,10 +945,6 @@ function render(){
   else if(!S&&x===F.px&&y===F.py){h='<span class="u ally lead"><b>오</b></span>';label+=' 일행'}
   else if(x===F.gate.x&&y===F.gate.y&&!(S&&B.kind==='final')){h=`<span class="bz gate${gOpen?' open':''}">${BOSSES[CH().final].short}</span>`;label+=gOpen?` 최종보스 ${BOSSES[CH().final].name}`:' 봉인된 최종보스 문'}
   else if(m&&!(S&&B.mid===m)){h=`<span class="bz" style="background:${BOSSES[m.key].color}">${BOSSES[m.key].short}</span>`;label+=` 중간보스 ${BOSSES[m.key].name}`}
-  else{
-   const ch=F.chests.find(c=>c.x===x&&c.y===y);
-   if(ch){h=ch.opened?'<span class="op"></span>':`<span class="cs${ch.gold?' gold':''}"></span>`;label+=ch.opened?' 열린 상자':ch.gold?' 보물 상자':' 상자'}
-  }
   c.className=cls;c.innerHTML=h;c.setAttribute('aria-label',label);
  });
  renderHud();renderParty();drawMini();
@@ -903,7 +954,7 @@ function renderHud(){
  const st=stage(),inSt=(F.yogi%T.yogiPer)/T.yogiPer;
  $('ygs').innerHTML=YCOL.map((col,i)=>`<i><em style="background:${col};width:${i<st-1?100:i===st-1?(st>=5?100:Math.round(inSt*100)):0}%"></em></i>`).join('');
  $('ygt').textContent=`${st>5?`5단계 · 폭주 +${st-5}`:`${st}단계`} · 조우 ${(encRate()*100).toFixed(1)}%/걸음`;
- $('hs').innerHTML=`<span>챕터 <b>${F.ch+1}/${CHAPTERS.length}</b> ${CH().name}</span><span>중간보스 <b>${midsDead()}/${F.mids.length}</b></span><span>상자 <b>${F.chests.filter(c=>c.opened).length}/${F.chests.length}</b></span><span>걸음 <b>${F.steps}</b></span><span>전투 <b>${F.battles}</b>${F.flees?` · 도망 <b>${F.flees}</b>`:''}</span>`;
+ $('hs').innerHTML=`<span>챕터 <b>${F.ch+1}/${CHAPTERS.length}</b> ${CH().name}</span><span>중간보스 <b>${midsDead()}/${F.mids.length}</b></span><span>내단 <b>${F.pills}</b></span><span>걸음 <b>${F.steps}</b></span><span>전투 <b>${F.battles}</b>${F.flees?` · 도망 <b>${F.flees}</b>`:''}</span>`;
 }
 function drawMini(){
  const cv=$('mini');const g=cv.getContext&&cv.getContext('2d');if(!g)return;
@@ -912,7 +963,6 @@ function drawMini(){
  g.fillStyle='#231d1a';g.fillRect(0,0,cv.width,cv.height);
  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const k=mk(x,y);if(!(F.noFog||F.rev[k]))continue;g.fillStyle=col[F.t[k]];g.fillRect(x*s,y*s,s,s)}
  const dot=(x,y,c,r=1)=>{g.fillStyle=c;g.fillRect(x*s-(r-1)*s/2,y*s-(r-1)*s/2,s*r,s*r)};
- for(const c of F.chests)if(!c.opened&&(F.noFog||F.rev[mk(c.x,c.y)]))dot(c.x,c.y,c.gold?'#ffe14a':'#b5762e',c.gold?2:1);
  for(const m of F.mids)if(!m.dead)dot(m.x,m.y,'#ff3b1f',2);
  dot(F.gate.x,F.gate.y,gateOpen()?'#ff3b1f':'#f0ad14',2);
  const ld=S?S.units.find(u=>u.ref===F.party[0]):null;
@@ -926,29 +976,45 @@ function renderParty(){
  F.party.map((p,i)=>{const u=inB?S.units.find(u=>u.ref===p):null;const s=st(p),hp=u?u.hp:p.hp;
   const gear=[p.armor,...p.acc].filter(Boolean).map(k=>ITEMS[k].name);const sg=SK[p.d.id+'_sig'];
   return `<div class="pm"><div><b>${p.name}</b> <span class="mute">${WEAPONS[p.weapon].name} · 공격 ${s.atk} · 이동 ${s.move} · 기본 공격 ${s.ranged?s.L+'칸 원거리':s.L===1?'인접':'일직선 '+s.L+'칸'}</span></div><div class="hpb"><i style="width:${hp/s.max*100}%"></i><span>${hp}/${s.max}</span></div>`+
-   `<div class="tagl"><span class="tgi kt" title="${p.d.trait[1]}">${p.d.trait[0]}</span><span class="tgi ks" title="${sg.d1}">${sg.name}</span>${Object.entries(p.act).map(([id,lv])=>`<span class="tgi kw" title="${SK[id].d1}${lv>=3?' / Lv3: '+SK[id].d3:''}">${SK[id].name}${lv>1?' '+lv:''}</span>`).join('')}${p.pas.map(id=>`<span class="tgi kc" title="${pasDesc(id)}">${pasName(id)}</span>`).join('')}${gear.map(n=>`<span class="tgi ki">${n}</span>`).join('')}</div>`+
-   `${inB?'':`<div class="row"><button class="btn sm" type="button" data-pot="${i}"${F.potions&&hp<s.max&&!F.over?'':' disabled'}>회복약 쓰기 (+${T.potion})</button>${p.weapons.length>1?`<button class="btn sm" type="button" data-wsw="${i}">무기 바꾸기 → ${WEAPONS[p.weapons[(p.weapons.indexOf(p.weapon)+1)%p.weapons.length]].name}</button>`:''}</div>`}</div>`}).join('')+
- `<p class="mute small">회복약 ${F.potions}개${inB?' · 전투 중에는 못 쓴다':''} · 태그에 마우스를 올리면 설명</p>`;
+   `<div class="tagl"><span class="tgi kt" title="${p.d.trait[1]}">${p.d.trait[0]}</span><span class="tgi ks" title="${skText(p,sg.id)}">${skLabel(p,sg.id)}</span>${Object.keys(p.act).map(id=>`<span class="tgi kw" title="${skText(p,id)}">${skLabel(p,id)}</span>`).join('')}${p.pas.map(id=>`<span class="tgi kc" title="${pasDesc(id)}">${pasName(id)}</span>`).join('')}${gear.map(n=>`<span class="tgi ki">${n}</span>`).join('')}</div>`+
+   `${inB?'':`<div class="row"><button class="btn sm" type="button" data-pill="${i}"${F.pills&&hp<s.max&&!F.over?'':' disabled'}>내단 먹기 (+${pillHeal(s.max)})</button><button class="btn sm" type="button" data-upg="${i}"${F.pills&&!F.over?'':' disabled'}>스킬 강화</button>${p.weapons.length>1?`<button class="btn sm" type="button" data-wsw="${i}">무기 바꾸기 → ${WEAPONS[p.weapons[(p.weapons.indexOf(p.weapon)+1)%p.weapons.length]].name}</button>`:''}</div>`}</div>`}).join('')+
+ `<p class="mute small">내단 ${F.pills}개${inB?' · 전투 중에는 회복만, 행동을 쓴다':' · 중간보스를 잡으면 얻는다'} · 태그에 마우스를 올리면 설명</p>`;
 }
-function usePotion(i){if(S||!F||F.over||!F.potions)return;const p=F.party[i],mx=st(p).max;if(p.hp>=mx)return;p.hp=Math.min(mx,p.hp+T.potion);F.potions--;addLog(`${p.name}에게 회복약`);renderAll()}
-$('party').addEventListener('click',e=>{const b=e.target.closest('[data-pot]');if(b){usePotion(+b.dataset.pot);return}const w=e.target.closest('[data-wsw]');if(w)switchWeapon(+w.dataset.wsw)});
+/* 내단: 중간보스를 잡으면 얻는다. 하나로 최대 체력의 T.pill% 회복(전투 중에는 행동을 쓴다) 또는 스킬 강화 한 레벨(필드에서만) */
+const UPQ=['누구를 맞히나','어디로 보내나','마무리'];
+const pillHeal=max=>Math.ceil(max*T.pill/100);
+const upIds=p=>[p.d.id+'_sig',...Object.keys(p.act)].filter(id=>SK[id].up);
+function usePill(i){
+ if(!F||F.over||!F.pills||(!S&&F.picks.length))return false;
+ const p=F.party[i];
+ if(S){const a=curU(),t=S.units.find(u=>u.ref===p);if(!a||!t||t.hp<=0||t.hp>=t.max)return false;
+  F.pills--;F.pillHeal++;addLog(`${a.name}: ${a===t?'내단을 삼켰다':`${t.name}에게 내단`}`);heal(t,pillHeal(t.max));a.acted=true;afterAction();return true}
+ const mx=st(p).max;if(p.hp>=mx)return false;
+ F.pills--;F.pillHeal++;p.hp=Math.min(mx,p.hp+pillHeal(mx));addLog(`${p.name}이(가) 내단을 삼켰다`);renderAll();return true;
+}
+function upgrade(i,id,c){
+ if(!F||F.over||S||!F.pills)return false;
+ const p=F.party[i],cur=upOf(p,id);if(!SK[id].up||cur.length>=3||!upIds(p).includes(id)||(c!=='A'&&c!=='B'))return false;
+ F.pills--;F.pillUp++;p.opt[id]=cur+c;addLog(`내단 강화: ${skLabel(p,id)} (${SK[id].up[cur.length][c==='A'?0:1]})`);return true;
+}
+$('party').addEventListener('click',e=>{const b=e.target.closest('[data-pill]');if(b){usePill(+b.dataset.pill);return}const g=e.target.closest('[data-upg]');if(g){if(!S&&F&&!F.over&&F.pills&&!F.picks.length){F.picks.unshift({type:'up',member:+g.dataset.upg,opts:[]});showPick()}return}const w=e.target.closest('[data-wsw]');if(w)switchWeapon(+w.dataset.wsw)});
 
 let runs=[];try{runs=JSON.parse(localStorage.getItem("m5-runs"))||[]}catch(e){}
 const saveRuns=()=>{try{localStorage.setItem("m5-runs",JSON.stringify(runs))}catch(e){}};
 const fmtT=m=>`${Math.floor(m)}:${String(Math.round((m%1)*60)).padStart(2,'0')}`;
 function renderRuns(){
- $('runs').innerHTML=runs.length?`<tr><th>결과</th><th>챕터</th><th>동료</th><th>시간</th><th>걸음</th><th>전투</th><th>상자</th><th>요기</th><th>Lv</th></tr>`+runs.map(r=>`<tr><td>${r.win?'돌파':'전멸'}</td><td>${r.ch||1}</td><td>${r.mate||''}</td><td>${fmtT(r.time)}</td><td>${r.steps}</td><td>${r.battles}${r.flees?`+${r.flees}도망`:''}</td><td>${r.chests}</td><td>${r.yogi}</td><td>${r.level}</td></tr>`).join(''):'<tr><td class="mute">아직 없음</td></tr>';
+ $('runs').innerHTML=runs.length?`<tr><th>결과</th><th>챕터</th><th>동료</th><th>시간</th><th>걸음</th><th>전투</th><th>내단 회복/강화</th><th>요기</th><th>Lv</th></tr>`+runs.map(r=>`<tr><td>${r.win?'돌파':'전멸'}</td><td>${r.ch||1}</td><td>${r.mate||''}</td><td>${fmtT(r.time)}</td><td>${r.steps}</td><td>${r.battles}${r.flees?`+${r.flees}도망`:''}</td><td>${r.pills||''}</td><td>${r.yogi}</td><td>${r.level}</td></tr>`).join(''):'<tr><td class="mute">아직 없음</td></tr>';
 }
 $('runsReset').onclick=()=>{runs=[];saveRuns();renderRuns()};
 let ovMode='battle';
 function runOver(){
  F.over=true;walkTok++;
  const mins=(Date.now()-F.t0)/60000;
- runs.unshift({win:F.cleared,ch:F.ch+1,mate:F.party.slice(1).map(p=>p.short).join(''),time:mins,steps:F.steps,battles:F.battles,flees:F.flees,chests:F.chestsOpened,total:F.chests.length,yogi:stage(),level:F.level});
+ runs.unshift({win:F.cleared,ch:F.ch+1,mate:F.party.slice(1).map(p=>p.short).join(''),time:mins,steps:F.steps,battles:F.battles,flees:F.flees,pills:`${F.pillHeal}/${F.pillUp}`,yogi:stage(),level:F.level});
  runs.length=Math.min(runs.length,20);saveRuns();
  ovMode='run';
  $('ovT').textContent=F.cleared?'영산 도착 · 런 돌파':`전멸 · 챕터 ${F.ch+1} ${CH().name}`;
- $('ovP').innerHTML=`<p>${fmtT(mins)} · 걸음 ${F.steps} · 전투 ${F.battles}${F.flees?` · 도망 ${F.flees}`:''}</p><p>챕터 ${F.ch+1}/${CHAPTERS.length} · 연 상자 ${F.chestsOpened} · Lv ${F.level}</p>`+F.party.map(p=>`<p>${p.name}: ${kitLine(p)}</p>`).join('');
+ $('ovP').innerHTML=`<p>${fmtT(mins)} · 걸음 ${F.steps} · 전투 ${F.battles}${F.flees?` · 도망 ${F.flees}`:''}</p><p>챕터 ${F.ch+1}/${CHAPTERS.length} · 내단 회복 ${F.pillHeal} · 강화 ${F.pillUp} · Lv ${F.level}</p>`+F.party.map(p=>`<p>${p.name}: ${kitLine(p)}</p>`).join('');
  $('ovBtn').textContent='새 런';$('ov').hidden=false;renderAll();
 }
 $('ovBtn').onclick=()=>{if(ovMode==='run')newRun();else backToField()};
@@ -1105,7 +1171,7 @@ function push(t,dx,dy,n,src,o={}){
 /* 충돌: 밀리다 막히면 부딪힌 둘 다 피해 + 기절. 민 쪽이 아군이면 처치 공로는 그 아군 */
 function bump(t,b,src,o,dx,dy,wx,wy){
  const ally=src&&src.side==='ally'?src:null;if(ally&&ally.bumped)ally.bumped.add(t);
- const d=Math.max(T.bump,o.impact||0)+(ally&&ally.pas.has('pg_p0')?2:0)+(ally&&ally.pas.has('ws_impact')?1:0);
+ const d=Math.max(T.bump,o.impact||0)+(ally&&ally.pas.has('pg_p0')?2:0)+(ally&&ally.pas.has('ws_impact')?1:0)+(ally&&ally.imp||0);
  const dd=u=>Math.max(0,d-(u.pas&&u.pas.has('ws_tough')?1:0));
  log(`쾅! ${t.name}${b?' · '+b.name:''} 충돌 ${d}`);
  const crash=v=>{if(ally&&ally.later&&v.side==='enemy')ally.later.push([v,0,dd(v)]);else hit(v,dd(v),v.side==='enemy'?ally:null);stunU(v)};
@@ -1179,7 +1245,7 @@ function atkOf(u){
  return a;
 }
 const SUMMON={clone:{name:'분신',short:'분',hp:1,atk:0,move:0,decoy:true,color:'#7aa6ea'},hair:{name:'털 분신',short:'털',hp:1,atk:0,move:0,decoy:true,life:1,color:'#a9c4ef'},monkey:{name:'원숭이',short:'원',hp:6,atk:3,move:3,color:'#a0703a'}};
-function spawnUnit(kind,owner,x,y){const K=SUMMON[kind];const u={uid:S.uid++,side:'ally',summon:kind,owner,d:{id:kind,color:K.color},name:K.name,short:K.short,x,y,hp:K.hp,max:K.hp,atk:K.atk,bb:0,move:K.move,L:1,ranged:false,decoy:!!K.decoy,life:K.life||0,boom:0,st:{},buffs:[],pas:new Set(),uses:{},act:{},red:0,redR:0,drain:0,counter:0,sd:0,acted:true,pop:Date.now()+200};S.units.push(u);float(u,K.name,'fx');return u}
+function spawnUnit(kind,owner,x,y){const K=SUMMON[kind];const u={uid:S.uid++,side:'ally',summon:kind,owner,d:{id:kind,color:K.color},name:K.name,short:K.short,x,y,hp:K.hp,max:K.hp,atk:K.atk,bb:0,move:K.move,L:1,ranged:false,decoy:!!K.decoy,life:K.life||0,boom:0,st:{},buffs:[],pas:new Set(),cool:{},act:{},red:0,redR:0,drain:0,counter:0,sd:0,acted:true,pop:Date.now()+200};S.units.push(u);float(u,K.name,'fx');return u}
 
 /* 전투 카메라 */
 function battleCam(){
@@ -1208,10 +1274,8 @@ function bossSpec(kind,bk,where){
 function allyUnit(p,x,y,pop){
  const s=st(p);
  const u={uid:S.uid++,side:'ally',d:p.d,ref:p,name:p.name,short:p.short,x,y,hp:Math.min(p.hp,s.max),max:s.max,atk:s.atk,move:s.move,L:s.L,ranged:s.ranged,bb:s.bb,sd:s.sd,red:s.red,redR:s.redR,drain:s.drain,counter:s.counter,bell:s.bell,
-  swim:p.d.id==='sj',chain:!!p.d.chain,fly:!!p.d.fly,force:p.d.id==='wk'?(T.trait===2?1:T.trait===3?2:0):0,pushAtk:p.d.pushAtk||0,heavy:p.pas.includes('pg_p5'),pas:new Set(p.pas),act:{...p.act},uses:{},st:{},buffs:[],acted:false,chainN:0,lock:false,freeUsed:false,skMoved:false,mvCap:null,ox:x,oy:y,kt:0,pop};
+  swim:p.d.id==='sj',chain:!!p.d.chain,fly:!!p.d.fly,force:p.d.id==='wk'?(T.trait===2?1:T.trait===3?2:0):0,pushAtk:p.d.pushAtk||0,heavy:p.pas.includes('pg_p5'),pas:new Set(p.pas),act:{...p.act},opt:{...p.opt},cool:{},st:{},buffs:[],acted:false,chainN:0,lock:false,freeUsed:false,skMoved:false,mvCap:null,ox:x,oy:y,kt:0,pop};
  u.mvNow=u.move;
- u.uses[p.d.id+'_sig']=s.sigUses;
- for(const [id,lv] of Object.entries(p.act))u.uses[id]=SK[id].uses+(lv>=2?1:0)+(id==='sz_a1'&&u.pas.has('sz_p3')?1:0);
  return u;
 }
 async function startBattle(spec){
@@ -1333,7 +1397,10 @@ function actStart(u){if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Se
 function actEnd(u,before,id){
  let n=0,kills=0;for(const [e,b] of before){if(e.hp<b.hp||(!b.stun&&ST(e,'stun')))n++;if(e.hp<=0)kills++}
  if(n&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,n);
- if(id&&n>=3&&u.pas.has('ws_sweep')){u.uses[id]=(u.uses[id]||0)+1;log(`일망타진! ${SK[id].name} 횟수를 돌려받았다`)}
+ if(id&&n>=3){
+  if(SK[id].again&&UP(u,id,3)==='A'){u.cool[id]=Math.min(u.cool[id],1);log(`${SK[id].name}: 다음 턴에 바로 다시 쓸 수 있다`)}
+  if(id==='wn_swing'&&UP(u,id,3)==='B'){u.mvBonus=2;log('휘두르기: 다음 턴 이동 +2')}
+  if(u.pas.has('ws_sweep')&&u.cool[id]>1){u.cool[id]--;log(`일망타진! ${SK[id].name} 쿨타임 -1`)}}
  if(u.chain&&kills&&u.hp>0&&alive('enemy').length&&(u.chainN||0)<(u.pas.has('ws_combo2')||u.pas.has('wk_p0')?2:1)){u.chainN=(u.chainN||0)+1;u.acted=false;u.lock=true;log(`${u.name} 연타! 한 번 더`)}
  return n;
 }
@@ -1354,14 +1421,15 @@ function doAttack(u,t){
  actEnd(u,b,null);
 }
 function attack(u,t){doAttack(u,t);afterAction()}
-const lvOf=(u,id)=>SK[id].sig?1:(u.act[id]||0);
+const lvOf=(u,id)=>SK[id].sig?1:(u.act[id]||0);   // 강화는 u.opt가 따로 들고 있다
 const slotIds=u=>[u.d.id+'_sig',...Object.keys(u.act)];
-function canCast(u,id){const s=SK[id];if(!s||(u.uses[id]||0)<=0)return false;if(s.free&&(u.freeUsed||u.lock||ST(u,'rooted')))return false;return true}
+/* u.cool[id]: 남은 쿨타임. 0이면 쓸 수 있고, 아군 차례가 올 때마다 1 줄어든다. 전투가 시작되면 모두 0 */
+function canCast(u,id){const s=SK[id];if(!s||(u.cool[id]||0)>0)return false;if(s.free&&(u.freeUsed||u.lock||ST(u,'rooted')))return false;return true}
 function cast(u,id,a){
  const s=SK[id],lv=lvOf(u,id),b=actStart(u);
- log(`${u.name} ${s.name}${lv>1?' Lv'+lv:''}!`);
- u.uses[id]--;
- const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);flyShow(from);
+ log(`${u.name} ${skLabel(u,id)}!`);
+ u.cool[id]=cdOf(u,id);u.imp=s.impB&&UP(u,id,3)==='B'?s.impB:0;
+ const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);u.imp=0;flyShow(from);
  if(s.free){u.freeUsed=true;u.lock=true}
  else{u.acted=true;actEnd(u,b,id)}
 }
@@ -1370,14 +1438,15 @@ function useSkill(u,id,a){if(!canCast(u,id))return false;cast(u,id,a);afterActio
 function skTargets(u,id){
  const s=SK[id],lv=lvOf(u,id);
  if(s.tgt==='self')return[{x:u.x,y:u.y}];
- if(s.tgt==='dir')return[0,1,2,3].filter(d=>s.line(u,lv,d).length).map(d=>({dir:d}));
+ if(s.tgt==='dir')return[0,1,2,3].filter(d=>s.line(u,lv,d).length).flatMap(d=>canPull(u,id)?[{dir:d},{dir:d,pull:true}]:[{dir:d}]);
  if(s.tgt==='carry'){const out=[];for(const [x,y] of s.opts(u,lv)){const al=unitAt(x,y);for(const [dx,dy] of s.opts2(u,lv,al))out.push({x:dx,y:dy,data:al})}return out}
  return s.opts(u,lv).map(([x,y])=>({x,y}));
 }
 function dirPick(u,s,lv,x,y){for(let d=0;d<4;d++){const [dx,dy]=D4[d];if((x===u.x+dx&&y===u.y+dy)||s.line(u,lv,d).some(([a,b])=>a===x&&b===y))return d}return -1}
+const canPull=(u,id)=>id==='wk_sig'&&UP(u,id,2)==='A';
 function pressSkill(id){
  const u=curU();if(!u)return;
- if(S.mode&&S.mode.id===id){if(SK[id].tgt==='self'){useSkill(u,id,{x:u.x,y:u.y});return}S.mode=null;render();return}
+ if(S.mode&&S.mode.id===id){if(SK[id].tgt==='self'){useSkill(u,id,{x:u.x,y:u.y});return}if(canPull(u,id)&&!S.mode.pull){S.mode.pull=true;render();return}S.mode=null;render();return}
  if(!canCast(u,id))return;
  const s=SK[id],lv=lvOf(u,id);
  if((s.tgt==='unit'||s.tgt==='tile'||s.tgt==='carry')&&!s.opts(u,lv).length){$('hint').textContent=`${s.name}: 지금 쓸 수 있는 대상이 없다.`;return}
@@ -1409,7 +1478,7 @@ function previewAct(u){
  const s=SK[M.id],lv=lvOf(u,M.id);let a=null;
  if(s.tgt==='self')a={x:u.x,y:u.y};
  else if(M.hx==null)return null;
- else if(s.tgt==='dir'){const d=dirPick(u,s,lv,M.hx,M.hy);if(d>=0&&s.line(u,lv,d).length)a={dir:d}}
+ else if(s.tgt==='dir'){const d=dirPick(u,s,lv,M.hx,M.hy);if(d>=0&&s.line(u,lv,d).length)a={dir:d,pull:!!M.pull}}
  else if(s.opts(u,lv).some(([x,y])=>x===M.hx&&y===M.hy))a={x:M.hx,y:M.hy};
  if(!a)return null;
  return simAct(()=>cast(u,M.id,a));
@@ -1443,7 +1512,7 @@ function finish(win){
   if(healed)res.push(`전투 뒤 회복 +${healed}`);
   let xp,note='';
   if(B.kind==='random'){xp=Math.round(T.xpRandom*(1+T.xpYogi/100*(B.stage-1))*CH().xp);if(B.stage>1)note=` (요기 ${B.stage}단계)`;}
-  else if(B.kind==='mid'){xp=Math.round(T.xpMid*CH().xp);B.mid.dead=true}
+  else if(B.kind==='mid'){xp=Math.round(T.xpMid*CH().xp);B.mid.dead=true;const n=Math.round(F.party.length*T.pillN);F.pills+=n;if(n)res.push(`내단 +${n} (모두 ${F.pills}개) · 파티 창에서 회복이나 스킬 강화에 쓴다`)}
   else{xp=Math.round(T.xpFinal*CH().xp);if(F.ch<CHAPTERS.length-1){F.chDone=true;F.picks.push({type:'loot',title:`${B.list[0].d.name}의 보물`,sub:'장비 하나를 골라 누구에게 줄지 정한다.',opts:itemOpts()});res.push(`${CH().name} 돌파! 보물을 고르고 ${CHAPTERS[F.ch+1].name}(으)로 간다`)}else F.cleared=true}
   const ups=gainXp(xp);
   res.push(`경험치 +${xp}${note}`);
@@ -1481,7 +1550,7 @@ function backToField(){
 function nextChapter(){
  if(!F||F.ch>=CHAPTERS.length-1)return;
  F.ch++;const C=CH(),g=genMap(F.ch);
- Object.assign(F,{t:g.t,start:g.start,gate:g.gate,mids:g.mids,chests:g.chests,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),yogi:0,grace:T.grace,sealMsg:false,chDone:false});
+ Object.assign(F,{t:g.t,start:g.start,gate:g.gate,mids:g.mids,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),yogi:0,grace:T.grace,sealMsg:false,chDone:false});
  for(const p of F.party){const mx=st(p).max;p.hp=Math.min(mx,p.hp+Math.ceil((mx-p.hp)/2))}
  const left=MATES.filter(id=>!F.party.some(p=>p.d.id===id));
  if(left.length&&F.ch<3)F.picks.push({type:'mate',opts:shuffle(left)});
@@ -1589,6 +1658,7 @@ function newRound(){
  if(S.eyes&&--S.eyes.t<=0)S.eyes=null;
  if(S.sutra){const z=S.sutra.u;if(z.hp>0)pals([[z.x,z.y],...A8(z.x,z.y)]).forEach(t=>heal(t,S.sutra.amt));if(--S.sutra.t<=0)S.sutra=null}
  for(const m of alive('ally').filter(a=>a.summon))dotTick(m);
+ for(const a of heroes())for(const k in a.cool)if(a.cool[k]>0)a.cool[k]--;
  for(const a of heroes()){
   if(dotTick(a))continue;
   if(ST(a,'stunImm'))a.st.stunImm--;
@@ -1597,7 +1667,7 @@ function newRound(){
   a.buffs=a.buffs.filter(b=>--b.t>0);
   if((a.kt||0)>=2&&a.pas.has('wk_p10')){a.buffs.push({v:3,t:1});log(`${a.name} 제천대성의 기세! 기본 공격 +3`)}
   a.kt=0;a.acted=false;a.chainN=0;a.lock=false;a.freeUsed=false;a.skMoved=false;a.mvCap=null;a.ox=a.x;a.oy=a.y;
-  a.mvNow=a.move+(a.pas.has('sj_p6')&&isWater(a.x,a.y)?2:0)+(a.pas.has('pg_p10')&&byWater(a)?1:0);
+  a.mvNow=a.move+(a.pas.has('sj_p6')&&isWater(a.x,a.y)?2:0)+(a.pas.has('pg_p10')&&byWater(a)?1:0)+(a.mvBonus||0);a.mvBonus=0;
   if(ST(a,'stun')){a.st.stun=0;a.st.stunImm=1;a.acted=true;log(`${a.name} 기절해서 이번 턴을 쉰다`)}
   else if(ST(a,'frozen')||ST(a,'bind')){if(ST(a,'frozen'))a.st.frozen--;else a.st.bind--;a.acted=true;log(`${a.name} 묶여서 이번 턴을 쉰다`)}
   if(ST(a,'wet'))a.st.wet--;
@@ -1649,9 +1719,9 @@ function simEnemyPhase(){
  }
  fireTick('enemy');roundEnd();
 }
-function snapS(){return{units:S.units.map(u=>[u,{...u,st:{...u.st},buffs:u.buffs.map(b=>({...b})),uses:{...u.uses}}]),fx:[...S.fx].map(([k,f])=>[k,{...f}]),misc:{taken:S.taken,mercy:S.mercy,eyes:S.eyes&&{...S.eyes},sutra:S.sutra&&{...S.sutra},bond:S.bond,uid:S.uid,turn:S.turn,phase:S.phase,sel:S.sel}}}
+function snapS(){return{units:S.units.map(u=>[u,{...u,st:{...u.st},buffs:u.buffs.map(b=>({...b})),cool:{...u.cool}}]),fx:[...S.fx].map(([k,f])=>[k,{...f}]),misc:{taken:S.taken,mercy:S.mercy,eyes:S.eyes&&{...S.eyes},sutra:S.sutra&&{...S.sutra},bond:S.bond,uid:S.uid,turn:S.turn,phase:S.phase,sel:S.sel}}}
 function restoreS(s){
- S.units=s.units.map(([u,c])=>{for(const k of Object.keys(u))if(!(k in c))delete u[k];Object.assign(u,c,{st:{...c.st},buffs:c.buffs.map(b=>({...b})),uses:{...c.uses}});return u});
+ S.units=s.units.map(([u,c])=>{for(const k of Object.keys(u))if(!(k in c))delete u[k];Object.assign(u,c,{st:{...c.st},buffs:c.buffs.map(b=>({...b})),cool:{...c.cool}});return u});
  S.fx=new Map(s.fx.map(([k,f])=>[k,{...f}]));Object.assign(S,s.misc,{eyes:s.misc.eyes&&{...s.misc.eyes},sutra:s.misc.sutra&&{...s.misc.sutra}});
 }
 
@@ -1662,7 +1732,7 @@ function onCell(x,y){
  if(S.mode&&u){
   const id=S.mode.id,s=SK[id],lv=lvOf(u,id),has=(ts)=>ts.some(([a,b])=>a===x&&b===y);
   if(s.tgt==='self'){if((x===u.x&&y===u.y)||has(s.area?s.area(u,lv):[]))useSkill(u,id,{x:u.x,y:u.y});else{S.mode=null;render()}return}
-  if(s.tgt==='dir'){const d=dirPick(u,s,lv,x,y);if(d>=0&&s.line(u,lv,d).length){useSkill(u,id,{dir:d});return}}
+  if(s.tgt==='dir'){const d=dirPick(u,s,lv,x,y);if(d>=0&&s.line(u,lv,d).length){useSkill(u,id,{dir:d,pull:!!S.mode.pull});return}}
   else if(s.tgt==='carry'&&S.mode.step===1){if(o&&has(s.opts(u,lv))){S.mode.step=2;S.mode.data=o;render();return}}
   else if(s.tgt==='carry'){if(has(s.opts2(u,lv,S.mode.data))){useSkill(u,id,{x,y,data:S.mode.data});return}}
   else if(has(s.opts(u,lv))){useSkill(u,id,{x,y});return}
@@ -1686,6 +1756,7 @@ $('skbar').addEventListener('click',e=>{const b=e.target.closest('[data-sk]');if
 $('waitBtn').onclick=()=>{const u=curU();if(!u)return;u.acted=true;if(u.pas.has('sz_p11'))u.zen=true;addLog(`${u.name} 대기`);afterAction()};
 $('endBtn').onclick=()=>{if(!S||S.phase!=='player'||S.over)return;heroes().forEach(a=>{if(!a.acted&&a.pas.has('sz_p11'))a.zen=true;a.acted=true});S.sel=null;S.mode=null;enemyPhase()};
 $('fleeBtn').onclick=flee;
+$('pillBtn').onclick=()=>{const u=curU();if(u)usePill(F.party.indexOf(u.ref))};
 $('threatBtn').onclick=()=>{showThreat=!showThreat;if(S)render()};
 $('speedBtn').onclick=()=>{speed=speed===1?2:speed===2?4:1;if(S)render()};
 
@@ -1720,6 +1791,7 @@ function unitHTML(o,pb){
  const col=o.side==='enemy'||o.summon?o.d.color:null;
  return `<span class="${cls.join(' ')}"${col?` style="--uc:${col}"`:''}>${top?`<s>${top}</s>`:''}<b>${o.short}</b><small>${o.hp}</small><i><em style="width:${o.hp/o.max*100}%"></em></i>${pb||''}</span>`;
 }
+const coolNote=(u,id)=>u.cool[id]?` (${u.cool[id]}턴 뒤)`:'';
 function cardHTML(c){
  const sx=statusText(c);
  if(c.side==='ally'&&!c.summon){
@@ -1728,8 +1800,8 @@ function cardHTML(c){
   return `<div class="nm">${c.name}<span class="tag" style="background:var(--ally)">아군</span></div>
 <div>체력 ${c.hp}/${c.max} · 기본 공격 ${atkOf(c)} · 이동 ${mvOf(c)} · ${c.ranged?`${c.L}칸 원거리`:c.L===1?'인접 4칸':`일직선 ${c.L}칸`}</div>
 <div class="kl">특성 <b>${c.d.trait[0]}</b>: ${c.d.trait[1]}</div>
-<div class="kl">고유 <b>${sg.name}</b> (남은 ${c.uses[sg.id]||0}): ${sg.d1}</div>
-${Object.entries(c.act).map(([id,lv])=>{const s=SK[id];return `<div class="kl">액티브 <b>${s.name}${lv>1?' Lv'+lv:''}</b> (남은 ${c.uses[id]||0}): ${s.d1}${lv>=3?` · Lv3: ${s.d3}`:''}</div>`}).join('')}
+<div class="kl">고유 <b>${skLabel(c,sg.id)}</b>${coolNote(c,sg.id)}: ${skText(c,sg.id)}</div>
+${Object.keys(c.act).map(id=>`<div class="kl">액티브 <b>${skLabel(c,id)}</b>${coolNote(c,id)}: ${skText(c,id)}</div>`).join('')}
 ${p.pas.length?`<div class="kl mute">패시브: ${p.pas.map(pasName).join(', ')}</div>`:''}
 ${sx?`<div class="kl">${sx}</div>`:''}${gear.length?`<div class="kl mute">${gear.join(', ')}</div>`:''}
 <div class="mute">${c.hp?stx:'쓰러짐'}</div>`;
@@ -1749,14 +1821,15 @@ function renderBattlePanel(u,insp){
  let hint='';
  if(S.over||S.phase==='intro')hint='';
  else if(S.phase==='enemy')hint='요괴가 움직이는 중…';
- else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${s.name}: ${s.d1}${lv>=3?` · Lv3: ${s.d3}`:''} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):HOW[s.tgt]}. Esc 취소`}
+ else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?(S.mode.pull?' [당기기]':' [밀기, 한 번 더 누르면 당기기]'):''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):HOW[s.tgt]}. Esc 취소`}
  else if(u)hint=u.lock?(u.freeUsed?'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.':'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~5: 스킬';
  else hint='행동할 아군을 누른다.';
  if(u&&!S.over&&S.phase==='player'){const pv=previewAct(u);if(pv)hint+=` · 맞는 요괴 ${pv.n}${pv.stun.size?` · 기절 ${pv.stun.size}`:''}`}
  $('hint').textContent=hint;
  const bar=$('skbar');
- bar.innerHTML=u?slotIds(u).map((id,i)=>{const s=SK[id],lv=lvOf(u,id),n=u.uses[id]||0,on=!!(S.mode&&S.mode.id===id);return `<button class="btn skb${s.sig?' sig':''}${s.free?' free':''}" type="button" data-sk="${id}" aria-pressed="${on}"${canCast(u,id)?'':' disabled'} title="${s.d1}${lv>=3?' / Lv3: '+s.d3:''}"><span>${i+1}. ${s.name}${lv>1?' Lv'+lv:''}</span><small>남은 ${n}${s.free?' · 이동 대신':''}</small></button>`}).join(''):'<span class="mute small">스킬: 행동할 아군을 고르면 나온다</span>';
+ bar.innerHTML=u?slotIds(u).map((id,i)=>{const s=SK[id],n=u.cool[id]||0,on=!!(S.mode&&S.mode.id===id);return `<button class="btn skb${s.sig?' sig':''}${s.free?' free':''}" type="button" data-sk="${id}" aria-pressed="${on}"${canCast(u,id)?'':' disabled'} title="${skText(u,id)}"><span>${i+1}. ${skLabel(u,id)}</span><small>${n?`${n}턴 뒤`:`쿨타임 ${cdOf(u,id)}`}${s.free?' · 이동 대신':''}</small></button>`}).join(''):'<span class="mute small">스킬: 행동할 아군을 고르면 나온다</span>';
  $('waitBtn').disabled=!u;
+ {const b=$('pillBtn');b.textContent=`내단 먹기${u?` (+${pillHeal(u.max)}, 행동)`:''} · ${F.pills}개`;b.disabled=!u||!F.pills||u.hp>=u.max}
  $('endBtn').disabled=S.phase!=='player'||!!S.over;
  const fb=$('fleeBtn');fb.hidden=B.kind!=='random';fb.textContent=`도망 (요기 +${T.yogiFlee})`;fb.disabled=S.phase!=='player'||!!S.over;
  const c=insp||(S.sel&&S.sel.hp>0?S.sel:null);
@@ -1773,10 +1846,11 @@ $('dbgFog').onclick=()=>{F.noFog=!F.noFog;$('dbgFog').setAttribute('aria-pressed
 $('dbgYogi').onclick=()=>{if(!F||F.over)return;F.yogi+=T.yogiPer;addLog(`(디버그) 요기 ${stage()}단계`);render()};
 $('dbgWin').onclick=()=>{if(!S||S.over||S.phase==='intro')return;S.units.forEach(u=>{if(u.side==='enemy')u.hp=0});gen++;S.phase='player';checkEnd()};
 $('dbgLv').onclick=()=>{if(!F||F.over||S)return;gainXp(xpNeed()-F.xp);addLog(`(디버그) Lv ${F.level}`);showPick();renderAll()};
+$('dbgPill').onclick=()=>{if(!F||F.over)return;F.pills++;addLog('(디버그) 내단 +1');renderAll()};
 $('dbgNew').onclick=newRun;
 
 window.addEventListener('resize',()=>buildBoard());
-window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePotion,flee,onCell,reach,reachFrom,canHit,enemyPlan,
+window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upgrade,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,canHit,enemyPlan,
  applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,st,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
