@@ -239,7 +239,7 @@ div.opt{cursor:default}
 <li>내단: 중간보스를 잡으면 파티원 수만큼 얻는다(혼자면 1개). 하나로 최대 체력의 40%를 회복하거나 스킬 하나를 한 레벨 강화한다. 회복은 전투 중에도 되지만 행동을 쓴다. 강화는 필드에서만, 파티 창의 '스킬 강화'로</li>
 <li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(1레벨 누구를 맞히나, 2레벨 어디로 보내나, 3레벨 마무리). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
 <li>특성은 비교 중이다. 디버그 패널의 '특성' 숫자로 바꾼다(다음 전투부터): 2 주체할 수 없는 힘(기본값, 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다), 3 주체할 수 없는 힘+(원래 미는 스킬도 1칸 더), 0 없음</li>
-<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·쓸어치기·내려꽂기 → 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 4칸. 레벨업은 새 스킬과 패시브만 주고, 4칸이 차면 패시브만 나온다</li>
+<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·쓸어치기·장대 내려꽂기 → 2단계(Lv4~5) 여의봉 밀어내기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 4칸. 레벨업은 새 스킬과 패시브만 주고, 4칸이 차면 패시브만 나온다</li>
 <li>스킬을 겨누거나 요괴에 마우스를 올리면 결과(피해·밀려날 칸·기절·맞는 수)가 미리 보인다. 요괴의 다음 행동은 보이지 않는다</li>
 <li>요괴는 예고 없이 자기 차례에 판단한다. 흑풍대왕의 검은 바람은 2칸 민다(손오공도 벽에 박히면 기절)</li>
 <li>요기·조우는 그대로. 레벨업해도 체력은 회복되지 않는다. 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
@@ -525,12 +525,18 @@ Object.assign(SK,{
   run(u,lv,a){const [dx,dy]=D4[a.dir],es=farFirst(u,foes(this.line(u,lv,a.dir))),o2=UP(u,'wn_sweep',2);es.forEach(e=>sdmg(u,e,2));
    if(o2==='B'){const px=-dy,py=dx;keepPut(u,es);es.sort((p,q)=>(p.x*px+p.y*py)-(q.x*px+q.y*py)).forEach(e=>{if(unitAt(e.x+px,e.y+py)!==u)push(e,px,py,1,u)})}
    else es.forEach(e=>push(e,dx,dy,o2==='A'?2:1,u))}},
- wn_slam:{ch:'wk',tier:1,cd:3,name:'내려꽂기',d1:'3칸 안 한 칸에 여의봉을 내려꽂아 그 칸 요괴에게 2 피해, 상하좌우 요괴를 바깥으로 1칸 민다',tgt:'tile',cdA:true,
-  up:[['대각선 요괴까지 민다','사거리 5칸'],['2칸 민다','바깥 대신 가운데로 당긴다'],['쿨타임 -1','밀거나 당긴 요괴에게도 1 피해']],
-  opts:u=>within(u.x,u.y,UP(u,'wn_slam',1)==='B'?5:3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)),
-  ring:(u,a)=>UP(u,'wn_slam',1)==='A'?A8(a.x,a.y):N4(a.x,a.y),area:(u,lv,a)=>[[a.x,a.y],...SK.wn_slam.ring(u,a)],
-  run(u,lv,a){const c=enemyAt(a.x,a.y),es=foes(this.ring(u,a)).filter(e=>e!==c),o2=UP(u,'wn_slam',2);if(c)sdmg(u,c,2);if(UP(u,'wn_slam',3)==='B')es.forEach(e=>sdmg(u,e,1));
-   if(o2==='B')pullTo(u,a.x,a.y,es,1);else es.forEach(e=>{const [dx,dy]=away8(a.x,a.y,e);push(e,dx,dy,o2==='A'?2:1,u)})}},
+ /* 봉을 짚고 뛰어드는 이동 공격. 앞줄에 요괴가 있어야만 쓸 수 있어 달아나는 용도로는 못 쓴다. 밀지 않고 바로 기절시킨다(기절 면역은 그대로) */
+ wn_slam:{ch:'wk',tier:1,cd:3,name:'장대 내려꽂기',d1:'봉을 짚고 상하좌우로 3칸 안의 빈 칸에 뛰어내려(요괴·나무·바위·물을 넘는다), 뛴 방향 앞쪽 직선 4칸을 내리친다. 맞은 요괴 모두 2 피해 + 기절, 밀지 않는다(특성의 밀림도). 앞줄에 요괴가 있어야 한다',tgt:'tile',cdA:true,
+  up:[['앞쪽 직선 6칸','양옆 줄 4칸의 요괴도 1 피해(기절 없음)'],['맞은 요괴를 앞으로 1칸 민다(먼 쪽부터)','맞은 요괴를 손오공 쪽으로 1칸 당긴다'],['쿨타임 -1','기절 면역인 요괴에게는 피해 +2']],
+  dir:(u,a)=>D4.findIndex(([dx,dy])=>dx===Math.sign(a.x-u.x)&&dy===Math.sign(a.y-u.y)),
+  parts(u,a){const d=SK.wn_slam.dir(u,a),o=UP(u,'wn_slam',1),L=o==='A'?6:4,at={x:a.x,y:a.y};return{d,hit:lineT(at,d,L),side:o==='B'?[-1,1].flatMap(k=>laneT(at,d,L,k)):[]}},
+  opts:u=>D4.flatMap(([dx,dy])=>[1,2,3].map(k=>[u.x+dx*k,u.y+dy*k])).filter(([x,y])=>inMap(x,y)&&terrainOK(u,x,y)&&!unitAt(x,y)&&SK.wn_slam.parts(u,{x,y}).hit.some(([p,q])=>enemyAt(p,q))),
+  area:(u,lv,a)=>{const P=SK.wn_slam.parts(u,a);return[[a.x,a.y],...P.hit,...P.side]},
+  run(u,lv,a){const P=this.parts(u,a),[dx,dy]=D4[P.d],o2=UP(u,'wn_slam',2);u.x=a.x;u.y=a.y;u.skMoved=true;
+   const es=farFirst(u,foes(P.hit)),side=foes(P.side);keepPut(u,[...es,...side]);
+   es.forEach(e=>{sdmg(u,e,2+(UP(u,'wn_slam',3)==='B'&&ST(e,'stunImm')?2:0));stunU(e)});side.forEach(e=>sdmg(u,e,1));
+   if(o2==='A')es.forEach(e=>push(e,dx,dy,1,u));
+   if(o2==='B')es.reverse().forEach(e=>{if(unitAt(e.x-dx,e.y-dy)!==u)push(e,-dx,-dy,1,u,{noExtra:true,noRelay:true})})}},
  wn_shove:{ch:'wk',tier:2,cd:2,name:'여의봉 밀어내기',d1:'일직선 3칸의 요괴 모두에게 2 피해, 2칸 민다(먼 쪽부터 밀려 줄줄이 부딪힌다)',tgt:'dir',again:true,impB:1,
   up:[['양옆 줄의 요괴도 함께 민다(피해 없음)','뒤쪽 3칸에도 똑같이'],['3칸 민다','손오공 쪽으로 1칸 당긴다(줄줄이 부딪힌다)'],['셋 이상 맞히면 다음 턴에 바로 다시 쓴다','이 스킬의 충돌 피해 +1']],
   parts(u,d){const L=3+(u.pas.has('ws_long')?1:0),o=UP(u,'wn_shove',1);return{hit:[...lineT(u,d,L),...(o==='B'?lineT(u,backDir(d),L):[])],side:o==='A'?[-1,1].flatMap(k=>laneT(u,d,L,k)):[]}},
