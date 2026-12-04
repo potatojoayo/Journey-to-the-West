@@ -189,6 +189,8 @@ div.opt{cursor:default}
 <div class="row" id="skbar" hidden></div>
 <div class="row acts" id="acts" hidden>
 <button class="btn" id="waitBtn" type="button">대기</button>
+<button class="btn" id="altBtn" type="button" hidden>방향 바꾸기 (R)</button>
+<button class="btn" id="swapBtn" type="button" hidden>손오공과 자리 바꾸기 (X)</button>
 <button class="btn" id="pillBtn" type="button">내단 먹기</button>
 <button class="btn" id="fleeBtn" type="button">도망</button>
 <button class="btn pri" id="endBtn" type="button">턴 종료</button>
@@ -235,6 +237,8 @@ div.opt{cursor:default}
 <li>먼저 밀고 때린다: 손오공에게 맞은 요괴는 먼저 밀려나 부딪히고, 그다음 피해를 받는다. 밀기가 다 끝난 뒤에 피해를 한꺼번에 주므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸리고 날아가서 쓰러진다(디버그 패널에서 끌 수 있다)</li>
 <li>충돌: 밀리다 막히면(나무·바위·물·요괴·맵 끝) 부딪힌 둘 다 2 피해, 둘 다 기절. 기절하면 다음 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다. 보스도 예외 없음</li>
 <li>고유 기술 여의봉 늘리기: 일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 손오공에게서 5칸째(최대 범위 + 1)까지 밀어낸다. 중간에 막히면 거기서 충돌하고, 봉에 맞고 끝까지 밀리는 것은 첫 요괴뿐이다. 막은 것이 요괴면 그 요괴는 충돌 피해와 기절을 받고 같은 방향으로 1칸만 밀린다. 그 1칸이 또 요괴에 막히면 거기서도 부딪힌다(부딪힐 때마다 둘 다 2 피해 + 기절)</li>
+<li>털 분신은 손오공의 공격·스킬에 맞으면 요괴처럼 밀리고 부딪힌다(피해는 받지 않고, 충돌 피해는 받는다). 찌르기로 분신을 밀려면 Shift를 누른 채 분신을 누른다</li>
+<li>아군 차례: 손오공과 털 분신을 눌러 골라 움직인다. 모두 끝내거나 턴 종료를 누르면 요괴 차례. 스킬을 누른 뒤 같은 스킬을 다시 누르면 취소</li>
 <li>쿨타임: 스킬마다 다르다(버튼에 적혀 있다). 2면 1턴에 쓰고 3턴에 다시, 3이면 4턴에 다시 쓴다. 전투가 시작되면 모두 쓸 수 있다. 찌르기는 쿨타임이 없다</li>
 <li>내단: 중간보스를 잡으면 파티원 수만큼 얻는다(혼자면 1개). 하나로 최대 체력의 40%를 회복하거나 스킬 하나를 한 레벨 강화한다. 회복은 전투 중에도 되지만 행동을 쓴다. 강화는 필드에서만, 파티 창의 '스킬 강화'로</li>
 <li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(1레벨 누구를 맞히나, 2레벨은 모든 스킬이 같다: 내장파열(부딪힌 요괴 출혈 +2) 또는 정수리 깨기(기절 상태인 요괴에게 피해 +4), 3레벨 마무리). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
@@ -490,6 +494,9 @@ const SK={
    1레벨은 누구를 맞히나, 2레벨은 어디로 보내나, 3레벨은 마무리. 뒤 레벨의 선택지는 앞 선택과 상관없이 같다
    cdA: 3레벨 A가 쿨타임 -1, again: 3레벨 A가 '셋 이상 맞히면 다음 턴에 바로', 3레벨 B는 모두 혼절시키기(이 스킬로 기절한 요괴는 2턴) */
 /* 2레벨은 모든 손오공 스킬이 같다: A 내장파열, B 정수리 깨기 */
+/* 털 분신: 벽처럼 서 있고, 아군 차례에 2칸 움직인다. 손오공의 털 분신 2레벨에 따라 찌르기(A)나 스킬 흉내(B)를 한다. 분신이 주는 피해는 늘 0이다 */
+/* 분신 체력은 손오공 최대 체력의 1/4, 요괴는 분신을 먼저 노린다 */
+function hairPowers(c,u){const o1=UP(u,'wn_hair',1),o2=UP(u,'wn_hair',2),o3=UP(u,'wn_hair',3),hp=Math.max(1,Math.floor((u.max||st(u.ref||F.party[0]).max)/4));Object.assign(c,{hp,max:hp,life:2+(o1==='A'?1:0),thorns:o1==='B',canPoke:o2==='A',canSwap:o2==='B',pop:o3==='B',canSkill:false,decoy:true,wall:true,ctrl:true,move:2,noDmg:true,deep:false,pushAtk:o2==='A'?1:0,force:u.force||0,opt:u.opt,act:u.act})}   // 손오공의 특성(주체할 수 없는 힘)도 따라 한다
 const L2=['내장파열: 이 스킬로 부딪힌 요괴는 출혈 +2(자기 턴이 시작될 때 출혈만큼 피해, 1씩 준다)','정수리 깨기: 기절 상태인 요괴에게 이 스킬의 피해 +4'];
 const upOf=(u,id)=>(u.opt&&u.opt[id])||'';
 const UP=(u,id,lv)=>upOf(u,id)[lv-1]||'';
@@ -526,12 +533,12 @@ Object.assign(SK,{
   run(u){const es=farFirst(u,foes(this.area(u))),d=2+(UP(u,'wn_swing',1)==='B'?1:0);
    es.forEach(e=>sdmg(u,e,d));}},
  /* 벽이 없는 곳에 벽을 세운다. 분신도 유닛이라 밀려온 요괴가 부딪힌다. need: 세울 분신 수. 칸을 하나씩 골라 채우면 발동하고, 고른 칸을 다시 누르면 그만큼만 세운다 */
- wn_hair:{ch:'wk',tier:1,cd:4,name:'털 분신',d1:'털을 뽑아 3칸 안의 빈 칸 둘에 분신을 세운다. 분신은 벽처럼 서 있고 요괴는 분신을 노리지 않는다. 밀린 요괴가 분신에 부딪히면 충돌 피해와 기절을 받고 분신은 사라진다. 안 쓰면 다음 턴이 지나고 사라진다',tgt:'multi',cdA:true,
-  up:[['분신 셋','멀리 불기: 세우는 거리 5칸'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 분신에 부딪혀 기절한 요괴는 2턴 동안 깨어나지 못한다']],
-  need:u=>UP(u,'wn_hair',1)==='A'?3:2,
-  opts:u=>within(u.x,u.y,UP(u,'wn_hair',1)==='B'?5:3,(x,y)=>freeT(x,y)),
+ wn_hair:{ch:'wk',tier:1,cd:4,name:'털 분신',d1:'털을 뽑아 3칸 안의 빈 칸 둘에 분신을 세운다(체력은 손오공 최대 체력의 1/4, 다음 턴이 지나면 사라진다). 분신은 벽처럼 서 있고, 다음 아군 차례부터 2칸씩 직접 움직일 수 있다. 요괴는 분신을 먼저 노린다. 밀린 요괴가 분신에 부딪히면 충돌 피해와 기절을 받고 분신은 사라진다. 안 쓰면 다음 턴이 지나고 사라진다',tgt:'multi',
+  up:[['오래 버티기: 분신이 1턴 더 남는다','가시털: 분신을 공격한 요괴는 출혈 +1'],['찌르기: 분신도 찌른다(피해 없이 1칸 밀기, 부딪히면 충돌은 그대로). 대신 분신 -1','자리 바꾸기: 아군 차례마다 한 번, 행동을 쓰지 않고 손오공과 분신의 자리를 바꾼다'],['분신 +1','펑!: 분신을 공격해 쓰러뜨린 요괴는 기절한다']],
+  need:u=>2-(UP(u,'wn_hair',2)==='A'?1:0)+(UP(u,'wn_hair',3)==='A'?1:0),
+  opts:u=>within(u.x,u.y,3,(x,y)=>freeT(x,y)),
   run(u,lv,a){const ts=(a.ts||[]).filter(([x,y])=>freeT(x,y));
-   for(const [x,y] of ts){const c=spawnUnit('hair',u,x,y);c.life=2;c.decoy=false;c.wall=true;c.deep=UP(u,'wn_hair',3)==='B'}}},
+   for(const [x,y] of ts){const c=spawnUnit('hair',u,x,y);c.ox=x;c.oy=y;hairPowers(c,u)}}},
  /* 봉을 짚고 뛰어드는 이동 공격. 앞줄에 요괴가 있어야만 쓸 수 있어 달아나는 용도로는 못 쓴다. 밀지 않고 바로 기절시킨다(기절 면역은 그대로) */
  wn_slam:{ch:'wk',tier:1,cd:3,name:'장대 내려꽂기',d1:'봉을 짚고 상하좌우로 3칸 안의 빈 칸에 뛰어내려(요괴·나무·바위·물을 넘는다), 뛴 방향 앞쪽 직선 4칸을 내리친다. 맞은 요괴 모두 2 피해 + 기절, 밀지 않는다(특성의 밀림도). 앞줄에 요괴가 있어야 한다',tgt:'tile',cdA:true,
   up:[['긴 장대: 앞쪽 직선 6칸','양옆 줄 4칸의 요괴도 1 피해(기절 없음)'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
@@ -608,7 +615,7 @@ const KIT={};
 for(const c of Object.keys(CHARS))KIT[c]={sig:c+'_sig',act:[...Array(12)].map((_,i)=>`${c}_a${i}`),pas:[...Array(12)].map((_,i)=>`${c}_p${i}`)};
 Object.assign(PAS,{
  ws_rush:['치고 빠지기','요괴를 쓰러뜨린 행동 뒤에 2칸까지 더 움직일 수 있다(다 움직였으면 대기)'],
- ws_impact:['충격','손오공이 민 요괴의 충돌 피해 +1'],ws_aim:['노려 찌르기','찌르기로 미는 요괴 바로 뒤나 대각선 뒤에 다른 요괴가 있으면 그쪽으로 민다(바로 뒤가 먼저). 그 요괴와 바로 부딪힌다'],ws_hair:['털 한 가닥','전투가 시작되면 손오공 곁에 벽 분신 하나가 선다(요괴 쪽으로, 다음 턴이 지나면 사라진다)'],
+ ws_impact:['충격','손오공이 민 요괴의 충돌 피해 +1'],ws_aim:['노려 찌르기','찌르기로 미는 요괴 바로 뒤나 대각선 뒤에 다른 요괴가 있으면 그쪽으로 민다(바로 뒤가 먼저). 그 요괴와 바로 부딪힌다'],ws_hair:['털 한 가닥','전투가 시작되면 손오공 곁 요괴 쪽에 털 분신 하나가 선다. 털 분신 스킬의 강화가 그대로 걸린다(3레벨 분신 +1이면 둘)'],
  ws_vigor:['기세','한 번의 행동으로 요괴 둘 이상을 맞히면(충돌·기절 포함) 맞힌 요괴 하나당 체력 1 회복'],ws_swift:['날랜 발','이동 +1']});
 KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_spin','wn_vault','wn_ram','wn_wind','wn_giant'],pas:['ws_rush','ws_impact','ws_aim','ws_hair','ws_vigor','ws_swift']};
 const pasName=id=>PAS[id][0],pasDesc=id=>PAS[id][1];
@@ -790,7 +797,7 @@ function showPick(){
  if(pk.type==='up'){
   const p=F.party[pk.member];
   $('pickBox').innerHTML=`<h2>내단으로 강화 · ${p.name}</h2><p class="mute small">내단 ${F.pills}개. 하나로 스킬 하나를 한 레벨 올린다. A와 B 중 하나를 고르면 바꿀 수 없다.</p>`+
-   upIds(p).map(id=>{const s=SK[id],n=upOf(p,id).length;return `<div class="prow"><b>${skLabel(p,id)}</b> <span class="mute small">${n}/3 · ${skText(p,id)}</span>`+(n>=3?'<p class="mute small">다 올렸다</p>':`<div class="opts two">${['A','B'].map((c,k)=>`<button class="opt" type="button" data-up="${id}|${c}"><span class="k ks">${n+1}레벨 ${c} · ${UPQ[n]}</span><b>${s.up[n][k]}</b></button>`).join('')}</div>${s.up.slice(n+1).map((o,k)=>`<p class="mute small">나중에 ${n+2+k}레벨: A ${o[0]} / B ${o[1]}</p>`).join('')}`)+'</div>'}).join('')+
+   upIds(p).map(id=>{const s=SK[id],n=upOf(p,id).length;return `<div class="prow"><b>${skLabel(p,id)}</b> <span class="mute small">${n}/3 · ${skText(p,id)}</span>`+(n>=3?'<p class="mute small">다 올렸다</p>':`<div class="opts two">${['A','B'].map((c,k)=>`<button class="opt" type="button" data-up="${id}|${c}"><span class="k ks">${n+1}레벨 ${c} · ${n===1&&s.up[1]!==L2?'분신이 할 일':UPQ[n]}</span><b>${s.up[n][k]}</b></button>`).join('')}</div>${s.up.slice(n+1).map((o,k)=>`<p class="mute small">나중에 ${n+2+k}레벨: A ${o[0]} / B ${o[1]}</p>`).join('')}`)+'</div>'}).join('')+
    `<div class="row" style="margin-top:14px"><button class="btn" id="upClose" type="button">닫기</button></div>`;
  }else if(pk.type==='level'){
   if(pickSel.length!==F.party.length)pickSel=F.party.map(()=>null);
@@ -911,7 +918,7 @@ function buildBoard(){
  boardEl.style.aspectRatio=`${VW}/${VH}`;
  for(let i=0;i<VW*VH;i++){
   const c=document.createElement('button');c.type='button';c.className='c';
-  c.addEventListener('click',()=>onTap(cam.x+i%VW,cam.y+((i/VW)|0)));
+  c.addEventListener('click',e=>onTap(cam.x+i%VW,cam.y+((i/VW)|0),!!(e&&e.shiftKey)));
   c.addEventListener('mouseenter',()=>onHover(cam.x+i%VW,cam.y+((i/VW)|0)));
   boardEl.appendChild(c);cells.push(c);
  }
@@ -923,8 +930,8 @@ function setMode(){
  $('padNote').textContent=b?'전투 중: 방향키·화살표로 고른 아군을 옮긴다(행동하기 전까지 몇 번이든). 숫자 1~9는 스킬, Shift+방향키는 화면 이동':'';
  document.querySelectorAll('.bt').forEach(e=>e.hidden=!b);
 }
-function onTap(x,y){
- if(S){onCell(x,y);return}
+function onTap(x,y,shift){
+ if(S){onCell(x,y,shift);return}
  if(!F||F.over)return;if(x===F.px&&y===F.py)return;
  if(man(x,y,F.px,F.py)===1){walkTok++;tryStep(x-F.px,y-F.py);return}
  const p=fieldPath(x,y);if(p)walk(p);else fmsg('아직 가는 길을 모르는 곳이다. 가까이 가서 안개를 걷어야 한다.');
@@ -1014,7 +1021,7 @@ const upIds=p=>[p.d.id+'_sig',...Object.keys(p.act)].filter(id=>SK[id].up);
 function usePill(i){
  if(!F||F.over||!F.pills||(!S&&F.picks.length))return false;
  const p=F.party[i];
- if(S){const a=curU(),t=S.units.find(u=>u.ref===p);if(!a||a.moveOnly||!t||t.hp<=0||t.hp>=t.max)return false;
+ if(S){const a=curU(),t=S.units.find(u=>u.ref===p);if(!a||a.moveOnly||a.ctrl||!t||t.hp<=0||t.hp>=t.max)return false;
   F.pills--;F.pillHeal++;addLog(`${a.name}: ${a===t?'내단을 삼켰다':`${t.name}에게 내단`}`);heal(t,pillHeal(t.max));a.acted=true;afterAction();return true}
  const mx=st(p).max;if(p.hp>=mx)return false;
  F.pills--;F.pillHeal++;p.hp=Math.min(mx,p.hp+pillHeal(mx));addLog(`${p.name}이(가) 내단을 삼켰다`);renderAll();return true;
@@ -1053,7 +1060,10 @@ document.addEventListener('keydown',e=>{
  if(e.target&&e.target.tagName==='INPUT')return;
  if(S){
   if(e.key==='Escape'&&S.phase==='player'){if(S.mode)S.mode=null;else S.inspect=null;render();return}
-  if(/^[1-9]$/.test(e.key)){const u=curU();if(u){const id=slotIds(u)[+e.key-1];if(id)pressSkill(id)}return}
+  if((e.key==='r'||e.key==='R')&&S.mode){toggleAlt();return}
+  if(e.key==='x'||e.key==='X'){if(swapWithHero())return}
+  if(e.key==='Enter'&&S.mode){const u=curU();if(u&&SK[S.mode.id].tgt==='self'){e.preventDefault();useSkill(u,S.mode.id,{x:u.x,y:u.y,pull:!!S.mode.pull})}return}
+  if(/^[1-9]$/.test(e.key)){const u=curU();if(u&&(!u.ctrl||u.canSkill)){const id=slotIds(u)[+e.key-1];if(id)pressSkill(id)}return}
   const pd=KEYS[e.key];if(pd){e.preventDefault();if(e.shiftKey||!curU())panCam(pd[0],pd[1]);else moveSel(pd[0],pd[1])}return}
  const d=KEYS[e.key];if(d&&F&&!F.over){e.preventDefault();walkTok++;tryStep(d[0],d[1])}
 });
@@ -1063,7 +1073,10 @@ const alive=side=>S.units.filter(u=>u.hp>0&&(!side||u.side===side));
 const heroes=()=>S.units.filter(u=>u.hp>0&&u.side==='ally'&&!u.summon);
 const unitAt=(x,y)=>S.units.find(u=>u.hp>0&&u.x===x&&u.y===y);
 const enemyAt=(x,y)=>{const o=unitAt(x,y);return o&&o.side==='enemy'?o:null};
-const curU=()=>(S&&S.phase==='player'&&!S.over&&S.sel&&!S.sel.acted&&S.sel.hp>0&&!S.sel.summon)?S.sel:null;
+/* 아군 차례에 고를 수 있는 유닛: 영웅과 털 분신(ctrl). 털 분신은 움직이기만 한다 */
+const isCtrl=u=>!!u&&u.hp>0&&u.side==='ally'&&(!u.summon||!!u.ctrl);
+const movers=()=>S.units.filter(isCtrl);
+const curU=()=>(S&&S.phase==='player'&&!S.over&&S.sel&&!S.sel.acted&&isCtrl(S.sel))?S.sel:null;
 const inSpawn=(x,y)=>!!S&&x>=S.ar.x0&&x<=S.ar.x1&&y>=S.ar.y0&&y<=S.ar.y1;
 const ST=(u,k)=>(u&&u.st&&u.st[k])||0;
 /* 파티 전체에 걸리는 패시브(빙판·깊은 물 등)는 파티에 그 패시브가 있으면, 근처 효과는 살아 있는 주인이 있어야 */
@@ -1107,7 +1120,8 @@ const N4=(x,y)=>D4.map(([dx,dy])=>[x+dx,y+dy]).filter(([a,b])=>inMap(a,b));
 const A8=(x,y)=>{const t=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if((dx||dy)&&inMap(x+dx,y+dy))t.push([x+dx,y+dy]);return t};
 function within(cx,cy,r,f){const t=[];for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.abs(dx)+Math.abs(dy)>r)continue;const x=cx+dx,y=cy+dy;if(inMap(x,y)&&(!f||f(x,y)))t.push([x,y])}return t}
 function sq(cx,cy,r,f){const t=[];for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=cx+dx,y=cy+dy;if(inMap(x,y)&&(!f||f(x,y)))t.push([x,y])}return t}
-function foes(ts){const s=new Set();for(const [x,y] of ts){const o=unitAt(x,y);if(o&&o.side==='enemy')s.add(o)}return[...s]}
+/* 손오공의 공격·스킬이 맞히는 것: 요괴와 털 분신. 털 분신은 피해를 받지 않고 밀리기만 한다(벽처럼 밀어 넣는 데 쓴다) */
+function foes(ts){const s=new Set();for(const [x,y] of ts){const o=unitAt(x,y);if(o&&(o.side==='enemy'||o.summon==='hair'))s.add(o)}return[...s]}
 function pals(ts){const s=new Set();for(const [x,y] of ts){const o=unitAt(x,y);if(o&&o.side==='ally')s.add(o)}return[...s]}
 const foesWithin=(u,r,needLos)=>alive('enemy').filter(e=>{const d=man(u.x,u.y,e.x,e.y);return d<=r&&(!needLos||d===1||los(u.x,u.y,e.x,e.y))}).map(e=>[e.x,e.y]);
 const alliesWithin=(u,r)=>alive('ally').filter(a=>man(u.x,u.y,a.x,a.y)<=r).map(a=>[a.x,a.y]);
@@ -1216,7 +1230,7 @@ function bump(t,b,src,o,dx,dy,wx,wy){
   if(b.side==='enemy'&&b.hp>0&&ally&&ally.pas.has('pg_p4')&&!o.chain)push(b,dx,dy,1,ally,{chain:true,noExtra:true})}
 }
 /* 기절: 다음 자기 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다 */
-function stunU(u,n=1){if(!u||u.hp<=0||!T.stun)return;if(ST(u,'stunImm')){if(QUIET)u.st.immHit=1;float(u,'기절 면역','fx');log(`${u.name}: 방금 깨어나 이번에는 기절하지 않는다`);return}if(ST(u,'stun')<n){float(u,n>1?'혼절':'기절','fx');log(`${u.name} ${n>1?'혼절(2턴)':'기절'}`)}u.st.stun=Math.max(ST(u,'stun'),n)}
+function stunU(u,n=1){if(!u||u.hp<=0||!T.stun)return;if(ST(u,'stunImm')){if(QUIET)u.st.immHit=1;float(u,'기절 면역','fx');log(`${u.name}: 방금 깨어나 이번에는 기절하지 않는다`);return}if(ST(u,'stun')<n){float(u,n>1?'혼절':'기절','fx');log(`${u.name} ${n>1?'혼절(2턴)':'기절'}`)}u.st.stun=Math.max(ST(u,'stun'),n);if(u.ctrl&&u.summon)u.acted=true}
 function shatter(x,y){const f=fxOf(x,y);f.o=null;f.ot=0;log('얼음 벽이 깨진다! 파편이 튄다');for(const o of alive().filter(o=>cheb(o.x,o.y,x,y)===1)){hit(o,2,null);coldU(o)}}
 
 /* 피해 처리. 실제 피해를 돌려준다 */
@@ -1266,7 +1280,7 @@ function dmgTo(u,t,base){let d=base;if(t.side!=='enemy'||!u.pas)return d;
  if(u.pas.has('wk_p9')&&(ST(t,'bind')||ST(t,'frozen')))d+=3;
  if(u.pas.has('sj_p4')&&ST(t,'frozen')){d+=3;t.st.frozen=0;float(t,'얼음 깨짐','fx')}
  return d}
-const sdmg=(u,t,base)=>{if(!t||t.hp<=0)return 0;if(u.vsStun&&u.vsStun.has(t))base+=4;if(u.struck)u.struck.add(t);if(u.later){u.later.push([t,base]);return 0}return hit(t,dmgTo(u,t,base+(u.sd||0)),u)};
+const sdmg=(u,t,base)=>{if(!t||t.hp<=0)return 0;if(u.noDmg||t.side==='ally'){if(u.struck)u.struck.add(t);return 0}if(u.vsStun&&u.vsStun.has(t))base+=4;if(u.struck)u.struck.add(t);if(u.later){u.later.push([t,base]);return 0}return hit(t,dmgTo(u,t,base+(u.sd||0)),u)};
 /* 먼저 밀고 때리기: 직접 피해와 충돌 피해를 모아 두었다가 밀기가 다 끝난 뒤에 준다. 그때까지 아무도 쓰러지지 않으므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸린다 */
 function flushLater(u){const L=u.later;u.later=null;if(L)for(const [t,base,raw] of L)if(t.hp>0)hit(t,raw!=null?raw:dmgTo(u,t,base+(u.sd||0)),u)}
 /* 기본 공격 피해: 공격 + 장비 + 이번 턴 버프 + 근처 아군 효과 */
@@ -1362,8 +1376,8 @@ async function startBattle(spec){
  /* 화염산: 전투마다 불길이 번져 있다 */
  if(CH().fire){shuffle(freeR()).slice(0,CH().fire).forEach(([x,y])=>setG(x,y,'fire',3));log('사방에 불길이 번져 있다');render()}
  /* 털 한 가닥: 공짜 분신 */
- /* 털 한 가닥: 요괴 무리 쪽 빈 칸에 벽 분신 하나 */
- for(const a of heroes())if(a.pas.has('ws_hair')){const es=alive('enemy'),cx=es.reduce((s,e)=>s+e.x,0)/(es.length||1),cy=es.reduce((s,e)=>s+e.y,0)/(es.length||1),t=N4(a.x,a.y).filter(([x,y])=>freeT(x,y)).sort((p,q)=>Math.hypot(p[0]-cx,p[1]-cy)-Math.hypot(q[0]-cx,q[1]-cy))[0];if(t){const c=spawnUnit('hair',a,t[0],t[1]);c.life=2;c.decoy=false;c.wall=true;log('털 한 가닥: 분신이 선다')}}
+ /* 털 한 가닥: 요괴 무리 쪽 빈 칸에 벽 분신. 털 분신 스킬의 강화가 그대로 걸리고, 3레벨 '분신 +1'이면 둘(분신 -1은 걸리지 않는다) */
+  for(const a of heroes())if(a.pas.has('ws_hair')){const es=alive('enemy'),cx=es.reduce((s,e)=>s+e.x,0)/(es.length||1),cy=es.reduce((s,e)=>s+e.y,0)/(es.length||1),ts=N4(a.x,a.y).filter(([x,y])=>freeT(x,y)).sort((p,q)=>Math.hypot(p[0]-cx,p[1]-cy)-Math.hypot(q[0]-cx,q[1]-cy)).slice(0,UP(a,'wn_hair',3)==='A'?2:1);for(const t of ts){const c=spawnUnit('hair',a,t[0],t[1]);c.ox=t[0];c.oy=t[1];c.acted=false;hairPowers(c,a);log('털 한 가닥: 분신이 선다')}}
  for(const a of heroes())if(a.pas.has('wk_p5')){const s=N4(a.x,a.y).find(([x,y])=>freeT(x,y));if(s){spawnUnit('clone',a,s[0],s[1]).boom=a.pas.has('wk_p1')?3:0;log('털 한 가닥: 분신이 선다')}}
  const bell=heroes().reduce((n,a)=>n+a.bell,0);
  if(bell){addLog(`자금방울이 울린다! 요괴 전체에 ${bell} 피해`);alive('enemy').forEach(e=>hit(e,bell,null));render();await sleep(dl(400));if(g!==gen)return;if(checkEnd())return}
@@ -1436,7 +1450,7 @@ function actStart(u){if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Se
 function actEnd(u,before,id){
  let n=0,kills=0;for(const [e,b] of before){if(e.hp<b.hp||(!b.stun&&ST(e,'stun')))n++;if(e.hp<=0)kills++}
  if(n>=2&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,n);
- if(id&&n>=3&&SK[id].again&&UP(u,id,3)==='A'){u.cool[id]=Math.min(u.cool[id],1);log(`${SK[id].name}: 다음 턴에 바로 다시 쓸 수 있다`)}
+ if(id&&n>=3&&SK[id].again&&UP(u,id,3)==='A'){coolOf(u).cool[id]=Math.min(coolOf(u).cool[id],1);log(`${SK[id].name}: 다음 턴에 바로 다시 쓸 수 있다`)}
  /* 치고 빠지기: 쓰러뜨린 뒤 행동은 끝났지만 그 자리에서 2칸까지 더 움직인다 */
  if(kills&&u.pas.has('ws_rush')&&u.hp>0&&alive('enemy').length&&!u.moveOnly){u.acted=false;u.moveOnly=true;u.lock=false;u.ox=u.x;u.oy=u.y;u.mvCap=2;log(`${u.name} 치고 빠지기! 2칸까지 더 움직인다`)}
  if(u.chain&&kills&&u.hp>0&&alive('enemy').length&&(u.chainN||0)<(u.pas.has('ws_combo2')||u.pas.has('wk_p0')?2:1)){u.chainN=(u.chainN||0)+1;u.acted=false;u.lock=true;log(`${u.name} 연타! 한 번 더`)}
@@ -1457,7 +1471,7 @@ function doAttack(u,t){
  const b=actStart(u);let d=atkOf(u);
  log(`${u.name} 찌르기 → ${t.name} ${d} 피해`);
  const aim=u.pas.has('ws_aim')?aimDir(u,t):null;
- const shove=()=>{if(u.pushAtk&&t.hp>0){const [dx,dy]=aim||awayDir(u,t);push(t,dx,dy,u.pushAtk,u)}},strike=()=>{if(t.hp>0)hit(t,dmgTo(u,t,d),u)};
+ const shove=()=>{if(u.pushAtk&&t.hp>0){const [dx,dy]=aim||awayDir(u,t);push(t,dx,dy,u.pushAtk,u)}},strike=()=>{if(t.hp>0&&t.side==='enemy')hit(t,dmgTo(u,t,d),u)};
  const from=flyFrom();
  if(T.first){u.later=[];shove();flushLater(u);strike()}else{strike();shove()}
  flyShow(from);
@@ -1466,15 +1480,16 @@ function doAttack(u,t){
 }
 function attack(u,t){doAttack(u,t);afterAction()}
 const lvOf=(u,id)=>SK[id].sig?1:(u.act[id]||0);   // 강화는 u.opt가 따로 들고 있다
-const slotIds=u=>[u.d.id+'_sig',...Object.keys(u.act)];
+const coolOf=u=>u.ctrl&&u.owner?u.owner:u;
+const slotIds=u=>u.ctrl?(u.canSkill&&u.owner?[u.owner.d.id+'_sig',...Object.keys(u.owner.act)].filter(id=>id!=='wn_hair'):[]):[u.d.id+'_sig',...Object.keys(u.act)];
 /* u.cool[id]: 남은 쿨타임. 0이면 쓸 수 있고, 아군 차례가 올 때마다 1 줄어든다. 전투가 시작되면 모두 0 */
-function canCast(u,id){const s=SK[id];if(!s||(u.cool[id]||0)>0||u.moveOnly)return false;if(s.free&&(u.freeUsed||u.lock||ST(u,'rooted')))return false;return true}
+function canCast(u,id){const s=SK[id];if(!s||(coolOf(u).cool[id]||0)>0||u.moveOnly||(u.ctrl&&!u.canSkill))return false;if(s.free&&(u.freeUsed||u.lock||ST(u,'rooted')))return false;return true}
 function cast(u,id,a){
  const s=SK[id],lv=lvOf(u,id),b=actStart(u);
  log(`${u.name} ${skLabel(u,id)}!`);
- u.cool[id]=cdOf(u,id);u.deep=UP(u,id,3)==='B';
+ coolOf(u).cool[id]=cdOf(u,id);u.deep=UP(u,id,3)==='B'||(u.ctrl&&u.deep);
  u.rupture=UP(u,id,2)==='A'?new Set():null;u.vsStun=UP(u,id,2)==='B'?new Set(alive('enemy').filter(e=>ST(e,'stun'))):null;
- const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);u.deep=false;u.rupture=null;u.vsStun=null;flyShow(from);
+ const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);u.deep=u.ctrl?u.deep:false;u.rupture=null;u.vsStun=null;flyShow(from);
  if(s.free){u.freeUsed=true;u.lock=true}
  else{u.acted=true;actEnd(u,b,id)}
 }
@@ -1490,11 +1505,14 @@ function skTargets(u,id){
  return s.opts(u,lv).map(([x,y])=>({x,y}));
 }
 function dirPick(u,s,lv,x,y){for(let d=0;d<4;d++){const [dx,dy]=D4[d];if((x===u.x+dx&&y===u.y+dy)||s.line(u,lv,d).some(([a,b])=>a===x&&b===y))return d}return -1}
+function swapWithHero(){const c=curU(),h=heroes()[0];if(!S||S.phase!=='player'||!c||!c.canSwap||!h||S.swapUsed)return false;const [x,y]=[c.x,c.y];c.x=h.x;c.y=h.y;h.x=x;h.y=y;S.swapUsed=true;soak(h);soak(c);addLog(`${h.name}과(와) ${c.name} 자리 바꾸기`);render();return true}
+function toggleAlt(){const u=curU();if(!u||!S.mode||!canPull(u,S.mode.id))return;S.mode.pull=!S.mode.pull;render()}
 const canPull=(u,id)=>id==='wn_spin'&&UP(u,id,1)==='A';
 const altName=(id,on)=>(SK[id].alt||['밀기','당기기'])[on?1:0];
 function pressSkill(id){
- const u=curU();if(!u)return;
- if(S.mode&&S.mode.id===id){if(canPull(u,id)&&!S.mode.pull){S.mode.pull=true;render();return}if(SK[id].tgt==='self'){useSkill(u,id,{x:u.x,y:u.y,pull:!!S.mode.pull});return}S.mode=null;render();return}
+ const u=curU();if(!u||(u.ctrl&&!u.canSkill))return;
+ /* 같은 스킬을 다시 누르면 취소. 돌려치기의 방향은 '방향 바꾸기'(R)로 */
+ if(S.mode&&S.mode.id===id){S.mode=null;render();return}
  if(!canCast(u,id))return;
  const s=SK[id],lv=lvOf(u,id);
  if((s.tgt==='unit'||s.tgt==='tile'||s.tgt==='carry'||s.tgt==='multi')&&!s.opts(u,lv).length){$('hint').textContent=`${s.name}: 지금 쓸 수 있는 대상이 없다.`;return}
@@ -1521,7 +1539,7 @@ function simAct(fn){
 }
 function previewAct(u){
  const M=S.mode;
- if(u.moveOnly)return null;
+ if(u.moveOnly||(u.ctrl&&!u.canPoke&&!u.canSkill))return null;
  if(!M){const h=S.hov,o=h&&unitAt(h.x,h.y);if(!o||o.side!=='enemy')return null;
   let t=canHit(u,u.x,u.y,o.x,o.y)?{x:u.x,y:u.y}:reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];
   if(!t)return null;return simAct(()=>{u.x=t.x;u.y=t.y;doAttack(u,o)})}
@@ -1613,9 +1631,9 @@ function nextChapter(){
 function afterAction(){
  S.mode=null;S.inspect=null;S.manualCam=false;
  if(checkEnd())return;
- if(!curU())S.sel=heroes().find(a=>!a.acted)||null;
+ if(!curU())S.sel=heroes().find(a=>!a.acted)||movers().find(a=>!a.acted)||null;
  render();
- if(!heroes().some(a=>!a.acted)){const g=gen;setTimeout(()=>{if(g===gen&&S&&S.phase==='player'&&!S.over)enemyPhase()},dl(250))}
+ if(!movers().some(a=>!a.acted)){const g=gen;setTimeout(()=>{if(g===gen&&S&&S.phase==='player'&&!S.over)enemyPhase()},dl(250))}
 }
 
 /* ---------- 요괴 AI: 도망 없음, 가장 가까운 아군에게 다가가 친다. 분신·도발을 먼저, 변신한 아군은 못 본다 ---------- */
@@ -1643,7 +1661,7 @@ function attackVal(e,x,y,a){
  if(!a.summon)v+=2*(1-a.hp/a.max);
  return v}
 function enemyPlan(e){
- const allies=alive('ally').filter(a=>!ST(a,'stealth')&&!a.wall);   // 털 분신은 벽이라 노리지 않는다
+ const allies=alive('ally').filter(a=>!ST(a,'stealth'));
  if(!allies.length)return{path:[],target:null};
  const mv=mvOf(e),m=bfs(e,30),O=occ(),stand=k=>{const o=O.get(k);return !o||o===e};
  let best=null,far=null;
@@ -1678,6 +1696,8 @@ function enemyStrike(e,t){
   if(t.hp<=0||e.hp<=0||!canHit(e,e.x,e.y,t.x,t.y))break;
   const a=Math.max(1,e.atk-(ST(e,'weaken')?2:0)),tn=t.name,tx=t.x,ty=t.y;
   const d=hit(t,a,e);log(`${e.name} → ${tn} ${d} 피해`);
+  /* 털 분신 강화: 가시털은 친 요괴에게 출혈 +1, 펑!은 분신을 쓰러뜨린 요괴를 기절시킨다 */
+  if(t.summon==='hair'&&e.hp>0){if(t.thorns&&d>0){e.st.bleed=ST(e,'bleed')+1;float(e,'가시털','fx')}if(t.pop&&t.hp<=0){log(`펑! ${e.name} 기절`);stunU(e)}}
   if(t.hp>0&&d>0){if(e.d.bleed)bleedU(t,e.d.bleed);if(e.d.poison)poisonU(t,e.d.poison);if(e.d.burn)burnU(t,3);if(e.d.wet)wetU(t,2);if(e.d.cold)coldU(t)}
   if(e.d.fire)setG(tx,ty,'fire',2);
   if(e.d.push&&t.hp>0&&!t.summon&&e.hp>0){const [dx,dy]=awayDir(e,t);if(push(t,dx,dy,e.d.push,e))log(`${tn}이(가) 밀려났다`)}
@@ -1722,7 +1742,10 @@ function newRound(){
   else if(ST(a,'frozen')||ST(a,'bind')){if(ST(a,'frozen'))a.st.frozen--;else a.st.bind--;a.acted=true;log(`${a.name} 묶여서 이번 턴을 쉰다`)}
   if(ST(a,'wet'))a.st.wet--;
  }
- S.sel=heroes().find(a=>!a.acted)||null;
+ S.swapUsed=false;
+ /* 털 분신도 손오공처럼: 기절해 있으면 이번 차례를 쉬고, 깨어난 차례에는 기절하지 않는다 */
+ for(const c of S.units)if(c.ctrl&&c.hp>0){c.ox=c.x;c.oy=c.y;if(ST(c,'stunImm'))c.st.stunImm--;if(ST(c,'stun')){c.st.stun--;if(!c.st.stun)c.st.stunImm=1;c.acted=true;log(`${c.name} 기절해서 이번 턴을 쉰다`)}else c.acted=false}
+ S.sel=heroes().find(a=>!a.acted)||movers().find(a=>!a.acted)||null;
 }
 async function enemyPhase(){
  const g=gen;S.phase='enemy';S.sel=null;S.mode=null;S.inspect=null;S.manualCam=false;
@@ -1776,7 +1799,7 @@ function restoreS(s){
 }
 
 /* ---------- 전투 입력 ---------- */
-function onCell(x,y){
+function onCell(x,y,shift){
  if(!S||S.over||S.phase!=='player')return;
  const o=unitAt(x,y),u=curU();
  if(S.mode&&u){
@@ -1790,15 +1813,17 @@ function onCell(x,y){
   if(x===u.x&&y===u.y){S.mode=null;render();return}
   $('hint').textContent='노란 칸 중에서 고른다. 자신을 누르거나 Esc를 누르면 취소.';return;
  }
- if(o&&o.side==='ally'){if(o.summon){S.inspect=o;render();return}S.sel=o;S.mode=null;S.inspect=null;S.manualCam=false;render();return}
+ /* Shift+누르기: 손오공이 인접한 털 분신을 찌른다(피해 없이 밀기만, 벽처럼 밀어 넣을 때) */
+ if(o&&o.summon==='hair'&&shift&&u&&!u.ctrl&&!u.moveOnly){if(canHit(u,u.x,u.y,o.x,o.y)){attack(u,o);return}const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){u.x=opt.x;u.y=opt.y;attack(u,o);return}}
+ if(o&&o.side==='ally'){if(o.summon&&!o.ctrl){S.inspect=o;render();return}if(!isCtrl(o)||o.acted){S.inspect=o;render();return}S.sel=o;S.mode=null;S.inspect=null;S.manualCam=false;render();return}
  if(o&&o.side==='enemy'){
-  if(u&&!u.moveOnly){
+  if(u&&!u.moveOnly&&(!u.ctrl||u.canPoke)){
    if(canHit(u,u.x,u.y,o.x,o.y)){attack(u,o);return}
    const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){u.x=opt.x;u.y=opt.y;attack(u,o);return}
   }
   S.inspect=S.inspect===o?null:o;render();return;
  }
- if(u&&(x!==u.x||y!==u.y)&&reachFrom(u).some(t=>t.x===x&&t.y===y)){u.x=x;u.y=y;S.inspect=null;S.manualCam=false;render();return}
+ if(u&&(x!==u.x||y!==u.y)&&reachFrom(u).some(t=>t.x===x&&t.y===y)){u.x=x;u.y=y;if(u.ctrl&&!u.canPoke&&!u.canSkill){u.acted=true;addLog(`${u.name} 이동`);afterAction();return}S.inspect=null;S.manualCam=false;render();return}
  S.inspect=null;render();
 }
 function onHover(x,y){if(!S)return;if(S.mode){if(S.mode.hx===x&&S.mode.hy===y)return;S.mode.hx=x;S.mode.hy=y;render();return}
@@ -1807,7 +1832,9 @@ $('skbar').addEventListener('click',e=>{const b=e.target.closest('[data-sk]');if
 $('waitBtn').onclick=()=>{const u=curU();if(!u)return;u.acted=true;if(u.pas.has('sz_p11'))u.zen=true;addLog(`${u.name} 대기`);afterAction()};
 $('endBtn').onclick=()=>{if(!S||S.phase!=='player'||S.over)return;heroes().forEach(a=>{if(!a.acted&&a.pas.has('sz_p11'))a.zen=true;a.acted=true});S.sel=null;S.mode=null;enemyPhase()};
 $('fleeBtn').onclick=flee;
-$('pillBtn').onclick=()=>{const u=curU();if(u)usePill(F.party.indexOf(u.ref))};
+$('pillBtn').onclick=()=>{const u=curU();if(u&&!u.ctrl)usePill(F.party.indexOf(u.ref))};
+$('altBtn').onclick=toggleAlt;
+$('swapBtn').onclick=swapWithHero;
 $('threatBtn').onclick=()=>{showThreat=!showThreat;if(S)render()};
 $('speedBtn').onclick=()=>{speed=speed===1?2:speed===2?4:1;if(S)render()};
 
@@ -1831,7 +1858,7 @@ function unitHTML(o,pb){
  const cls=['u',o.side];
  if(o.summon)cls.push('sum');
  if(o===S.sel&&S.phase==='player'&&!S.over)cls.push('sel');
- if(o.side==='ally'&&!o.summon&&o.acted&&S.phase==='player')cls.push('done');
+ if(isCtrl(o)&&o.acted&&S.phase==='player')cls.push('done');
  if(o===S.acting)cls.push('act');
  if(o===S.inspect)cls.push('insp');
  if(o.elite)cls.push('elite');if(o.boss)cls.push('boss');
@@ -1857,7 +1884,7 @@ ${p.pas.length?`<div class="kl mute">패시브: ${p.pas.map(pasName).join(', ')}
 ${sx?`<div class="kl">${sx}</div>`:''}${gear.length?`<div class="kl mute">${gear.join(', ')}</div>`:''}
 <div class="mute">${c.hp?stx:'쓰러짐'}</div>`;
  }
- if(c.summon)return `<div class="nm">${c.name}<span class="tag" style="background:${c.d.color}">부른 것</span></div><div>체력 ${c.hp}/${c.max}${c.atk?` · 공격 ${c.atk}`:''}${c.move?` · 이동 ${c.move}`:''}</div><div class="mute">${c.decoy?'요괴가 먼저 노린다. ':''}${c.wall?'벽처럼 서 있다. 요괴는 노리지 않고, 밀려온 요괴가 부딪히면 사라진다. ':''}${c.summon==='hair'?`${c.life}턴 뒤 시작에 사라진다. `:''}${c.boom?`사라질 때 주변에 ${c.boom} 피해. `:''}${c.atk?'아군 차례가 끝날 때 스스로 싸운다.':''}</div>`;
+ if(c.summon)return `<div class="nm">${c.name}<span class="tag" style="background:${c.d.color}">부른 것</span></div><div>체력 ${c.hp}/${c.max}${c.atk?` · 공격 ${c.atk}`:''}${c.move?` · 이동 ${c.move}`:''}</div><div class="mute">${c.decoy?'요괴가 먼저 노린다. ':''}${c.wall?'벽처럼 서 있다. 밀려온 요괴가 부딪히면 충돌 피해를 같이 받는다. ':''}${c.ctrl?`아군 차례에 ${c.move}칸까지 움직일 수 있다${c.canPoke?', 찌르기도 한다(피해 없음)':''}${c.acted?'(이번 차례는 끝)':''}. `:''}${c.canSwap?'아군 차례마다 한 번 손오공과 자리를 바꿀 수 있다(행동 아님). ':''}${c.thorns?'가시털: 이 분신을 친 요괴는 출혈 +1. ':''}${c.pop?'펑!: 이 분신을 쓰러뜨린 요괴는 기절. ':''}${c.summon==='hair'?`${c.life}턴 뒤 시작에 사라진다. `:''}${c.boom?`사라질 때 주변에 ${c.boom} 피해. `:''}${c.atk?'아군 차례가 끝날 때 스스로 싸운다.':''}</div>`;
  return `<div class="nm">${c.name}<span class="tag" style="background:${c.d.color}">${c.boss?'보스':'요괴'}</span></div>
 <div>체력 ${c.hp}/${c.max} · 공격 ${c.atk} · 이동 ${mvOf(c)}${c.chase?` (추격 +${c.chase})`:''} · 사거리 ${c.range}</div>
 <div>${c.d.desc}${c.elite?' 정예라서 체력 ×1.5, 공격 +2.':''}</div>
@@ -1865,23 +1892,26 @@ ${sx?`<div class="kl">${sx}</div>`:''}
 ${c.chase?'<div>지난 턴에 공격하지 못해서 빨라졌다. 공격하면 원래대로 돌아간다.</div>':''}
 <div class="mute">빗금 칸: 다음 요괴 차례에 이 요괴의 공격이 닿는 곳</div>`;
 }
-const HOW={multi:'노란 칸을 하나씩 눌러 고른다(고른 칸을 다시 누르면 그만큼만 세운다)',self:'노란 칸이나 자신을 누르면(또는 같은 스킬을 한 번 더) 발동',dir:'방향을 골라 그 줄을 누른다',unit:'노란 칸의 대상을 누른다',tile:'노란 칸을 누른다'};
+const HOW={multi:'노란 칸을 하나씩 눌러 고른다(고른 칸을 다시 누르면 그만큼만 세운다)',self:'노란 칸이나 자신을 누르면(또는 Enter) 발동, 같은 스킬을 다시 누르면 취소',dir:'방향을 골라 그 줄을 누른다',unit:'노란 칸의 대상을 누른다',tile:'노란 칸을 누른다'};
 function renderBattlePanel(u,insp){
  const kind=B.kind==='random'?'랜덤 전투':B.kind==='mid'?'중간보스전':'최종보스전';
  $('status').textContent=`${kind} · 요기 ${B.stage}단계 · `+(S.over?(S.over.fled?'도망':S.over.win?'승리':'전멸'):S.phase==='intro'?'요괴가 나타난다':`${S.turn}턴 · ${S.phase==='player'?'아군 차례':'요괴 차례'}`)+(S.mercy?' · 자비':'')+(S.eyes?' · 화안금정':'');
  let hint='';
  if(S.over||S.phase==='intro')hint='';
  else if(S.phase==='enemy')hint='요괴가 움직이는 중…';
- else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?(S.mode.pull?` [${altName(s.id,1)}]`:` [${altName(s.id,0)}, 한 번 더 누르면 ${altName(s.id,1)}]`):''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):HOW[s.tgt]}. Esc 취소`}
+ else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?` [${altName(s.id,S.mode.pull?1:0)}, R로 바꾸기]`:''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):HOW[s.tgt]}. Esc 취소`}
+ else if(u&&u.ctrl)hint=u.canPoke||u.canSkill?`${u.name}: 2칸까지 움직이고 ${u.canPoke?'찌르기':'손오공의 스킬'}로 차례를 끝낸다(피해 없음, 밀기·충돌·기절은 그대로). 손오공을 누르면 손오공으로 바뀐다`:`${u.name}: 파란 칸을 누르면 그리로 옮기고 이번 차례 끝(2칸까지). 대기는 그 자리에. 손오공을 누르면 손오공으로 바뀐다${u.canSwap&&!S.swapUsed?' · X: 손오공과 자리 바꾸기(행동 아님)':''}`;
  else if(u&&u.moveOnly)hint='치고 빠지기! 파란 칸으로 2칸까지 더 움직일 수 있다. 다 움직였으면 대기(또는 턴 종료)';
  else if(u)hint=u.lock?(u.freeUsed?'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.':'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~9: 스킬';
  else hint='행동할 아군을 누른다.';
  if(u&&!S.over&&S.phase==='player'){const pv=previewAct(u);if(pv)hint+=` · 맞는 요괴 ${pv.n}${pv.stun.size?` · 기절 ${pv.stun.size}`:''}`}
  $('hint').textContent=hint;
  const bar=$('skbar');
- bar.innerHTML=u?slotIds(u).map((id,i)=>{const s=SK[id],n=u.cool[id]||0,on=!!(S.mode&&S.mode.id===id);return `<button class="btn skb${s.sig?' sig':''}${s.free?' free':''}" type="button" data-sk="${id}" aria-pressed="${on}"${canCast(u,id)?'':' disabled'} title="${skText(u,id)}"><span>${i+1}. ${skLabel(u,id)}</span><small>${n?`${n}턴 뒤`:`쿨타임 ${cdOf(u,id)}`}${s.free?' · 이동 대신':''}</small></button>`}).join(''):'<span class="mute small">스킬: 행동할 아군을 고르면 나온다</span>';
+ bar.innerHTML=u&&u.ctrl&&!u.canSkill?`<span class="mute small">털 분신은 ${u.canPoke?'움직이고 찌른다(피해 없음)':'움직이기만 한다'}</span>`:u?slotIds(u).map((id,i)=>{const s=SK[id],n=coolOf(u).cool[id]||0,on=!!(S.mode&&S.mode.id===id);return `<button class="btn skb${s.sig?' sig':''}${s.free?' free':''}" type="button" data-sk="${id}" aria-pressed="${on}"${canCast(u,id)?'':' disabled'} title="${skText(coolOf(u),id)}"><span>${i+1}. ${skLabel(coolOf(u),id)}</span><small>${n?`${n}턴 뒤`:`쿨타임 ${cdOf(coolOf(u),id)}`}${s.free?' · 이동 대신':''}</small></button>`}).join(''):'<span class="mute small">스킬: 행동할 아군을 고르면 나온다</span>';
  $('waitBtn').disabled=!u;
- {const b=$('pillBtn');b.textContent=`내단 먹기${u?` (+${pillHeal(u.max)}, 행동)`:''} · ${F.pills}개`;b.disabled=!u||!F.pills||u.hp>=u.max}
+ {const b=$('swapBtn');b.hidden=!(u&&u.canSwap);b.disabled=!!S.swapUsed||S.phase!=='player';b.textContent=S.swapUsed?'자리 바꾸기 (이번 차례는 썼다)':'손오공과 자리 바꾸기 (X)'}
+ {const b=$('altBtn'),m=S.mode;b.hidden=!(u&&m&&canPull(u,m.id));if(!b.hidden)b.textContent=`방향 바꾸기 (R) · 지금 ${altName(m.id,m.pull?1:0)}`}
+ {const b=$('pillBtn');b.textContent=`내단 먹기${u&&!u.ctrl?` (+${pillHeal(u.max)}, 행동)`:''} · ${F.pills}개`;b.disabled=!u||u.ctrl||!F.pills||u.hp>=u.max}
  $('endBtn').disabled=S.phase!=='player'||!!S.over;
  const fb=$('fleeBtn');fb.hidden=B.kind!=='random';fb.textContent=`도망 (요기 +${T.yogiFlee})`;fb.disabled=S.phase!=='player'||!!S.over;
  const c=insp||(S.sel&&S.sel.hp>0?S.sel:null);
@@ -1904,7 +1934,7 @@ $('dbgNew').onclick=newRun;
 window.addEventListener('resize',()=>buildBoard());
 window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upgrade,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,canHit,enemyPlan,
  applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,st,heroes,alive,unitAt,atkOf,
- slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,
+ slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
 buildBoard();newRun();
 })();
