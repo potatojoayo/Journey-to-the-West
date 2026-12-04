@@ -202,7 +202,7 @@ div.opt{cursor:default}
 <button class="btn" type="button" data-d="1,0" aria-label="오른쪽으로">▶</button>
 </div>
 <p class="mute small" id="padNote" style="text-align:center"></p>
-<p class="tl"><span><i style="background:#c92f1b"></i>중간보스</span><span><i style="background:#1f1a18;outline:2px dashed #f0ad14"></i>봉인문</span><span><i style="background:#3d7a35"></i>나무·<i style="background:#8b8079;margin-left:2px"></i>바위: 이동·원거리 막음</span><span><i style="background:#1f8f8a"></i>물: 전투에서는 걸어 들어갈 수 있다. 들어가면 젖는다(이동 -1, 물에서 나와도 2턴)</span></p>
+<p class="tl"><span><i style="background:#c92f1b"></i>중간보스</span><span><i style="background:#1f1a18;outline:2px dashed #f0ad14"></i>봉인문</span><span><i style="background:#3d7a35"></i>나무·<i style="background:#8b8079;margin-left:2px"></i>바위: 이동·원거리 막음</span><span><i style="background:#1f8f8a"></i>물: 전투에서는 걸어 들어갈 수 있다. 밟는 순간 젖는다(이동 -1, 물에서 나와도 2턴)</span></p>
 <p class="tl" id="fxLegend" hidden><span>밀려 부딪히면 둘 다 2 피해 + 기절</span><span>★ 회색으로 기운 요괴: 기절(다음 차례를 쉰다)</span><span>흰 점선 테두리 유닛: 방금 깨어나 이번에는 기절하지 않는다</span><span>흰 점선 칸·숫자: 결과 미리보기</span></p>
 </section>
 
@@ -247,7 +247,7 @@ div.opt{cursor:default}
 <li>스킬을 겨누거나 요괴에 마우스를 올리면 결과(피해·밀려날 칸·기절·맞는 수)가 미리 보인다. 요괴의 다음 행동은 보이지 않는다</li>
 <li>요괴는 예고 없이 자기 차례에 판단한다. 흑풍대왕의 검은 바람은 2칸 민다(손오공도 벽에 박히면 기절)</li>
 <li>출혈: 자기 턴이 시작될 때 출혈 수치만큼 피해를 받고, 수치가 1 준다(출혈 2면 2, 다음 턴 1)</li>
-<li>물: 전투에서는 걸어 들어가거나 밀려 들어갈 수 있고 부딪히지 않는다. 물에 들어가면 젖음 2턴(이동 -1), 물에 서 있는 동안은 계속 젖어 있다. 필드에서는 물을 건널 수 없다</li>
+<li>물: 전투에서는 걸어 들어가거나 밀려 들어갈 수 있고 부딪히지 않는다. 물 칸을 밟는 순간(지나가기만 해도) 젖음 2턴(이동 -1), 물에 서 있는 동안은 계속 젖어 있다. 필드에서는 물을 건널 수 없다</li>
 <li>랜덤 전투: 맵을 9×9 구역으로 나누고, 맵 전체 30곳에 요괴 무리가 숨어 있다. 구역마다 한 번만, 구역의 가운데 5×5에 들어서면 나타난다(모서리만 스치면 안 나온다). 전투가 끝나면 15걸음 동안은 나오지 않는다. 싸운 구역은 지도에 옅게 표시된다. 요기가 올라도 무리 수는 그대로다. 대신 한 무리의 요괴가 많아지고, 3단계부터 늑대 요괴(체력 4, 공격 3, 이동 4), 4단계부터 곰 졸개(체력 7, 공격 3)가 섞인다. 요괴의 체력·공격은 요기로 오르지 않는다. 보스전 졸개도 3단계부터 늘어난다</li>
 <li>레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로). 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
 </ul>
@@ -533,7 +533,7 @@ Object.assign(SK,{
   run(u){const es=farFirst(u,foes(this.area(u))),d=2+(UP(u,'wn_swing',1)==='B'?1:0);
    es.forEach(e=>sdmg(u,e,d));}},
  /* 벽이 없는 곳에 벽을 세운다. 분신도 유닛이라 밀려온 요괴가 부딪힌다. need: 세울 분신 수. 칸을 하나씩 골라 채우면 발동하고, 고른 칸을 다시 누르면 그만큼만 세운다 */
- wn_hair:{ch:'wk',tier:1,cd:4,name:'털 분신',d1:'털을 뽑아 3칸 안의 빈 칸 둘에 분신을 세운다(체력은 손오공 최대 체력의 1/4, 다음 턴이 지나면 사라진다). 분신은 벽처럼 서 있고, 다음 아군 차례부터 2칸씩 직접 움직일 수 있다. 요괴는 분신을 먼저 노린다. 밀린 요괴가 분신에 부딪히면 충돌 피해와 기절을 받고 분신은 사라진다. 안 쓰면 다음 턴이 지나고 사라진다',tgt:'multi',
+ wn_hair:{ch:'wk',tier:1,cd:4,name:'털 분신',d1:'털을 뽑아 3칸 안의 빈 칸 둘에 분신을 세운다(체력은 손오공 최대 체력의 1/4, 다음 턴이 지나면 사라진다). 분신은 벽처럼 서 있고, 다음 아군 차례부터 2칸씩 직접 움직일 수 있다. 요괴는 분신을 먼저 노린다. 밀린 요괴가 분신에 부딪히면 충돌 피해와 기절을 받고, 분신도 충돌 피해를 받는다. 손오공의 공격에 맞으면 피해 없이 밀린다',tgt:'multi',
   up:[['오래 버티기: 분신이 1턴 더 남는다','가시털: 분신을 공격한 요괴는 출혈 +1'],['찌르기: 분신도 찌른다(피해 없이 1칸 밀기, 부딪히면 충돌은 그대로). 대신 분신 -1','자리 바꾸기: 아군 차례마다 한 번, 행동을 쓰지 않고 손오공과 분신의 자리를 바꾼다'],['분신 +1','펑!: 분신을 공격해 쓰러뜨린 요괴는 기절한다']],
   need:u=>2-(UP(u,'wn_hair',2)==='A'?1:0)+(UP(u,'wn_hair',3)==='A'?1:0),
   opts:u=>within(u.x,u.y,3,(x,y)=>freeT(x,y)),
@@ -546,12 +546,12 @@ Object.assign(SK,{
   parts(u,a){const d=SK.wn_slam.dir(u,a),o=UP(u,'wn_slam',1),L=o==='A'?6:4,at={x:a.x,y:a.y};return{d,hit:lineT(at,d,L),side:o==='B'?[-1,1].flatMap(k=>laneT(at,d,L,k)):[]}},
   opts:u=>D4.flatMap(([dx,dy])=>[1,2,3].map(k=>[u.x+dx*k,u.y+dy*k])).filter(([x,y])=>inMap(x,y)&&terrainOK(u,x,y)&&!unitAt(x,y)&&SK.wn_slam.parts(u,{x,y}).hit.some(([p,q])=>enemyAt(p,q))),
   area:(u,lv,a)=>{const P=SK.wn_slam.parts(u,a);return[[a.x,a.y],...P.hit,...P.side]},
-  run(u,lv,a){const P=this.parts(u,a);u.x=a.x;u.y=a.y;u.skMoved=true;
+  run(u,lv,a){const P=this.parts(u,a);u.x=a.x;u.y=a.y;u.skMoved=true;soak(u);
    const es=farFirst(u,foes(P.hit)),side=foes(P.side);keepPut(u,[...es,...side]);
    es.forEach(e=>{sdmg(u,e,2);stunU(e,u.deep?2:1)});side.forEach(e=>sdmg(u,e,1))}},
  /* 둘레 8칸을 시계 방향으로 한 칸씩 돌린다. 빈 칸 앞의 요괴부터 차례로 움직여 줄을 지어 돈다. 막히면 충돌 */
  wn_spin:{ch:'wk',tier:2,cd:3,name:'돌려치기',d1:'여의봉을 돌려 주변 8칸의 요괴 모두에게 2 피해, 손오공 둘레를 시계 방향으로 한 칸씩 돌린다. 앞이 막히면(나무·바위·다른 요괴) 충돌',tgt:'self',cdA:true,alt:['시계 방향','반시계 방향'],
-  up:[['반시계 방향으로도 돌릴 수 있다(같은 스킬을 한 번 더 누르면 바뀐다)','피해 +1'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
+  up:[['반시계 방향으로도 돌릴 수 있다(R 또는 방향 바꾸기 버튼으로 바꾼다)','피해 +1'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
   area:u=>A8(u.x,u.y),
   run(u,lv,a){const R=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]],P=(a.pull?R.slice().reverse():R).map(([dx,dy])=>[u.x+dx,u.y+dy]),o={noExtra:true};
    const es=foes(P.filter(([x,y])=>inMap(x,y)));es.forEach(e=>sdmg(u,e,2+(UP(u,'wn_spin',1)==='B'?1:0)));keepPut(u,es);
@@ -575,7 +575,7 @@ Object.assign(SK,{
  wn_ram:{ch:'wk',tier:2,cd:3,name:'근두운 박치기',d1:'일직선으로 6칸까지 날아가 처음 부딪힌 요괴에게 2 피해, 2칸 민다',tgt:'dir',cdA:true,
   up:[['날아가며 스친 요괴 모두 1 피해','부딪힌 요괴의 양옆 요괴도 똑같이'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
   line:(u,lv,d)=>flyLine(u,d,6).tiles,
-  run(u,lv,a){const [dx,dy]=D4[a.dir],f=flyLine(u,a.dir,6),o1=UP(u,'wn_ram',1),m=f.ram;u.x=f.land[0];u.y=f.land[1];u.skMoved=true;
+  run(u,lv,a){const [dx,dy]=D4[a.dir],f=flyLine(u,a.dir,6),o1=UP(u,'wn_ram',1),m=f.ram;u.x=f.land[0];u.y=f.land[1];u.skMoved=true;soak(u);
    const side=m&&o1==='B'?foes([[m.x+dy,m.y+dx],[m.x-dy,m.y-dx]]):[];
    if(o1==='A')foes(f.path.flatMap(([x,y])=>N4(x,y))).filter(e=>e!==m).forEach(e=>sdmg(u,e,1));
    if(!m)return;const es=[m,...side];es.forEach(e=>sdmg(u,e,2));
@@ -1094,6 +1094,10 @@ function hardBlock(x,y){if(!inMap(x,y))return true;const t=F.t[mk(x,y)];if(t===T
 function blocksShot(x,y){const t=F.t[mk(x,y)];if(t===TREE||t===ROCK)return true;const o=oAt(x,y);return o==='pole'||o==='icewall'||o==='earth'}
 /* 물은 전투에서 걸어 들어갈 수 있다. 대신 들어가면 젖고, 젖으면 이동 -1 */
 function terrainOK(u,x,y){return !hardBlock(x,y)}
+/* 움직인 길(x,y 목록)에 물 칸이 있으면 바로 젖는다 */
+function soakPath(u,path){if(u&&u.hp>0&&!u.swim&&path.some(([x,y])=>isWater(x,y))){if(!ST(u,'wet'))float(u,'젖음','fx');wetU(u,2)}}
+/* u가 지금 칸에서 (x,y)까지 걸어가는 길. 못 찾으면 도착 칸만 */
+function walkPath(u,x,y){const m=bfs(u,null),out=[];let k=key(x,y);if(!m.has(k))return[[x,y]];while(k!=null&&k!==key(u.x,u.y)){out.push(unkey(k));k=m.get(k).prev}return out.reverse()}
 function soak(u){if(u&&u.hp>0&&isWater(u.x,u.y)&&!u.swim){if(!ST(u,'wet'))float(u,'젖음','fx');wetU(u,2)}}
 const freeT=(x,y)=>terrainOK(null,x,y)&&!unitAt(x,y);
 function setG(x,y,type,t,trap){
@@ -1406,7 +1410,7 @@ function reachFrom(u){
  if(!r.some(t=>t.x===sx&&t.y===sy))r.push({x:sx,y:sy,d:0});
  return r;
 }
-function moveSel(dx,dy){const u=curU();if(!u||S.mode)return false;const nx=u.x+dx,ny=u.y+dy;if(!reachFrom(u).some(t=>t.x===nx&&t.y===ny))return false;u.x=nx;u.y=ny;S.inspect=null;S.manualCam=false;render();return true}
+function moveSel(dx,dy){const u=curU();if(!u||S.mode)return false;const nx=u.x+dx,ny=u.y+dy;if(!reachFrom(u).some(t=>t.x===nx&&t.y===ny))return false;u.x=nx;u.y=ny;soakPath(u,[[nx,ny]]);S.inspect=null;S.manualCam=false;render();return true}
 function los(ax,ay,bx,by){
  const n=Math.max(Math.abs(bx-ax),Math.abs(by-ay))*8;
  const opts=v=>Math.abs(v%1-.5)<1e-9?[Math.floor(v),Math.ceil(v)]:[Math.round(v)];
@@ -1763,7 +1767,7 @@ async function enemyPhase(){
   if(act==='skip'){render();await sleep(dl(200));if(g!==gen)return}
   else{
    const p=enemyPlan(e);
-   for(const [x,y] of p.path){e.x=x;e.y=y;render();await sleep(dl(120));if(g!==gen)return}
+   for(const [x,y] of p.path){e.x=x;e.y=y;soakPath(e,[[x,y]]);render();await sleep(dl(120));if(g!==gen)return}
    enemyArrive(e,p.path.length);
    if(act==='act'&&p.target&&e.hp>0&&p.target.hp>0&&canHit(e,e.x,e.y,p.target.x,p.target.y)){enemyStrike(e,p.target);render();await sleep(dl(420));if(g!==gen)return}
    if(act==='act')e.chase=p.target?0:Math.min(CHASE_MAX,e.chase+1);
@@ -1786,7 +1790,7 @@ function simEnemyPhase(){
  for(const e of S.units.slice()){
   if(e.side!=='enemy'||e.hp<=0)continue;if(!heroes().length)break;
   const act=enemyPre(e);if(act==='dead')continue;
-  if(act!=='skip'){const p=enemyPlan(e);if(p.path.length){const [x,y]=p.path[p.path.length-1];e.x=x;e.y=y}enemyArrive(e,p.path.length);
+  if(act!=='skip'){const p=enemyPlan(e);if(p.path.length){const [x,y]=p.path[p.path.length-1];e.x=x;e.y=y;soakPath(e,p.path)}enemyArrive(e,p.path.length);
    if(act==='act'&&p.target&&e.hp>0&&p.target.hp>0&&canHit(e,e.x,e.y,p.target.x,p.target.y))enemyStrike(e,p.target)}
   enemyPost(e);
  }
@@ -1814,16 +1818,16 @@ function onCell(x,y,shift){
   $('hint').textContent='노란 칸 중에서 고른다. 자신을 누르거나 Esc를 누르면 취소.';return;
  }
  /* Shift+누르기: 손오공이 인접한 털 분신을 찌른다(피해 없이 밀기만, 벽처럼 밀어 넣을 때) */
- if(o&&o.summon==='hair'&&shift&&u&&!u.ctrl&&!u.moveOnly){if(canHit(u,u.x,u.y,o.x,o.y)){attack(u,o);return}const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){u.x=opt.x;u.y=opt.y;attack(u,o);return}}
+ if(o&&o.summon==='hair'&&shift&&u&&!u.ctrl&&!u.moveOnly){if(canHit(u,u.x,u.y,o.x,o.y)){attack(u,o);return}const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){const wp=walkPath(u,opt.x,opt.y);u.x=opt.x;u.y=opt.y;soakPath(u,wp);attack(u,o);return}}
  if(o&&o.side==='ally'){if(o.summon&&!o.ctrl){S.inspect=o;render();return}if(!isCtrl(o)||o.acted){S.inspect=o;render();return}S.sel=o;S.mode=null;S.inspect=null;S.manualCam=false;render();return}
  if(o&&o.side==='enemy'){
   if(u&&!u.moveOnly&&(!u.ctrl||u.canPoke)){
    if(canHit(u,u.x,u.y,o.x,o.y)){attack(u,o);return}
-   const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){u.x=opt.x;u.y=opt.y;attack(u,o);return}
+   const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){const wp=walkPath(u,opt.x,opt.y);u.x=opt.x;u.y=opt.y;soakPath(u,wp);attack(u,o);return}
   }
   S.inspect=S.inspect===o?null:o;render();return;
  }
- if(u&&(x!==u.x||y!==u.y)&&reachFrom(u).some(t=>t.x===x&&t.y===y)){u.x=x;u.y=y;if(u.ctrl&&!u.canPoke&&!u.canSkill){u.acted=true;addLog(`${u.name} 이동`);afterAction();return}S.inspect=null;S.manualCam=false;render();return}
+ if(u&&(x!==u.x||y!==u.y)&&reachFrom(u).some(t=>t.x===x&&t.y===y)){const wp=walkPath(u,x,y);u.x=x;u.y=y;soakPath(u,wp);if(u.ctrl&&!u.canPoke&&!u.canSkill){u.acted=true;addLog(`${u.name} 이동`);afterAction();return}S.inspect=null;S.manualCam=false;render();return}
  S.inspect=null;render();
 }
 function onHover(x,y){if(!S)return;if(S.mode){if(S.mode.hx===x&&S.mode.hy===y)return;S.mode.hx=x;S.mode.hy=y;render();return}
