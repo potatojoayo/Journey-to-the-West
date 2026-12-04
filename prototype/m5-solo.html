@@ -492,8 +492,8 @@ const SK={
 /* ---------- M5 손오공: 모든 스킬은 모양 × 피해·밀기. 단계(tier)마다 레벨업 후보가 열린다 ----------
    cd: 쿨타임(3이면 1턴에 쓰고 4턴에 다시). up: 내단으로 고르는 강화 3레벨, 레벨마다 [A, B]
    1레벨은 누구를 맞히나, 2레벨은 어디로 보내나, 3레벨은 마무리. 뒤 레벨의 선택지는 앞 선택과 상관없이 같다
-   cdA: 3레벨 A가 쿨타임 -1, again: 3레벨 A가 '셋 이상 맞히면 다음 턴에 바로', 3레벨 B는 모두 혼절시키기(이 스킬로 기절한 요괴는 2턴) */
-/* 2레벨은 모든 손오공 스킬이 같다: A 내장파열, B 정수리 깨기 */
+   cdA: 3레벨 A가 쿨타임 -1, again: 3레벨 A가 '셋 이상 맞히면 다음 턴에 바로', 3레벨 B는 모두 혼절시키기(이 스킬로 기절한 요괴는 2턴). own: 2·3레벨이 이 스킬만의 것(휘두르기) */
+/* 2레벨은 손오공 스킬 대부분이 같다: A 내장파열, B 정수리 깨기 (휘두르기·털 분신은 따로) */
 /* 털 분신: 벽처럼 서 있고, 아군 차례에 2칸 움직인다. 손오공의 털 분신 2레벨에 따라 찌르기(A)나 스킬 흉내(B)를 한다. 분신이 주는 피해는 늘 0이다 */
 /* 분신 체력은 손오공 최대 체력의 1/4, 요괴는 분신을 먼저 노린다 */
 function hairPowers(c,u){const o1=UP(u,'wn_hair',1),o2=UP(u,'wn_hair',2),o3=UP(u,'wn_hair',3),hp=Math.max(1,Math.floor((u.max||st(u.ref||F.party[0]).max)/4));Object.assign(c,{hp,max:hp,life:2+(o1==='A'?1:0),thorns:o1==='B',canPoke:o2==='A',canSwap:o2==='B',pop:o3==='B',canSkill:false,decoy:true,wall:true,ctrl:true,move:2,noDmg:true,deep:false,pushAtk:o2==='A'?1:0,force:u.force||0,opt:u.opt,act:u.act})}   // 손오공의 특성(주체할 수 없는 힘)도 따라 한다
@@ -527,11 +527,22 @@ Object.assign(SK,{
    this.lanes(u,a.dir).forEach(ln=>{const es=foes(ln).sort((p,q)=>di(p)-di(q)).slice(0,1);keepPut(u,es);
     es.forEach(e=>sdmg(u,e,2));
     es.forEach(e=>push(e,dx,dy,L+1-di(e),u,o))})}},
- wn_swing:{ch:'wk',tier:1,cd:3,name:'휘두르기',d1:'주변 8칸의 요괴 모두에게 2 피해',tgt:'self',cdA:true,
-  up:[['날려 버리기: 맞은 요괴를 2칸 민다','묵직하게 휘두르기: 피해 +2, 대신 요괴를 밀지 않는다'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
-  area:u=>A8(u.x,u.y),
-  /* 1레벨 A: 특성의 1칸 대신 바깥으로 2칸(먼 쪽부터). B: 피해 4, 특성으로도 밀지 않는다 */
-  run(u){const es=farFirst(u,foes(this.area(u))),o=UP(u,'wn_swing',1);
+ /* 휘두르기는 2·3레벨도 이 스킬만의 것이다(own: 내장파열·정수리 깨기·혼절시키기·손에 익다가 걸리지 않는다).
+    2레벨 A: 고른 빈 칸(2칸 안)으로 뛰어든 뒤 그 자리에서 휘두른다. B: 먼저 범위 바로 바깥 한 바퀴의 요괴를 1칸 끌어온다(가까운 쪽부터, 막히면 충돌).
+    3레벨 A: 범위가 둘레 2칸. B: 이 스킬로 둘 이상 쓰러뜨리면 다음 턴에 바로 다시(reap) */
+ wn_swing:{ch:'wk',tier:1,cd:3,name:'휘두르기',d1:'주변 8칸의 요괴 모두에게 2 피해',tgt:'self',own:true,reap:true,
+  up:[['날려 버리기: 맞은 요괴를 2칸 민다','묵직하게 휘두르기: 피해 +2, 대신 요괴를 밀지 않는다'],
+      ['뛰어들어 휘두르기: 2칸 안의 빈 칸으로 뛰어든 뒤 휘두른다(요괴·나무·바위·물을 넘는다)','휘감아 치기: 휘두르기 전에 범위 바로 바깥 한 바퀴의 요괴를 모두 1칸 끌어온다. 끌려오다 막히면 충돌'],
+      ['큰 바퀴: 범위가 둘레 2칸(5×5)으로 넓어진다','피바람: 이 스킬로 요괴를 둘 이상 쓰러뜨리면 다음 턴에 바로 다시 쓸 수 있다']],
+  R:u=>UP(u,'wn_swing',3)==='A'?2:1,
+  ring:(c,r)=>{const o=[];for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(Math.max(Math.abs(x),Math.abs(y))===r&&inMap(c.x+x,c.y+y))o.push([c.x+x,c.y+y]);return o},
+  area:(u,lv,c)=>{const S=SK.wn_swing,r=S.R(u),at=c&&c.x!=null?c:u;return r>1?[...S.ring(at,1),...S.ring(at,2)]:S.ring(at,1)},
+  jumps:u=>UP(u,'wn_swing',2)!=='A'?[]:[...Array(25)].map((_,i)=>[u.x+i%5-2,u.y+Math.floor(i/5)-2]).filter(([x,y])=>{const m=man(x,y,u.x,u.y);return m>=1&&m<=2&&inMap(x,y)&&terrainOK(u,x,y)&&!unitAt(x,y)}),
+  run(u,lv,a){const S=SK.wn_swing,o=UP(u,'wn_swing',1),o2=UP(u,'wn_swing',2);
+   if(o2==='A'&&a&&a.x!=null&&(a.x!==u.x||a.y!==u.y)){u.x=a.x;u.y=a.y;u.skMoved=true;soak(u)}
+   /* 휘감아 치기: 끌려온 요괴는 아직 휘두르기에 맞지 않았으니, 맞은 뒤 특성으로 다시 밀린다 */
+   if(o2==='B')for(const e of foes(S.ring(u,S.R(u)+1)).sort((p,q)=>man(p.x,p.y,u.x,u.y)-man(q.x,q.y,u.x,u.y))){if(e.hp<=0)continue;const [sx,sy]=away8(u.x,u.y,e);push(e,-sx,-sy,1,u,{noExtra:true});u.shoved.delete(e);u.bumped.delete(e)}
+   const es=farFirst(u,foes(S.area(u)));
    es.forEach(e=>sdmg(u,e,o==='B'?4:2));
    if(o==='A')es.forEach(e=>{if(e.hp>0){const [dx,dy]=away8(u.x,u.y,e);push(e,dx,dy,2,u,{noExtra:true})}});
    if(o==='B')keepPut(u,es);}},
@@ -1457,6 +1468,7 @@ function actStart(u){if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Se
 function actEnd(u,before,id){
  let n=0,kills=0;for(const [e,b] of before){if(e.hp<b.hp||(!b.stun&&ST(e,'stun')))n++;if(e.hp<=0)kills++}
  if(n>=2&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,n);
+ if(id&&kills>=2&&SK[id].reap&&UP(u,id,3)==='B'){coolOf(u).cool[id]=Math.min(coolOf(u).cool[id],1);log(`${SK[id].name}: 피바람! 다음 턴에 바로 다시 쓸 수 있다`)}
  if(id&&n>=3&&SK[id].again&&UP(u,id,3)==='A'){coolOf(u).cool[id]=Math.min(coolOf(u).cool[id],1);log(`${SK[id].name}: 다음 턴에 바로 다시 쓸 수 있다`)}
  /* 치고 빠지기: 쓰러뜨린 뒤 행동은 끝났지만 그 자리에서 2칸까지 더 움직인다 */
  if(kills&&u.pas.has('ws_rush')&&u.hp>0&&alive('enemy').length&&!u.moveOnly){u.acted=false;u.moveOnly=true;u.lock=false;u.ox=u.x;u.oy=u.y;u.mvCap=2;log(`${u.name} 치고 빠지기! 2칸까지 더 움직인다`)}
@@ -1494,8 +1506,8 @@ function canCast(u,id){const s=SK[id];if(!s||(coolOf(u).cool[id]||0)>0||u.moveOn
 function cast(u,id,a){
  const s=SK[id],lv=lvOf(u,id),b=actStart(u);
  log(`${u.name} ${skLabel(u,id)}!`);
- coolOf(u).cool[id]=cdOf(u,id);u.deep=UP(u,id,3)==='B'||(u.ctrl&&u.deep);
- u.rupture=UP(u,id,2)==='A'?new Set():null;u.vsStun=UP(u,id,2)==='B'?new Set(alive('enemy').filter(e=>ST(e,'stun'))):null;
+ coolOf(u).cool[id]=cdOf(u,id);u.deep=(!s.own&&UP(u,id,3)==='B')||(u.ctrl&&u.deep);
+ u.rupture=!s.own&&UP(u,id,2)==='A'?new Set():null;u.vsStun=!s.own&&UP(u,id,2)==='B'?new Set(alive('enemy').filter(e=>ST(e,'stun'))):null;
  const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);u.deep=u.ctrl?u.deep:false;u.rupture=null;u.vsStun=null;flyShow(from);
  if(s.free){u.freeUsed=true;u.lock=true}
  else{u.acted=true;actEnd(u,b,id)}
@@ -1504,7 +1516,7 @@ function useSkill(u,id,a){if(!canCast(u,id))return false;cast(u,id,a);afterActio
 /* 봇·검사용: 스킬을 쓸 수 있는 대상 목록 */
 function skTargets(u,id){
  const s=SK[id],lv=lvOf(u,id);
- if(s.tgt==='self')return canPull(u,id)?[{x:u.x,y:u.y},{x:u.x,y:u.y,pull:true}]:[{x:u.x,y:u.y}];
+ if(s.tgt==='self')return[...(canPull(u,id)?[{x:u.x,y:u.y},{x:u.x,y:u.y,pull:true}]:[{x:u.x,y:u.y}]),...(s.jumps?s.jumps(u).map(([x,y])=>({x,y})):[])];
  /* 봇은 요괴 근처의 빈 칸을 무작위로 짝지어 본다 */
  if(s.tgt==='multi'){const es=alive('enemy'),o=s.opts(u,lv).filter(([x,y])=>es.some(e=>man(x,y,e.x,e.y)<=2)),n=Math.min(s.need(u),o.length);return n?[...Array(12)].map(()=>({ts:shuffle(o.slice()).slice(0,n)})):[]}
  if(s.tgt==='dir')return[0,1,2,3].filter(d=>s.line(u,lv,d).length).flatMap(d=>canPull(u,id)?[{dir:d},{dir:d,pull:true}]:[{dir:d}]);
@@ -1527,7 +1539,7 @@ function pressSkill(id){
 }
 function skillPreview(u,sk,sk2){
  const M=S.mode,s=SK[M.id],lv=lvOf(u,M.id),add=(set,ts)=>ts.forEach(([x,y])=>set.add(key(x,y)));
- if(s.tgt==='self'){add(sk,[[u.x,u.y],...(s.area?s.area(u,lv):[])]);return}
+ if(s.tgt==='self'){const J=s.jumps?s.jumps(u):[],h=M.hx!=null&&J.find(([x,y])=>x===M.hx&&y===M.hy),c=h?{x:h[0],y:h[1]}:null;add(sk2,J);add(sk,c?[[c.x,c.y],...s.area(u,lv,c)]:[[u.x,u.y],...(s.area?s.area(u,lv):[])]);return}
  if(s.tgt==='dir'){const hd=M.hx!=null?dirPick(u,s,lv,M.hx,M.hy):-1;for(let d=0;d<4;d++)add(d===hd?sk:sk2,s.line(u,lv,d));return}
  if(s.tgt==='carry'&&M.step===2){const o=s.opts2(u,lv,M.data);add(sk2,o);if(M.hx!=null&&o.some(([a,b])=>a===M.hx&&b===M.hy)){const r=carryMap(u,M.data).get(mk(M.hx,M.hy));add(sk,[[M.hx,M.hy]]);if(r)add(sk,[r.p])}return}
  const o=s.opts(u,lv);add(sk2,o);
@@ -1551,7 +1563,7 @@ function previewAct(u){
   let t=canHit(u,u.x,u.y,o.x,o.y)?{x:u.x,y:u.y}:reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];
   if(!t)return null;return simAct(()=>{u.x=t.x;u.y=t.y;doAttack(u,o)})}
  const s=SK[M.id],lv=lvOf(u,M.id);let a=null;
- if(s.tgt==='self')a={x:u.x,y:u.y,pull:!!M.pull};
+ if(s.tgt==='self'){const h=s.jumps&&M.hx!=null&&s.jumps(u).find(([x,y])=>x===M.hx&&y===M.hy);a=h?{x:h[0],y:h[1]}:{x:u.x,y:u.y,pull:!!M.pull}}
  else if(s.tgt==='multi'){const h=M.hx!=null&&s.opts(u,lv).some(([x,y])=>x===M.hx&&y===M.hy)&&!M.ts.some(([x,y])=>x===M.hx&&y===M.hy)?[[M.hx,M.hy]]:[],ts=[...M.ts,...h];if(ts.length)a={ts}}
  else if(M.hx==null)return null;
  else if(s.tgt==='dir'){const d=dirPick(u,s,lv,M.hx,M.hy);if(d>=0&&s.line(u,lv,d).length)a={dir:d,pull:!!M.pull}}
@@ -1811,7 +1823,7 @@ function onCell(x,y,shift){
  const o=unitAt(x,y),u=curU();
  if(S.mode&&u){
   const id=S.mode.id,s=SK[id],lv=lvOf(u,id),has=(ts)=>ts.some(([a,b])=>a===x&&b===y);
-  if(s.tgt==='self'){if((x===u.x&&y===u.y)||has(s.area?s.area(u,lv):[]))useSkill(u,id,{x:u.x,y:u.y,pull:!!S.mode.pull});else{S.mode=null;render()}return}
+  if(s.tgt==='self'){if(s.jumps&&has(s.jumps(u))){useSkill(u,id,{x,y});return}if((x===u.x&&y===u.y)||has(s.area?s.area(u,lv):[]))useSkill(u,id,{x:u.x,y:u.y,pull:!!S.mode.pull});else{S.mode=null;render()}return}
   if(s.tgt==='dir'){const d=dirPick(u,s,lv,x,y);if(d>=0&&s.line(u,lv,d).length){useSkill(u,id,{dir:d,pull:!!S.mode.pull});return}}
   else if(s.tgt==='carry'&&S.mode.step===1){if(o&&has(s.opts(u,lv))){S.mode.step=2;S.mode.data=o;render();return}}
   else if(s.tgt==='multi'){const ts=S.mode.ts,again=ts.some(([a,b])=>a===x&&b===y);if(again){useSkill(u,id,{ts});return}if(has(s.opts(u,lv))){ts.push([x,y]);if(ts.length>=s.need(u))useSkill(u,id,{ts});else render();return}}
@@ -1906,7 +1918,7 @@ function renderBattlePanel(u,insp){
  let hint='';
  if(S.over||S.phase==='intro')hint='';
  else if(S.phase==='enemy')hint='요괴가 움직이는 중…';
- else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?` [${altName(s.id,S.mode.pull?1:0)}, R로 바꾸기]`:''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):HOW[s.tgt]}. Esc 취소`}
+ else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?` [${altName(s.id,S.mode.pull?1:0)}, R로 바꾸기]`:''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):s.jumps&&s.jumps(u).length?'옅은 칸을 누르면 거기로 뛰어들어 휘두르고, 자신을 누르거나 Enter면 그 자리에서':HOW[s.tgt]}. Esc 취소`}
  else if(u&&u.ctrl)hint=u.canPoke||u.canSkill?`${u.name}: 2칸까지 움직이고 ${u.canPoke?'찌르기':'손오공의 스킬'}로 차례를 끝낸다(피해 없음, 밀기·충돌·기절은 그대로). 손오공을 누르면 손오공으로 바뀐다`:`${u.name}: 파란 칸을 누르면 그리로 옮기고 이번 차례 끝(2칸까지). 대기는 그 자리에. 손오공을 누르면 손오공으로 바뀐다${u.canSwap&&!S.swapUsed?' · X: 손오공과 자리 바꾸기(행동 아님)':''}`;
  else if(u&&u.moveOnly)hint='치고 빠지기! 파란 칸으로 2칸까지 더 움직일 수 있다. 다 움직였으면 대기(또는 턴 종료)';
  else if(u)hint=u.lock?(u.freeUsed?'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.':'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~9: 스킬';
