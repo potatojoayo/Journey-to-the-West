@@ -243,7 +243,7 @@ div.opt{cursor:default}
 <li>내단: 중간보스를 잡으면 파티원 수만큼 얻는다(혼자면 1개). 하나로 최대 체력의 40%를 회복하거나 스킬 하나를 한 레벨 강화한다. 회복은 전투 중에도 되지만 행동을 쓴다. 강화는 필드에서만, 파티 창의 '스킬 강화'로</li>
 <li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(1레벨 누구를 맞히나, 2레벨은 모든 스킬이 같다: 내장파열(부딪힌 요괴 출혈 +2) 또는 정수리 깨기(기절 상태인 요괴에게 피해 +4), 3레벨 마무리). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
 <li>특성은 비교 중이다. 디버그 패널의 '특성' 숫자로 바꾼다(다음 전투부터): 2 주체할 수 없는 힘(기본값, 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다), 3 주체할 수 없는 힘+(원래 미는 스킬도 1칸 더), 0 없음</li>
-<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·털 분신·장대 내려꽂기 → 2단계(Lv4~5) 돌려치기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 개수에는 제한이 없다. 레벨업은 새 스킬과 패시브만 준다</li>
+<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·털 분신·장대 내려꽂기 → 2단계(Lv4~5) 발구르기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 개수에는 제한이 없다. 레벨업은 새 스킬과 패시브만 준다</li>
 <li>스킬을 겨누거나 요괴에 마우스를 올리면 결과(피해·밀려날 칸·기절·맞는 수)가 미리 보인다. 요괴의 다음 행동은 보이지 않는다</li>
 <li>요괴는 예고 없이 자기 차례에 판단한다. 흑풍대왕의 검은 바람은 2칸 민다(손오공도 벽에 박히면 기절)</li>
 <li>출혈: 자기 턴이 시작될 때 출혈 수치만큼 피해를 받고, 수치가 1 준다(출혈 2면 2, 다음 턴 1)</li>
@@ -502,6 +502,8 @@ const upOf=(u,id)=>(u.opt&&u.opt[id])||'';
 const UP=(u,id,lv)=>upOf(u,id)[lv-1]||'';
 /* 스킬이 스스로 밀거나 당긴 요괴, 안 밀기로 한 요괴에는 특성의 밀림이 겹치지 않는다 */
 const keepPut=(u,es)=>{if(u.shoved)es.forEach(e=>u.shoved.add(e))};
+/* 뛰어오를 칸: n칸 안(상하좌우 거리)의 빈 칸. 요괴·나무·바위·물을 넘는다 */
+const leapTiles=(u,n)=>{const o=[];for(let y=-n;y<=n;y++)for(let x=-n;x<=n;x++){const m=Math.abs(x)+Math.abs(y),X=u.x+x,Y=u.y+y;if(m>=1&&m<=n&&inMap(X,Y)&&terrainOK(u,X,Y)&&!unitAt(X,Y))o.push([X,Y])}return o};
 const farFirst=(u,es)=>es.slice().sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y));
 const nearFirst=(x,y,es)=>es.slice().sort((p,q)=>cheb(p.x,p.y,x,y)-cheb(q.x,q.y,x,y));
 /* (x,y)로 n칸씩 끌어모은다. 막히면 충돌. 손오공에게는 부딪히지 않는다 */
@@ -537,7 +539,8 @@ Object.assign(SK,{
   R:u=>UP(u,'wn_swing',3)==='A'?2:1,
   ring:(c,r)=>{const o=[];for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(Math.max(Math.abs(x),Math.abs(y))===r&&inMap(c.x+x,c.y+y))o.push([c.x+x,c.y+y]);return o},
   area:(u,lv,c)=>{const S=SK.wn_swing,r=S.R(u),at=c&&c.x!=null?c:u;return r>1?[...S.ring(at,1),...S.ring(at,2)]:S.ring(at,1)},
-  jumps:u=>UP(u,'wn_swing',2)!=='A'?[]:[...Array(25)].map((_,i)=>[u.x+i%5-2,u.y+Math.floor(i/5)-2]).filter(([x,y])=>{const m=man(x,y,u.x,u.y);return m>=1&&m<=2&&inMap(x,y)&&terrainOK(u,x,y)&&!unitAt(x,y)}),
+  jumps:u=>UP(u,'wn_swing',2)!=='A'?[]:leapTiles(u,2),
+  jumpHow:'옅은 칸을 누르면 거기로 뛰어들어 휘두르고, 자신을 누르거나 Enter면 그 자리에서',
   run(u,lv,a){const S=SK.wn_swing,o=UP(u,'wn_swing',1),o2=UP(u,'wn_swing',2);
    if(o2==='A'&&a&&a.x!=null&&(a.x!==u.x||a.y!==u.y)){u.x=a.x;u.y=a.y;u.skMoved=true;soak(u)}
    /* 휘감아 치기: 끌려온 요괴는 아직 휘두르기에 맞지 않았으니, 맞은 뒤 특성으로 다시 밀린다 */
@@ -570,15 +573,21 @@ Object.assign(SK,{
    es.forEach(e=>{sdmg(u,e,2);stunU(e,u.deep?2:1)});
    if(o2==='B'){const hk=new Set(P.hit.map(([x,y])=>key(x,y)));for(const e of farFirst(u,foes(A8(u.x,u.y).filter(([x,y])=>!hk.has(key(x,y))))))if(e.hp>0){const [dx,dy]=away8(u.x,u.y,e);push(e,dx,dy,1,u,{noExtra:true})}}
    if(UP(u,'wn_slam',3)==='A')P.hit.forEach(([x,y])=>setG(x,y,'fire',2));}},
- /* 둘레 8칸을 시계 방향으로 한 칸씩 돌린다. 빈 칸 앞의 요괴부터 차례로 움직여 줄을 지어 돈다. 막히면 충돌 */
- wn_spin:{ch:'wk',tier:2,cd:3,name:'돌려치기',d1:'여의봉을 돌려 주변 8칸의 요괴 모두에게 2 피해, 손오공 둘레를 시계 방향으로 한 칸씩 돌린다. 앞이 막히면(나무·바위·다른 요괴) 충돌',tgt:'self',cdA:true,alt:['시계 방향','반시계 방향'],
-  up:[['반시계 방향으로도 돌릴 수 있다(R 또는 방향 바꾸기 버튼으로 바꾼다)','피해 +1'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
-  area:u=>A8(u.x,u.y),
-  run(u,lv,a){const R=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]],P=(a.pull?R.slice().reverse():R).map(([dx,dy])=>[u.x+dx,u.y+dy]),o={noExtra:true};
-   const es=foes(P.filter(([x,y])=>inMap(x,y)));es.forEach(e=>sdmg(u,e,2+(UP(u,'wn_spin',1)==='B'?1:0)));keepPut(u,es);
-   {
-    const at=i=>{const [x,y]=P[(i+8)%8];return inMap(x,y)?enemyAt(x,y):null},s0=[0,1,2,3,4,5,6,7].find(i=>!at(i)),moved=new Set();
-    for(let k=1;k<=8;k++){const i=((s0==null?0:s0)-k+16)%8,e=at(i);if(!e||moved.has(e))continue;moved.add(e);const [nx,ny]=P[(i+1)%8];push(e,nx-e.x,ny-e.y,1,u,o)}}}},
+ /* 발구르기: 둘레의 요괴를 모두 기절시킨다. 피해도 밀기도 없다(특성의 밀림도). 2레벨과 3레벨 A는 이 스킬만의 것(own2), 3레벨 B는 공통 혼절시키기.
+    2레벨 A는 고른 칸으로 뛰어든 뒤 구르고, B는 제자리에서 구른 뒤 고른 칸으로 뛰어 나간다(둘 다 요괴를 넘는다, a가 그 칸) */
+ wn_stomp:{ch:'wk',tier:2,cd:4,name:'발구르기',d1:'발을 굴러 땅을 울린다. 주변 8칸의 요괴 모두 기절. 피해는 없고 밀지 않는다(특성의 밀림도)',tgt:'self',own2:true,
+  up:[['묵직한 발: 피해 2','밀쳐내기: 기절한 요괴를 바깥으로 1칸 민다. 막히면 충돌'],
+      ['뛰어 찍기: 2칸 안의 빈 칸으로 뛰어든 뒤 구른다(요괴·나무·바위·물을 넘는다)','찍고 뛰기: 구른 뒤 2칸 안의 빈 칸으로 뛰어 나간다(요괴·나무·바위·물을 넘는다)'],
+      ['땅울림: 범위가 둘레 2칸(5×5)으로 넓어진다','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
+  area:(u,lv,c)=>{const W=SK.wn_swing,at=c&&c.x!=null&&UP(u,'wn_stomp',2)==='A'?c:u;return UP(u,'wn_stomp',3)==='A'?[...W.ring(at,1),...W.ring(at,2)]:W.ring(at,1)},
+  jumps:u=>UP(u,'wn_stomp',2)?leapTiles(u,2):[],
+  jumpHow:u=>UP(u,'wn_stomp',2)==='A'?'옅은 칸을 누르면 거기로 뛰어든 뒤 구르고, 자신을 누르거나 Enter면 그 자리에서':'옅은 칸을 누르면 구른 뒤 거기로 뛰어 나가고, 자신을 누르거나 Enter면 뛰지 않는다',
+  run(u,lv,a){const o1=UP(u,'wn_stomp',1),o2=UP(u,'wn_stomp',2),jump=a&&a.x!=null&&(a.x!==u.x||a.y!==u.y)&&leapTiles(u,2).some(([x,y])=>x===a.x&&y===a.y),leap=()=>{if(unitAt(a.x,a.y)){log(`${u.name}: 뛸 칸에 요괴가 밀려 와 제자리에 남는다`);return}u.x=a.x;u.y=a.y;u.skMoved=true;enterTile(u)};   // 찍고 뛰기는 밀쳐낸 뒤에 뛰니 그새 막힐 수 있다
+   if(o2==='A'&&jump)leap();
+   const es=farFirst(u,foes(this.area(u)));keepPut(u,es);
+   es.forEach(e=>{if(o1==='A')sdmg(u,e,2);stunU(e,u.deep?2:1)});
+   if(o1==='B')es.forEach(e=>{if(e.hp>0){const [dx,dy]=away8(u.x,u.y,e);push(e,dx,dy,1,u,{noExtra:true})}});
+   if(o2==='B'&&jump)leap();}},
  wn_vault:{ch:'wk',tier:2,cd:2,name:'여의봉 넘기기',d1:'인접 요괴에게 2 피해, 손오공 너머 반대편으로 넘긴다. 떨어질 칸이 막혀 있으면 거기 부딪힌다',tgt:'unit',again:true,
   up:[['1~3칸 너머 중 떨굴 칸을 골라 누른다','떨어진 칸 상하좌우의 요괴에게 1 피해'],L2,['셋 이상 맞히면 다음 턴에 바로 다시 쓴다','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
   /* 기본은 요괴를, 1레벨 A는 떨굴 칸을 누른다. 어느 쪽이든 [던질 요괴, 떨어질 칸]으로 바꾼다 */
@@ -638,7 +647,7 @@ Object.assign(PAS,{
  ws_rush:['치고 빠지기','요괴를 쓰러뜨린 행동 뒤에 2칸까지 더 움직일 수 있다(다 움직였으면 대기)'],
  ws_impact:['충격','손오공이 민 요괴의 충돌 피해 +1'],ws_aim:['노려 찌르기','찌르기로 미는 요괴 바로 뒤나 대각선 뒤에 다른 요괴가 있으면 그쪽으로 민다(바로 뒤가 먼저). 그 요괴와 바로 부딪힌다'],ws_hair:['털 한 가닥','전투가 시작되면 손오공 곁 요괴 쪽에 털 분신 하나가 선다. 털 분신 스킬의 강화가 그대로 걸린다(3레벨 분신 +1이면 둘)'],
  ws_vigor:['기세','한 번의 행동으로 요괴 둘 이상을 맞히면(충돌·기절 포함) 맞힌 요괴 하나당 체력 1 회복'],ws_swift:['날랜 발','이동 +1']});
-KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_spin','wn_vault','wn_ram','wn_wind','wn_giant'],pas:['ws_rush','ws_impact','ws_aim','ws_hair','ws_vigor','ws_swift']};
+KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram','wn_wind','wn_giant'],pas:['ws_rush','ws_impact','ws_aim','ws_hair','ws_vigor','ws_swift']};
 const pasName=id=>PAS[id][0],pasDesc=id=>PAS[id][1];
 
 /* ===== 장비 ===== */
@@ -1536,11 +1545,11 @@ function skTargets(u,id){
 function dirPick(u,s,lv,x,y){for(let d=0;d<4;d++){const [dx,dy]=D4[d];if((x===u.x+dx&&y===u.y+dy)||s.line(u,lv,d).some(([a,b])=>a===x&&b===y))return d}return -1}
 function swapWithHero(){const c=curU(),h=heroes()[0];if(!S||S.phase!=='player'||!c||!c.canSwap||!h||S.swapUsed)return false;const [x,y]=[c.x,c.y];c.x=h.x;c.y=h.y;h.x=x;h.y=y;S.swapUsed=true;soak(h);soak(c);addLog(`${h.name}과(와) ${c.name} 자리 바꾸기`);render();return true}
 function toggleAlt(){const u=curU();if(!u||!S.mode||!canPull(u,S.mode.id))return;S.mode.pull=!S.mode.pull;render()}
-const canPull=(u,id)=>id==='wn_spin'&&UP(u,id,1)==='A';
+const canPull=(u,id)=>!!(SK[id]&&SK[id].canAlt&&SK[id].canAlt(u));   // 방향 바꾸기(R). 지금은 쓰는 스킬이 없다
 const altName=(id,on)=>(SK[id].alt||['밀기','당기기'])[on?1:0];
 function pressSkill(id){
  const u=curU();if(!u||(u.ctrl&&!u.canSkill))return;
- /* 같은 스킬을 다시 누르면 취소. 돌려치기의 방향은 '방향 바꾸기'(R)로 */
+ /* 같은 스킬을 다시 누르면 취소. 방향이 둘인 스킬은 '방향 바꾸기'(R)로 */
  if(S.mode&&S.mode.id===id){S.mode=null;render();return}
  if(!canCast(u,id))return;
  const s=SK[id],lv=lvOf(u,id);
@@ -1926,7 +1935,7 @@ function renderBattlePanel(u,insp){
  let hint='';
  if(S.over||S.phase==='intro')hint='';
  else if(S.phase==='enemy')hint='요괴가 움직이는 중…';
- else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?` [${altName(s.id,S.mode.pull?1:0)}, R로 바꾸기]`:''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):s.jumps&&s.jumps(u).length?'옅은 칸을 누르면 거기로 뛰어들어 휘두르고, 자신을 누르거나 Enter면 그 자리에서':HOW[s.tgt]}. Esc 취소`}
+ else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?` [${altName(s.id,S.mode.pull?1:0)}, R로 바꾸기]`:''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):s.jumps&&s.jumps(u).length?(typeof s.jumpHow==='function'?s.jumpHow(u):s.jumpHow):HOW[s.tgt]}. Esc 취소`}
  else if(u&&u.ctrl)hint=u.canPoke||u.canSkill?`${u.name}: 2칸까지 움직이고 ${u.canPoke?'찌르기':'손오공의 스킬'}로 차례를 끝낸다(피해 없음, 밀기·충돌·기절은 그대로). 손오공을 누르면 손오공으로 바뀐다`:`${u.name}: 파란 칸을 누르면 그리로 옮기고 이번 차례 끝(2칸까지). 대기는 그 자리에. 손오공을 누르면 손오공으로 바뀐다${u.canSwap&&!S.swapUsed?' · X: 손오공과 자리 바꾸기(행동 아님)':''}`;
  else if(u&&u.moveOnly)hint='치고 빠지기! 파란 칸으로 2칸까지 더 움직일 수 있다. 다 움직였으면 대기(또는 턴 종료)';
  else if(u)hint=u.lock?(u.freeUsed?'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.':'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~9: 스킬';
