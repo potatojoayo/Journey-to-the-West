@@ -607,10 +607,10 @@ const PAS={
 const KIT={};
 for(const c of Object.keys(CHARS))KIT[c]={sig:c+'_sig',act:[...Array(12)].map((_,i)=>`${c}_a${i}`),pas:[...Array(12)].map((_,i)=>`${c}_p${i}`)};
 Object.assign(PAS,{
- ws_sweep:['일망타진','한 번의 스킬로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 스킬의 쿨타임이 1 줄어든다'],
+ ws_rush:['치고 빠지기','요괴를 쓰러뜨린 행동 뒤에 2칸까지 더 움직일 수 있다(다 움직였으면 대기)'],
  ws_impact:['충격','손오공이 민 요괴의 충돌 피해 +1'],ws_aim:['노려 찌르기','찌르기로 미는 요괴 바로 뒤나 대각선 뒤에 다른 요괴가 있으면 그쪽으로 민다(바로 뒤가 먼저). 그 요괴와 바로 부딪힌다'],ws_hair:['털 한 가닥','전투가 시작되면 손오공 곁에 벽 분신 하나가 선다(요괴 쪽으로, 다음 턴이 지나면 사라진다)'],
  ws_vigor:['기세','한 번의 행동으로 요괴 둘 이상을 맞히면(충돌·기절 포함) 맞힌 요괴 하나당 체력 1 회복'],ws_swift:['날랜 발','이동 +1']});
-KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_spin','wn_vault','wn_ram','wn_wind','wn_giant'],pas:['ws_sweep','ws_impact','ws_aim','ws_hair','ws_vigor','ws_swift']};
+KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_spin','wn_vault','wn_ram','wn_wind','wn_giant'],pas:['ws_rush','ws_impact','ws_aim','ws_hair','ws_vigor','ws_swift']};
 const pasName=id=>PAS[id][0],pasDesc=id=>PAS[id][1];
 
 /* ===== 장비 ===== */
@@ -1014,7 +1014,7 @@ const upIds=p=>[p.d.id+'_sig',...Object.keys(p.act)].filter(id=>SK[id].up);
 function usePill(i){
  if(!F||F.over||!F.pills||(!S&&F.picks.length))return false;
  const p=F.party[i];
- if(S){const a=curU(),t=S.units.find(u=>u.ref===p);if(!a||!t||t.hp<=0||t.hp>=t.max)return false;
+ if(S){const a=curU(),t=S.units.find(u=>u.ref===p);if(!a||a.moveOnly||!t||t.hp<=0||t.hp>=t.max)return false;
   F.pills--;F.pillHeal++;addLog(`${a.name}: ${a===t?'내단을 삼켰다':`${t.name}에게 내단`}`);heal(t,pillHeal(t.max));a.acted=true;afterAction();return true}
  const mx=st(p).max;if(p.hp>=mx)return false;
  F.pills--;F.pillHeal++;p.hp=Math.min(mx,p.hp+pillHeal(mx));addLog(`${p.name}이(가) 내단을 삼켰다`);renderAll();return true;
@@ -1436,9 +1436,9 @@ function actStart(u){if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Se
 function actEnd(u,before,id){
  let n=0,kills=0;for(const [e,b] of before){if(e.hp<b.hp||(!b.stun&&ST(e,'stun')))n++;if(e.hp<=0)kills++}
  if(n>=2&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,n);
- if(id&&n>=3){
-  if(SK[id].again&&UP(u,id,3)==='A'){u.cool[id]=Math.min(u.cool[id],1);log(`${SK[id].name}: 다음 턴에 바로 다시 쓸 수 있다`)}
-  if(u.pas.has('ws_sweep')&&u.cool[id]>1){u.cool[id]--;log(`일망타진! ${SK[id].name} 쿨타임 -1`)}}
+ if(id&&n>=3&&SK[id].again&&UP(u,id,3)==='A'){u.cool[id]=Math.min(u.cool[id],1);log(`${SK[id].name}: 다음 턴에 바로 다시 쓸 수 있다`)}
+ /* 치고 빠지기: 쓰러뜨린 뒤 행동은 끝났지만 그 자리에서 2칸까지 더 움직인다 */
+ if(kills&&u.pas.has('ws_rush')&&u.hp>0&&alive('enemy').length&&!u.moveOnly){u.acted=false;u.moveOnly=true;u.lock=false;u.ox=u.x;u.oy=u.y;u.mvCap=2;log(`${u.name} 치고 빠지기! 2칸까지 더 움직인다`)}
  if(u.chain&&kills&&u.hp>0&&alive('enemy').length&&(u.chainN||0)<(u.pas.has('ws_combo2')||u.pas.has('wk_p0')?2:1)){u.chainN=(u.chainN||0)+1;u.acted=false;u.lock=true;log(`${u.name} 연타! 한 번 더`)}
  return n;
 }
@@ -1468,7 +1468,7 @@ function attack(u,t){doAttack(u,t);afterAction()}
 const lvOf=(u,id)=>SK[id].sig?1:(u.act[id]||0);   // 강화는 u.opt가 따로 들고 있다
 const slotIds=u=>[u.d.id+'_sig',...Object.keys(u.act)];
 /* u.cool[id]: 남은 쿨타임. 0이면 쓸 수 있고, 아군 차례가 올 때마다 1 줄어든다. 전투가 시작되면 모두 0 */
-function canCast(u,id){const s=SK[id];if(!s||(u.cool[id]||0)>0)return false;if(s.free&&(u.freeUsed||u.lock||ST(u,'rooted')))return false;return true}
+function canCast(u,id){const s=SK[id];if(!s||(u.cool[id]||0)>0||u.moveOnly)return false;if(s.free&&(u.freeUsed||u.lock||ST(u,'rooted')))return false;return true}
 function cast(u,id,a){
  const s=SK[id],lv=lvOf(u,id),b=actStart(u);
  log(`${u.name} ${skLabel(u,id)}!`);
@@ -1521,6 +1521,7 @@ function simAct(fn){
 }
 function previewAct(u){
  const M=S.mode;
+ if(u.moveOnly)return null;
  if(!M){const h=S.hov,o=h&&unitAt(h.x,h.y);if(!o||o.side!=='enemy')return null;
   let t=canHit(u,u.x,u.y,o.x,o.y)?{x:u.x,y:u.y}:reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];
   if(!t)return null;return simAct(()=>{u.x=t.x;u.y=t.y;doAttack(u,o)})}
@@ -1715,7 +1716,7 @@ function newRound(){
   for(const k of ['half','stealth','inv','taunt','chill','rooted','giant','ambush'])if(a.st[k])a.st[k]--;
   a.buffs=a.buffs.filter(b=>--b.t>0);
   if((a.kt||0)>=2&&a.pas.has('wk_p10')){a.buffs.push({v:3,t:1});log(`${a.name} 제천대성의 기세! 기본 공격 +3`)}
-  a.kt=0;a.acted=false;a.chainN=0;a.lock=false;a.freeUsed=false;a.skMoved=false;a.mvCap=null;a.ox=a.x;a.oy=a.y;
+  a.kt=0;a.acted=false;a.moveOnly=false;a.chainN=0;a.lock=false;a.freeUsed=false;a.skMoved=false;a.mvCap=null;a.ox=a.x;a.oy=a.y;
   a.mvNow=a.move+(a.pas.has('sj_p6')&&isWater(a.x,a.y)?2:0)+(a.pas.has('pg_p10')&&byWater(a)?1:0)+(a.mvBonus||0)-(ST(a,'wet')?1:0);a.mvBonus=0;
   if(ST(a,'stun')){a.st.stun--;if(!a.st.stun)a.st.stunImm=1;a.acted=true;log(`${a.name} 기절해서 이번 턴을 쉰다`)}
   else if(ST(a,'frozen')||ST(a,'bind')){if(ST(a,'frozen'))a.st.frozen--;else a.st.bind--;a.acted=true;log(`${a.name} 묶여서 이번 턴을 쉰다`)}
@@ -1791,7 +1792,7 @@ function onCell(x,y){
  }
  if(o&&o.side==='ally'){if(o.summon){S.inspect=o;render();return}S.sel=o;S.mode=null;S.inspect=null;S.manualCam=false;render();return}
  if(o&&o.side==='enemy'){
-  if(u){
+  if(u&&!u.moveOnly){
    if(canHit(u,u.x,u.y,o.x,o.y)){attack(u,o);return}
    const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){u.x=opt.x;u.y=opt.y;attack(u,o);return}
   }
@@ -1872,6 +1873,7 @@ function renderBattlePanel(u,insp){
  if(S.over||S.phase==='intro')hint='';
  else if(S.phase==='enemy')hint='요괴가 움직이는 중…';
  else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?(S.mode.pull?` [${altName(s.id,1)}]`:` [${altName(s.id,0)}, 한 번 더 누르면 ${altName(s.id,1)}]`):''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):HOW[s.tgt]}. Esc 취소`}
+ else if(u&&u.moveOnly)hint='치고 빠지기! 파란 칸으로 2칸까지 더 움직일 수 있다. 다 움직였으면 대기(또는 턴 종료)';
  else if(u)hint=u.lock?(u.freeUsed?'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.':'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~9: 스킬';
  else hint='행동할 아군을 누른다.';
  if(u&&!S.over&&S.phase==='player'){const pv=previewAct(u);if(pv)hint+=` · 맞는 요괴 ${pv.n}${pv.stun.size?` · 기절 ${pv.stun.size}`:''}`}
