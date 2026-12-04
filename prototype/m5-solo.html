@@ -245,7 +245,7 @@ div.opt{cursor:default}
 <li>출혈: 자기 턴이 시작될 때 출혈 수치만큼 피해를 받고, 수치가 1 준다(출혈 2면 2, 다음 턴 1)</li>
 <li>물: 전투에서는 걸어 들어가거나 밀려 들어갈 수 있고 부딪히지 않는다. 물에 들어가면 젖음 2턴(이동 -1), 물에 서 있는 동안은 계속 젖어 있다. 필드에서는 물을 건널 수 없다</li>
 <li>랜덤 전투: 맵을 9×9 구역으로 나누고, 맵 전체 30곳에 요괴 무리가 숨어 있다. 구역마다 한 번만, 구역의 가운데 5×5에 들어서면 나타난다(모서리만 스치면 안 나온다). 전투가 끝나면 15걸음 동안은 나오지 않는다. 싸운 구역은 지도에 옅게 표시된다. 요기가 올라도 무리 수는 그대로다. 대신 한 무리의 요괴가 많아지고, 3단계부터 늑대 요괴(체력 4, 공격 3, 이동 4), 4단계부터 곰 졸개(체력 7, 공격 3)가 섞인다. 요괴의 체력·공격은 요기로 오르지 않는다. 보스전 졸개도 3단계부터 늘어난다</li>
-<li>레벨업해도 체력은 회복되지 않는다. 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
+<li>레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로). 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
 </ul>
 </details>
 </aside>
@@ -696,6 +696,8 @@ function genMap(ci){
   const mids=[{x:rint(8,P(MW,.3)),y:rint(5,P(MH,.3))},{x:rint(P(MW,.4),P(MW,.6)),y:rint(P(MH,.4),P(MH,.7))},{x:rint(P(MW,.7),MW-10),y:rint(P(MH,.6),MH-8)}];
   const pts=[start,gate,...mids];
   for(const p of pts)for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(inMap(p.x+dx,p.y+dy))t[mk(p.x+dx,p.y+dy)]=FLOOR;
+  /* 맵 테두리는 모두 바위 벽 */
+  for(let x=0;x<MW;x++){t[mk(x,0)]=ROCK;t[mk(x,MH-1)]=ROCK}for(let y=0;y<MH;y++){t[mk(0,y)]=ROCK;t[mk(MW-1,y)]=ROCK}
   const r=mbfs(t,start);
   if(![gate,...mids].every(p=>r.has(mk(p.x,p.y)))||r.size<MW*MH*.6)continue;
   const zones=placeZones(t,r,[start,gate,...mids]);if(!zones)continue;
@@ -997,7 +999,7 @@ function drawMini(){
 function renderParty(){
  const inB=!!S;
  $('party').innerHTML=`<b>파티 · Lv ${F.level}</b><div class="xp"><i style="width:${Math.min(100,F.xp/xpNeed()*100)}%"></i></div>
-<p class="mute small">경험치 ${F.xp}/${xpNeed()} · 레벨업해도 체력은 회복되지 않는다</p>`+
+<p class="mute small">경험치 ${F.xp}/${xpNeed()} · 레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로)</p>`+
  F.party.map((p,i)=>{const u=inB?S.units.find(u=>u.ref===p):null;const s=st(p),hp=u?u.hp:p.hp;
   const gear=[p.armor,...p.acc].filter(Boolean).map(k=>ITEMS[k].name);const sg=SK[p.d.id+'_sig'];
   return `<div class="pm"><div><b>${p.name}</b> <span class="mute">${WEAPONS[p.weapon].name} · 공격 ${s.atk} · 이동 ${s.move} · 기본 공격 ${s.ranged?s.L+'칸 원거리':s.L===1?'인접':'일직선 '+s.L+'칸'}</span></div><div class="hpb"><i style="width:${hp/s.max*100}%"></i><span>${hp}/${s.max}</span></div>`+
@@ -1540,7 +1542,8 @@ function checkEnd(){
 function gainXp(x){
  F.xp+=x;let ups=0;
  while(F.xp>=xpNeed()){F.xp-=xpNeed();F.level++;ups++;
-  for(const p of F.party){p.hpBase+=T.lvHp;p.atkBase+=T.lvAtk}
+  /* 최대 체력이 오른 만큼 지금 체력도 오른다(잃은 체력은 그대로, 회복은 아니다) */
+  for(const p of F.party){p.hpBase+=T.lvHp;p.atkBase+=T.lvAtk;p.hp=Math.min(st(p).max,p.hp+T.lvHp)}
   F.picks.push({type:'level',lv:F.level,opts:null})}
  return ups;
 }
