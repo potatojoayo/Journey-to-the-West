@@ -90,6 +90,7 @@ h1{font-size:20px;margin:0}
 .u.stunned{background:#77706b !important;rotate:-10deg}
 .u.stunned::after{content:'★';position:absolute;top:-34%;left:50%;translate:-50% 0;color:#ffd23f;font-size:clamp(15px,2.6vw,24px);line-height:1;text-shadow:0 0 3px #000,0 1px 0 #000;rotate:10deg;filter:none;z-index:2}
 .u.imm{outline:2px dotted #fff;outline-offset:1px}
+.u.stunned.wake{rotate:0deg;background:#8f8780 !important}.u.stunned.wake::after{content:'☆';rotate:0deg}
 .flyer{position:absolute;display:grid;place-items:center;z-index:2;pointer-events:none;transition:left .28s ease-out,top .28s ease-out,opacity .3s ease-in .38s}
 .flyer.go{opacity:0}
 .flyer::before{content:'';position:absolute;inset:9%;border-radius:8px;background:var(--uc);z-index:-1}
@@ -244,7 +245,7 @@ div.opt{cursor:default}
 <li>엽전과 상인: 무리를 잡으면 엽전 10쯤(요기 단계마다 +2), 중간보스는 25. 필드의 상인(상)을 밟으면 장비를 사고판다. 물건은 8개로 대부분 일반, 희귀 둘~넷, 가끔 유니크 하나. 값은 일반 30, 희귀 90, 유니크 220, 팔 때는 값의 35%</li>
 <li>기본 공격 여의봉 찌르기: 인접 하나에 2 피해, 1칸 민다. 횟수 제한 없음. 요괴는 많고(랜덤 전투 3~6마리, 보스 곁에 3~4마리) 공격은 대부분 2다. 체력은 활·여우 2, 졸개 3, 바위 5~6이다. 활·여우는 2 피해 한 번에, 졸개는 찌르기 + 충돌이면 쓰러진다</li>
 <li>먼저 밀고 때린다: 손오공에게 맞은 요괴는 먼저 밀려나 부딪히고, 그다음 피해를 받는다. 밀기가 다 끝난 뒤에 피해를 한꺼번에 주므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸리고 날아가서 쓰러진다(디버그 패널에서 끌 수 있다)</li>
-<li>충돌: 밀리다 막히면(나무·바위·물·요괴·맵 끝) 부딪힌 둘 다 2 피해, 둘 다 기절. 기절하면 다음 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다. 보스도 예외 없음</li>
+<li>충돌: 밀리다 막히면(나무·바위·물·요괴·맵 끝) 부딪힌 둘 다 2 피해, 둘 다 기절. 기절한 요괴는 다음 자기 차례를 쉬고, 손오공의 다음 턴에도 기절해 있다(☆ 곧 깨어남). 그다음 자기 차례가 시작될 때 깨어나 바로 움직인다. 기절해 있는 동안은 다시 기절해도 늘지 않는다. 손오공이 기절하면 다음 자기 턴을 쉬고, 깨어난 턴에는 기절하지 않는다. 보스도 예외 없음</li>
 <li>고유 기술 여의봉 늘리기: 일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 손오공에게서 5칸째(최대 범위 + 1)까지 밀어낸다. 중간에 막히면 거기서 충돌하고, 봉에 맞고 끝까지 밀리는 것은 첫 요괴뿐이다. 막은 것이 요괴면 그 요괴는 충돌 피해와 기절을 받고 같은 방향으로 1칸만 밀린다. 그 1칸이 또 요괴에 막히면 거기서도 부딪힌다(부딪힐 때마다 둘 다 2 피해 + 기절)</li>
 <li>털 분신은 손오공의 공격·스킬에 맞으면 요괴처럼 밀리고 부딪힌다(피해는 받지 않고, 충돌 피해는 받는다). 찌르기로 분신을 밀려면 Shift를 누른 채 분신을 누른다</li>
 <li>아군 차례: 손오공과 털 분신을 눌러 골라 움직인다. 모두 끝내거나 턴 종료를 누르면 요괴 차례. 스킬을 누른 뒤 같은 스킬을 다시 누르면 취소</li>
@@ -1218,7 +1219,7 @@ function render(){
   const o=S?unitAt(x,y):null;
   const m=F.mids.find(m=>!m.dead&&m.x===x&&m.y===y);
   if(pv&&pv.moves.has(k)){cls+=' pvm';if(!o){const g=pv.moves.get(k);h=`<span class="gh">${g.short}</span>`;label+=` ${g.name}이(가) 올 칸`}}
-  if(o){let pb='';if(pv&&(pv.dmg.has(o)||pv.stun.has(o))){const dh=pv.dmg.get(o)||0,ko=o.hp+dh<=0,sn=pv.stun.has(o)&&!ko;pb=ko?'<em class="pv k">KO</em>':`<em class="pv${dh>0?' h':''}">${dh>0?'+'+dh:dh||''}${sn?(dh?' ':'')+'기절':pv.imm.has(o)?' 면역':''}</em>`;label+=` 예상 ${ko?'쓰러짐':(dh||'')+(sn?' 기절':'')}`}h=unitHTML(o,pb);label+=` ${o.name} 체력 ${o.hp}`}
+  if(o){let pb='';if(pv&&(pv.dmg.has(o)||pv.stun.has(o))){const dh=pv.dmg.get(o)||0,ko=o.hp+dh<=0,sn=pv.stun.has(o)&&!ko;pb=ko?'<em class="pv k">KO</em>':`<em class="pv${dh>0?' h':''}">${dh>0?'+'+dh:dh||''}${sn?(dh?' ':'')+'기절':pv.imm.has(o)?(ST(o,'hold')?' 이미 기절':' 면역'):''}</em>`;label+=` 예상 ${ko?'쓰러짐':(dh||'')+(sn?' 기절':'')}`}h=unitHTML(o,pb);label+=` ${o.name} 체력 ${o.hp}`}
   else if(!S&&x===F.px&&y===F.py){h='<span class="u ally lead"><b>오</b></span>';label+=' 일행'}
   else if(x===F.gate.x&&y===F.gate.y&&!(S&&B.kind==='final')){h=`<span class="bz gate${gOpen?' open':''}">${BOSSES[CH().final].short}</span>`;label+=gOpen?` 최종보스 ${BOSSES[CH().final].name}`:' 봉인된 최종보스 문'}
   else if(m&&!(S&&B.mid===m)){const rn={gear:['장','장비 셋 중 하나'],heal:['회','체력 회복'],skill:['기','스킬 하나 더']}[m.rew||'gear'];h=`<span class="bz" style="background:${BOSSES[m.key].color}">${BOSSES[m.key].short}<i class="rw">${rn[0]}</i></span>`;label+=` 중간보스 ${BOSSES[m.key].name} · 보상 ${rn[1]}`}
@@ -1490,7 +1491,10 @@ function bump(t,b,src,o,dx,dy,wx,wy){
   if(b.side==='enemy'&&b.hp>0&&ally&&ally.pas.has('pg_p4')&&!o.chain)push(b,dx,dy,1,ally,{chain:true,noExtra:true})}
 }
 /* 기절: 다음 자기 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다 */
-function stunU(u,n=1){if(!u||u.hp<=0||!T.stun)return;if(ST(u,'stunImm')){if(QUIET)u.st.immHit=1;float(u,'기절 면역','fx');log(`${u.name}: 방금 깨어나 이번에는 기절하지 않는다`);return}
+/* 요괴의 기절: 다음 자기 차례를 쉬고, 그다음 자기 차례가 시작될 때 깨어나 바로 움직인다. 그 사이(손오공의 다음 턴)에도 기절해 있고, 쉬고 난 뒤의 기절은 더 늘지 않는다.
+   아군은 예전대로: 다음 자기 차례를 쉬고, 깨어난 차례에는 기절하지 않는다 */
+const stunnedE=e=>ST(e,'stun')>0||ST(e,'hold')>0;
+function stunU(u,n=1){if(!u||u.hp<=0||!T.stun)return;if(ST(u,'stunImm')||(u.side==='enemy'&&ST(u,'hold'))){const h=ST(u,'hold');if(QUIET)u.st.immHit=1;float(u,h?'이미 기절':'기절 면역','fx');log(h?`${u.name}: 이미 기절해 있어 더 늘지 않는다`:`${u.name}: 방금 깨어나 이번에는 기절하지 않는다`);return}
  if(u.side==='ally'&&!u.summon&&u.gear&&u.gear.noStun&&!u.noStunUsedG){u.noStunUsedG=true;float(u,'버텼다','fx');log(`${u.name}: 장비 덕에 기절하지 않는다`);return}if(ST(u,'stun')<n){float(u,n>1?'혼절':'기절','fx');log(`${u.name} ${n>1?'혼절(2턴)':'기절'}`)}
  /* 장비(머리): 전투마다 처음 기절시킨 요괴는 2턴 혼절 */
  if(u.side==='enemy'&&S&&(S.phase==='player'||S.wkAct)){const h=heroes().find(a=>a.gear&&a.gear.deep&&!a.deepUsedG);if(h){h.deepUsedG=true;if(n<2){n=2;float(u,'혼절','fx')}}}
@@ -1723,7 +1727,7 @@ function flyShow(from){
   setTimeout(()=>{at(e.x,e.y);g.classList&&g.classList.add('go')},30);setTimeout(()=>g.remove(),760)},0);
 }
 /* 한 번의 행동 전후를 비교해 맞힌 수·처치를 센다 (연타, 일망타진, 기세) */
-function actStart(u){if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Set();u.stun0=new Set(alive('enemy').filter(e=>ST(e,'stun')));u.bleedG=new Set()}return new Map(alive('enemy').map(e=>[e,{hp:e.hp,stun:ST(e,'stun')}]))}
+function actStart(u){if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Set();u.stun0=new Set(alive('enemy').filter(stunnedE));u.bleedG=new Set()}return new Map(alive('enemy').map(e=>[e,{hp:e.hp,stun:stunnedE(e)}]))}
 function actEnd(u,before,id){
  let n=0,kills=0;for(const [e,b] of before){if(e.hp<b.hp||(!b.stun&&ST(e,'stun')))n++;if(e.hp<=0)kills++}
  if(n>=2&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,n*(hasU(u,'u_glgs')?2:1));
@@ -1776,7 +1780,7 @@ function cast(u,id,a){
  /* 장비(머리): 전투마다 처음 쓴 스킬은 쿨타임 1 짧게 */
  if(u.gear&&u.gear.first&&!u.firstCastG){u.firstCastG=true;coolOf(u).cool[id]=Math.max(1,coolOf(u).cool[id]-1)}const optIs=k=>UP(u,id,+k[0])===k[1];   // deepOpt·rupOpt: 공통 혼절·내장파열이 다른 자리에 있는 스킬(넘기기)
  u.deep=(s.deepOpt?optIs(s.deepOpt):(!s.own&&UP(u,id,3)==='B'))||(u.ctrl&&u.deep);const o2=s.own||s.own2;
- u.rupture=(s.rupOpt?optIs(s.rupOpt):(!o2&&UP(u,id,2)==='A'))?new Set():null;u.rupN=s.rupN||2;u.vsStun=!o2&&UP(u,id,2)==='B'?new Set(alive('enemy').filter(e=>ST(e,'stun'))):null;
+ u.rupture=(s.rupOpt?optIs(s.rupOpt):(!o2&&UP(u,id,2)==='A'))?new Set():null;u.rupN=s.rupN||2;u.vsStun=!o2&&UP(u,id,2)==='B'?new Set(alive('enemy').filter(stunnedE)):null;
  const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);u.deep=u.ctrl?u.deep:false;u.rupture=null;u.vsStun=null;u.curSk=null;u.firstDmgNow=0;flyShow(from);
  if(s.free){u.freeUsed=true;u.lock=true}
  else{u.acted=true;actEnd(u,b,id)}
@@ -1985,7 +1989,9 @@ function enemyPlan(e){
 }
 function enemyPre(e){
  if(dotTick(e))return 'dead';
- if(ST(e,'stun')){e.st.stun--;if(!e.st.stun){e.st.stunImm=2;if(e.st.dazeMark){e.st.dazeMark=0;e.st.daze=2}}float(e,'기절해 있다','fx');return 'skip'}
+ if(ST(e,'stun')){e.st.stun--;if(!e.st.stun)e.st.hold=1;float(e,'기절해 있다','fx');return 'skip'}
+ /* 쉬고 난 기절은 자기 차례가 시작될 때 풀리고 바로 움직인다(어질어질이면 이 차례 이동 -2) */
+ if(ST(e,'hold')){e.st.hold=0;float(e,'깨어났다','fx');if(e.st.dazeMark){e.st.dazeMark=0;e.st.daze=1}}
  if(ST(e,'frozen')){e.st.frozen--;float(e,'얼어 있다','fx');return 'skip'}
  if(ST(e,'bind')){e.st.bind--;float(e,'묶여 있다','fx');return 'skip'}
  if(ST(e,'calm')){e.st.calm--;float(e,'설법을 듣는다','fx');return 'calm'}
@@ -2154,7 +2160,7 @@ function chips(o){const s=o.st||{},c=[];
  if(o.buffs&&o.buffs.length)c.push(`<span class="x u">+${o.buffs.reduce((n,b)=>n+b.v,0)}</span>`);
  return c.join('')}
 function statusText(u){const s=u.st||{},t=[];
- if(s.stun)t.push(s.stun>1?`혼절: 다음 ${s.stun}차례를 쉰다`:'기절: 다음 차례를 통째로 쉰다');if(s.dazeMark)t.push('어질어질: 깨어난 차례에 이동 -2');if(s.daze)t.push('어질어질: 다음 차례 이동 -2');if(s.stunImm)t.push('기절 면역: 이번엔 부딪혀도 기절하지 않는다');
+ if(s.stun)t.push(s.stun>1?`혼절: 다음 ${s.stun}차례를 쉰다`:'기절: 다음 차례를 통째로 쉰다');if(s.hold)t.push('기절(곧 깨어남): 다음 요괴 차례가 시작될 때 깨어나 바로 움직인다. 그동안 다시 기절하지 않는다');if(s.dazeMark)t.push('어질어질: 깨어난 차례에 이동 -2');if(s.daze)t.push('어질어질: 다음 차례 이동 -2');if(s.stunImm)t.push('기절 면역: 이번엔 부딪혀도 기절하지 않는다');
  if(s.shield)t.push(`보호막 ${s.shield}`);if(s.bind)t.push(`묶임 ${s.bind}턴`);if(s.frozen)t.push(`얼음 ${s.frozen}턴`);if(s.calm)t.push('설법: 다음 차례에 공격 안 함');if(s.weaken)t.push('다음 공격 -2');
  if(s.bleed)t.push(`출혈 ${s.bleed}: 자기 턴이 시작될 때 ${s.bleed} 피해, 그 뒤 1씩 준다`);if(s.poison)t.push(`독 ${s.poison}`);if(s.burn)t.push(`화상 ${s.burn}턴`);if(s.frost)t.push('동상: 이동 -1, 냉기를 또 받으면 언다');
  if(s.wet)t.push(`젖음 ${s.wet}턴`);if(s.wet)t.push('이동 -1');if(s.half)t.push(`받는 피해 절반 ${s.half}턴`);if(s.stealth)t.push('변신: 노려지지 않음');if(s.inv)t.push('바위: 받는 피해 0');
@@ -2169,7 +2175,7 @@ function unitHTML(o,pb){
  if(o===S.acting)cls.push('act');
  if(o===S.inspect)cls.push('insp');
  if(o.elite)cls.push('elite');if(o.boss)cls.push('boss');
- if(ST(o,'stun'))cls.push('stunned');else if(ST(o,'stunImm'))cls.push('imm');
+ if(ST(o,'stun'))cls.push('stunned');else if(ST(o,'hold'))cls.push('stunned','wake');else if(ST(o,'stunImm'))cls.push('imm');
  if(ST(o,'stealth'))cls.push('ghost');if(ST(o,'inv'))cls.push('stone');
  if(o.pop&&Date.now()<o.pop)cls.push('pop');
  const top=(o.elite?'★':'')+(o.chase?`<span class="cz">»${o.chase}</span>`:'')+chips(o);
