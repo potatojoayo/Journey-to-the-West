@@ -56,8 +56,10 @@ h1{font-size:20px;margin:0}
 .c .bz{inset:6%;border-radius:5px;color:#fff;box-shadow:0 0 0 2px #ffd23f}
 .c .bz.gate{background:#1f1a18;box-shadow:0 0 0 2px #f0ad14;outline:2px dashed #f0ad14;outline-offset:1px}
 .c .bz.gate.open{outline-style:solid;background:#6e1a12}
+.c .bz .rw{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:10px;line-height:1;background:#ffd23f;color:#2a1a00;border-radius:3px;padding:1px 3px;font-weight:800}
+.c .bz.shop{background:#17806a;box-shadow:0 0 0 2px #3fbf9c;display:flex;align-items:center;justify-content:center;font-weight:800}
 .c .bz.chest{background:#a8741a;box-shadow:0 0 0 2px #ffd23f;display:flex;align-items:center;justify-content:center;font-weight:800}
-.gm{color:#3f74d6}.gr{color:#c99300}.gu{color:#e0661a;font-weight:800}.kgm{background:#3f74d6;color:#fff}.kgr{background:#d9a514;color:#2a1a00}.kgu{background:#e0661a;color:#fff}
+.gm{color:#6b625c}.gr{color:#c99300}.gu{color:#e0661a;font-weight:800}.kgm{background:#8a817b;color:#fff}.kgr{background:#d9a514;color:#2a1a00}.kgu{background:#e0661a;color:#fff}
 .opt.gear.gu{border-color:#e0661a;box-shadow:0 0 0 2px #e0661a66,0 0 18px #ffb43a88}
 .glist{display:flex;flex-direction:column;gap:4px;margin-top:6px}.gitem{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}.gitem .btn{padding:2px 8px}
 .u{position:absolute;inset:9%;border-radius:8px;display:grid;place-items:center;background:var(--uc,var(--ally));color:#fff;box-shadow:0 2px 0 #0004;z-index:1}
@@ -196,7 +198,7 @@ div.opt{cursor:default}
 <button class="btn" id="waitBtn" type="button">대기</button>
 <button class="btn" id="altBtn" type="button" hidden>방향 바꾸기 (R)</button>
 <button class="btn" id="swapBtn" type="button" hidden>손오공과 자리 바꾸기 (X)</button>
-<button class="btn" id="pillBtn" type="button">내단 먹기</button>
+<button class="btn" id="pillBtn" type="button" hidden>내단 먹기</button>
 <button class="btn" id="fleeBtn" type="button">도망</button>
 <button class="btn pri" id="endBtn" type="button">턴 종료</button>
 </div>
@@ -228,7 +230,7 @@ div.opt{cursor:default}
 <button class="btn sm" id="dbgYogi" type="button">요기 +1단계</button>
 <button class="btn sm" id="dbgWin" type="button">전투 즉시 승리</button>
 <button class="btn sm" id="dbgLv" type="button">레벨 +1</button>
-<button class="btn sm" id="dbgPill" type="button">내단 +1</button>
+<button class="btn sm" id="dbgPill" type="button" hidden>내단 +1</button>
 <button class="btn sm" id="dbgReset" type="button">기본값으로</button>
 <button class="btn sm" id="dbgNew" type="button">새 런</button>
 </div>
@@ -238,7 +240,8 @@ div.opt{cursor:default}
 <ul>
 <li>배울 것은 하나: 한 번의 스킬로 여럿 맞히기. 내가 움직이거나 요괴를 밀어서 범위 안에 모은다</li>
 <li>손오공 혼자, 흑풍산 한 챕터. 상태이상·바닥 효과는 없다</li>
-<li>장비: 무기·머리·몸 3칸. 무기는 손오공 전용이고 스킬 이름이 붙은 줄은 무기에만 있다. 머리·몸은 누구나 낀다. 등급은 마법(파랑, 1줄)·희귀(노랑, 2줄)·유니크(주황, 스킬 하나를 크게 바꾼다). 무리를 잡으면 35%쯤 하나가 떨어지고(요기가 높을수록 좋은 등급), 필드의 보물 상자(보) 셋과 중간보스는 셋 중 하나를 고른다(셋의 등급이 같다, 유니크는 많아야 한 칸). 주머니 6칸, 파티 창에서 끼기·빼기·버리기(필드에서만)</li>
+<li>장비: 무기·머리·몸 3칸. 무기는 손오공 전용이고 스킬 이름이 붙은 줄은 무기에만 있다. 머리·몸은 누구나 낀다. 등급은 일반(회색, 1줄)·희귀(노랑, 2줄)·유니크(주황, 스킬 하나를 크게 바꾼다). 무리를 잡으면 35%쯤 하나가 떨어지고(요기가 높을수록 좋은 등급), 필드의 보물 상자(보) 둘과 장비를 주는 중간보스는 셋 중 하나를 고른다(셋의 등급이 같다, 유니크는 많아야 한 칸). 주머니 6칸, 파티 창에서 끼기·빼기·버리기(필드에서만)</li>
+<li>엽전과 상인: 무리를 잡으면 엽전 10쯤(요기 단계마다 +2), 중간보스는 25. 필드의 상인(상)을 밟으면 장비를 사고판다. 물건은 8개로 대부분 일반, 희귀 둘~넷, 가끔 유니크 하나. 값은 일반 30, 희귀 90, 유니크 220, 팔 때는 값의 35%</li>
 <li>기본 공격 여의봉 찌르기: 인접 하나에 2 피해, 1칸 민다. 횟수 제한 없음. 요괴는 많고(랜덤 전투 3~6마리, 보스 곁에 3~4마리) 공격은 대부분 2다. 체력은 활·여우 2, 졸개 3, 바위 5~6이다. 활·여우는 2 피해 한 번에, 졸개는 찌르기 + 충돌이면 쓰러진다</li>
 <li>먼저 밀고 때린다: 손오공에게 맞은 요괴는 먼저 밀려나 부딪히고, 그다음 피해를 받는다. 밀기가 다 끝난 뒤에 피해를 한꺼번에 주므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸리고 날아가서 쓰러진다(디버그 패널에서 끌 수 있다)</li>
 <li>충돌: 밀리다 막히면(나무·바위·물·요괴·맵 끝) 부딪힌 둘 다 2 피해, 둘 다 기절. 기절하면 다음 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다. 보스도 예외 없음</li>
@@ -246,7 +249,7 @@ div.opt{cursor:default}
 <li>털 분신은 손오공의 공격·스킬에 맞으면 요괴처럼 밀리고 부딪힌다(피해는 받지 않고, 충돌 피해는 받는다). 찌르기로 분신을 밀려면 Shift를 누른 채 분신을 누른다</li>
 <li>아군 차례: 손오공과 털 분신을 눌러 골라 움직인다. 모두 끝내거나 턴 종료를 누르면 요괴 차례. 스킬을 누른 뒤 같은 스킬을 다시 누르면 취소</li>
 <li>쿨타임: 스킬마다 다르다(버튼에 적혀 있다). 2면 1턴에 쓰고 3턴에 다시, 3이면 4턴에 다시 쓴다. 전투가 시작되면 모두 쓸 수 있다. 찌르기는 쿨타임이 없다</li>
-<li>내단: 중간보스를 잡으면 파티원 수만큼 얻는다(혼자면 1개). 하나로 최대 체력의 40%를 회복한다. 전투 중에도 되지만 행동을 쓴다. 스킬 강화는 내단이 아니라 레벨업 후보로 나온다</li>
+<li>중간보스 보상은 보스마다 다르다(지도의 중간보스 칸에 작게 적혀 있다): 장=장비 셋 중 하나, 회=체력 30% 회복, 기=스킬 하나 더(레벨업 후보 3택1). 내단은 없앴다. 스킬 강화는 레벨업 후보로 나온다</li>
 <li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(강화는 스킬마다 다르다. 여의봉 늘리기만 2레벨 내장파열(부딪힌 요괴 출혈 +2) 또는 정수리 깨기(기절 상태인 요괴에게 피해 +4), 3레벨 손에 익다 또는 혼절시키기). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
 <li>특성은 비교 중이다. 디버그 패널의 '특성' 숫자로 바꾼다(다음 전투부터): 2 주체할 수 없는 힘(기본값, 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다), 3 주체할 수 없는 힘+(원래 미는 스킬도 1칸 더), 0 없음</li>
 <li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·털 분신·장대 내려꽂기 → 2단계(Lv4~5) 발구르기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~)는 동료 연계 스킬 자리라 M5에는 없다. 액티브 개수에는 제한이 없다. 후보는 새 액티브, 가진 스킬의 강화, 패시브가 하나씩(있으면) 나온다</li>
@@ -274,8 +277,8 @@ const man=(ax,ay,bx,by)=>Math.abs(ax-bx)+Math.abs(ay-by);
 const cheb=(ax,ay,bx,by)=>Math.max(Math.abs(ax-bx),Math.abs(ay-by));
 
 /* ===== 조정 가능한 수치 (디버그 패널) ===== */
-const BASE={yogiStep:1,yogiBattle:5,yogiFlee:8,yogiPer:115,encN:30,encGap:15,xpRandom:30,xpMid:100,xpFinal:150,xpFirst:30,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:40,pillN:1,gearDrop:35,gearRare:3,gearRareY:2,gearUniY:2,gearMidR:35,gearBoxR:25,gearMidU:15,gearBoxU:5,boxN:3,bump:2,stun:1,trait:2,first:1};
-const TUNE=[['gearDrop','장비: 무리 처치 드롭 %'],['gearRare','장비: 무리 희귀 기본 %'],['gearRareY','장비: 무리 희귀 요기 단계당 %'],['gearMidR','장비: 중간보스 희귀 세트 %'],['gearBoxR','장비: 상자 희귀 세트 %'],['gearMidU','장비: 중간보스 유니크 %'],['gearBoxU','장비: 상자 유니크 %'],['yogiStep','요기: 걸음당'],['yogiBattle','요기: 전투당'],['yogiFlee','요기: 도망당'],['yogiPer','요기: 단계 간격'],
+const BASE={yogiStep:1,yogiBattle:5,yogiFlee:8,yogiPer:115,encN:30,encGap:15,xpRandom:30,xpMid:100,xpFinal:150,xpFirst:30,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:40,pillN:1,coinRand:10,coinYogi:2,coinMid:25,priceM:30,priceR:90,priceU:220,sellPct:35,shopN:8,shopUni:20,midHeal:30,gearDrop:35,gearRare:3,gearRareY:2,gearUniY:2,gearMidR:35,gearBoxR:25,gearMidU:15,gearBoxU:5,boxN:2,bump:2,stun:1,trait:2,first:1};
+const TUNE=[['coinRand','엽전: 무리 처치 기본'],['coinMid','엽전: 중간보스'],['priceM','상점: 일반 값'],['priceR','상점: 희귀 값'],['priceU','상점: 유니크 값'],['sellPct','상점: 팔 때 값 %'],['shopUni','상점: 유니크 확률 %'],['gearDrop','장비: 무리 처치 드롭 %'],['gearRare','장비: 무리 희귀 기본 %'],['gearRareY','장비: 무리 희귀 요기 단계당 %'],['gearMidR','장비: 중간보스 희귀 세트 %'],['gearBoxR','장비: 상자 희귀 세트 %'],['gearMidU','장비: 중간보스 유니크 %'],['gearBoxU','장비: 상자 유니크 %'],['yogiStep','요기: 걸음당'],['yogiBattle','요기: 전투당'],['yogiFlee','요기: 도망당'],['yogiPer','요기: 단계 간격'],
  ['encN','랜덤 전투: 맵 전체에 몇 곳 (다음 런)'],['encGap','랜덤 전투: 최소 간격 (걸음)'],
  ['xpRandom','경험치: 랜덤 전투'],['xpMid','경험치: 중간보스'],['xpFirst','첫 레벨업 필요 경험치 (Lv1 → 2)'],['xpLevel','레벨업 필요 경험치 (Lv2 → 3은 이것 + 아래 값)'],['xpGrow','레벨마다 필요 경험치 +'],
  ['trait','특성 (0 없음 · 2 힘A · 3 힘B)'],['first','먼저 밀고 때리기 (1 켬, 0 끔)'],['bump','충돌 피해'],['stun','기절 (1 켬, 0 끔)'],['xpYogi','경험치: 요기 단계당 + (%)'],['lvHp','레벨업: 최대 체력 +'],['lvAtk','레벨업: 공격 +'],['pill','내단: 회복 (최대 체력의 %)'],['pillN','내단: 중간보스마다 파티원당 개수']];
@@ -660,7 +663,7 @@ Object.assign(SK,{
 });   // 3단계(바람 부르기·법천상지)는 뺐다. 3단계는 동료 연계 스킬(변신!, 근두운 태우기) 자리로, M5에는 없다
 for(const [id,s] of Object.entries(SK)){s.id=id;if(s.cd==null)s.cd=3}
 /* 쿨타임: 기본 - 손에 익다. 장비의 쿨타임 -1은 2 아래로 내리지 않는다 */
-const cdOf=(u,id)=>{const b=SK[id].cd-(SK[id].cdA&&UP(u,id,3)==='A'?1:0),g=(u.gear||(u.eq?gearFx(u):null)),k=g&&g.cd[id]||0;return k?Math.min(b,Math.max(2,b-k)):b};
+const cdOf=(u,id)=>{const b=SK[id].cd-(SK[id].cdA&&UP(u,id,3)==='A'?1:0),g=(u.gear||(u.eq?gearFx(u):null)),k=g?(g.cd[id]||0)+(b>=4?g.longCd:0):0;return k?Math.min(b,Math.max(2,b-k)):b};
 /* 기본 설명 + 고른 강화 */
 const upText=(u,id)=>[...upOf(u,id)].map((c,i)=>`${i+1}${c} ${SK[id].up[i][c==='A'?0:1]}`);
 const skText=(u,id)=>`${SK[id].d1} (쿨타임 ${cdOf(u,id)})${upText(u,id).map(t=>' · '+t).join('')}`;
@@ -713,32 +716,45 @@ const ITEMS={
 const SLOT_NAME={armor:'갑옷',acc:'장신구'};
 /* =================== 장비 (M5) ===================
    칸은 무기·머리·몸 셋. 무기는 캐릭터 전용(손오공은 봉)이고 스킬 이름이 붙은 줄은 무기에만 있다. 머리·몸은 누구나 낀다.
-   등급: 마법(효과 1줄) · 희귀(2줄, 희귀 전용 줄 포함) · 유니크(스킬 하나를 크게 바꾼다, 그 스킬 주인 전용). 흰색 일반템은 없다.
+   등급: 일반(효과 1줄) · 희귀(2줄, 희귀 전용 줄 포함) · 유니크(스킬 하나를 크게 바꾼다, 그 스킬 주인 전용). 일반템 이름에는 효과를 나타내는 말이 붙는다.
    같은 줄은 한 칸에만 있으니 겹치지 않는다 */
-const GSLOT={w:'무기',h:'머리',b:'몸'},GRAR={m:'마법',r:'희귀',u:'유니크'};
-const GBASE={w:{wk:['무쇠봉','박달봉','쇠테봉','흑풍동 소나무봉']},h:['두건','쇠 머리띠','관음원 승모','늑대 이빨 머리띠'],b:['베옷','관음원 승복','늑대 가죽 조끼','뱀가죽 옷']};
+const GSLOT={w:'무기',h:'머리',b:'몸'},GRAR={m:'일반',r:'희귀',u:'유니크'};
+const GBASE={w:{wk:['무쇠봉','박달봉','쇠테봉','흑풍동 소나무봉','대나무봉','쇠몽둥이']},h:['두건','쇠 머리띠','관음원 승모','늑대 이빨 머리띠','삿갓','가죽 두건'],b:['베옷','관음원 승복','늑대 가죽 조끼','뱀가죽 옷','누비옷','짚 도롱이']};
 const GPRE=['검은 바람','늑대 송곳니','흰 꽃뱀','관음','흑풍','금테','바위','달빛','서리','불탄 절'];
 const SKN=id=>SK[id].name;
 const AFX={
- w_vs:{s:'w',r:'m',t:'기절한 요괴에게 피해 +1',fx:g=>{g.vs++}},
- w_bleed:{s:'w',r:'m',t:'스킬로 부딪힌 요괴 출혈 +1',fx:g=>{g.bleed++}},
- w_kill:{s:'w',r:'m',t:'요괴를 쓰러뜨리면 체력 1 회복',fx:g=>{g.kill++}},
+ w_vs:{s:'w',r:'m',a:'매서운',t:'기절한 요괴에게 피해 +1',fx:g=>{g.vs++}},
+ w_bleed:{s:'w',r:'m',a:'가시 박힌',t:'스킬로 부딪힌 요괴 출혈 +1',fx:g=>{g.bleed++}},
+ w_kill:{s:'w',r:'m',a:'피 마시는',t:'요괴를 쓰러뜨리면 체력 1 회복',fx:g=>{g.kill++}},
+ w_firstdmg:{s:'w',r:'m',a:'첫수 좋은',t:'전투마다 처음 쓴 스킬 피해 +2',fx:g=>{g.firstDmg+=2}},
+ w_push:{s:'w',r:'m',a:'묵직한',t:'찌르기가 기절해 있던 요괴를 1칸 더 민다',fx:g=>{g.pushStun++}},
  w_atk:{s:'w',r:'r',t:'찌르기 피해 +1',fx:g=>{g.atk++}},
  w_bump:{s:'w',r:'r',t:'충돌 피해 +1',fx:g=>{g.bump++}},
- h_first:{s:'h',r:'m',t:'전투마다 처음 쓴 스킬은 쿨타임 1 짧게',fx:g=>{g.first++}},
- h_xp:{s:'h',r:'m',t:'경험치 +10%',fx:g=>{g.xp++}},
+ h_first:{s:'h',r:'m',a:'재빠른',t:'전투마다 처음 쓴 스킬은 쿨타임 1 짧게',fx:g=>{g.first++}},
+ h_xp:{s:'h',r:'m',a:'지혜로운',t:'경험치 +10%',fx:g=>{g.xp++}},
+ h_lowhp:{s:'h',r:'m',a:'독기 오른',t:'체력이 절반 이하면 스킬 피해 +1',fx:g=>{g.lowhp++}},
+ h_firstmove:{s:'h',r:'m',a:'날쌘',t:'전투 첫 턴 이동 +2',fx:g=>{g.firstMove+=2}},
+ h_killcd:{s:'h',r:'m',a:'눈치 빠른',t:'전투마다 처음 요괴를 쓰러뜨리면 쿨타임이 가장 많이 남은 스킬 -1',fx:g=>{g.killCd++}},
+ h_lvheal:{s:'h',r:'m',a:'자라는',t:'레벨업하면 체력 3 회복',fx:g=>{g.lvHeal+=3}},
+ h_boss:{s:'h',r:'m',a:'겁 없는',t:'보스에게 주는 피해 +1',fx:g=>{g.boss++}},
  h_deep:{s:'h',r:'r',t:'전투마다 처음 기절시킨 요괴는 2턴 혼절',fx:g=>{g.deep++}},
  h_open:{s:'h',r:'r',t:'전투 시작 때 가장 가까운 요괴 하나 기절',fx:g=>{g.open++}},
- b_hp:{s:'b',r:'m',t:'최대 체력 +3',fx:g=>{g.hp+=3}},
+ h_longcd:{s:'h',r:'r',t:'쿨타임 4 이상인 스킬은 쿨타임 -1',fx:g=>{g.longCd++}},
+ h_twostun:{s:'h',r:'r',t:'한 행동으로 둘 이상 기절시키면 체력 2 회복',fx:g=>{g.twoStun+=2}},
+ b_hp:{s:'b',r:'m',a:'튼튼한',t:'최대 체력 +3',fx:g=>{g.hp+=3}},
+ b_shield:{s:'b',r:'m',a:'단단한',t:'전투 시작 보호막 2',fx:g=>{g.shield+=2}},
+ b_rest:{s:'b',r:'m',a:'숨 고르는',t:'전투가 끝나면 체력 2 회복',fx:g=>{g.rest+=2}},
+ b_dry:{s:'b',r:'m',a:'젖지 않는',t:'물에 젖지 않는다',fx:g=>{g.dry++}},
+ b_ranged:{s:'b',r:'m',a:'화살 막는',t:'원거리 공격으로 받는 피해 -1(최소 1)',fx:g=>{g.ranged++}},
+ b_nobleed:{s:'b',r:'m',a:'질긴',t:'출혈에 걸리지 않는다',fx:g=>{g.noBleed++}},
+ b_nostun:{s:'b',r:'m',a:'꿋꿋한',t:'전투마다 한 번, 기절하지 않는다',fx:g=>{g.noStun++}},
  b_hp6:{s:'b',r:'r',t:'최대 체력 +6',fx:g=>{g.hp+=6},no:'b_hp'},
- b_shield:{s:'b',r:'m',t:'전투 시작 보호막 2',fx:g=>{g.shield+=2}},
- b_rest:{s:'b',r:'m',t:'전투가 끝나면 체력 2 회복',fx:g=>{g.rest+=2}},
- b_dry:{s:'b',r:'m',t:'물에 젖지 않는다',fx:g=>{g.dry++}},
- b_pill:{s:'b',r:'m',t:'내단 회복량 +10%포인트',fx:g=>{g.pill++}},
  b_red:{s:'b',r:'r',t:'방어 +1',fx:g=>{g.red++}},
- b_move:{s:'b',r:'r',t:'이동 +1',fx:g=>{g.move++}}};
+ b_move:{s:'b',r:'r',t:'이동 +1',fx:g=>{g.move++}},
+ b_last:{s:'b',r:'r',t:'전투마다 한 번, 쓰러질 피해를 체력 1로 버틴다',fx:g=>{g.last++}}};
 /* 스킬 이름이 붙은 무기 줄(디아블로의 +스킬 자리): 피해가 있는 스킬은 피해 +1(마법), 모든 스킬은 쿨타임 -1(희귀) */
-for(const id of ['wk_sig','wn_swing','wn_slam','wn_vault','wn_ram'])AFX['sd_'+id]={s:'w',ch:'wk',r:'m',t:()=>`${SKN(id)} 피해 +1`,fx:g=>{g.skd[id]=(g.skd[id]||0)+1}};
+const SKS={wk_sig:'늘리기',wn_swing:'휘두르기',wn_hair:'분신',wn_slam:'장대',wn_stomp:'발구르기',wn_vault:'넘기기',wn_ram:'박치기'};
+for(const id of ['wk_sig','wn_swing','wn_slam','wn_vault','wn_ram'])AFX['sd_'+id]={s:'w',ch:'wk',r:'m',a:SKS[id]+'용',t:()=>`${SKN(id)} 피해 +1`,fx:g=>{g.skd[id]=(g.skd[id]||0)+1}};
 for(const id of ['wk_sig','wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram'])AFX['cd_'+id]={s:'w',ch:'wk',r:'r',t:()=>`${SKN(id)} 쿨타임 -1(2 아래로는 안 내려간다)`,fx:g=>{g.cd[id]=(g.cd[id]||0)+1}};
 const afxT=k=>{const t=AFX[k].t;return typeof t==='function'?t():t};
 /* 유니크: 스킬 하나를 크게 바꾼다. sk는 바꾸는 스킬(그 스킬 주인 전용) */
@@ -760,11 +776,11 @@ function makeGear(rar,slot,ch='wk'){
  /* 희귀는 희귀 전용 줄을 적어도 하나 */
  if(rar==='r'&&!lines.some(l=>AFX[l].r==='r')){const rr=Object.keys(AFX).filter(k=>AFX[k].s===s&&AFX[k].r==='r'&&(!AFX[k].ch||AFX[k].ch===ch)&&!lines.some(l=>AFX[l].no===k||AFX[k].no===l));if(rr.length)lines[1]=rr[rint(0,rr.length-1)]}
  const bases=s==='w'?GBASE.w[ch]:GBASE[s],base=bases[rint(0,bases.length-1)];
- return{s,rar,ch:s==='w'?ch:null,name:rar==='r'?`${GPRE[rint(0,GPRE.length-1)]} ${base}`:base,lines};
+ return{s,rar,ch:s==='w'?ch:null,name:rar==='r'?`${GPRE[rint(0,GPRE.length-1)]} ${base}`:`${AFX[lines[0]].a||''} ${base}`.trim(),lines};
 }
 /* 끼고 있는 장비의 효과를 모은다 */
 function gearFx(p){
- const g={skd:{},cd:{},vs:0,bleed:0,kill:0,atk:0,bump:0,first:0,xp:0,deep:0,open:0,hp:0,shield:0,rest:0,dry:0,pill:0,red:0,move:0,uni:new Set()};
+ const g={skd:{},cd:{},vs:0,bleed:0,kill:0,atk:0,bump:0,first:0,xp:0,deep:0,open:0,hp:0,shield:0,rest:0,dry:0,pill:0,red:0,move:0,firstDmg:0,pushStun:0,lowhp:0,firstMove:0,killCd:0,lvHeal:0,boss:0,longCd:0,twoStun:0,ranged:0,noBleed:0,noStun:0,last:0,uni:new Set()};
  const eq=p&&p.eq;if(!eq)return g;
  for(const it of [eq.w,eq.h,eq.b])if(it){for(const l of it.lines)AFX[l].fx(g);if(it.uq){g.uni.add(it.uq);if(it.uq==='u_glgs')g.rest+=3}}
  return g;
@@ -802,6 +818,25 @@ function applyGear(j,how){
 function equipFromBag(i){if(S||!F||F.over)return false;const it=F.bag[i],p=it&&F.party.find(q=>canWear(q,it));if(!p)return false;const old=p.eq[it.s];withMax(p,()=>{p.eq[it.s]=it});if(old)F.bag[i]=old;else F.bag.splice(i,1);addLog(`${p.name}: ${it.name}을(를) 꼈다`);renderAll();return true}
 function dropBag(i){if(S||!F||F.over||!F.bag[i])return false;const it=F.bag.splice(i,1)[0];addLog(`${it.name}을(를) 버렸다`);renderAll();return true}
 function unequip(i,sl){if(S||!F||F.over)return false;const p=F.party[i],it=p&&p.eq[sl];if(!it||F.bag.length>=BAG_N)return false;withMax(p,()=>{p.eq[sl]=null});F.bag.push(it);renderAll();return true}
+/* =================== 상점 ===================
+   물건은 대부분 일반, 희귀 셋쯤(2~4), 운 좋으면 유니크 하나. 사면 빈 칸이면 바로 끼고 아니면 주머니. 팔 때는 값의 T.sellPct% */
+const priceOf=it=>({m:T.priceM,r:T.priceR,u:T.priceU})[it.rar];
+const sellOf=it=>Math.max(1,Math.round(priceOf(it)*T.sellPct/100));
+function shopStock(){const n=T.shopN,r=rint(2,4),out=[];
+ for(let i=0;i<n;i++){let it,g=0;do{it=makeGear(i<r?'r':'m')}while(g++<20&&out.some(o=>o.name===it.name&&o.lines.join()===it.lines.join()));out.push(it)}
+ if(Math.random()*100<T.shopUni)out[n-1]=makeGear('u');
+ return shuffle(out)}
+const canTake=it=>F.party.some(q=>canWear(q,it)&&!q.eq[it.s])||F.bag.length<BAG_N;
+function buyGear(j){const st0=F.shop&&F.shop.stock,it=st0&&st0[j];if(!it||(F.coin||0)<priceOf(it)||!canTake(it))return false;
+ F.coin-=priceOf(it);st0.splice(j,1);const p=F.party.find(q=>canWear(q,it)&&!q.eq[it.s]);
+ if(p){withMax(p,()=>{p.eq[it.s]=it});addLog(`${it.name}을(를) 사서 ${p.name}이(가) 꼈다`)}else{F.bag.push(it);addLog(`${it.name}을(를) 사서 주머니에 넣었다`)}
+ showPick();renderAll();return true}
+function sellGear(i){const it=F.bag[i];if(!it)return false;F.bag.splice(i,1);F.coin=(F.coin||0)+sellOf(it);addLog(`${it.name}을(를) 팔았다 (+${sellOf(it)})`);showPick();renderAll();return true}
+function closeShop(){if(F.picks[0]&&F.picks[0].type==='shop'){F.picks.shift();showPick();renderAll()}}
+function shopCard(it,j){const U=it.uq&&UNIQ[it.uq],p=F.party.find(q=>canWear(q,it)),cur=p&&p.eq[it.s],pr=priceOf(it),ok=(F.coin||0)>=pr&&canTake(it);
+ return `<div class="opt gear g${it.rar}"><span class="k kg${it.rar}">${GRAR[it.rar]} · ${GSLOT[it.s]}</span><b class="g${it.rar}">${it.rar==='u'?'★ ':''}${it.name}</b>`+
+  gearLines(it).map(l=>`<small>${l}</small>`).join('')+(U?`<small><i>${U.lore}</i></small>`:'')+`<small>${gearWho(it)} · 지금: ${cur?gearName(cur):'비어 있음'}</small>`+
+  `<div class="abs"><button class="opt ab" type="button" data-buy="${j}"${ok?'':' disabled'}><b>사기</b><small>엽전 ${pr}</small></button></div></div>`}
 /* 장비 카드(고르기 창) */
 function gearCard(it,j){
  const p=F.party.find(q=>canWear(q,it)),cur=p&&p.eq[it.s],U=it.uq&&UNIQ[it.uq];
@@ -826,7 +861,7 @@ function st(p){
  /* 고비 레벨(Lv 5·10·15)에 고른 공격·방어·이동 +1. 방어는 요괴에게 직접 맞는 피해만 줄인다(받는 피해 -1과 같다, 최소 1) */
  const ml=p.mile||{};s.atk+=ml.atk||0;s.red+=ml.def||0;s.move+=ml.move||0;
  /* 장비: 체력·찌르기·방어·이동·전투 뒤 회복·쓰러뜨리면 회복 */
- const g=gearFx(p);s.max+=g.hp;s.atk+=g.atk;s.red+=g.red;s.move+=g.move;s.rest+=g.rest;s.drain+=g.kill;
+ const g=gearFx(p);s.max+=g.hp;s.atk+=g.atk;s.red+=g.red;s.redR+=g.ranged;s.move+=g.move;s.rest+=g.rest;s.drain+=g.kill;
  return s;
 }
 /* 최대 체력이 바뀌면 늘어난 만큼 지금 체력도 늘린다 */
@@ -891,7 +926,11 @@ function genMap(ci){
   const ks=shuffle(C.mids.slice());
   /* 보물 상자: 갈 수 있는 빈 칸 중 출발·봉인문·중간보스와 떨어진 곳에, 서로도 떨어지게 */
   const boxes=[],cand=shuffle([...r.keys()].map(mun));for(const [x,y] of cand){if(boxes.length>=T.boxN)break;if(t[mk(x,y)]!==FLOOR||[start,gate,...mids,...boxes].some(q=>cheb(q.x,q.y,x,y)<10))continue;boxes.push({x,y,open:false})}
-  return{t,start,gate,mids:mids.map((m,i)=>({...m,key:ks[i],dead:false})),zones,boxes};
+  /* 상인: 갈 수 있는 빈 칸 중 다른 곳들과 10칸 넘게 떨어진 한 곳. 물건은 처음 들를 때 채운다 */
+  let shop=null;for(const [x,y] of cand){if(t[mk(x,y)]!==FLOOR||[start,gate,...mids,...boxes].some(q=>cheb(q.x,q.y,x,y)<10))continue;shop={x,y,stock:null};break}
+  if(!shop)continue;
+  const rw=shuffle(['gear','heal','skill']);   // 중간보스마다 보상이 다르다(장비 셋 중 하나 · 체력 회복 · 스킬 하나 더)
+  return{t,start,gate,mids:mids.map((m,i)=>({...m,key:ks[i],dead:false,rew:rw[i%3]})),zones,boxes,shop};
  }
  return genMap(ci);
 }
@@ -919,7 +958,7 @@ function newRun(){
  const g=genMap(0);
  F={...g,ch:0,chDone:false,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),noFog:F?F.noFog:false,
   party:ALLIES.map(member),
-  bag:[],level:1,xp:0,yogi:0,pills:0,pillHeal:0,steps:0,battles:0,flees:0,grace:T.encGap,t0:Date.now(),over:false,cleared:false,dead:false,sealMsg:false,picks:[]};
+  bag:[],coin:0,level:1,xp:0,yogi:0,pills:0,pillHeal:0,steps:0,battles:0,flees:0,grace:T.encGap,t0:Date.now(),over:false,cleared:false,dead:false,sealMsg:false,picks:[]};
  walkTok++;S=null;gen++;logs=[];pickSel=[];
  addLog(`챕터 1 흑풍산에 들어섰다. ${CHAPTERS[0].desc}. 중간보스 셋을 쓰러뜨리면 ${BOSSES[CHAPTERS[0].final].name}의 봉인이 풀린다.`);
  camOn(F.px,F.py);setMode();$('ov').hidden=true;$('fmsg').textContent='';renderAll();showPick();
@@ -937,6 +976,7 @@ function tryStep(dx,dy){
   if(gateOpen()){startBattle(bossSpec('final',CH().final,F.gate));return 'battle'}
   if(!F.sealMsg){F.sealMsg=true;fmsg(`${BOSSES[CH().final].name}의 봉인문이다. 중간보스를 ${F.mids.length-midsDead()}마리 더 쓰러뜨려야 열린다.`)}
  }
+ if(F.shop&&F.shop.x===nx&&F.shop.y===ny){if(!F.shop.stock)F.shop.stock=shopStock();addLog('상인을 만났다');F.picks.push({type:'shop'});renderAll();showPick();return 'event'}
  const bx=(F.boxes||[]).find(b=>!b.open&&b.x===nx&&b.y===ny);
  if(bx){bx.open=true;addLog('보물 상자를 열었다');F.picks.push({type:'gear',title:'보물 상자',sub:'장비 셋 중 하나를 고른다.',opts:gearOpts('box')});renderAll();showPick();return 'event'}
  if(F.grace>0)F.grace--;
@@ -991,7 +1031,7 @@ function showPick(){
  const pk=F.picks[0];m.hidden=false;
  if(pk.type==='level'){
   if(pickSel.length!==F.party.length)pickSel=F.party.map(()=>null);
-  $('pickBox').innerHTML=(pk.mile?`<h2>고비 레벨! Lv ${pk.lv}</h2><p class="mute small">Lv 5·10·15마다 캐릭터마다 능력치 하나를 1 올린다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`:pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 몇 개든 배울 수 있다. 가진 스킬의 강화도 후보로 나온다(A·B 중 하나를 누른다).${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
+  $('pickBox').innerHTML=(pk.mile?`<h2>고비 레벨! Lv ${pk.lv}</h2><p class="mute small">Lv 5·10·15마다 캐릭터마다 능력치 하나를 1 올린다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`:pk.bonus?`<h2>중간보스 보상: 스킬 하나 더</h2><p class="mute small">레벨업과 같이 새 액티브·강화·패시브 중 하나를 고른다.</p>`:pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 몇 개든 배울 수 있다. 가진 스킬의 강화도 후보로 나온다(A·B 중 하나를 누른다).${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
    F.party.map((p,i)=>`<div class="prow"><b>${p.name}</b> <span class="mute small">${kitLine(p)}</span><div class="opts">${pk.opts[i].map(o=>optCard(p,o,'data-lv',v=>`${i}|${v}`,v=>pickSel[i]===v)).join('')}</div></div>`).join('')+
    `<div class="row" style="margin-top:14px"><button class="btn pri" id="pickOk" type="button"${pickSel.every(Boolean)?'':' disabled'}>확정</button></div>`;
  }else if(pk.type==='mate'){
@@ -1001,6 +1041,11 @@ function showPick(){
   const p=F.party[pk.member];
   $('pickBox').innerHTML=(pk.catchup?`<h2>합류 준비 · ${p.name} (${pk.catchup.k}/${pk.catchup.n})</h2><p class="mute small">파티 레벨 Lv ${F.level}에 맞춰 레벨업 몫을 한꺼번에 고른다. ${kitLine(p)}</p>`:`<h2>스킬 두루마리 · ${p.name}</h2><p class="mute small">${kitLine(p)}</p>`)+`<div class="opts">`+
    pk.opts.map(o=>optCard(p,o,'data-sc',v=>v,()=>false)).join('')+`</div>`;
+ }else if(pk.type==='shop'){
+  const stk=(F.shop&&F.shop.stock)||[];
+  $('pickBox').innerHTML=`<h2>상인 · 엽전 ${F.coin||0}</h2><p class="mute small">사면 빈 칸이면 바로 끼고 아니면 주머니(${F.bag.length}/${BAG_N})에 넣는다. 주머니의 장비는 값의 ${T.sellPct}%에 판다. 낀 장비를 팔려면 파티 창에서 먼저 뺀다.</p><div class="opts">`+(stk.length?stk.map((o,j)=>shopCard(o,j)).join(''):'<p class="mute">다 팔렸다</p>')+`</div>`+
+   `<h3 style="margin-top:14px">팔기 · 주머니 ${F.bag.length}/${BAG_N}</h3>${F.bag.length?'':'<p class="mute small">주머니가 비어 있다</p>'}<div class="glist">${F.bag.map((it,j)=>`<div class="gitem"><span class="tgi kg${it.rar}">${GSLOT[it.s]} · ${it.rar==='u'?'★ ':''}${it.name}</span><span class="mute">${gearLines(it).join(' / ')}</span><button class="btn sm" type="button" data-sell="${j}">팔기 +${sellOf(it)}</button></div>`).join('')}</div>`+
+   `<div class="row" style="margin-top:14px"><button class="btn" id="shopClose" type="button">나가기</button></div>`;
  }else if(pk.type==='gear'){
   $('pickBox').innerHTML=`<h2>${pk.title}</h2><p class="mute small">${pk.sub} 주머니 ${F.bag.length}/${BAG_N}</p><div class="opts">`+pk.opts.map((o,j)=>gearCard(o,j)).join('')+
    `</div><div class="row" style="margin-top:14px"><button class="btn" id="gearSkip" type="button">두고 간다</button></div>`;
@@ -1081,6 +1126,9 @@ $('pick').addEventListener('click',e=>{
  const sc=e.target.closest('[data-sc]');if(sc){applyScroll(sc.dataset.sc);return}
  const mt=e.target.closest('[data-mate]');if(mt){applyMate(mt.dataset.mate);return}
  if(e.target.closest('#pickOk')){if(pickSel.every(Boolean))applyLevel(pickSel);return}
+ const by=e.target.closest('[data-buy]');if(by){buyGear(+by.dataset.buy);return}
+ const sl=e.target.closest('[data-sell]');if(sl){sellGear(+sl.dataset.sell);return}
+ if(e.target.closest('#shopClose')){closeShop();return}
  const gq=e.target.closest('[data-gq]');if(gq){const [j,how]=gq.dataset.gq.split('|');applyGear(+j,how);return}
  if(e.target.closest('#gearSkip')){applyGear(null);return}
  if(e.target.closest('#pickSkip'))applyLoot(null);
@@ -1173,8 +1221,9 @@ function render(){
   if(o){let pb='';if(pv&&(pv.dmg.has(o)||pv.stun.has(o))){const dh=pv.dmg.get(o)||0,ko=o.hp+dh<=0,sn=pv.stun.has(o)&&!ko;pb=ko?'<em class="pv k">KO</em>':`<em class="pv${dh>0?' h':''}">${dh>0?'+'+dh:dh||''}${sn?(dh?' ':'')+'기절':pv.imm.has(o)?' 면역':''}</em>`;label+=` 예상 ${ko?'쓰러짐':(dh||'')+(sn?' 기절':'')}`}h=unitHTML(o,pb);label+=` ${o.name} 체력 ${o.hp}`}
   else if(!S&&x===F.px&&y===F.py){h='<span class="u ally lead"><b>오</b></span>';label+=' 일행'}
   else if(x===F.gate.x&&y===F.gate.y&&!(S&&B.kind==='final')){h=`<span class="bz gate${gOpen?' open':''}">${BOSSES[CH().final].short}</span>`;label+=gOpen?` 최종보스 ${BOSSES[CH().final].name}`:' 봉인된 최종보스 문'}
-  else if(m&&!(S&&B.mid===m)){h=`<span class="bz" style="background:${BOSSES[m.key].color}">${BOSSES[m.key].short}</span>`;label+=` 중간보스 ${BOSSES[m.key].name}`}
+  else if(m&&!(S&&B.mid===m)){const rn={gear:['장','장비 셋 중 하나'],heal:['회','체력 회복'],skill:['기','스킬 하나 더']}[m.rew||'gear'];h=`<span class="bz" style="background:${BOSSES[m.key].color}">${BOSSES[m.key].short}<i class="rw">${rn[0]}</i></span>`;label+=` 중간보스 ${BOSSES[m.key].name} · 보상 ${rn[1]}`}
   else if(!S&&(F.boxes||[]).some(b=>!b.open&&b.x===x&&b.y===y)){h='<span class="bz chest">보</span>';label+=' 보물 상자'}
+  else if(!S&&F.shop&&F.shop.x===x&&F.shop.y===y){h='<span class="bz shop">상</span>';label+=' 상인(밟으면 사고판다)'}
   c.className=cls;c.innerHTML=h;c.setAttribute('aria-label',label);
  });
  renderHud();renderParty();drawMini();
@@ -1184,7 +1233,7 @@ function renderHud(){
  const st=stage(),inSt=(F.yogi%T.yogiPer)/T.yogiPer;
  $('ygs').innerHTML=YCOL.map((col,i)=>`<i><em style="background:${col};width:${i<st-1?100:i===st-1?(st>=5?100:Math.round(inSt*100)):0}%"></em></i>`).join('');
  $('ygt').textContent=`${st>5?`5단계 · 폭주 +${st-5}`:`${st}단계`}`;
- $('hs').innerHTML=`<span>챕터 <b>${F.ch+1}/${CHAPTERS.length}</b> ${CH().name}</span><span>중간보스 <b>${midsDead()}/${F.mids.length}</b></span><span>내단 <b>${F.pills}</b></span><span>요괴 무리 <b>${F.zones.filter(z=>z.done).length}/${F.zones.length}</b></span><span>걸음 <b>${F.steps}</b></span><span>전투 <b>${F.battles}</b>${F.flees?` · 도망 <b>${F.flees}</b>`:''}</span>`;
+ $('hs').innerHTML=`<span>챕터 <b>${F.ch+1}/${CHAPTERS.length}</b> ${CH().name}</span><span>중간보스 <b>${midsDead()}/${F.mids.length}</b></span><span>엽전 <b>${F.coin||0}</b></span><span>요괴 무리 <b>${F.zones.filter(z=>z.done).length}/${F.zones.length}</b></span><span>걸음 <b>${F.steps}</b></span><span>전투 <b>${F.battles}</b>${F.flees?` · 도망 <b>${F.flees}</b>`:''}</span>`;
 }
 function drawMini(){
  const cv=$('mini');const g=cv.getContext&&cv.getContext('2d');if(!g)return;
@@ -1196,6 +1245,7 @@ function drawMini(){
  const dot=(x,y,c,r=1)=>{g.fillStyle=c;g.fillRect(x*s-(r-1)*s/2,y*s-(r-1)*s/2,s*r,s*r)};
  for(const m of F.mids)if(!m.dead)dot(m.x,m.y,'#ff3b1f',2);
  for(const b of F.boxes||[])if(!b.open&&(F.noFog||F.rev[mk(b.x,b.y)]))dot(b.x,b.y,'#ffd23f',2);
+ if(F.shop&&(F.noFog||F.rev[mk(F.shop.x,F.shop.y)]))dot(F.shop.x,F.shop.y,'#3fbf9c',2);
  dot(F.gate.x,F.gate.y,gateOpen()?'#ff3b1f':'#f0ad14',2);
  const ld=S?S.units.find(u=>u.ref===F.party[0]):null;
  dot(ld?ld.x:F.px,ld?ld.y:F.py,'#4f8dff',2);
@@ -1210,8 +1260,8 @@ function renderParty(){
   return `<div class="pm"><div><b>${p.name}</b> <span class="mute">${WEAPONS[p.weapon].name} · 공격 ${s.atk}${s.red?` · 방어 ${s.red}`:''} · 이동 ${s.move} · 기본 공격 ${s.ranged?s.L+'칸 원거리':s.L===1?'인접':'일직선 '+s.L+'칸'}</span></div><div class="hpb"><i style="width:${hp/s.max*100}%"></i><span>${hp}/${s.max}</span></div>`+
    `<div class="tagl"><span class="tgi kt" title="${p.d.trait[1]}">${p.d.trait[0]}</span><span class="tgi ks" title="${skText(p,sg.id)}">${skLabel(p,sg.id)}</span>${Object.keys(p.act).map(id=>`<span class="tgi kw" title="${skText(p,id)}">${skLabel(p,id)}</span>`).join('')}${p.pas.map(id=>`<span class="tgi kc" title="${pasDesc(id)}">${pasName(id)}</span>`).join('')}${gear.map(n=>`<span class="tgi ki">${n}</span>`).join('')}</div>`+
    `<div class="tagl">${['w','h','b'].map(sl=>{const it=p.eq&&p.eq[sl];return it?`<span class="tgi kg${it.rar}" title="${gearLines(it).join(' / ')}">${GSLOT[sl]}: ${it.rar==='u'?'★ ':''}${it.name}</span>${inB?'':`<button class="btn sm" type="button" data-gun="${i}|${sl}"${F.bag.length<BAG_N?'':' disabled'}>빼기</button>`}`:`<span class="tgi" style="opacity:.55;border:1px dashed var(--line)">${GSLOT[sl]}: 비어 있음</span>`}).join('')}</div>`+
-   `${inB?'':`<div class="row"><button class="btn sm" type="button" data-pill="${i}"${F.pills&&hp<s.max&&!F.over?'':' disabled'}>내단 먹기 (+${pillHeal(s.max,p)})</button>${p.weapons.length>1?`<button class="btn sm" type="button" data-wsw="${i}">무기 바꾸기 → ${WEAPONS[p.weapons[(p.weapons.indexOf(p.weapon)+1)%p.weapons.length]].name}</button>`:''}</div>`}</div>`}).join('')+
- `<p class="mute small">내단 ${F.pills}개${inB?' · 전투 중에 먹으면 행동을 쓴다':' · 중간보스를 잡으면 얻는다. 회복에 쓴다'} · 태그에 마우스를 올리면 설명</p>`+
+   `${inB?'':`<div class="row">${p.weapons.length>1?`<button class="btn sm" type="button" data-wsw="${i}">무기 바꾸기 → ${WEAPONS[p.weapons[(p.weapons.indexOf(p.weapon)+1)%p.weapons.length]].name}</button>`:''}</div>`}</div>`}).join('')+
+ `<p class="mute small">태그에 마우스를 올리면 설명</p>`+
  `<div class="box" style="margin:8px 0 0"><b>주머니 ${F.bag.length}/${BAG_N}</b>${F.bag.length?'':'<p class="mute small">비어 있다. 무리를 잡거나 보물 상자·중간보스에서 장비를 얻는다</p>'}<div class="glist">${F.bag.map((it,j)=>`<div class="gitem"><span class="tgi kg${it.rar}" title="${gearLines(it).join(' / ')}">${GSLOT[it.s]} · ${it.rar==='u'?'★ ':''}${it.name}</span><span class="mute">${gearLines(it).join(' / ')}${it.ch?` (${gearWho(it)})`:''}</span>${inB?'':`<button class="btn sm" type="button" data-geq="${j}"${F.party.some(q=>canWear(q,it))?'':' disabled'}>끼기</button><button class="btn sm" type="button" data-gdrop="${j}">버리기</button>`}</div>`).join('')}</div></div>`;
 }
 /* 내단: 중간보스를 잡으면 얻는다. 하나로 최대 체력의 T.pill% 회복(전투 중에는 행동을 쓴다). 스킬 강화는 레벨업 후보로 나온다 */
@@ -1362,7 +1412,7 @@ function chill(u){if(u&&u.side==='enemy'&&u.hp>0&&ST(u,'wet')&&gAt(u.x,u.y)==='i
 function calmU(u){if(!u||u.hp<=0)return;u.st.calm=Math.max(ST(u,'calm'),1);float(u,'설법','fx')}
 function weakU(u){if(!u||u.hp<=0)return;u.st.weaken=1;float(u,'공격 -2','fx')}
 /* 출혈·독·화상·동상 */
-function bleedU(u,n){if(!u||u.hp<=0)return;u.st.bleed=Math.max(ST(u,'bleed'),n);float(u,'출혈','fx')}
+function bleedU(u,n){if(!u||u.hp<=0||(u.gear&&u.gear.noBleed))return;u.st.bleed=Math.max(ST(u,'bleed'),n);float(u,'출혈','fx')}
 function poisonU(u,n){if(!u||u.hp<=0)return;u.st.poison=ST(u,'poison')+n;float(u,'독 +'+n,'fx')}
 function burnU(u,n){if(!u||u.hp<=0)return;if(ST(u,'wet')){u.st.wet=0;float(u,'젖음이 마른다','fx');log(`${u.name} 불에 젖음이 마른다`);return}if(u.side==='ally'&&u.pas.has('wk_p2'))return;
  if(ST(u,'frozen')){u.st.frozen=0;u.st.wet=2;float(u,'얼음이 녹는다','fx');return}u.st.burn=ST(u,'burn')+n;float(u,'화상 +'+n,'fx');log(`${u.name} 화상 +${n}`)}
@@ -1440,7 +1490,8 @@ function bump(t,b,src,o,dx,dy,wx,wy){
   if(b.side==='enemy'&&b.hp>0&&ally&&ally.pas.has('pg_p4')&&!o.chain)push(b,dx,dy,1,ally,{chain:true,noExtra:true})}
 }
 /* 기절: 다음 자기 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다 */
-function stunU(u,n=1){if(!u||u.hp<=0||!T.stun)return;if(ST(u,'stunImm')){if(QUIET)u.st.immHit=1;float(u,'기절 면역','fx');log(`${u.name}: 방금 깨어나 이번에는 기절하지 않는다`);return}if(ST(u,'stun')<n){float(u,n>1?'혼절':'기절','fx');log(`${u.name} ${n>1?'혼절(2턴)':'기절'}`)}
+function stunU(u,n=1){if(!u||u.hp<=0||!T.stun)return;if(ST(u,'stunImm')){if(QUIET)u.st.immHit=1;float(u,'기절 면역','fx');log(`${u.name}: 방금 깨어나 이번에는 기절하지 않는다`);return}
+ if(u.side==='ally'&&!u.summon&&u.gear&&u.gear.noStun&&!u.noStunUsedG){u.noStunUsedG=true;float(u,'버텼다','fx');log(`${u.name}: 장비 덕에 기절하지 않는다`);return}if(ST(u,'stun')<n){float(u,n>1?'혼절':'기절','fx');log(`${u.name} ${n>1?'혼절(2턴)':'기절'}`)}
  /* 장비(머리): 전투마다 처음 기절시킨 요괴는 2턴 혼절 */
  if(u.side==='enemy'&&S&&(S.phase==='player'||S.wkAct)){const h=heroes().find(a=>a.gear&&a.gear.deep&&!a.deepUsedG);if(h){h.deepUsedG=true;if(n<2){n=2;float(u,'혼절','fx')}}}
  u.st.stun=Math.max(ST(u,'stun'),n);if(u.ctrl&&u.summon)u.acted=true;
@@ -1462,6 +1513,7 @@ function hit(t,dmg,src){
    if(ST(t,'half'))dmg=Math.ceil(dmg/2);
   }
   if(ST(t,'shield')&&dmg>0){const a=Math.min(t.st.shield,dmg);t.st.shield-=a;dmg-=a;float(t,'◆-'+a,'fx');if(!t.st.shield&&src&&src.side==='enemy'&&src.hp>0&&hasPas('sz_p4')){log('보호막 되받기 2');hit(src,2,null)}}
+  if(dmg>=t.hp&&!t.summon&&t.gear&&t.gear.last&&!t.lastUsedG){t.lastUsedG=true;dmg=t.hp-1;float(t,'버텼다','fx');log(`${t.name}: 장비 덕에 체력 1로 버틴다`)}
   if(dmg>=t.hp&&t.pas.has('sj_p11')&&!t.necklace){t.necklace=true;dmg=t.hp-1;log(`${t.name} 해골 목걸이로 버틴다`)}
  }else if(gAt(t.x,t.y)==='mud'&&hasPas('pg_p7'))dmg+=1;
  t.hp=Math.max(0,t.hp-dmg);
@@ -1495,10 +1547,11 @@ function onDeath(t){
 /* 아군이 줄 때의 추가 피해 (묶인 놈 패기, 얼음 깨기) */
 function dmgTo(u,t,base){let d=base;if(t.side!=='enemy'||!u.pas)return d;
  if(u.gear&&u.gear.vs&&d>0&&u.stun0&&u.stun0.has(t))d+=u.gear.vs;
+ if(u.gear&&u.gear.boss&&d>0&&t.boss)d+=u.gear.boss;
  if(u.pas.has('wk_p9')&&(ST(t,'bind')||ST(t,'frozen')))d+=3;
  if(u.pas.has('sj_p4')&&ST(t,'frozen')){d+=3;t.st.frozen=0;float(t,'얼음 깨짐','fx')}
  return d}
-const sdmg=(u,t,base)=>{if(!t||t.hp<=0)return 0;if(u.gear&&u.curSk&&base>0)base+=u.gear.skd[u.curSk]||0;if(u.noDmg||t.side==='ally'){if(u.struck)u.struck.add(t);return 0}if(u.vsStun&&u.vsStun.has(t))base+=4;if(u.struck)u.struck.add(t);if(u.later){u.later.push([t,base]);return 0}return hit(t,dmgTo(u,t,base+(u.sd||0)),u)};
+const sdmg=(u,t,base)=>{if(!t||t.hp<=0)return 0;if(u.gear&&u.curSk&&base>0)base+=(u.gear.skd[u.curSk]||0)+(u.firstDmgNow||0)+(u.gear.lowhp&&u.hp<=u.max/2?u.gear.lowhp:0);if(u.noDmg||t.side==='ally'){if(u.struck)u.struck.add(t);return 0}if(u.vsStun&&u.vsStun.has(t))base+=4;if(u.struck)u.struck.add(t);if(u.later){u.later.push([t,base]);return 0}return hit(t,dmgTo(u,t,base+(u.sd||0)),u)};
 /* 먼저 밀고 때리기: 직접 피해와 충돌 피해를 모아 두었다가 밀기가 다 끝난 뒤에 준다. 그때까지 아무도 쓰러지지 않으므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸린다 */
 function flushLater(u){const L=u.later;u.later=null;if(L)for(const [t,base,raw] of L)if(t.hp>0)hit(t,raw!=null?raw:dmgTo(u,t,base+(u.sd||0)),u)}
 /* 기본 공격 피해: 공격 + 장비 + 이번 턴 버프 + 근처 아군 효과 */
@@ -1602,6 +1655,7 @@ async function startBattle(spec){
  /* 장비: 전투 시작 보호막(몸), 가장 가까운 요괴 하나 기절(머리) */
  for(const a of heroes()){if(a.gear.shield)shieldU(a,a.gear.shield);if(a.gear.open){const e=alive('enemy').sort((p,q)=>man(p.x,p.y,a.x,a.y)-man(q.x,q.y,a.x,a.y))[0];if(e){log(`${a.name}의 장비: ${e.name} 기절`);stunU(e,1)}}}
  for(const a of heroes())a.mvNow=a.move+(a.pas.has('sj_p6')&&isWater(a.x,a.y)?2:0)+(a.pas.has('pg_p10')&&byWater(a)?1:0);
+ for(const a of heroes())if(a.gear.firstMove)a.mvNow+=a.gear.firstMove;   // 장비(머리): 전투 첫 턴 이동 +2
  S.phase='player';S.sel=heroes()[0];S.manualCam=false;render();
 }
 
@@ -1673,6 +1727,9 @@ function actStart(u){if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Se
 function actEnd(u,before,id){
  let n=0,kills=0;for(const [e,b] of before){if(e.hp<b.hp||(!b.stun&&ST(e,'stun')))n++;if(e.hp<=0)kills++}
  if(n>=2&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,n*(hasU(u,'u_glgs')?2:1));
+ /* 장비(머리): 처음 쓰러뜨리면 가장 긴 쿨타임 -1 · 둘 이상 기절시키면 체력 2 */
+ if(u.gear&&u.hp>0){if(kills&&u.gear.killCd&&!u.killCdG){u.killCdG=true;const c=coolOf(u).cool,id=Object.keys(c).sort((p,q)=>c[q]-c[p])[0];if(id&&c[id]>0){c[id]--;log(`${u.name}의 장비: ${SK[id].name} 쿨타임 -1`)}}
+  if(u.gear.twoStun&&[...before].filter(([e,b])=>!b.stun&&e.hp>0&&ST(e,'stun')).length>=2)heal(u,u.gear.twoStun)}
  if(id&&kills>=2&&SK[id].reap&&UP(u,id,3)==='B'){coolOf(u).cool[id]=Math.min(coolOf(u).cool[id],1);log(`${SK[id].name}: 피바람! 다음 턴에 바로 다시 쓸 수 있다`)}
  if(id&&n>=3&&SK[id].again&&UP(u,id,3)==='A'){coolOf(u).cool[id]=Math.min(coolOf(u).cool[id],1);log(`${SK[id].name}: 다음 턴에 바로 다시 쓸 수 있다`)}
  /* 치고 빠지기: 쓰러뜨린 뒤 행동은 끝났지만 그 자리에서 2칸까지 더 움직인다 */
@@ -1697,7 +1754,7 @@ function doAttack(u,t){
  const b=actStart(u);let d=atkOf(u);
  log(`${u.name} 찌르기 → ${t.name} ${d} 피해`);
  const aim=u.pas.has('ws_aim')?aimDir(u,t):null;
- const shove=()=>{if(u.pushAtk&&t.hp>0){const [dx,dy]=aim||awayDir(u,t);push(t,dx,dy,u.pushAtk,u)}},strike=()=>{if(t.hp>0&&t.side==='enemy')hit(t,dmgTo(u,t,d),u)};
+ const shove=()=>{if(u.pushAtk&&t.hp>0){const [dx,dy]=aim||awayDir(u,t);push(t,dx,dy,u.pushAtk+(u.gear&&u.gear.pushStun&&u.stun0&&u.stun0.has(t)?u.gear.pushStun:0),u)}},strike=()=>{if(t.hp>0&&t.side==='enemy')hit(t,dmgTo(u,t,d),u)};
  const from=flyFrom();
  if(T.first){u.later=[];shove();flushLater(u);strike()}else{strike();shove()}
  flyShow(from);
@@ -1714,11 +1771,13 @@ function cast(u,id,a){
  const s=SK[id],lv=lvOf(u,id),b=actStart(u);
  log(`${u.name} ${skLabel(u,id)}!`);
  coolOf(u).cool[id]=cdOf(u,id);u.curSk=id;
+ /* 장비(무기): 전투마다 처음 쓴 스킬 피해 +2 */
+ u.firstDmgNow=u.gear&&u.gear.firstDmg&&!u.firstDmgDoneG?u.gear.firstDmg:0;if(u.firstDmgNow)u.firstDmgDoneG=true;
  /* 장비(머리): 전투마다 처음 쓴 스킬은 쿨타임 1 짧게 */
  if(u.gear&&u.gear.first&&!u.firstCastG){u.firstCastG=true;coolOf(u).cool[id]=Math.max(1,coolOf(u).cool[id]-1)}const optIs=k=>UP(u,id,+k[0])===k[1];   // deepOpt·rupOpt: 공통 혼절·내장파열이 다른 자리에 있는 스킬(넘기기)
  u.deep=(s.deepOpt?optIs(s.deepOpt):(!s.own&&UP(u,id,3)==='B'))||(u.ctrl&&u.deep);const o2=s.own||s.own2;
  u.rupture=(s.rupOpt?optIs(s.rupOpt):(!o2&&UP(u,id,2)==='A'))?new Set():null;u.rupN=s.rupN||2;u.vsStun=!o2&&UP(u,id,2)==='B'?new Set(alive('enemy').filter(e=>ST(e,'stun'))):null;
- const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);u.deep=u.ctrl?u.deep:false;u.rupture=null;u.vsStun=null;u.curSk=null;flyShow(from);
+ const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);u.deep=u.ctrl?u.deep:false;u.rupture=null;u.vsStun=null;u.curSk=null;u.firstDmgNow=0;flyShow(from);
  if(s.free){u.freeUsed=true;u.lock=true}
  else{u.acted=true;actEnd(u,b,id)}
 }
@@ -1793,7 +1852,7 @@ function gainXp(x){
  F.xp+=x;let ups=0;
  while(F.xp>=xpNeed()){F.xp-=xpNeed();F.level++;ups++;
   /* 최대 체력이 오른 만큼 지금 체력도 오른다(잃은 체력은 그대로, 회복은 아니다) */
-  for(const p of F.party){p.hpBase+=T.lvHp;p.atkBase+=T.lvAtk;p.hp=Math.min(st(p).max,p.hp+T.lvHp)}
+  for(const p of F.party){p.hpBase+=T.lvHp;p.atkBase+=T.lvAtk;p.hp=Math.min(st(p).max,p.hp+T.lvHp+gearFx(p).lvHeal)}
   F.picks.push({type:'level',lv:F.level,opts:null});
   if(MILES.includes(F.level))F.picks.push({type:'level',lv:F.level,mile:true,opts:null})}
  return ups;
@@ -1812,14 +1871,21 @@ function finish(win){
  if(win){
   const healed=writeBack(true);F.battles++;addYogi(T.yogiBattle);
   if(healed)res.push(`전투 뒤 회복 +${healed}`);
-  let xp,note='',drop=null;
+  let xp,note='',drop=null,coin=0;
   if(B.kind==='random'){xp=Math.round(T.xpRandom*(1+T.xpYogi/100*(B.stage-1))*CH().xp);if(B.stage>1)note=` (요기 ${B.stage}단계)`;
    /* 무리 처치: T.gearDrop% 확률로 장비 하나(요기가 높을수록 좋은 등급). 경험치를 받은 뒤에 준다 */
-   if(Math.random()*100<T.gearDrop)drop=makeGear(rollRar(B.stage))}
-  else if(B.kind==='mid'){xp=Math.round(T.xpMid*CH().xp);B.mid.dead=true;F.picks.push({type:'gear',title:`${B.list[0].d.name}의 보물`,sub:'장비 셋 중 하나를 고른다.',opts:gearOpts('mid')});res.push('장비 셋 중 하나를 고른다(필드로 돌아가면)');const n=Math.round(F.party.length*T.pillN);F.pills+=n;if(n)res.push(`내단 +${n} (모두 ${F.pills}개) · 파티 창에서 회복에 쓴다`)}
+   if(Math.random()*100<T.gearDrop)drop=makeGear(rollRar(B.stage));
+   coin=T.coinRand+T.coinYogi*(B.stage-1)+rint(-2,2)}
+  else if(B.kind==='mid'){xp=Math.round(T.xpMid*CH().xp);B.mid.dead=true;coin=T.coinMid;
+   /* 중간보스 보상은 보스마다 하나: 장비 셋 중 하나 · 체력 T.midHeal% 회복 · 스킬 하나 더(레벨업 후보 3택1) */
+   const rw=B.mid.rew||'gear';
+   if(rw==='gear'){F.picks.push({type:'gear',title:`${B.list[0].d.name}의 보물`,sub:'장비 셋 중 하나를 고른다.',opts:gearOpts('mid')});res.push('보상: 장비 셋 중 하나를 고른다(필드로 돌아가면)')}
+   else if(rw==='heal'){let g=0;for(const p of F.party){const mx=st(p).max,b=p.hp;p.hp=Math.min(mx,p.hp+Math.ceil(mx*T.midHeal/100));g+=p.hp-b}res.push(`보상: 체력 회복 +${g}`)}
+   else{F.picks.push({type:'level',lv:F.level,opts:null,bonus:true});res.push('보상: 스킬 하나 더 고른다(필드로 돌아가면)')}}
   else{xp=Math.round(T.xpFinal*CH().xp);if(F.ch<CHAPTERS.length-1){F.chDone=true;F.picks.push({type:'gear',title:`${B.list[0].d.name}의 보물`,sub:'유니크 하나.',opts:[makeGear('u')]});res.push(`${CH().name} 돌파! 보물을 고르고 ${CHAPTERS[F.ch+1].name}(으)로 간다`)}else F.cleared=true}
   const ups=gainXp(xp);
   res.push(`경험치 +${xp}${note}`);
+  if(coin){F.coin=(F.coin||0)+coin;res.push(`엽전 +${coin} (모두 ${F.coin})`)}
   if(drop)giveGear(drop,res);
   if(ups)res.push(`레벨 업! Lv ${F.level} · 필드로 돌아가면 스킬을 고른다`);
   if(B.kind==='mid')res.push(`중간보스 ${midsDead()}/${F.mids.length}${gateOpen()?` · ${BOSSES[CH().final].name}의 봉인이 풀렸다`:''}`);
@@ -1855,7 +1921,7 @@ function backToField(){
 function nextChapter(){
  if(!F||F.ch>=CHAPTERS.length-1)return;
  F.ch++;const C=CH(),g=genMap(F.ch);
- Object.assign(F,{t:g.t,start:g.start,gate:g.gate,mids:g.mids,zones:g.zones,boxes:g.boxes,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),yogi:0,grace:T.encGap,sealMsg:false,chDone:false});
+ Object.assign(F,{t:g.t,start:g.start,gate:g.gate,mids:g.mids,zones:g.zones,boxes:g.boxes,shop:g.shop,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),yogi:0,grace:T.encGap,sealMsg:false,chDone:false});
  for(const p of F.party){const mx=st(p).max;p.hp=Math.min(mx,p.hp+Math.ceil((mx-p.hp)/2))}
  const left=MATES.filter(id=>!F.party.some(p=>p.d.id===id));
  if(left.length&&F.ch<3)F.picks.push({type:'mate',opts:shuffle(left)});
@@ -2174,7 +2240,7 @@ $('dbgNew').onclick=newRun;
 
 window.addEventListener('resize',()=>buildBoard());
 window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,enemyPlan,
- applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,st,makeGear,gearFx,gearOpts,giveGear,applyGear,equipFromBag,dropBag,unequip,rollRar,AFX,UNIQ,heroes,alive,unitAt,atkOf,
+ applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,st,makeGear,gearFx,gearOpts,giveGear,applyGear,equipFromBag,dropBag,unequip,rollRar,AFX,UNIQ,stunU,bleedU,shopStock,buyGear,sellGear,closeShop,priceOf,sellOf,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,gAt,push,dotTick,soakPath,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
 buildBoard();newRun();
