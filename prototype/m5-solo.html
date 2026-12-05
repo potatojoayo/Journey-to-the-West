@@ -241,9 +241,9 @@ div.opt{cursor:default}
 <li>아군 차례: 손오공과 털 분신을 눌러 골라 움직인다. 모두 끝내거나 턴 종료를 누르면 요괴 차례. 스킬을 누른 뒤 같은 스킬을 다시 누르면 취소</li>
 <li>쿨타임: 스킬마다 다르다(버튼에 적혀 있다). 2면 1턴에 쓰고 3턴에 다시, 3이면 4턴에 다시 쓴다. 전투가 시작되면 모두 쓸 수 있다. 찌르기는 쿨타임이 없다</li>
 <li>내단: 중간보스를 잡으면 파티원 수만큼 얻는다(혼자면 1개). 하나로 최대 체력의 40%를 회복하거나 스킬 하나를 한 레벨 강화한다. 회복은 전투 중에도 되지만 행동을 쓴다. 강화는 필드에서만, 파티 창의 '스킬 강화'로</li>
-<li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(1레벨 누구를 맞히나, 2레벨은 모든 스킬이 같다: 내장파열(부딪힌 요괴 출혈 +2) 또는 정수리 깨기(기절 상태인 요괴에게 피해 +4), 3레벨 마무리). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
+<li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(강화는 스킬마다 다르다. 여의봉 늘리기만 2레벨 내장파열(부딪힌 요괴 출혈 +2) 또는 정수리 깨기(기절 상태인 요괴에게 피해 +4), 3레벨 손에 익다 또는 혼절시키기). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
 <li>특성은 비교 중이다. 디버그 패널의 '특성' 숫자로 바꾼다(다음 전투부터): 2 주체할 수 없는 힘(기본값, 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다), 3 주체할 수 없는 힘+(원래 미는 스킬도 1칸 더), 0 없음</li>
-<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·털 분신·장대 내려꽂기 → 2단계(Lv4~5) 발구르기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~) 바람 부르기·법천상지. 액티브 개수에는 제한이 없다. 레벨업은 새 스킬과 패시브만 준다</li>
+<li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·털 분신·장대 내려꽂기 → 2단계(Lv4~5) 발구르기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~)는 동료 연계 스킬 자리라 M5에는 없다. 액티브 개수에는 제한이 없다. 레벨업은 새 스킬과 패시브만 준다</li>
 <li>스킬을 겨누거나 요괴에 마우스를 올리면 결과(피해·밀려날 칸·기절·맞는 수)가 미리 보인다. 요괴의 다음 행동은 보이지 않는다</li>
 <li>요괴는 예고 없이 자기 차례에 판단한다. 흑풍대왕의 검은 바람은 2칸 민다(손오공도 벽에 박히면 기절)</li>
 <li>출혈: 자기 턴이 시작될 때 출혈 수치만큼 피해를 받고, 수치가 1 준다(출혈 2면 2, 다음 턴 1)</li>
@@ -505,15 +505,6 @@ const keepPut=(u,es)=>{if(u.shoved)es.forEach(e=>u.shoved.add(e))};
 /* 뛰어오를 칸: n칸 안(상하좌우 거리)의 빈 칸. 요괴·나무·바위·물을 넘는다 */
 const leapTiles=(u,n)=>{const o=[];for(let y=-n;y<=n;y++)for(let x=-n;x<=n;x++){const m=Math.abs(x)+Math.abs(y),X=u.x+x,Y=u.y+y;if(m>=1&&m<=n&&inMap(X,Y)&&terrainOK(u,X,Y)&&!unitAt(X,Y))o.push([X,Y])}return o};
 const farFirst=(u,es)=>es.slice().sort((p,q)=>man(q.x,q.y,u.x,u.y)-man(p.x,p.y,u.x,u.y));
-const nearFirst=(x,y,es)=>es.slice().sort((p,q)=>cheb(p.x,p.y,x,y)-cheb(q.x,q.y,x,y));
-/* (x,y)로 n칸씩 끌어모은다. 막히면 충돌. 손오공에게는 부딪히지 않는다 */
-function pullTo(u,x,y,es,n){
- keepPut(u,es);
- for(const e of nearFirst(x,y,es))for(let i=0;i<n;i++){
-  if(e.hp<=0||ST(e,'stun')||(e.x===x&&e.y===y))break;
-  const dx=Math.sign(x-e.x),dy=Math.sign(y-e.y);if(unitAt(e.x+dx,e.y+dy)===u)break;
-  push(e,dx,dy,1,u,{noExtra:true})}
-}
 /* 손오공을 지나는 줄과 나란한 k번째 줄 */
 const laneT=(u,d,len,k)=>{const [dx,dy]=D4[d];return lineT({x:u.x+(dy?k:0),y:u.y+(dx?k:0)},d,len)};
 const backDir=d=>D4.findIndex(([x,y])=>x===-D4[d][0]&&y===-D4[d][1]);
@@ -635,16 +626,7 @@ Object.assign(SK,{
    /* 들이받아 기절: 밀리다 부딪히지 않은 요괴도 기절 */
    if(UP(u,'wn_ram',2)==='A'&&m.hp>0&&!(u.bumped&&u.bumped.has(m)))stunU(m,u.deep?2:1);
   }},
- wn_wind:{ch:'wk',tier:3,cd:4,name:'바람 부르기',d1:'3칸 안 한 칸으로 주변 2칸(5×5) 요괴를 1칸씩 끌어모은다. 서로 부딪히면 충돌(피해 + 기절)',tgt:'tile',cdA:true,
-  up:[['범위 7×7','먼 바람: 사거리 6칸'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
-  opts:u=>within(u.x,u.y,UP(u,'wn_wind',1)==='B'?6:3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)&&!isWater(x,y)),area:(u,lv,a)=>sq(a.x,a.y,UP(u,'wn_wind',1)==='A'?3:2),
-  run(u,lv,a){const es=foes(this.area(u,lv,a));
-   pullTo(u,a.x,a.y,es,1);}},
- wn_giant:{ch:'wk',tier:3,cd:5,name:'법천상지',d1:'거인이 되어 주변 2칸(5×5) 요괴 모두 3 피해. 다음 턴 이동 못 함',tgt:'self',cdA:true,
-  up:[['다음 턴 이동 못 하는 벌칙이 없다','7×7까지 닿는다(바깥 테두리는 1 피해)'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
-  area:u=>sq(u.x,u.y,UP(u,'wn_giant',1)==='B'?3:2).filter(([x,y])=>x!==u.x||y!==u.y),
-  run(u){const es=farFirst(u,foes(this.area(u))),p=0;es.forEach(e=>sdmg(u,e,(cheb(u.x,u.y,e.x,e.y)>2?1:3)+p));
-   if(UP(u,'wn_giant',1)!=='A')u.st.rooted=2}}});
+});   // 3단계(바람 부르기·법천상지)는 뺐다. 3단계는 동료 연계 스킬(변신!, 근두운 태우기) 자리로, M5에는 없다
 for(const [id,s] of Object.entries(SK)){s.id=id;if(s.cd==null)s.cd=3}
 const cdOf=(u,id)=>SK[id].cd-(SK[id].cdA&&UP(u,id,3)==='A'?1:0);
 /* 기본 설명 + 고른 강화 */
@@ -672,7 +654,7 @@ Object.assign(PAS,{
  ws_rush:['치고 빠지기','요괴를 쓰러뜨린 행동 뒤에 2칸까지 더 움직일 수 있다(다 움직였으면 대기)'],
  ws_impact:['충격','손오공이 민 요괴의 충돌 피해 +1'],ws_aim:['노려 찌르기','찌르기로 미는 요괴 바로 뒤나 대각선 뒤에 다른 요괴가 있으면 그쪽으로 민다(바로 뒤가 먼저). 그 요괴와 바로 부딪힌다'],ws_hair:['털 한 가닥','전투가 시작되면 손오공 곁 요괴 쪽에 털 분신 하나가 선다. 털 분신 스킬의 강화가 그대로 걸린다(3레벨 분신 +1이면 둘)'],
  ws_vigor:['기세','한 번의 행동으로 요괴 둘 이상을 맞히면(충돌·기절 포함) 맞힌 요괴 하나당 체력 1 회복'],ws_swift:['날랜 발','이동 +1']});
-KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram','wn_wind','wn_giant'],pas:['ws_rush','ws_impact','ws_aim','ws_hair','ws_vigor','ws_swift']};
+KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram'],pas:['ws_rush','ws_impact','ws_aim','ws_hair','ws_vigor','ws_swift']};
 const pasName=id=>PAS[id][0],pasDesc=id=>PAS[id][1];
 
 /* ===== 장비 ===== */
