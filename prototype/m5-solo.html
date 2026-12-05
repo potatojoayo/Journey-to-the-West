@@ -1136,7 +1136,8 @@ function terrainOK(u,x,y){return !hardBlock(x,y)}
 function soakPath(u,path){for(const [x,y] of path){if(!u||u.hp<=0)return;if(isWater(x,y)&&!u.swim){if(!ST(u,'wet'))float(u,'젖음','fx');wetU(u,2)}else if(gAt(x,y)==='fire')burn(u)}}
 const enterTile=u=>soakPath(u,[[u.x,u.y]]);
 /* u가 지금 칸에서 (x,y)까지 걸어가는 길. 못 찾으면 도착 칸만 */
-function walkPath(u,x,y){const m=bfs(u,null),out=[];let k=key(x,y);if(!m.has(k))return[[x,y]];while(k!=null&&k!==key(u.x,u.y)){out.push(unkey(k));k=m.get(k).prev}return out.reverse()}
+/* 지나간 칸(물에 젖기용). 아군은 범위로 움직이니 요괴를 무시한 가장 짧은 길로 보고, 그런 길이 없으면(나무 너머) 내린 칸만 본다 */
+function walkPath(u,x,y){const fr=u.side!=='enemy',m=bfs(u,fr?man(u.x,u.y,x,y):null,fr),out=[];let k=key(x,y);if(!m.has(k))return[[x,y]];while(k!=null&&k!==key(u.x,u.y)){out.push(unkey(k));k=m.get(k).prev}return out.reverse()}
 function soak(u){if(u&&u.hp>0&&isWater(u.x,u.y)&&!u.swim){if(!ST(u,'wet'))float(u,'젖음','fx');wetU(u,2)}}
 const freeT=(x,y)=>terrainOK(null,x,y)&&!unitAt(x,y);
 function setG(x,y,type,t,trap){
@@ -1437,17 +1438,20 @@ async function startBattle(spec){
 /* ---------- 이동과 범위 ---------- */
 function occ(){const m=new Map();for(const u of S.units)if(u.hp>0)m.set(key(u.x,u.y),u);return m}
 /* 칸마다 이동 비용이 있는 넓이 우선 탐색(요괴는 진흙 칸 2) */
-function bfs(u,max){
+function bfs(u,max,free){
  const O=occ(),m=new Map([[key(u.x,u.y),{d:0,prev:null}]]),bk=[[[u.x,u.y]]];
  for(let c=0;c<bk.length;c++){const bb=bk[c];if(!bb)continue;
   for(const [x,y] of bb){const cur=m.get(key(x,y));if(cur.d!==c)continue;if(max!=null&&c>=max)continue;
-   for(const [dx,dy] of D4){const nx=x+dx,ny=y+dy;if(!terrainOK(u,nx,ny)&&!(u.fly&&inMap(nx,ny)&&!S.block.has(key(nx,ny))))continue;const o=O.get(key(nx,ny));if(o&&o.side!==u.side)continue;
+   for(const [dx,dy] of D4){const nx=x+dx,ny=y+dy;if(!terrainOK(u,nx,ny)&&!(u.fly&&inMap(nx,ny)&&!S.block.has(key(nx,ny))))continue;const o=O.get(key(nx,ny));if(o&&o.side!==u.side&&!free)continue;
     const nd=c+(u.side==='enemy'&&gAt(nx,ny)==='mud'?2:1);if(max!=null&&nd>max)continue;const k=key(nx,ny),ex=m.get(k);if(ex&&ex.d<=nd)continue;m.set(k,{d:nd,prev:key(x,y)});(bk[nd]||(bk[nd]=[])).push([nx,ny])}}}
  return m;
 }
 const CHASE_MAX=2;
 const mvOf=u=>Math.max(0,(u.side==='enemy'?u.move+(u.chase||0)-(ST(u,'wet')?1:0):(u.mvCap!=null?u.mvCap:(u.mvNow!=null?u.mvNow:u.move)))-(ST(u,'frost')?1:0));
-function reach(u){const O=occ(),out=[];for(const [k,v] of bfs(u,mvOf(u))){const o=O.get(k),[x,y]=unkey(k);if(o===u||(!o&&terrainOK(u,x,y)))out.push({x,y,d:v.d})}return out}
+/* 아군의 이동은 걸음 수가 아니라 범위: 이동력 안(상하좌우 거리)의 빈 칸이면 요괴·나무·바위가 사이에 있어도 간다. 요괴는 그대로 걸어서 돈다 */
+function reach(u){const O=occ(),out=[];
+ if(u.side!=='enemy'){const n=mvOf(u);for(let dy=-n;dy<=n;dy++){const w=n-Math.abs(dy);for(let dx=-w;dx<=w;dx++){const x=u.x+dx,y=u.y+dy;if(!inMap(x,y))continue;const o=O.get(key(x,y));if(o===u||(!o&&terrainOK(u,x,y)))out.push({x,y,d:Math.abs(dx)+Math.abs(dy)})}}return out}
+ for(const [k,v] of bfs(u,mvOf(u))){const o=O.get(k),[x,y]=unkey(k);if(o===u||(!o&&terrainOK(u,x,y)))out.push({x,y,d:v.d})}return out}
 /* 아군은 이번 턴 시작 칸에서 이동력만큼 어디로든 옮겨 볼 수 있다. 행동해야 차례가 끝난다 */
 function reachFrom(u){
  if(u.lock||ST(u,'rooted'))return[{x:u.x,y:u.y,d:0}];
@@ -1981,7 +1985,7 @@ $('dbgPill').onclick=()=>{if(!F||F.over)return;F.pills++;addLog('(디버그) 내
 $('dbgNew').onclick=newRun;
 
 window.addEventListener('resize',()=>buildBoard());
-window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upgrade,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,canHit,enemyPlan,
+window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upgrade,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,enemyPlan,
  applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,st,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,gAt,push,dotTick,soakPath,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
