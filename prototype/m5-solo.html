@@ -249,7 +249,7 @@ div.opt{cursor:default}
 <li>출혈: 자기 턴이 시작될 때 출혈 수치만큼 피해를 받고, 수치가 1 준다(출혈 2면 2, 다음 턴 1)</li>
 <li>물: 전투에서는 걸어 들어가거나 밀려 들어갈 수 있고 부딪히지 않는다. 물 칸을 밟는 순간(지나가기만 해도) 젖음 2턴(이동 -1), 물에 서 있는 동안은 계속 젖어 있다. 필드에서는 물을 건널 수 없다</li>
 <li>랜덤 전투: 맵을 9×9 구역으로 나누고, 맵 전체 30곳에 요괴 무리가 숨어 있다. 구역마다 한 번만, 구역의 가운데 5×5에 들어서면 나타난다(모서리만 스치면 안 나온다). 전투가 끝나면 15걸음 동안은 나오지 않는다. 싸운 구역은 지도에 옅게 표시된다. 요기가 올라도 무리 수는 그대로다. 대신 한 무리의 요괴가 많아지고, 3단계부터 늑대 요괴(체력 4, 공격 3, 이동 4), 4단계부터 곰 졸개(체력 7, 공격 3)가 섞인다. 요괴의 체력·공격은 요기로 오르지 않는다. 보스전 졸개도 3단계부터 늘어난다</li>
-<li>레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로). 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
+<li>레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로). Lv 5·10·15에는 공격 +1·방어 +1·이동 +1 중 하나를 더 고른다(방어는 요괴가 직접 친 피해만 줄이고 최소 1, 이동은 런에서 한 번). 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
 </ul>
 </details>
 </aside>
@@ -675,6 +675,10 @@ const ITEMS={
  u_pill:{slot:'armor',unique:true,name:'구전금단 가사',desc:'최대 체력 +15, 전투가 끝나면 체력 6 회복.',fx:s=>{s.max+=15;s.rest+=6}}};
 const SLOT_NAME={armor:'갑옷',acc:'장신구'};
 /* 캐릭터의 지금 능력치: 기본값 + 레벨업 + 부적 + 특성·패시브 + 장비 */
+const MILES=[5,10,15],MOVE_MAX=5;
+const MILE={atk:['공격 +1','기본 공격 피해 +1. 스킬과 충돌 피해는 그대로다.'],def:['방어 +1','요괴에게 직접 맞는 피해 -1(최소 1). 충돌·출혈·화상은 그대로 받는다.'],move:['이동 +1','이동 +1. 런에서 한 번만 고를 수 있다.']};
+/* 고비 레벨 후보: 이동은 런에서 한 번, 최대 5까지 */
+function mileOpts(p){return Object.keys(MILE).filter(k=>k!=='move'||(!(p.mile&&p.mile.move)&&st(p).move<MOVE_MAX)).map(k=>'m:'+k)}
 function st(p){
  const W=WEAPONS[p.weapon],c=p.d,P=new Set(p.pas);
  const s={max:p.hpBase,atk:p.atkBase+W.atk,move:c.move,L:W.L,ranged:!!W.ranged,bb:0,sd:0,sigUses:2,red:0,redR:0,drain:0,rest:0,counter:0,bell:0};
@@ -684,6 +688,8 @@ function st(p){
  if(P.has('pg_p3'))s.drain+=3;
  if(P.has('ws_swift'))s.move++;
  for(const it of [p.armor,...p.acc])if(it)ITEMS[it].fx(s);
+ /* 고비 레벨(Lv 5·10·15)에 고른 공격·방어·이동 +1. 방어는 요괴에게 직접 맞는 피해만 줄인다(받는 피해 -1과 같다, 최소 1) */
+ const ml=p.mile||{};s.atk+=ml.atk||0;s.red+=ml.def||0;s.move=Math.min(MOVE_MAX,s.move+(ml.move||0));
  return s;
 }
 /* 최대 체력이 바뀌면 늘어난 만큼 지금 체력도 늘린다 */
@@ -815,6 +821,7 @@ function levelOpts(p,onlyAct){
 }
 function optInfo(p,o){
  const [k,id]=o.split(':');
+ if(k==='m')return{tag:'능력치',cls:'ks',name:MILE[id][0],desc:MILE[id][1]};
  if(k==='p')return{tag:'패시브',cls:'kc',name:pasName(id),desc:pasDesc(id)};
  const s=SK[id];
  return{tag:`액티브 · 새로${s.tier?` · ${s.tier}단계`:''}`,cls:'kw',name:s.name,desc:`${s.d1} (쿨타임 ${s.cd})`,lv3:s.up?`강화 1레벨: A ${s.up[0][0]} / B ${s.up[0][1]}`:''};
@@ -825,7 +832,7 @@ function kitLine(p){
 }
 let pickSel=[];
 /* 레벨업 후보는 그 고르기 차례가 왔을 때 만든다(앞에서 고른 것이 반영되도록) */
-function prepPick(){const pk=F&&F.picks[0];if(!pk||pk.opts)return;if(pk.type==='level'){pk.opts=F.party.map(p=>levelOpts(p,!!pk.start));if(pk.opts.every(o=>!o.length)){F.picks.shift();prepPick()}}else if(pk.type==='scroll'){pk.opts=levelOpts(F.party[pk.member]);if(!pk.opts.length){F.picks.shift();prepPick()}}}
+function prepPick(){const pk=F&&F.picks[0];if(!pk||pk.opts)return;if(pk.type==='level'){pk.opts=F.party.map(p=>pk.mile?mileOpts(p):levelOpts(p,!!pk.start));if(pk.opts.every(o=>!o.length)){F.picks.shift();prepPick()}}else if(pk.type==='scroll'){pk.opts=levelOpts(F.party[pk.member]);if(!pk.opts.length){F.picks.shift();prepPick()}}}
 function showPick(){
  prepPick();
  const m=$('pick');
@@ -838,7 +845,7 @@ function showPick(){
    `<div class="row" style="margin-top:14px"><button class="btn" id="upClose" type="button">닫기</button></div>`;
  }else if(pk.type==='level'){
   if(pickSel.length!==F.party.length)pickSel=F.party.map(()=>null);
-  $('pickBox').innerHTML=(pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 몇 개든 배울 수 있다. 가진 스킬의 강화는 내단으로 한다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
+  $('pickBox').innerHTML=(pk.mile?`<h2>고비 레벨! Lv ${pk.lv}</h2><p class="mute small">Lv 5·10·15마다 캐릭터마다 능력치 하나를 1 올린다. 이동은 런에서 한 번만 고를 수 있다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`:pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 몇 개든 배울 수 있다. 가진 스킬의 강화는 내단으로 한다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
    F.party.map((p,i)=>`<div class="prow"><b>${p.name}</b> <span class="mute small">${kitLine(p)}</span><div class="opts">${pk.opts[i].map(o=>{const L=optInfo(p,o);return `<button class="opt" type="button" data-lv="${i}|${o}" aria-pressed="${pickSel[i]===o}"><span class="k ${L.cls}">${L.tag}</span><b>${L.name}</b><small>${L.desc}</small>${L.lv3?`<small>${L.lv3}</small>`:''}</button>`}).join('')}</div></div>`).join('')+
    `<div class="row" style="margin-top:14px"><button class="btn pri" id="pickOk" type="button"${pickSel.every(Boolean)?'':' disabled'}>확정</button></div>`;
  }else if(pk.type==='mate'){
@@ -883,6 +890,7 @@ function lootCard(o,j){
 }
 function applyOpt(p,o){
  const [k,id]=o.split(':');
+ if(k==='m'){p.mile=p.mile||{};p.mile[id]=(p.mile[id]||0)+1;addLog(`${p.name}: ${MILE[id][0]}`);return}
  if(k==='p'){p.pas.push(id);addLog(`${p.name}: 패시브 ${pasName(id)}`);return}
  if(k==='a'){if(p.act[id])return;p.act[id]=1;addLog(`${p.name}: 액티브 ${SK[id].name}`);return}
 }
@@ -1046,7 +1054,7 @@ function renderParty(){
 <p class="mute small">경험치 ${F.xp}/${xpNeed()} · 레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로)</p>`+
  F.party.map((p,i)=>{const u=inB?S.units.find(u=>u.ref===p):null;const s=st(p),hp=u?u.hp:p.hp;
   const gear=[p.armor,...p.acc].filter(Boolean).map(k=>ITEMS[k].name);const sg=SK[p.d.id+'_sig'];
-  return `<div class="pm"><div><b>${p.name}</b> <span class="mute">${WEAPONS[p.weapon].name} · 공격 ${s.atk} · 이동 ${s.move} · 기본 공격 ${s.ranged?s.L+'칸 원거리':s.L===1?'인접':'일직선 '+s.L+'칸'}</span></div><div class="hpb"><i style="width:${hp/s.max*100}%"></i><span>${hp}/${s.max}</span></div>`+
+  return `<div class="pm"><div><b>${p.name}</b> <span class="mute">${WEAPONS[p.weapon].name} · 공격 ${s.atk}${s.red?` · 방어 ${s.red}`:''} · 이동 ${s.move} · 기본 공격 ${s.ranged?s.L+'칸 원거리':s.L===1?'인접':'일직선 '+s.L+'칸'}</span></div><div class="hpb"><i style="width:${hp/s.max*100}%"></i><span>${hp}/${s.max}</span></div>`+
    `<div class="tagl"><span class="tgi kt" title="${p.d.trait[1]}">${p.d.trait[0]}</span><span class="tgi ks" title="${skText(p,sg.id)}">${skLabel(p,sg.id)}</span>${Object.keys(p.act).map(id=>`<span class="tgi kw" title="${skText(p,id)}">${skLabel(p,id)}</span>`).join('')}${p.pas.map(id=>`<span class="tgi kc" title="${pasDesc(id)}">${pasName(id)}</span>`).join('')}${gear.map(n=>`<span class="tgi ki">${n}</span>`).join('')}</div>`+
    `${inB?'':`<div class="row"><button class="btn sm" type="button" data-pill="${i}"${F.pills&&hp<s.max&&!F.over?'':' disabled'}>내단 먹기 (+${pillHeal(s.max)})</button><button class="btn sm" type="button" data-upg="${i}"${F.pills&&!F.over?'':' disabled'}>스킬 강화</button>${p.weapons.length>1?`<button class="btn sm" type="button" data-wsw="${i}">무기 바꾸기 → ${WEAPONS[p.weapons[(p.weapons.indexOf(p.weapon)+1)%p.weapons.length]].name}</button>`:''}</div>`}</div>`}).join('')+
  `<p class="mute small">내단 ${F.pills}개${inB?' · 전투 중에는 회복만, 행동을 쓴다':' · 중간보스를 잡으면 얻는다'} · 태그에 마우스를 올리면 설명</p>`;
@@ -1618,7 +1626,8 @@ function gainXp(x){
  while(F.xp>=xpNeed()){F.xp-=xpNeed();F.level++;ups++;
   /* 최대 체력이 오른 만큼 지금 체력도 오른다(잃은 체력은 그대로, 회복은 아니다) */
   for(const p of F.party){p.hpBase+=T.lvHp;p.atkBase+=T.lvAtk;p.hp=Math.min(st(p).max,p.hp+T.lvHp)}
-  F.picks.push({type:'level',lv:F.level,opts:null})}
+  F.picks.push({type:'level',lv:F.level,opts:null});
+  if(MILES.includes(F.level))F.picks.push({type:'level',lv:F.level,mile:true,opts:null})}
  return ups;
 }
 /* 전투 결과를 파티에 반영: 쓰러진 아군은 체력 1, 전투 뒤 회복 효과 */
@@ -1929,7 +1938,7 @@ function cardHTML(c){
   const stx=c.acted?'이번 턴 행동 끝':c.lock?'제자리에서 한 번 더 행동':'이동은 자유, 행동하면 차례 끝';
   const p=c.ref,gear=[p.armor,...p.acc].filter(Boolean).map(k=>ITEMS[k].name),sg=SK[c.d.id+'_sig'];
   return `<div class="nm">${c.name}<span class="tag" style="background:var(--ally)">아군</span></div>
-<div>체력 ${c.hp}/${c.max} · 기본 공격 ${atkOf(c)} · 이동 ${mvOf(c)} · ${c.ranged?`${c.L}칸 원거리`:c.L===1?'인접 4칸':`일직선 ${c.L}칸`}</div>
+<div>체력 ${c.hp}/${c.max} · 기본 공격 ${atkOf(c)}${c.red?` · 방어 ${c.red}`:''} · 이동 ${mvOf(c)} · ${c.ranged?`${c.L}칸 원거리`:c.L===1?'인접 4칸':`일직선 ${c.L}칸`}</div>
 <div class="kl">특성 <b>${c.d.trait[0]}</b>: ${c.d.trait[1]}</div>
 <div class="kl">고유 <b>${skLabel(c,sg.id)}</b>${coolNote(c,sg.id)}: ${skText(c,sg.id)}</div>
 ${Object.keys(c.act).map(id=>`<div class="kl">액티브 <b>${skLabel(c,id)}</b>${coolNote(c,id)}: ${skText(c,id)}</div>`).join('')}
@@ -1986,7 +1995,7 @@ $('dbgNew').onclick=newRun;
 
 window.addEventListener('resize',()=>buildBoard());
 window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upgrade,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,enemyPlan,
- applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,st,heroes,alive,unitAt,atkOf,
+ applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,st,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,gAt,push,dotTick,soakPath,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
 buildBoard();newRun();
