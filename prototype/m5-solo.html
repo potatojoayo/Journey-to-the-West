@@ -614,14 +614,27 @@ Object.assign(SK,{
    if(UP(u,'wn_vault',2)==='A')near.forEach(o=>stunU(o,u.deep?2:1));
    if(UP(u,'wn_vault',3)==='B')near.forEach(o=>sdmg(u,o,2));
 }},
- wn_ram:{ch:'wk',tier:2,cd:3,name:'근두운 박치기',d1:'일직선으로 6칸까지 날아가 처음 부딪힌 요괴에게 2 피해, 2칸 민다',tgt:'dir',cdA:true,
-  up:[['날아가며 스친 요괴 모두 1 피해','부딪힌 요괴의 양옆 요괴도 똑같이'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
-  line:(u,lv,d)=>flyLine(u,d,6).tiles,
-  run(u,lv,a){const [dx,dy]=D4[a.dir],f=flyLine(u,a.dir,6),o1=UP(u,'wn_ram',1),m=f.ram;u.x=f.land[0];u.y=f.land[1];u.skMoved=true;soak(u);
-   const side=m&&o1==='B'?foes([[m.x+dy,m.y+dx],[m.x-dy,m.y-dx]]):[];
-   if(o1==='A')foes(f.path.flatMap(([x,y])=>N4(x,y))).filter(e=>e!==m).forEach(e=>sdmg(u,e,1));
-   if(!m)return;const es=[m,...side];es.forEach(e=>sdmg(u,e,2));
-   es.forEach(e=>push(e,dx,dy,2,u))}},
+ wn_ram:{ch:'wk',tier:2,cd:3,name:'근두운 박치기',d1:'일직선으로 6칸까지 날아가 처음 부딪힌 요괴에게 2 피해, 2칸 민다',tgt:'dir',own:true,deepOpt:'3A',
+  up:[['몰아붙이기: 들이받은 요괴를 밀며 6칸 끝까지 함께 날아간다(적어도 2칸, 막히면 거기서 부딪힌다)','묵직한 박치기: 피해 +2(4 피해)'],
+      ['들이받아 기절: 들이받은 요괴는 밀리다 부딪히지 않아도 기절한다','가속: 날아온 칸 수만큼 피해 +1'],
+      ['혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다','충돌 강화: 이 스킬로 생긴 충돌은 피해 +2(4 피해). 줄줄이로 이어진 충돌도']],
+  /* 밀 칸 수: 보통 2, 몰아붙이기는 남은 비행 거리(6 - 날아온 칸, 적어도 2) */
+  pushN:(u,f)=>UP(u,'wn_ram',1)==='A'?Math.max(2,6-man(u.x,u.y,f.land[0],f.land[1])):2,
+  line:(u,lv,d)=>{const f=flyLine(u,d,6),[dx,dy]=D4[d],m=f.ram;if(!m)return f.tiles;const n=SK.wn_ram.pushN(u,f);
+   const lane=[...Array(n)].map((_,i)=>[m.x+dx*(i+1),m.y+dy*(i+1)]);
+   return[...f.tiles,...lane].filter(([x,y])=>inMap(x,y))},
+  run(u,lv,a){const [dx,dy]=D4[a.dir],f=flyLine(u,a.dir,6),m=f.ram,n=this.pushN(u,f),flown=man(u.x,u.y,f.land[0],f.land[1]);
+   u.x=f.land[0];u.y=f.land[1];u.skMoved=true;
+   if(!m){enterTile(u);return}
+   sdmg(u,m,2+(UP(u,'wn_ram',1)==='B'?2:0)+(UP(u,'wn_ram',2)==='B'?flown:0));   // 가속: 날아온 칸 수만큼
+   /* 충돌 강화: 이 밀기에서 생긴 충돌(줄줄이로 이어진 것도)은 피해 +2 */
+   const mx=m.x,my=m.y;push(m,dx,dy,n,u,UP(u,'wn_ram',3)==='B'?{impact:T.bump+2}:{});
+   /* 몰아붙이기: 손오공은 밀려 간 요괴 바로 뒤까지 따라간다 */
+   if(UP(u,'wn_ram',1)==='A'){const k=(m.x-mx)*dx+(m.y-my)*dy;for(let i=0;i<k;i++){const x=u.x+dx,y=u.y+dy;if(!inMap(x,y)||hardBlock(x,y)||unitAt(x,y))break;u.x=x;u.y=y}}
+   enterTile(u);
+   /* 들이받아 기절: 밀리다 부딪히지 않은 요괴도 기절 */
+   if(UP(u,'wn_ram',2)==='A'&&m.hp>0&&!(u.bumped&&u.bumped.has(m)))stunU(m,u.deep?2:1);
+  }},
  wn_wind:{ch:'wk',tier:3,cd:4,name:'바람 부르기',d1:'3칸 안 한 칸으로 주변 2칸(5×5) 요괴를 1칸씩 끌어모은다. 서로 부딪히면 충돌(피해 + 기절)',tgt:'tile',cdA:true,
   up:[['범위 7×7','먼 바람: 사거리 6칸'],L2,['손에 익다: 쿨타임 -1','혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다']],
   opts:u=>within(u.x,u.y,UP(u,'wn_wind',1)==='B'?6:3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)&&!isWater(x,y)),area:(u,lv,a)=>sq(a.x,a.y,UP(u,'wn_wind',1)==='A'?3:2),
