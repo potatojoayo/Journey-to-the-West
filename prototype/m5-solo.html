@@ -249,7 +249,7 @@ div.opt{cursor:default}
 <li>출혈: 자기 턴이 시작될 때 출혈 수치만큼 피해를 받고, 수치가 1 준다(출혈 2면 2, 다음 턴 1)</li>
 <li>물: 전투에서는 걸어 들어가거나 밀려 들어갈 수 있고 부딪히지 않는다. 물 칸을 밟는 순간(지나가기만 해도) 젖음 2턴(이동 -1), 물에 서 있는 동안은 계속 젖어 있다. 필드에서는 물을 건널 수 없다</li>
 <li>랜덤 전투: 맵을 9×9 구역으로 나누고, 맵 전체 30곳에 요괴 무리가 숨어 있다. 구역마다 한 번만, 구역의 가운데 5×5에 들어서면 나타난다(모서리만 스치면 안 나온다). 전투가 끝나면 15걸음 동안은 나오지 않는다. 싸운 구역은 지도에 옅게 표시된다. 요기가 올라도 무리 수는 그대로다. 대신 한 무리의 요괴가 많아지고, 3단계부터 늑대 요괴(체력 4, 공격 3, 이동 4), 4단계부터 곰 졸개(체력 7, 공격 3)가 섞인다. 요괴의 체력·공격은 요기로 오르지 않는다. 보스전 졸개도 3단계부터 늘어난다</li>
-<li>레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로). Lv 5·10·15에는 공격 +1·방어 +1·이동 +1 중 하나를 더 고른다(방어는 요괴가 직접 친 피해만 줄이고 최소 1, 이동은 최대 5). 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
+<li>레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로). Lv 5·10·15에는 공격 +1·방어 +1·이동 +1 중 하나를 더 고른다(방어는 요괴가 직접 친 피해만 줄이고 최소 1). 체력을 채우는 길은 내단과 패시브 기세뿐이다. 중간보스 셋을 쓰러뜨리면 흑풍대왕의 봉인이 풀린다</li>
 </ul>
 </details>
 </aside>
@@ -653,8 +653,13 @@ for(const c of Object.keys(CHARS))KIT[c]={sig:c+'_sig',act:[...Array(12)].map((_
 Object.assign(PAS,{
  ws_rush:['치고 빠지기','요괴를 쓰러뜨린 행동 뒤에 2칸까지 더 움직일 수 있다(다 움직였으면 대기)'],
  ws_impact:['충격','손오공이 민 요괴의 충돌 피해 +1'],ws_aim:['노려 찌르기','찌르기로 미는 요괴 바로 뒤나 대각선 뒤에 다른 요괴가 있으면 그쪽으로 민다(바로 뒤가 먼저). 그 요괴와 바로 부딪힌다'],ws_hair:['털 한 가닥','전투가 시작되면 손오공 곁 요괴 쪽에 털 분신 하나가 선다. 털 분신 스킬의 강화가 그대로 걸린다(3레벨 분신 +1이면 둘)'],
- ws_vigor:['기세','한 번의 행동으로 요괴 둘 이상을 맞히면(충돌·기절 포함) 맞힌 요괴 하나당 체력 1 회복'],ws_swift:['날랜 발','이동 +1']});
-KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram'],pas:['ws_rush','ws_impact','ws_aim','ws_hair','ws_vigor','ws_swift']};
+ ws_vigor:['기세','한 번의 행동으로 요괴 둘 이상을 맞히면(충돌·기절 포함) 맞힌 요괴 하나당 체력 1 회복'],
+ ws_daze:['어질어질','손오공이 기절시킨 요괴는 깨어난 차례에 이동 -2'],
+ ws_iron:['동두철액','요괴가 붙어서 손오공을 치면(기본 공격이든 스킬이든) 그 요괴를 1칸 튕겨 낸다. 막히면 충돌 피해와 기절. 멀리서 쏜 공격은 튕겨 내지 않는다'],
+ ws_sage:['제천대성','전설. 한 번의 행동으로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 차례를 처음부터 다시 한다: 그 자리에서 이동력만큼 움직이고 한 번 더 행동한다. 전투마다 한 번. 휘두르기나 발구르기가 있어야 후보에 나온다']});
+KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram'],pas:['ws_rush','ws_impact','ws_aim','ws_hair','ws_vigor','ws_daze','ws_iron','ws_sage']};
+/* 전설 패시브: 조건을 채워야 레벨업 후보에 나온다 */
+const PAS_REQ={ws_sage:p=>!!(p.act.wn_swing||p.act.wn_stomp)},PAS_LEG=new Set(['ws_sage']);
 const pasName=id=>PAS[id][0],pasDesc=id=>PAS[id][1];
 
 /* ===== 장비 ===== */
@@ -675,10 +680,10 @@ const ITEMS={
  u_pill:{slot:'armor',unique:true,name:'구전금단 가사',desc:'최대 체력 +15, 전투가 끝나면 체력 6 회복.',fx:s=>{s.max+=15;s.rest+=6}}};
 const SLOT_NAME={armor:'갑옷',acc:'장신구'};
 /* 캐릭터의 지금 능력치: 기본값 + 레벨업 + 부적 + 특성·패시브 + 장비 */
-const MILES=[5,10,15],MOVE_MAX=5;
-const MILE={atk:['공격 +1','기본 공격 피해 +1. 스킬과 충돌 피해는 그대로다.'],def:['방어 +1','요괴에게 직접 맞는 피해 -1(최소 1). 충돌·출혈·화상은 그대로 받는다.'],move:['이동 +1','이동 +1(최대 5). 공격·방어를 안 올리는 대가가 있다.']};
-/* 고비 레벨 후보: 이동도 고를 때마다 오르고, 최대 5까지 */
-function mileOpts(p){return Object.keys(MILE).filter(k=>k!=='move'||st(p).move<MOVE_MAX).map(k=>'m:'+k)}
+const MILES=[5,10,15];
+const MILE={atk:['공격 +1','기본 공격 피해 +1. 스킬과 충돌 피해는 그대로다.'],def:['방어 +1','요괴에게 직접 맞는 피해 -1(최소 1). 충돌·출혈·화상은 그대로 받는다.'],move:['이동 +1','이동 +1. 공격·방어를 안 올리는 대가가 있다.']};
+/* 고비 레벨 후보: 셋 다 고를 때마다 오르고 상한은 없다 */
+function mileOpts(p){return Object.keys(MILE).map(k=>'m:'+k)}
 function st(p){
  const W=WEAPONS[p.weapon],c=p.d,P=new Set(p.pas);
  const s={max:p.hpBase,atk:p.atkBase+W.atk,move:c.move,L:W.L,ranged:!!W.ranged,bb:0,sd:0,sigUses:2,red:0,redR:0,drain:0,rest:0,counter:0,bell:0};
@@ -686,10 +691,9 @@ function st(p){
  if(P.has('wk_p2'))s.red++;
  if(P.has('sz_p3'))s.red++;
  if(P.has('pg_p3'))s.drain+=3;
- if(P.has('ws_swift'))s.move++;
  for(const it of [p.armor,...p.acc])if(it)ITEMS[it].fx(s);
  /* 고비 레벨(Lv 5·10·15)에 고른 공격·방어·이동 +1. 방어는 요괴에게 직접 맞는 피해만 줄인다(받는 피해 -1과 같다, 최소 1) */
- const ml=p.mile||{};s.atk+=ml.atk||0;s.red+=ml.def||0;s.move=Math.min(MOVE_MAX,s.move+(ml.move||0));
+ const ml=p.mile||{};s.atk+=ml.atk||0;s.red+=ml.def||0;s.move+=ml.move||0;
  return s;
 }
 /* 최대 체력이 바뀌면 늘어난 만큼 지금 체력도 늘린다 */
@@ -809,7 +813,7 @@ function levelOpts(p,onlyAct){
  const K=KIT[p.d.id];   // 레벨업은 새 스킬만. 강화는 내단으로
  const tmax=F.level<=3?1:F.level<=5?2:3;
  const news=K.act.filter(id=>!p.act[id]&&(SK[id].tier||1)<=tmax).map(id=>'a:'+id);   // 액티브 개수 제한은 없다
- const pas=onlyAct?[]:K.pas.filter(id=>!p.pas.includes(id)).map(id=>'p:'+id);
+ const pas=onlyAct?[]:K.pas.filter(id=>!p.pas.includes(id)&&(!PAS_REQ[id]||PAS_REQ[id](p))).map(id=>'p:'+id);
  const A=shuffle(news.slice()),P=shuffle(pas.slice());
  const out=[];
  /* 배울 새 액티브가 있으면 하나, 패시브를 하나 넣고 나머지는 섞어서 */
@@ -822,7 +826,7 @@ function levelOpts(p,onlyAct){
 function optInfo(p,o){
  const [k,id]=o.split(':');
  if(k==='m')return{tag:'능력치',cls:'ks',name:MILE[id][0],desc:MILE[id][1]};
- if(k==='p')return{tag:'패시브',cls:'kc',name:pasName(id),desc:pasDesc(id)};
+ if(k==='p')return{tag:PAS_LEG.has(id)?'전설 패시브':'패시브',cls:'kc',name:pasName(id),desc:pasDesc(id)};
  const s=SK[id];
  return{tag:`액티브 · 새로${s.tier?` · ${s.tier}단계`:''}`,cls:'kw',name:s.name,desc:`${s.d1} (쿨타임 ${s.cd})`,lv3:s.up?`강화 1레벨: A ${s.up[0][0]} / B ${s.up[0][1]}`:''};
 }
@@ -845,7 +849,7 @@ function showPick(){
    `<div class="row" style="margin-top:14px"><button class="btn" id="upClose" type="button">닫기</button></div>`;
  }else if(pk.type==='level'){
   if(pickSel.length!==F.party.length)pickSel=F.party.map(()=>null);
-  $('pickBox').innerHTML=(pk.mile?`<h2>고비 레벨! Lv ${pk.lv}</h2><p class="mute small">Lv 5·10·15마다 캐릭터마다 능력치 하나를 1 올린다. 이동은 최대 5까지.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`:pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 몇 개든 배울 수 있다. 가진 스킬의 강화는 내단으로 한다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
+  $('pickBox').innerHTML=(pk.mile?`<h2>고비 레벨! Lv ${pk.lv}</h2><p class="mute small">Lv 5·10·15마다 캐릭터마다 능력치 하나를 1 올린다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`:pk.start?`<h2>출발 준비 ${pk.start}/2</h2><p class="mute small">캐릭터마다 액티브를 하나씩 고른다. 두 번 골라서 액티브 2개로 시작한다.</p>`:`<h2>레벨 업! Lv ${pk.lv}</h2><p class="mute small">캐릭터마다 하나씩 고른다. 액티브는 몇 개든 배울 수 있다. 가진 스킬의 강화는 내단으로 한다.${F.picks.length>1?` 이어서 ${F.picks.length-1}번 더.`:''}</p>`)+
    F.party.map((p,i)=>`<div class="prow"><b>${p.name}</b> <span class="mute small">${kitLine(p)}</span><div class="opts">${pk.opts[i].map(o=>{const L=optInfo(p,o);return `<button class="opt" type="button" data-lv="${i}|${o}" aria-pressed="${pickSel[i]===o}"><span class="k ${L.cls}">${L.tag}</span><b>${L.name}</b><small>${L.desc}</small>${L.lv3?`<small>${L.lv3}</small>`:''}</button>`}).join('')}</div></div>`).join('')+
    `<div class="row" style="margin-top:14px"><button class="btn pri" id="pickOk" type="button"${pickSel.every(Boolean)?'':' disabled'}>확정</button></div>`;
  }else if(pk.type==='mate'){
@@ -1288,7 +1292,9 @@ function bump(t,b,src,o,dx,dy,wx,wy){
   if(b.side==='enemy'&&b.hp>0&&ally&&ally.pas.has('pg_p4')&&!o.chain)push(b,dx,dy,1,ally,{chain:true,noExtra:true})}
 }
 /* 기절: 다음 자기 차례를 통째로 쉰다. 깨어난 차례에는 다시 기절하지 않는다 */
-function stunU(u,n=1){if(!u||u.hp<=0||!T.stun)return;if(ST(u,'stunImm')){if(QUIET)u.st.immHit=1;float(u,'기절 면역','fx');log(`${u.name}: 방금 깨어나 이번에는 기절하지 않는다`);return}if(ST(u,'stun')<n){float(u,n>1?'혼절':'기절','fx');log(`${u.name} ${n>1?'혼절(2턴)':'기절'}`)}u.st.stun=Math.max(ST(u,'stun'),n);if(u.ctrl&&u.summon)u.acted=true}
+function stunU(u,n=1){if(!u||u.hp<=0||!T.stun)return;if(ST(u,'stunImm')){if(QUIET)u.st.immHit=1;float(u,'기절 면역','fx');log(`${u.name}: 방금 깨어나 이번에는 기절하지 않는다`);return}if(ST(u,'stun')<n){float(u,n>1?'혼절':'기절','fx');log(`${u.name} ${n>1?'혼절(2턴)':'기절'}`)}u.st.stun=Math.max(ST(u,'stun'),n);if(u.ctrl&&u.summon)u.acted=true;
+ /* 어질어질: 아군 차례(손오공·분신의 행동)나 동두철액으로 건 기절이면, 깨어난 차례에 이동 -2 */
+ if(u.side==='enemy'&&S&&(S.phase==='player'||S.wkAct)&&hasPas('ws_daze'))u.st.dazeMark=1}
 function shatter(x,y){const f=fxOf(x,y);f.o=null;f.ot=0;log('얼음 벽이 깨진다! 파편이 튄다');for(const o of alive().filter(o=>cheb(o.x,o.y,x,y)===1)){hit(o,2,null);coldU(o)}}
 
 /* 피해 처리. 실제 피해를 돌려준다 */
@@ -1300,6 +1306,8 @@ function hit(t,dmg,src){
    if(t.pas.has('wk_p4')&&!t.stood){const c=alive('ally').find(a=>a.decoy&&cheb(a.x,a.y,t.x,t.y)<=2);if(c){t.stood=true;log(`${c.name}이(가) ${t.name} 대신 맞았다`);return hit(c,dmg,src)}}
    const red=redOf(t,src.x,src.y);
    dmg=Math.max(1,dmg-red);
+   /* 동두철액: 붙어서 친 요괴를 기억해 두었다가 그 요괴의 행동이 끝나면 튕겨 낸다 */
+   if(!t.summon&&t.pas.has('ws_iron')&&src.hp>0&&man(src.x,src.y,t.x,t.y)===1)t.ironFrom=src;
    if(ST(t,'half'))dmg=Math.ceil(dmg/2);
   }
   if(ST(t,'shield')&&dmg>0){const a=Math.min(t.st.shield,dmg);t.st.shield-=a;dmg-=a;float(t,'◆-'+a,'fx');if(!t.st.shield&&src&&src.side==='enemy'&&src.hp>0&&hasPas('sz_p4')){log('보호막 되받기 2');hit(src,2,null)}}
@@ -1455,7 +1463,7 @@ function bfs(u,max,free){
  return m;
 }
 const CHASE_MAX=2;
-const mvOf=u=>Math.max(0,(u.side==='enemy'?u.move+(u.chase||0)-(ST(u,'wet')?1:0):(u.mvCap!=null?u.mvCap:(u.mvNow!=null?u.mvNow:u.move)))-(ST(u,'frost')?1:0));
+const mvOf=u=>Math.max(0,(u.side==='enemy'?u.move+(u.chase||0)-(ST(u,'wet')?1:0)-(ST(u,'daze')?2:0):(u.mvCap!=null?u.mvCap:(u.mvNow!=null?u.mvNow:u.move)))-(ST(u,'frost')?1:0));
 /* 아군의 이동은 걸음 수가 아니라 범위: 이동력 안(상하좌우 거리)의 빈 칸이면 요괴·나무·바위가 사이에 있어도 간다. 요괴는 그대로 걸어서 돈다 */
 function reach(u){const O=occ(),out=[];
  if(u.side!=='enemy'){const n=mvOf(u);for(let dy=-n;dy<=n;dy++){const w=n-Math.abs(dy);for(let dx=-w;dx<=w;dx++){const x=u.x+dx,y=u.y+dy;if(!inMap(x,y))continue;const o=O.get(key(x,y));if(o===u||(!o&&terrainOK(u,x,y)))out.push({x,y,d:Math.abs(dx)+Math.abs(dy)})}}return out}
@@ -1515,6 +1523,8 @@ function actEnd(u,before,id){
  if(id&&n>=3&&SK[id].again&&UP(u,id,3)==='A'){coolOf(u).cool[id]=Math.min(coolOf(u).cool[id],1);log(`${SK[id].name}: 다음 턴에 바로 다시 쓸 수 있다`)}
  /* 치고 빠지기: 쓰러뜨린 뒤 행동은 끝났지만 그 자리에서 2칸까지 더 움직인다 */
  if(kills&&u.pas.has('ws_rush')&&u.hp>0&&alive('enemy').length&&!u.moveOnly){u.acted=false;u.moveOnly=true;u.lock=false;u.ox=u.x;u.oy=u.y;u.mvCap=2;log(`${u.name} 치고 빠지기! 2칸까지 더 움직인다`)}
+ /* 제천대성(전설): 셋 이상 맞히면 전투마다 한 번, 그 자리에서 차례를 처음부터 다시 한다(이동 + 행동) */
+ if(n>=3&&!u.summon&&u.pas.has('ws_sage')&&!u.sageUsed&&u.hp>0&&alive('enemy').length){u.sageUsed=true;u.acted=false;u.moveOnly=false;u.lock=false;u.mvCap=null;u.ox=u.x;u.oy=u.y;float(u,'제천대성!','fx');log(`${u.name} 제천대성! 이 자리에서 차례를 처음부터 다시 한다`)}
  if(u.chain&&kills&&u.hp>0&&alive('enemy').length&&(u.chainN||0)<(u.pas.has('ws_combo2')||u.pas.has('wk_p0')?2:1)){u.chainN=(u.chainN||0)+1;u.acted=false;u.lock=true;log(`${u.name} 연타! 한 번 더`)}
  return n;
 }
@@ -1748,7 +1758,7 @@ function enemyPlan(e){
 }
 function enemyPre(e){
  if(dotTick(e))return 'dead';
- if(ST(e,'stun')){e.st.stun--;if(!e.st.stun)e.st.stunImm=2;float(e,'기절해 있다','fx');return 'skip'}
+ if(ST(e,'stun')){e.st.stun--;if(!e.st.stun){e.st.stunImm=2;if(e.st.dazeMark){e.st.dazeMark=0;e.st.daze=2}}float(e,'기절해 있다','fx');return 'skip'}
  if(ST(e,'frozen')){e.st.frozen--;float(e,'얼어 있다','fx');return 'skip'}
  if(ST(e,'bind')){e.st.bind--;float(e,'묶여 있다','fx');return 'skip'}
  if(ST(e,'calm')){e.st.calm--;float(e,'설법을 듣는다','fx');return 'calm'}
@@ -1768,7 +1778,15 @@ function enemyStrike(e,t){
   if(e.d.pull&&t.hp>0&&!t.summon&&man(e.x,e.y,t.x,t.y)>1){const [dx,dy]=awayDir(t,e);if(push(t,dx,dy,man(e.x,e.y,t.x,t.y)-1,e,{pull:true}))log(`${tn}이(가) 끌려왔다`)}
  }
 }
-function enemyPost(e){if(ST(e,'stunImm'))e.st.stunImm--;if(ST(e,'frost'))e.st.frost--;if(ST(e,'wet')){e.st.wet--;if(!e.st.wet)e.st.soggy=0}if(ST(e,'weaken'))e.st.weaken--}
+/* 동두철액: 이 요괴가 붙어서 손오공을 쳤고 아직 붙어 있으면 1칸 튕겨 낸다. 손오공이 민 것으로 친다(충돌·기절·줄줄이) */
+function ironBack(e){
+ for(const a of heroes()){if(a.ironFrom!==e)continue;a.ironFrom=null;
+  if(a.hp<=0||e.hp<=0||man(a.x,a.y,e.x,e.y)!==1)continue;
+  const [dx,dy]=awayDir(a,e),sv=[a.deep,a.rupture,a.later];a.deep=false;a.rupture=null;a.later=null;S.wkAct=true;
+  log(`${a.name} 동두철액! ${e.name}을(를) 튕겨 낸다`);float(e,'동두철액','fx');push(e,dx,dy,1,a,{noExtra:true});
+  S.wkAct=false;[a.deep,a.rupture,a.later]=sv}
+}
+function enemyPost(e){ironBack(e);if(ST(e,'daze'))e.st.daze--;if(ST(e,'stunImm'))e.st.stunImm--;if(ST(e,'frost'))e.st.frost--;if(ST(e,'wet')){e.st.wet--;if(!e.st.wet)e.st.soggy=0}if(ST(e,'weaken'))e.st.weaken--}
 /* 원숭이·털 분신(Lv3)은 아군 차례가 끝날 때 스스로 싸운다 */
 function summonAct(m){
  if(m.hp<=0||!m.atk)return;
@@ -1909,7 +1927,7 @@ function chips(o){const s=o.st||{},c=[];
  if(o.buffs&&o.buffs.length)c.push(`<span class="x u">+${o.buffs.reduce((n,b)=>n+b.v,0)}</span>`);
  return c.join('')}
 function statusText(u){const s=u.st||{},t=[];
- if(s.stun)t.push(s.stun>1?`혼절: 다음 ${s.stun}차례를 쉰다`:'기절: 다음 차례를 통째로 쉰다');if(s.stunImm)t.push('기절 면역: 이번엔 부딪혀도 기절하지 않는다');
+ if(s.stun)t.push(s.stun>1?`혼절: 다음 ${s.stun}차례를 쉰다`:'기절: 다음 차례를 통째로 쉰다');if(s.dazeMark)t.push('어질어질: 깨어난 차례에 이동 -2');if(s.daze)t.push('어질어질: 다음 차례 이동 -2');if(s.stunImm)t.push('기절 면역: 이번엔 부딪혀도 기절하지 않는다');
  if(s.shield)t.push(`보호막 ${s.shield}`);if(s.bind)t.push(`묶임 ${s.bind}턴`);if(s.frozen)t.push(`얼음 ${s.frozen}턴`);if(s.calm)t.push('설법: 다음 차례에 공격 안 함');if(s.weaken)t.push('다음 공격 -2');
  if(s.bleed)t.push(`출혈 ${s.bleed}: 자기 턴이 시작될 때 ${s.bleed} 피해, 그 뒤 1씩 준다`);if(s.poison)t.push(`독 ${s.poison}`);if(s.burn)t.push(`화상 ${s.burn}턴`);if(s.frost)t.push('동상: 이동 -1, 냉기를 또 받으면 언다');
  if(s.wet)t.push(`젖음 ${s.wet}턴`);if(s.wet)t.push('이동 -1');if(s.half)t.push(`받는 피해 절반 ${s.half}턴`);if(s.stealth)t.push('변신: 노려지지 않음');if(s.inv)t.push('바위: 받는 피해 0');
@@ -1995,7 +2013,7 @@ $('dbgNew').onclick=newRun;
 
 window.addEventListener('resize',()=>buildBoard());
 window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upgrade,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,enemyPlan,
- applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,st,heroes,alive,unitAt,atkOf,
+ applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,st,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,gAt,push,dotTick,soakPath,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
 buildBoard();newRun();
