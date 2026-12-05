@@ -62,7 +62,7 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 <h1>손오공 스킬</h1>
 <p class="lead">M5 프로토타입(prototype/m5-solo.html) 기준으로 정리했다. 스킬 설명과 강화 문구는 게임에 들어 있는 글을 그대로 옮겼다. 큰 기획 문서는 참고로 두고, 손오공의 스킬은 이 문서를 기준으로 본다.</p>
 <nav class="nav" aria-label="문서 안 이동">
-<a href="#base">기본</a><a href="#rules">공통 규칙</a><a href="#grow">성장</a><a href="#sig">고유 기술</a><a href="#t1">1단계</a><a href="#t2">2단계</a><a href="#t3">3단계</a><a href="#pas">패시브</a><a href="#open">미정</a>
+<a href="#base">기본</a><a href="#rules">공통 규칙</a><a href="#grow">성장</a><a href="#sig">고유 기술</a><a href="#t1">1단계</a><a href="#t2">2단계</a><a href="#t3">3단계</a><a href="#pas">패시브</a><a href="#gear">장비 유니크</a><a href="#open">미정</a>
 </nav>
 
 <h2 id="base">기본</h2>
@@ -94,9 +94,9 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 
 <h2 id="grow">성장</h2>
 <div class="grid3">
-<div class="lv"><b>레벨업</b><p>새 액티브나 패시브를 3개 중 1개 고른다. 스킬 강화는 나오지 않는다. 첫 레벨업은 랜덤 전투 하나(경험치 30). Lv 5·10·15에는 공격·방어·이동 +1 중 하나를 더 고른다.</p></div>
+<div class="lv"><b>레벨업</b><p>새 액티브, 가진 스킬의 강화, 패시브가 하나씩 나오고 그중 1개를 고른다. 강화 카드는 A와 B 중 하나를 누른다. 첫 레벨업은 랜덤 전투 하나(경험치 30). Lv 5·10·15에는 공격·방어·이동 +1 중 하나를 더 고른다.</p></div>
 <div class="lv"><b>단계</b><p>Lv2~3은 1단계, Lv4~5는 2단계 액티브가 열린다. 3단계(Lv6~)는 동료 연계 스킬 자리라 동료가 없는 M5에는 없다.</p></div>
-<div class="lv"><b>내단</b><p>중간보스를 잡으면 1개. 하나로 최대 체력 40% 회복이나 스킬 하나를 한 레벨 강화. 강화는 필드에서만.</p></div>
+<div class="lv"><b>내단</b><p>중간보스를 잡으면 1개. 하나로 최대 체력 40% 회복. 전투 중에 먹으면 행동을 쓴다. 스킬 강화는 레벨업에서 한다.</p></div>
 </div>
 <div class="box"><h3>강화 3레벨</h3>
 <p style="margin:0 0 8px">스킬마다 3레벨까지, 레벨마다 A와 B 중 하나를 고른다. 고르면 바꿀 수 없다.</p>
@@ -200,6 +200,10 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 <h2 id="pas">패시브</h2>
 <p>레벨업에서 고른다. 각각 한 번씩. 제천대성은 전설이라 휘두르기나 발구르기를 가지고 있어야 후보에 나온다. 이동은 패시브가 아니라 고비 레벨(Lv 5·10·15)에서 공격·방어와 함께 고른다.</p>
 <table class="list"><tbody><tr><th>치고 빠지기</th><td>요괴를 쓰러뜨린 행동 뒤에 2칸까지 더 움직일 수 있다(다 움직였으면 대기)</td></tr><tr><th>충격</th><td>손오공이 민 요괴의 충돌 피해 +1</td></tr><tr><th>노려 찌르기</th><td>찌르기로 미는 요괴 바로 뒤나 대각선 뒤에 다른 요괴가 있으면 그쪽으로 민다(바로 뒤가 먼저). 그 요괴와 바로 부딪힌다</td></tr><tr><th>털 한 가닥</th><td>전투가 시작되면 손오공 곁 요괴 쪽에 털 분신 하나가 선다. 털 분신 스킬의 강화가 그대로 걸린다(3레벨 분신 +1이면 둘)</td></tr><tr><th>기세</th><td>한 번의 행동으로 요괴 둘 이상을 맞히면(충돌·기절 포함) 맞힌 요괴 하나당 체력 1 회복</td></tr><tr><th>어질어질</th><td>손오공이 기절시킨 요괴는 깨어난 차례에 이동 -2</td></tr><tr><th>동두철액</th><td>요괴가 붙어서 손오공을 치면(기본 공격이든 스킬이든) 그 요괴를 1칸 튕겨 낸다. 막히면 충돌 피해와 기절. 멀리서 쏜 공격은 튕겨 내지 않는다</td></tr><tr><th>제천대성</th><td>전설. 한 번의 행동으로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 차례를 처음부터 다시 한다: 그 자리에서 이동력만큼 움직이고 한 번 더 행동한다. 전투마다 한 번. 휘두르기나 발구르기가 있어야 후보에 나온다</td></tr></tbody></table>
+
+<h2 id="gear">장비 유니크</h2>
+<p>장비는 무기·머리·몸 3칸이다. 무기는 손오공 전용이고 스킬 이름이 붙은 줄(예: 휘두르기 피해 +1, 휘두르기 쿨타임 -1)은 무기에만 있다. 유니크는 스킬 하나를 크게 바꾸고, 칸이 머리·몸이어도 그 스킬 주인 전용이다. 강화(A·B)와 함께 걸린다.</p>
+<table class="list"><tbody><tr><th>정해신침<br><small style="font-weight:400;color:var(--mute)">무기 · 여의봉 늘리기</small></th><td>여의봉 늘리기가 첫 요괴만이 아니라 줄에 선 요괴를 모두 꿰뚫어(각각 피해) 봉 끝까지 민다. 먼 요괴부터 밀려 서로 부딪힌다<br><small style="color:var(--mute)">동해 용궁의 바다를 누르던 쇠기둥. 여의봉의 본래 이름</small></td></tr><tr><th>흑풍봉<br><small style="font-weight:400;color:var(--mute)">무기 · 휘두르기</small></th><td>휘두르기가 두 바퀴 돈다. 첫 바퀴에 맞은 요괴를 1칸 밀어낸 뒤 한 바퀴 더 친다<br><small style="color:var(--mute)">흑풍대왕의 검은 바람을 머금은 봉</small></td></tr><tr><th>천근봉<br><small style="font-weight:400;color:var(--mute)">무기 · 장대 내려꽂기</small></th><td>장대 내려꽂기가 내리친 줄 끝에서 양옆 2칸으로 퍼져 T자로 친다<br><small style="color:var(--mute)">천 근 무게로 땅을 가르는 봉</small></td></tr><tr><th>봉시자금관<br><small style="font-weight:400;color:var(--mute)">머리 · 여의봉 넘기기</small></th><td>여의봉 넘기기로 떨어지거나 부딪힌 요괴의 둘레 8칸 요괴가 바깥으로 1칸씩 밀려난다(막히면 충돌)<br><small style="color:var(--mute)">남해 용왕에게서 받아 낸 봉황 깃털 관</small></td></tr><tr><th>긴고아 조각<br><small style="font-weight:400;color:var(--mute)">머리 · 발구르기</small></th><td>발구르기 범위가 한 바퀴 넓어진다. 대신 손오공은 다음 턴 이동할 수 없다<br><small style="color:var(--mute)">삼장이 씌운 금테에서 떨어져 나온 조각</small></td></tr><tr><th>쇄자황금갑<br><small style="font-weight:400;color:var(--mute)">몸 · 근두운 박치기</small></th><td>근두운 박치기가 처음 부딪힌 데서 멈추지 않고 6칸 끝까지 날며, 지나는 요괴를 번갈아 왼쪽·오른쪽으로 1칸씩 밀친다(각각 박치기 피해, 막히면 충돌)<br><small style="color:var(--mute)">북해 용왕의 황금 사슬 갑옷</small></td></tr><tr><th>호피 치마<br><small style="font-weight:400;color:var(--mute)">몸 · 털 분신</small></th><td>세운 털 분신이 상하좌우 4칸 안의 가장 가까운 요괴에게 돌진해 1칸 민다(막히면 충돌)<br><small style="color:var(--mute)">오행산을 나와 처음 잡은 호랑이의 가죽</small></td></tr><tr><th>금란가사<br><small style="font-weight:400;color:var(--mute)">몸 · 기세</small></th><td>패시브 기세의 회복이 맞힌 요괴 하나당 2가 된다. 전투가 끝나면 체력 3 회복<br><small style="color:var(--mute)">관음원에서 흑풍대왕이 훔쳐 간 가사</small></td></tr></tbody></table>
 
 <h2 id="open">미정과 메모</h2>
 <ul>
