@@ -301,7 +301,7 @@ div.opt{cursor:default}
 <li>요괴는 예고 없이 자기 차례에 판단한다. 흑풍대왕의 검은 바람은 2칸 민다(손오공도 벽에 박히면 기절)</li>
 <li>출혈: 자기 턴이 시작될 때 출혈 수치만큼 피해를 받고, 수치가 1 준다(출혈 2면 2, 다음 턴 1)</li>
 <li>물: 전투에서는 걸어 들어가거나 밀려 들어갈 수 있고 부딪히지 않는다. 물 칸을 밟는 순간(지나가기만 해도) 젖음 2턴(이동 -1), 물에 서 있는 동안은 계속 젖어 있다. 필드에서는 물을 건널 수 없다</li>
-<li>레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로). Lv 5·10·15에는 공격 +1·방어 +1·이동 +1 중 하나를 더 고른다(방어는 요괴가 직접 친 피해만 줄이고 최소 1). 체력을 채우는 길은 내단과 패시브 기세뿐이다.</li>
+<li>레벨업하면 최대 체력과 지금 체력이 같이 오른다(잃은 체력은 그대로). Lv 5·10·15에는 공격 +1·방어 +1·이동 +1 중 하나를 더 고른다(공격 +1은 스킬이 직접 주는 피해도 +1, 충돌·출혈·화상·벼락은 그대로. 사당·절의 축복과 업보도 같다. 방어는 요괴가 직접 친 피해만 줄이고 최소 1). 체력을 채우는 길은 내단과 패시브 기세뿐이다.</li>
 </ul>
 </details>
 </aside>
@@ -992,7 +992,7 @@ function gearCard(it,j){
 }
 /* 캐릭터의 지금 능력치: 기본값 + 레벨업 + 부적 + 특성·패시브 + 장비 */
 const MILES=[5,10,15];
-const MILE={atk:['공격 +1','기본 공격 피해 +1. 스킬과 충돌 피해는 그대로다.'],def:['방어 +1','요괴에게 직접 맞는 피해 -1(최소 1). 충돌·출혈·화상은 그대로 받는다.'],move:['이동 +1','이동 +1. 공격·방어를 안 올리는 대가가 있다.']};
+const MILE={atk:['공격 +1','기본 공격 피해 +1, 스킬이 직접 주는 피해도 +1. 충돌·출혈·화상은 그대로다.'],def:['방어 +1','요괴에게 직접 맞는 피해 -1(최소 1). 충돌·출혈·화상은 그대로 받는다.'],move:['이동 +1','이동 +1. 공격·방어를 안 올리는 대가가 있다.']};
 /* 고비 레벨 후보: 셋 다 고를 때마다 오르고 상한은 없다 */
 function mileOpts(p){return Object.keys(MILE).map(k=>'m:'+k)}
 function st(p){
@@ -1005,6 +1005,8 @@ function st(p){
  for(const it of [p.armor,...p.acc])if(it)ITEMS[it].fx(s);
  /* 고비 레벨(Lv 5·10·15)에 고른 공격·방어·이동 +1. 방어는 요괴에게 직접 맞는 피해만 줄인다(받는 피해 -1과 같다, 최소 1) */
  const ml=p.mile||{};s.atk+=ml.atk||0;s.red+=ml.def||0;s.move+=ml.move||0;
+ /* 공격 +1은 스킬이 직접 주는 피해도 +1(sd). 충돌·출혈·화상·벼락은 그대로 */
+ s.sd+=ml.atk||0;
  /* 장비: 체력·찌르기·방어·이동·전투 뒤 회복·쓰러뜨리면 회복 */
  const g=gearFx(p);s.max+=g.hp;s.atk+=g.atk;s.red+=g.red;s.redR+=g.ranged;s.move+=g.move;s.rest+=g.rest;s.drain+=g.kill;
  return s;
@@ -2115,9 +2117,11 @@ function dmgTo(u,t,base){let d=base;if(t.side!=='enemy'||!u.pas)return d;
  if(u.pas.has('wk_p9')&&(ST(t,'bind')||ST(t,'frozen')))d+=3;
  if(u.pas.has('sj_p4')&&ST(t,'frozen')){d+=3;t.st.frozen=0;float(t,'얼음 깨짐','fx')}
  return d}
-const sdmg=(u,t,base)=>{if(!t||t.hp<=0)return 0;if(u.gear&&u.curSk&&base>0)base+=(u.gear.skd[u.curSk]||0)+(u.firstDmgNow||0)+(u.gear.lowhp&&u.hp<=u.max/2?u.gear.lowhp:0);if(u.noDmg||t.side==='ally'){if(u.struck)u.struck.add(t);return 0}if(u.vsStun&&u.vsStun.has(t))base+=4;if(u.struck)u.struck.add(t);if(u.later){u.later.push([t,base]);return 0}return hit(t,dmgTo(u,t,base+(u.sd||0)),u)};
+/* 스킬이 직접 주는 피해에 더하는 값: 고비 레벨의 공격 +1(sd)과 이번 전투의 축복·업보(bb). 피해가 없는 스킬에는 붙지 않는다 */
+const skB=(u,b)=>b>0?(u.sd||0)+(u.bb||0):0;
+const sdmg=(u,t,base)=>{if(!t||t.hp<=0)return 0;if(u.gear&&u.curSk&&base>0)base+=(u.gear.skd[u.curSk]||0)+(u.firstDmgNow||0)+(u.gear.lowhp&&u.hp<=u.max/2?u.gear.lowhp:0);if(u.noDmg||t.side==='ally'){if(u.struck)u.struck.add(t);return 0}if(u.vsStun&&u.vsStun.has(t))base+=4;if(u.struck)u.struck.add(t);if(u.later){u.later.push([t,base]);return 0}return hit(t,dmgTo(u,t,base+skB(u,base)),u)};
 /* 먼저 밀고 때리기: 직접 피해와 충돌 피해를 모아 두었다가 밀기가 다 끝난 뒤에 준다. 그때까지 아무도 쓰러지지 않으므로, 죽을 요괴에게도 밀림과 충돌이 모두 걸린다 */
-function flushLater(u){const L=u.later;u.later=null;if(L)for(const [t,base,raw] of L)if(t.hp>0)hit(t,raw!=null?raw:dmgTo(u,t,base+(u.sd||0)),u)}
+function flushLater(u){const L=u.later;u.later=null;if(L)for(const [t,base,raw] of L)if(t.hp>0)hit(t,raw!=null?raw:dmgTo(u,t,base+skB(u,base)),u)}
 /* 기본 공격 피해: 공격 + 장비 + 이번 턴 버프 + 근처 아군 효과 */
 function atkOf(u){
  if(u.summon)return u.atk;
