@@ -62,6 +62,23 @@ h1{font-size:20px;margin:0}
 .c .bz.rest{background:#3f74d6;box-shadow:0 0 0 2px #9ec0ff;display:flex;align-items:center;justify-content:center;font-weight:800}
 .c .bz.shop{background:#17806a;box-shadow:0 0 0 2px #3fbf9c;display:flex;align-items:center;justify-content:center;font-weight:800}
 .c .bz.chest{background:#a8741a;box-shadow:0 0 0 2px #ffd23f;display:flex;align-items:center;justify-content:center;font-weight:800}
+/* M6: 안개(밝힌 곳은 흐리게), 서 있는 요괴의 시야, 멀리서 보이는 신호, 곁가지, 사건, 붉은 봉인 문 */
+.c.dim{filter:brightness(.6) saturate(.65)}
+.c.sight{box-shadow:inset 0 0 0 999px rgba(201,47,27,.26)}
+.c .sig{inset:28%;border-radius:50%;animation:sigp 1.6s ease-in-out infinite}
+.c .sig.mid{background:#8a55c4;box-shadow:0 0 10px 5px #b07cffaa}
+.c .sig.shop{background:#ffb43a;box-shadow:0 0 10px 5px #ffcf6baa}
+.c .sig.rest{background:#dfe6ee;box-shadow:0 0 10px 5px #e8eef5aa}
+@keyframes sigp{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.c .sig{animation:none}}
+.c .bz.door.boss{background:#6e1a12;box-shadow:0 0 0 2px #ff3b1f,0 0 12px #ff3b1f}
+.c .bz.ev{background:#7a4fb0;box-shadow:0 0 0 2px #d9c2ff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.c .bz.find{inset:22%;background:#f0ad14;color:#2a1a00;box-shadow:0 0 0 2px #fff6;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(8px,1.3vw,12px)}
+.c .bz.find.bush{background:#5f8f3a;color:#fff}.c .bz.find.herb{background:#3fbf9c;color:#fff}.c .bz.find.shrine{background:#c92f1b;color:#fff}
+.c .bz.stand{display:flex;align-items:center;justify-content:center;font-weight:800}
+.c .bz .fc{position:absolute;width:0;height:0;border:6px solid transparent}
+.c .bz .fc.f0{right:-13px;top:calc(50% - 6px);border-left-color:#ff3b1f}.c .bz .fc.f1{left:-13px;top:calc(50% - 6px);border-right-color:#ff3b1f}
+.c .bz .fc.f2{bottom:-13px;left:calc(50% - 6px);border-top-color:#ff3b1f}.c .bz .fc.f3{top:-13px;left:calc(50% - 6px);border-bottom-color:#ff3b1f}
 .gm{color:#6b625c}.gr{color:#c99300}.gu{color:#e0661a;font-weight:800}.kgm{background:#8a817b;color:#fff}.kgr{background:#d9a514;color:#2a1a00}.kgu{background:#e0661a;color:#fff}
 .opt.gear.gu{border-color:#e0661a;box-shadow:0 0 0 2px #e0661a66,0 0 18px #ffb43a88}
 .glist{display:flex;flex-direction:column;gap:4px;margin-top:6px}.gitem{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}.gitem .btn{padding:2px 8px}
@@ -131,7 +148,6 @@ h1{font-size:20px;margin:0}
 .ov .btn{border-color:#fff4}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
 .box>b{display:block;margin-bottom:4px}
-#mini{width:100%;height:auto;display:block;image-rendering:pixelated;border-radius:6px;background:#231d1a}
 #card{min-height:110px;font-size:14px}
 #card .nm{font-size:16px;font-weight:800}
 #card .kl{margin-top:4px;font-size:13px}
@@ -183,7 +199,7 @@ div.opt{cursor:default}
 <main>
 <header>
 <h1>M6 방 구조</h1>
-<p class="sub">흑풍산 한 챕터를 큰 필드 대신 방 12개로. 갈림길에서 다음 방을 고르고, 방마다 미니 맵을 걷는다. 전투·스킬·장비는 M5와 같다</p>
+<p class="sub">흑풍산 한 챕터를 아이작식 방 지도로. 안개 낀 방을 걸으며 무슨 방인지 알아낸다. 전투·스킬·장비는 M5와 같다</p>
 </header>
 
 <section>
@@ -213,12 +229,12 @@ div.opt{cursor:default}
 <button class="btn" type="button" data-d="1,0" aria-label="오른쪽으로">▶</button>
 </div>
 <p class="mute small" id="padNote" style="text-align:center"></p>
-<p class="tl"><span><i style="background:#8a6a4a"></i>요=요괴 무리</span><span><i style="background:#a3220f"></i>정=정예</span><span><i style="background:#c92f1b"></i>중간보스·보스</span><span><i style="background:#e0661a"></i>문(요괴를 다 잡으면 열린다)</span><span><i style="background:#a8741a"></i>보=상자</span><span><i style="background:#17806a"></i>상=상인</span><span><i style="background:#3f74d6"></i>쉼=쉼터</span><span><i style="background:#3d7a35"></i>나무·<i style="background:#8b8079;margin-left:2px"></i>바위: 이동·원거리 막음</span><span><i style="background:#1f8f8a"></i>물: 전투에서는 걸어 들어갈 수 있다. 밟는 순간 젖는다(이동 -1, 물에서 나와도 2턴)</span></p>
+<p class="tl"><span><i style="background:#a3220f"></i>정=정예(서 있다)</span><span><i style="background:#c92f1b"></i>중간보스·보스(서 있다)</span><span><i style="background:rgba(201,47,27,.5)"></i>붉은 칸: 서 있는 요괴의 시야</span><span><i style="background:#e0661a"></i>문(늘 열림)</span><span><i style="background:#6e1a12"></i>봉=보스방 문</span><span><i style="background:#a8741a"></i>보=상자</span><span><i style="background:#17806a"></i>상=상인</span><span><i style="background:#3f74d6"></i>쉼=쉼터</span><span><i style="background:#7a4fb0"></i>?=사건</span><span><i style="background:#f0ad14"></i>엽·약·당·풀=곁가지</span><span><i style="background:#3d7a35"></i>나무·<i style="background:#8b8079;margin-left:2px"></i>바위: 이동·원거리 막음</span><span><i style="background:#1f8f8a"></i>물: 전투에서는 걸어 들어갈 수 있다. 밟는 순간 젖는다(이동 -1, 물에서 나와도 2턴)</span></p>
 <p class="tl" id="fxLegend" hidden><span>밀려 부딪히면 둘 다 2 피해 + 기절</span><span>★ 회색으로 기운 요괴: 기절(다음 차례를 쉰다)</span><span>흰 점선 테두리 유닛: 방금 깨어나 이번에는 기절하지 않는다</span><span>흰 점선 칸·숫자: 결과 미리보기</span></p>
 </section>
 
 <aside>
-<div class="box"><b>지도</b><canvas id="mini" width="180" height="120"></canvas><p class="mute small">지금 방 전체. 흰 테두리가 지금 화면, 노란 점은 요괴 무리, 붉은 점은 정예·보스, 오른쪽 끝은 나가는 문.</p></div>
+<div class="box"><div class="row" style="justify-content:space-between;align-items:center"><b>던전 지도</b><button class="btn sm" id="mapBtn" type="button">크게 보기 (M)</button></div><div id="dmap" style="margin-top:6px"></div><p class="mute small">가 본 방에 붙은 방은 ?. 방을 나오면 아이콘이 붙는다(밝으면 할 일이 남은 방). 노란 테두리가 지금 방.</p></div>
 <div class="box" id="party"></div>
 <div class="box bt" id="card" hidden></div>
 <div class="box bt" hidden>
@@ -230,7 +246,7 @@ div.opt{cursor:default}
 <details class="box"><summary>디버그 · 수치 조정</summary>
 <div class="tune" id="tune"></div>
 <div class="row" style="margin-top:10px">
-<button class="btn sm" id="dbgFog" type="button" aria-pressed="false">지도 안개 끄기</button>
+<button class="btn sm" id="dbgFog" type="button" aria-pressed="false">방 안개 끄기</button>
 <button class="btn sm" id="dbgYogi" type="button">요기 +1단계</button>
 <button class="btn sm" id="dbgWin" type="button">전투 즉시 승리</button>
 <button class="btn sm" id="dbgLv" type="button">레벨 +1</button>
@@ -242,9 +258,13 @@ div.opt{cursor:default}
 </details>
 <details class="box" open><summary>M6 규칙</summary>
 <ul>
-<li>M6: 큰 필드 대신 방 12개. 시작방에서 오른쪽 문으로 나가면 갈림길 지도가 뜬다. 보스방만 처음부터 보이고, 갈 수 있는 다음 방은 종류(중간보스방이면 보상)가 보인다. 어느 길로 가도 방 12개를 지나 보스방</li>
-<li>방 종류: 전투방(요괴 무리 1~2), 정예방(요기 2단계 위의 무리, 장비가 꼭 떨어지고 엽전 2배), 중간보스방(보스마다 보상이 다르다), 보물방(장비 셋 중 하나), 상점방, 쉼터(체력 30% 회복이나 강화 하나), 보스방. 한 챕터에 중간보스 3, 보물 2, 상점 1, 쉼터 1, 정예 2</li>
-<li>방 안: 요괴 무리(요)·정예(정)·보스에 2칸 안으로 다가가면 싸운다. 방의 요괴를 다 잡아야 문이 열린다. 요기는 걸음이 아니라 방에 들어갈 때 +20, 전투마다 +5. 위의 "갈림길 지도" 버튼으로 언제든 지도를 본다</li>
+<li>M6 지도: 아이작처럼 방이 격자로 붙어 있다(20~24개). 시작방에서 보스방까지 가장 짧게 가도 방 12개를 지나고, 곁가지 방까지 뒤지면 더 돈다. 처음엔 시작방만 보이고, 가 본 방에 붙은 방은 ?로 뜬다. 방을 나오는 순간 그 방의 아이콘이 붙는다(밝으면 할 일이 남은 방, 흐리면 끝난 방). 보스방도 처음엔 ?. 보스방 옆 방에 들어가면 그 문이 붉은 봉인 문(봉)으로 보인다. M 키나 "지도" 버튼으로 크게 본다</li>
+<li>방 안: 안개로 덮여 있고 손오공 주변 4칸만 보인다. 밝힌 곳은 흐리게 남는다. 문은 안개 너머로도 보이고 늘 열려 있다. 밟으면 옆 방의 반대쪽 문으로 넘어간다. 멀리서도 신호는 보인다: 보랏빛 요기 기둥(중간보스·보스), 등불(상인), 향 연기(쉼터)</li>
+<li>숨은 요괴: 방에 들어갈 때마다 9×9 구역 하나쯤에 요괴가 숨는다(다시 와도 새로 숨는다). 그 구역 가운데를 걸으면 싸운다. 방에 들어선 뒤 3걸음, 전투 뒤 6걸음은 나오지 않는다. 쉼터·보스방에는 없다(시작방에는 있다). 요기는 걸음마다 +1, 전투마다 +5</li>
+<li>서 있는 요괴(정예·중간보스·보스): 한 방향을 보고 서 있고, 그 앞 일직선 4칸이 시야(붉은 칸)다. 나무·바위가 시야를 가린다. 시야에 들어서거나 바로 옆에 붙으면 "!" 하고 달려든다. 시야를 피해 돌아가면 안 싸워도 된다. 중간보스 보상(장비 셋 중 하나·체력 30%·스킬 하나 더)은 잡아야 안다</li>
+<li>방 종류(들어가 봐야 안다): 들판, 정예방(요기 2단계 위의 무리, 장비가 꼭 떨어지고 엽전 2배), 중간보스방 3, 보물방 2(상자가 안개 속 어딘가에. 20%는 요괴가 둔갑한 상자라 싸워 이겨야 보물을 고른다), 상인방, 쉼터(체력 30%나 강화 하나), 사건방 2, 보스방. 상인·쉼터·보물·사건은 막다른 방에 먼저 놓인다</li>
+<li>곁가지(어느 방에나 0~2개, 장비는 안 나온다): 엽=엽전 5~10, 약=체력 +3, 당=작은 사당(다음 전투 하나 공격 +1), 풀=수상한 풀숲(엽전 4~8, 30%는 요괴가 튀어나온다)</li>
+<li>사건: 길가의 여인(받거나 치거나. 사람인지 백골부인인지는 반반), 토지신(엽전 15에 방 지도 전부), 묶인 나무꾼(지키는 무리를 잡으면 엽전 30), 버려진 절(엽전 10 시주로 전투 셋 동안 공격 +1, 또는 체력 +3). 지나치면 나중에 다시 와도 된다</li>
 <li>배울 것은 하나: 한 번의 스킬로 여럿 맞히기. 내가 움직이거나 요괴를 밀어서 범위 안에 모은다</li>
 <li>손오공 혼자, 흑풍산 한 챕터. 상태이상·바닥 효과는 없다</li>
 <li>장비: 무기·머리·몸 3칸. 무기는 손오공 전용이고 스킬 이름이 붙은 줄은 무기에만 있다. 머리·몸은 누구나 낀다. 등급은 일반(회색, 1줄)·희귀(노랑, 2줄)·유니크(주황, 스킬 하나를 크게 바꾼다). 무리를 잡으면 35%쯤 하나가 떨어지고(요기가 높을수록 좋은 등급), 보물방의 상자(보)와 장비를 주는 중간보스는 셋 중 하나를 고른다(셋의 등급이 같다, 유니크는 많아야 한 칸). 주머니 6칸, 파티 창에서 끼기·빼기·버리기(필드에서만)</li>
@@ -256,7 +276,7 @@ div.opt{cursor:default}
 <li>털 분신은 손오공의 공격·스킬에 맞으면 요괴처럼 밀리고 부딪힌다(피해는 받지 않고, 충돌 피해는 받는다). 찌르기로 분신을 밀려면 Shift를 누른 채 분신을 누른다</li>
 <li>아군 차례: 손오공과 털 분신을 눌러 골라 움직인다. 모두 끝내거나 턴 종료를 누르면 요괴 차례. 스킬을 누른 뒤 같은 스킬을 다시 누르면 취소</li>
 <li>쿨타임: 스킬마다 다르다(버튼에 적혀 있다). 2면 1턴에 쓰고 3턴에 다시, 3이면 4턴에 다시 쓴다. 전투가 시작되면 모두 쓸 수 있다. 찌르기는 쿨타임이 없다</li>
-<li>중간보스 보상은 보스마다 다르다(갈림길 지도와 방 안의 중간보스 칸에 작게 적혀 있다): 장=장비 셋 중 하나, 회=체력 30% 회복, 기=스킬 하나 더(레벨업 후보 3택1). 내단은 없다. 스킬 강화는 레벨업 후보로 나온다</li>
+<li>중간보스 보상은 보스마다 다르고 잡아야 안다: 장비 셋 중 하나, 체력 30% 회복, 스킬 하나 더(레벨업 후보 3택1) 중 하나. 내단은 없다. 스킬 강화는 레벨업 후보로 나온다</li>
 <li>강화: 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나(강화는 스킬마다 다르다. 여의봉 늘리기만 2레벨 내장파열(부딪힌 요괴 출혈 +2) 또는 정수리 깨기(기절 상태인 요괴에게 피해 +4), 3레벨 손에 익다 또는 혼절시키기). 고르면 바꿀 수 없다. 여의봉 늘리기도 강화된다</li>
 <li>특성은 비교 중이다. 디버그 패널의 '특성' 숫자로 바꾼다(다음 전투부터): 2 주체할 수 없는 힘(기본값, 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다), 3 주체할 수 없는 힘+(원래 미는 스킬도 1칸 더), 0 없음</li>
 <li>레벨업마다 3개 중 1개. 1단계(Lv2~3) 휘두르기·털 분신·장대 내려꽂기 → 2단계(Lv4~5) 발구르기·여의봉 넘기기·근두운 박치기 → 3단계(Lv6~)는 동료 연계 스킬 자리라 M5에는 없다. 액티브 개수에는 제한이 없다. 후보는 새 액티브, 가진 스킬의 강화, 패시브가 하나씩(있으면) 나온다</li>
@@ -283,13 +303,13 @@ const man=(ax,ay,bx,by)=>Math.abs(ax-bx)+Math.abs(ay-by);
 const cheb=(ax,ay,bx,by)=>Math.max(Math.abs(ax-bx),Math.abs(ay-by));
 
 /* ===== 조정 가능한 수치 (디버그 패널) ===== */
-const BASE={yogiRoom:20,eliteUp:2,yogiStep:0,yogiBattle:5,yogiFlee:8,yogiPer:115,encN:30,encGap:15,xpRandom:30,xpMid:100,xpFinal:150,xpFirst:30,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:40,pillN:1,coinRand:10,coinYogi:2,coinMid:25,priceM:30,priceR:90,priceU:220,sellPct:35,shopN:8,shopUni:20,midHeal:30,gearDrop:35,gearRare:3,gearRareY:2,gearUniY:2,gearMidR:35,gearBoxR:25,gearMidU:15,gearBoxU:5,boxN:2,bump:2,stun:1,trait:2,first:1};
+const BASE={view:4,sight:4,encRoom:1,encEnter:3,sideMin:6,sideMax:10,fakeBox:20,herb:3,bushFoe:30,evYogi:40,evCaptive:30,eliteUp:2,yogiStep:1,yogiBattle:5,yogiFlee:8,yogiPer:115,encN:30,encGap:6,xpRandom:30,xpMid:100,xpFinal:150,xpFirst:30,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:40,pillN:1,coinRand:10,coinYogi:2,coinMid:25,priceM:30,priceR:90,priceU:220,sellPct:35,shopN:8,shopUni:20,midHeal:30,gearDrop:35,gearRare:3,gearRareY:2,gearUniY:2,gearMidR:35,gearBoxR:25,gearMidU:15,gearBoxU:5,boxN:2,bump:2,stun:1,trait:2,first:1};
 const TUNE=[['coinRand','엽전: 무리 처치 기본'],['coinMid','엽전: 중간보스'],['priceM','상점: 일반 값'],['priceR','상점: 희귀 값'],['priceU','상점: 유니크 값'],['sellPct','상점: 팔 때 값 %'],['shopUni','상점: 유니크 확률 %'],['gearDrop','장비: 무리 처치 드롭 %'],['gearRare','장비: 무리 희귀 기본 %'],['gearRareY','장비: 무리 희귀 요기 단계당 %'],['gearMidR','장비: 중간보스 희귀 세트 %'],['gearBoxR','장비: 상자 희귀 세트 %'],['gearMidU','장비: 중간보스 유니크 %'],['gearBoxU','장비: 상자 유니크 %'],['yogiStep','요기: 걸음당'],['yogiBattle','요기: 전투당'],['yogiFlee','요기: 도망당'],['yogiPer','요기: 단계 간격'],
- ['encN','랜덤 전투: 맵 전체에 몇 곳 (다음 런)'],['encGap','랜덤 전투: 최소 간격 (걸음)'],
+ ['encRoom','숨은 요괴: 방마다 구역 수 (들어갈 때마다 새로)'],['encGap','숨은 요괴: 전투 뒤 쉬는 걸음'],['encEnter','숨은 요괴: 방에 들어선 뒤 쉬는 걸음'],['view','안개: 손오공 시야 (칸)'],['sight','서 있는 요괴 시야 (칸)'],['sideMin','곁가지 방 최소 (다음 런)'],['sideMax','곁가지 방 최대 (다음 런)'],['fakeBox','보물방: 둔갑 상자 %'],['bushFoe','수상한 풀숲: 요괴 %'],
  ['xpRandom','경험치: 랜덤 전투'],['xpMid','경험치: 중간보스'],['xpFirst','첫 레벨업 필요 경험치 (Lv1 → 2)'],['xpLevel','레벨업 필요 경험치 (Lv2 → 3은 이것 + 아래 값)'],['xpGrow','레벨마다 필요 경험치 +'],
  ['trait','특성 (0 없음 · 2 힘A · 3 힘B)'],['first','먼저 밀고 때리기 (1 켬, 0 끔)'],['bump','충돌 피해'],['stun','기절 (1 켬, 0 끔)'],['xpYogi','경험치: 요기 단계당 + (%)'],['lvHp','레벨업: 최대 체력 +'],['lvAtk','레벨업: 공격 +'],['pill','내단: 회복 (최대 체력의 %)'],['pillN','내단: 중간보스마다 파티원당 개수']];
-let T={...BASE};try{Object.assign(T,JSON.parse(localStorage.getItem('m5-tune'))||{})}catch(e){}
-const saveT=()=>{try{localStorage.setItem('m5-tune',JSON.stringify(T))}catch(e){}};
+let T={...BASE};try{Object.assign(T,JSON.parse(localStorage.getItem('m6-tune'))||{})}catch(e){}
+const saveT=()=>{try{localStorage.setItem('m6-tune',JSON.stringify(T))}catch(e){}};
 
 /* ===== 캐릭터: 주인공 손오공 + 런 시작에 동료 1명 ===== */
 /* 손오공 특성 후보. 디버그 패널의 '특성' 숫자로 바꿔 가며 비교한다 */
@@ -955,128 +975,229 @@ function zoneHit(x,y){const z=F.zones.find(z=>z.id===zoneOf(x,y)&&!z.done);if(!z
 const midsDead=()=>F.mids.filter(m=>m.dead).length;
 const gateOpen=()=>F.mids.every(m=>m.dead);
 function addYogi(n){const b=stage();F.yogi+=n;if(stage()>b)addLog(stage()>5?`요기 폭주 +${stage()-5}: 요괴가 한 마리씩 더 나온다`:`요기가 짙어졌다: ${stage()}단계${stage()===3?' · 늑대 요괴가 나타난다':stage()===4?' · 곰 졸개가 나타난다':''}`)}
-function revealView(){if(!F)return;for(let y=cam.y;y<cam.y+VH;y++)for(let x=cam.x;x<cam.x+VW;x++)if(inMap(x,y))F.rev[mk(x,y)]=1}
+/* M6: 안개는 손오공 주변 T.view칸(둥글게)만 걷힌다. 전투 중에는 걷지 않는다(전투판은 시작할 때 걷힌다) */
+const seeNow=(x,y)=>{const dx=x-F.px,dy=y-F.py,R=T.view;return dx*dx+dy*dy<=R*R+R};
+function revealView(){if(!F||S)return;const R=T.view;for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const x=F.px+dx,y=F.py+dy;if(inMap(x,y)&&seeNow(x,y))F.rev[mk(x,y)]=1}}
 function fmsg(m){if(QUIET)return;$('fmsg').textContent=m;clearTimeout(fmsgT);fmsgT=setTimeout(()=>{$('fmsg').textContent=''},4000)}
 function camOn(x,y){cam.x=clamp(x-(VW>>1),0,MW-VW);cam.y=clamp(y-(VH>>1),0,MH-VH);revealView()}
 const walkable=(x,y)=>inMap(x,y)&&F.t[mk(x,y)]===FLOOR&&!(x===F.gate.x&&y===F.gate.y)&&!F.mids.some(m=>!m.dead&&m.x===x&&m.y===y)&&!(F.mons||[]).some(m=>!m.dead&&m.x===x&&m.y===y);
 
-/* =================== M6: 방 구조 ===================
-   챕터 = 시작방 → 12층의 방(층마다 2~4개, 이웃한 층끼리 길로 이어진다) → 보스방. 어느 길로 가도 방 12개를 지난다.
-   보스방만 처음부터 보이고, 지금 방에서 갈 수 있는 다음 방은 종류가 보인다(중간보스방이면 보상도). 나머지는 ?.
-   방 하나는 32×20 미니 맵이다. 요괴 무리(와 보스)를 다 잡아야 나가는 문이 열린다 */
-const LAYERS=12;
-const RT={start:['시','시작방','#6b5d57'],fight:['전','전투방','#8a6a4a'],elite:['정','정예방','#a3220f'],mid:['중','중간보스방','#6e1a12'],treasure:['보','보물방','#a8741a'],shop:['상','상점방','#17806a'],rest:['쉼','쉼터','#3f74d6'],boss:['왕','보스방','#1d1412']};
+/* =================== M6: 방 구조 (아이작식 격자) ===================
+   챕터 = 격자 위의 방 20~24개. 시작방에서 보스방까지 가장 짧게 가도 방 MAIN(12)개를 지난다(줄기).
+   줄기에 곁가지 방이 붙는다. 새 방은 붙일 방 하나 말고는 어느 방과도 닿지 않게 놓아서 지름길이 없다(나무 모양).
+   처음엔 시작방만 보이고, 가 본 방에 붙은 방은 ?로 뜬다. 방을 나오는 순간 그 방의 아이콘이 붙는다.
+   보스방도 처음엔 ?다. 보스방 옆 방에 들어가면 그 문이 붉은 봉인 문으로 보이고 지도에 보스방이 뜬다.
+   방 하나는 32×20 미니 맵. 안개로 덮여 있고 손오공 주변 T.view칸만 보인다. 문은 늘 열려 있다 */
+const MAIN=12,DG=15,gk=(x,y)=>y*DG+x;
+const RT={start:['시','시작방','#6b5d57'],field:['들','들판','#8a7a5a'],elite:['정','정예방','#a3220f'],mid:['중','중간보스방','#6e1a12'],treasure:['보','보물방','#a8741a'],shop:['상','상인방','#17806a'],rest:['쉼','쉼터','#3f74d6'],event:['사','사건방','#7a4fb0'],boss:['왕','보스방','#1d1412']};
 const REWN={gear:['장','장비 셋 중 하나'],heal:['회','체력 30% 회복'],skill:['기','스킬 하나 더']};
-function genRoute(){
- const W=4,nodes=new Map(),add=(l,c)=>{const k=l*10+c;if(!nodes.has(k))nodes.set(k,{id:k,l,c,type:'fight',next:new Set(),done:false});return nodes.get(k)};
- const start={id:0,l:0,c:1.5,type:'start',next:new Set(),done:true},boss={id:999,l:LAYERS+1,c:1.5,type:'boss',next:new Set(),done:false};
- /* 길 넷을 아래에서 위로 그린다: 층마다 왼쪽·그대로·오른쪽 중 하나로. 처음 둘은 서로 다른 칸에서 시작한다 */
- const st0=shuffle([0,1,2,3]);
- for(let p=0;p<4;p++){let c=p<2?st0[p]:rint(0,W-1),prev=start;for(let l=1;l<=LAYERS;l++){if(l>1)c=clamp(c+rint(-1,1),0,W-1);const n=add(l,c);prev.next.add(n.id);prev=n}prev.next.add(boss.id)}
- const all=[...nodes.values()],pick=a=>a.length?a[rint(0,a.length-1)]:null,free=(lo,hi)=>all.filter(n=>n.l>=lo&&n.l<=hi&&n.type==='fight');
- /* 중간보스 셋은 3~5·6~8·9~11층에 하나씩, 보상이 서로 다르다. 보물 둘, 상점 하나, 쉼터 하나, 정예 둘. 1층은 늘 전투 */
- const ks=shuffle(CH().mids.slice()),rw=shuffle(['gear','heal','skill']);
- [[3,5],[6,8],[9,11]].forEach(([lo,hi],i)=>{const n=pick(free(lo,hi));if(n){n.type='mid';n.key=ks[i%ks.length];n.rew=rw[i]}});
- for(let i=0;i<2;i++){const n=pick(free(3,11));if(n)n.type='treasure'}
- {const n=pick(free(5,10));if(n)n.type='shop'}
- {const n=pick(free(9,12));if(n)n.type='rest'}
- for(let i=0;i<2;i++){const n=pick(free(4,11));if(n)n.type='elite'}
- const map=new Map([[0,start],...all.map(n=>[n.id,n]),[999,boss]]);
- for(const n of map.values())n.next=[...n.next];
- return{nodes:map,cur:0};
+const DOORN=['오른쪽','왼쪽','아래','위'];
+/* 곁가지: 어느 방에나(시작방·보스방 빼고) 0~2개 숨어 있다. 장비는 나오지 않는다 */
+const FINDN={coin:['엽','엽전 더미'],herb:['약','약초'],shrine:['당','작은 사당'],bush:['풀','수상한 풀숲']};
+const FINDK=['coin','coin','herb','shrine','bush','bush'];
+/* 사건: 서유기 장면과 선택. 지나치면 나중에 다시 와도 된다 */
+const EVENTS={
+ bone:{name:'길가의 여인',text:'길가에 젊은 여인이 앉아 있다. 밥을 지어 왔다며 바구니를 내민다. 손오공의 눈에는 어딘가 요기가 비치는 것도 같다.',
+  opts:[['help','바구니를 받는다','사람이면 엽전 20을 받는다. 요괴면 물려서 체력 -4, 그리고 싸운다.'],['hit','여의봉으로 친다','요괴면 정체를 드러내고 싸운다(이기면 장비 셋 중 하나). 사람이면 요기 +40.'],['leave','지나친다','나중에 다시 와도 된다.']]},
+ earth:{name:'토지신',text:'땅에서 작은 노인이 솟아오른다. "대성, 엽전 15닢만 주시면 이 산의 길을 일러 드리지요."',
+  opts:[['pay','엽전 15를 바친다','이 챕터의 방을 모두 지도에 띄운다. 보스방 자리까지 보이고, 다른 방의 종류는 들어가 봐야 안다.'],['leave','지나친다','나중에 다시 와도 된다.']]},
+ captive:{name:'묶인 나무꾼',text:'요괴들이 나무꾼을 나무에 묶어 두고 지키고 있다.',
+  opts:[['fight','풀어 준다','지키는 무리(요기 한 단계 위)와 싸운다. 이기면 엽전 30.'],['leave','지나친다','나중에 다시 와도 된다.']]},
+ temple:{name:'버려진 절',text:'무너진 절에 부처님 상이 홀로 남아 있다. 시주함이 비어 있다.',
+  opts:[['give','엽전 10을 시주한다','다음 전투 셋 동안 공격 +1(기본 공격).'],['pray','절만 하고 간다','체력 +3.'],['leave','지나친다','나중에 다시 와도 된다.']]}
+};
+function genDungeon(){
+ for(let tries=0;tries<500;tries++){
+  const R=new Map();
+  const add=(x,y,from,main)=>{const c={id:gk(x,y),gx:x,gy:y,type:'field',nb:[null,null,null,null],main,dist:0,known:false,visited:false,left:false,bossSeen:false,map:null};R.set(c.id,c);
+   if(from){const d=D4.findIndex(([dx,dy])=>from.gx+dx===x&&from.gy+dy===y);from.nb[d]=c.id;c.nb[d^1]=from.id;c.dist=from.dist+1}return c};
+  /* 새 방이 놓일 자리의 이웃은 붙일 방 하나뿐이어야 한다(다른 방과 닿으면 지름길이 생긴다) */
+  const free=(x,y,from)=>x>=0&&y>=0&&x<DG&&y<DG&&!R.has(gk(x,y))&&D4.every(([dx,dy])=>{const n=R.get(gk(x+dx,y+dy));return !n||n===from});
+  const grow=c=>{const o=shuffle(D4.map(([dx,dy])=>[c.gx+dx,c.gy+dy])).filter(([x,y])=>free(x,y,c));return o.length?o[0]:null};
+  const s=add(DG>>1,DG>>1,null,true);s.type='start';let cur=s,okc=true;
+  for(let i=0;i<=MAIN;i++){const p=grow(cur);if(!p){okc=false;break}cur=add(p[0],p[1],cur,true)}
+  if(!okc)continue;
+  const boss=cur;boss.type='boss';
+  /* 곁가지: 보스방 말고 아무 방에서 1~2칸씩 */
+  const want=rint(T.sideMin,T.sideMax);let side=0;
+  for(let g=0;g<300&&side<want;g++){const pool=[...R.values()].filter(c=>c!==boss);let at=pool[rint(0,pool.length-1)];
+   for(let k=rint(1,2);k>0&&side<want;k--){const p=grow(at);if(!p)break;at=add(p[0],p[1],at,false);side++}}
+  if(side<want)continue;
+  /* 방 종류. 중간보스 셋은 시작방에서의 거리로 가까운 곳·중간·먼 곳에 하나씩(보상이 서로 다르다).
+     상인·쉼터·보물 둘·사건 둘은 막다른 방에 먼저 놓는다. 정예 둘. 나머지는 들판 */
+  const all=[...R.values()],leaf=c=>c.nb.filter(n=>n!=null).length===1;
+  const pick=(f,preferLeaf)=>{let o=all.filter(c=>c.type==='field'&&f(c));if(preferLeaf){const l=o.filter(leaf);if(l.length)o=l}return o.length?o[rint(0,o.length-1)]:null};
+  const ks=shuffle(CH().mids.slice()),rw=shuffle(['gear','heal','skill']);let bad=false;
+  for(const [t,f] of [['shop',c=>c.dist>=4],['rest',c=>c.dist>=6],['treasure',c=>c.dist>=2],['treasure',c=>c.dist>=2],['event',c=>c.dist>=2],['event',c=>c.dist>=2]]){const c=pick(f,true)||pick(c=>c.dist>=1,true);if(!c){bad=true;break}c.type=t}
+  [[2,5],[6,9],[10,99]].forEach(([lo,hi],i)=>{const c=pick(c=>c.dist>=lo&&c.dist<=hi);if(!c){bad=true;return}c.type='mid';c.key=ks[i%ks.length];c.rew=rw[i]});
+  for(let i=0;i<2;i++){const c=pick(c=>c.dist>=3);if(c)c.type='elite'}
+  if(bad)continue;
+  const evs=shuffle(Object.keys(EVENTS));all.filter(c=>c.type==='event').forEach((c,i)=>c.ev=evs[i%evs.length]);
+  s.known=true;
+  return{rooms:R,cur:s.id,start:s.id,boss:boss.id};
+ }
+ return genDungeon();
 }
-/* 방 하나(미니 맵). 출발은 왼쪽, 나가는 문은 오른쪽 테두리. 무리·보스·상자·상인·쉼터는 가운데 쪽 */
-function genRoom(node){
- const C=CH(),k=MW*MH/2400,P=(a,b)=>Math.round(a*b),calm=['start','treasure','shop','rest'].includes(node.type);
+/* 문은 테두리 가운데. 방향은 D4 순서(0 오른쪽, 1 왼쪽, 2 아래, 3 위). 들어온 문 바로 안쪽에서 시작한다 */
+const doorAt=d=>d===0?{x:MW-1,y:MH>>1}:d===1?{x:0,y:MH>>1}:d===2?{x:MW>>1,y:MH-1}:{x:MW>>1,y:0};
+const doorIn=d=>{const p=doorAt(d),[dx,dy]=D4[d];return{x:p.x-dx,y:p.y-dy}};
+/* 서 있는 요괴의 시야: 바라보는 쪽 일직선 T.sight칸. 나무·바위가 가린다(물은 가리지 않는다) */
+function sightTiles(m,t){t=t||F.t;const out=[],[dx,dy]=D4[m.face];for(let i=1;i<=T.sight;i++){const x=m.x+dx*i,y=m.y+dy*i;if(!inMap(x,y))break;const v=t[mk(x,y)];if(v===TREE||v===ROCK)break;out.push([x,y])}return out}
+/* 방 하나(미니 맵)를 처음 들어갈 때 만든다. 지형·안개·주운 것·잡은 요괴는 다시 와도 그대로다 */
+function genRoom(c){
+ const C=CH(),k=MW*MH/2400,P=(a,b)=>Math.round(a*b),calm=['start','shop','rest'].includes(c.type),cx=MW>>1,cy=MH>>1;
+ const ds=[0,1,2,3].filter(d=>c.nb[d]!=null);
  for(let tries=0;tries<400;tries++){
   const t=new Uint8Array(MW*MH);
-  for(let c=P(rint(50,70),k*C.trees*(calm?.5:1));c>0;c--)blob(t,TREE,rint(0,MW-1),rint(0,MH-1),rint(3,9));
+  for(let n=P(rint(50,70),k*C.trees*(calm?.5:1));n>0;n--)blob(t,TREE,rint(0,MW-1),rint(0,MH-1),rint(3,9));
   if(Math.random()<.7)blob(t,WATER,rint(8,MW-9),rint(4,MH-5),rint(10,24));
-  for(let c=P(rint(40,60),k);c>0;c--){const x=rint(0,MW-1),y=rint(0,MH-1);if(!t[mk(x,y)])t[mk(x,y)]=ROCK}
-  const start={x:1,y:rint(4,MH-5)},exit=node.type==='boss'?null:{x:MW-1,y:rint(4,MH-5)},cx=MW>>1,cy=MH>>1;
-  const n={fight:rint(1,2),elite:1,mid:1,boss:1}[node.type]||0,spots=[];
-  for(let i=0;i<n;i++)spots.push(n===1?{x:rint(cx-3,cx+3),y:rint(cy-3,cy+3)}:{x:i?rint(19,24):rint(8,13),y:rint(4,MH-5)});
-  const thing=calm&&node.type!=='start'?{x:rint(cx-2,cx+2),y:rint(cy-2,cy+2)}:null;
+  for(let n=P(rint(40,60),k);n>0;n--){const x=rint(0,MW-1),y=rint(0,MH-1);if(!t[mk(x,y)])t[mk(x,y)]=ROCK}
   const clear=(p,r)=>{for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(inMap(p.x+dx,p.y+dy))t[mk(p.x+dx,p.y+dy)]=FLOOR};
-  clear(start,1);spots.forEach(p=>clear(p,2));if(thing)clear(thing,1);
+  const ins=ds.map(doorIn),far=(p,r)=>ins.every(q=>man(q.x,q.y,p.x,p.y)>=r),center={x:cx,y:cy};
+  ins.forEach(p=>clear(p,1));if(c.type==='start')clear(center,1);
+  /* 주인: 서 있는 요괴(정예·중간보스·보스) 또는 안개 속 어딘가의 상자·상인·쉼터·사건 */
+  let stand=null,thing=null;
+  if(['elite','mid','boss'].includes(c.type)){for(let g=0;g<40&&!stand;g++){const q={x:rint(cx-7,cx+7),y:rint(cy-4,cy+4)};if(far(q,c.type==='boss'?6:7))stand=q}if(!stand)continue;clear(stand,2)}
+  else if(['treasure','shop','rest','event'].includes(c.type)){for(let g=0;g<60&&!thing;g++){const q={x:rint(3,MW-4),y:rint(3,MH-4)};if(far(q,c.type==='treasure'?9:6))thing=q}if(!thing)continue;clear(thing,1)}
   for(let x=0;x<MW;x++){t[mk(x,0)]=ROCK;t[mk(x,MH-1)]=ROCK}for(let y=0;y<MH;y++){t[mk(0,y)]=ROCK;t[mk(MW-1,y)]=ROCK}
-  if(exit){t[mk(exit.x-1,exit.y)]=FLOOR}
-  const r=mbfs(t,start),reach=p=>r.has(mk(p.x,p.y));
-  if(exit&&!reach({x:exit.x-1,y:exit.y}))continue;if(!spots.every(reach)||(thing&&!reach(thing))||r.size<MW*MH*.45)continue;
-  const mons=spots.map(p=>({x:p.x,y:p.y,kind:node.type==='fight'?'fight':node.type,key:node.type==='mid'?node.key:node.type==='boss'?C.final:null,rew:node.rew,dead:false}));
-  return{t,start,exit,mons,boxes:node.type==='treasure'?[{...thing,open:false}]:[],shop:node.type==='shop'?{...thing,stock:null}:null,rest:node.type==='rest'?{...thing,used:false}:null};
+  const doors=ds.map(d=>{const p=doorAt(d);t[mk(p.x,p.y)]=FLOOR;return{d,x:p.x,y:p.y,to:c.nb[d]}});
+  const r=mbfs(t,ins[0]||center),reach=p=>r.has(mk(p.x,p.y));
+  if(!ins.every(reach)||(stand&&!reach(stand))||(thing&&!reach(thing))||r.size<MW*MH*.45)continue;
+  let mons=[];
+  if(stand){
+   /* 보스는 들어오는 문 쪽을 본다. 나머지는 시야가 3칸 넘게 트인 쪽 중 하나 */
+   let face;if(c.type==='boss')face=ds[0];else{const fs=shuffle([0,1,2,3]).filter(d=>sightTiles({...stand,face:d},t).length>=3);face=fs.length?fs[0]:rint(0,3)}
+   mons=[{x:stand.x,y:stand.y,face,kind:c.type,key:c.type==='mid'?c.key:c.type==='boss'?C.final:null,rew:c.rew,dead:false}];
+   /* 문 바로 안쪽이 시야에 걸리면 들어서자마자 붙잡히니 다시 만든다 */
+   if(c.type!=='boss'&&sightTiles(mons[0],t).some(([x,y])=>ins.some(q=>cheb(q.x,q.y,x,y)<=1)))continue;
+  }
+  const boxes=c.type==='treasure'?[{x:thing.x,y:thing.y,open:false,fake:Math.random()*100<T.fakeBox}]:[];
+  const shop=c.type==='shop'?{x:thing.x,y:thing.y,stock:null}:null,rest=c.type==='rest'?{x:thing.x,y:thing.y,used:false}:null,event=c.type==='event'?{x:thing.x,y:thing.y,id:c.ev,done:false}:null;
+  const finds=[];
+  if(!['start','boss'].includes(c.type)){
+   const n=Math.random()<.3?0:Math.random()<.65?1:2,taken=[stand,thing,...ins].filter(Boolean);
+   for(const [x,y] of shuffle([...r.keys()].map(mun))){
+    if(finds.length>=n)break;
+    if(t[mk(x,y)]!==FLOOR||x<1||y<1||x>MW-2||y>MH-2||!far({x,y},5)||taken.concat(finds).some(q=>cheb(q.x,q.y,x,y)<3))continue;
+    if(mons.some(m=>sightTiles(m,t).some(([a,b])=>a===x&&b===y)))continue;
+    finds.push({x,y,k:FINDK[rint(0,FINDK.length-1)],got:false});
+   }
+  }
+  return{t,doors,mons,boxes,shop,rest,event,finds,rev:new Uint8Array(MW*MH)};
  }
- return genRoom(node);
+ return genRoom(c);
 }
-const roomOpen=()=>!F.mons||F.mons.every(m=>m.dead);
-/* 방에 들어간다: 새 미니 맵, 요기 +T.yogiRoom(시작방 빼고) */
-function enterRoom(id){
- const R=F.route,n=R.nodes.get(id);if(!n)return false;R.cur=id;const g=genRoom(n);
- Object.assign(F,{t:g.t,start:g.start,exit:g.exit,mons:g.mons,boxes:g.boxes,shop:g.shop,rest:g.rest,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),mids:[],zones:[],gate:{x:-99,y:-99},grace:0,noFog:true});
- if(n.type!=='start'){F.rooms=(F.rooms||0)+1;addYogi(T.yogiRoom)}
- addLog(`${RT[n.type][1]}에 들어섰다${n.type==='mid'?` · ${BOSSES[n.key].name} (보상: ${REWN[n.rew][1]})`:n.type==='boss'?` · ${BOSSES[CH().final].name}`:''}`);
+/* 숨은 요괴: 들어갈 때마다 방의 9×9 구역 중 T.encRoom곳을 새로 정한다(들어온 구역은 빼고). 쉼터·보스방에는 없다. 시작방에도 처음부터 숨는다 */
+function rollZones(c){
+ if(['rest','boss'].includes(c.type))return[];
+ const cnt=new Map();for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++)if(F.t[mk(x,y)]===FLOOR&&inCore(x,y)){const z=zoneOf(x,y);cnt.set(z,(cnt.get(z)||0)+1)}
+ const ban=zoneOf(F.px,F.py),n=Math.floor(T.encRoom)+(Math.random()<T.encRoom%1?1:0);
+ return shuffle([...cnt].filter(([z,v])=>v>=6&&z!==ban).map(([z])=>z)).slice(0,n).map(id=>({id,done:false}));
+}
+/* 방에 들어간다. via = 앞 방에서 나온 문의 방향(시작은 null). 들어온 쪽 문 바로 안쪽에 선다 */
+function enterRoom(id,via){
+ const D=F.dun,c=D.rooms.get(id);if(!c)return false;
+ const prev=D.rooms.get(D.cur);if(prev&&prev!==c)prev.left=true;
+ D.cur=id;const first=!c.visited;c.visited=true;c.known=true;if(!c.map)c.map=genRoom(c);
+ for(const n of c.nb)if(n!=null){const r=D.rooms.get(n);r.known=true;if(r.type==='boss')r.bossSeen=true}
+ const m=c.map,p=via==null?{x:MW>>1,y:MH>>1}:doorIn(via^1);
+ Object.assign(F,{t:m.t,doors:m.doors,mons:m.mons,boxes:m.boxes,shop:m.shop,rest:m.rest,event:m.event,finds:m.finds,rev:m.rev,px:p.x,py:p.y,exit:null,mids:[],gate:{x:-99,y:-99},grace:T.encEnter});
+ F.zones=rollZones(c);F.rooms=[...D.rooms.values()].filter(r=>r.visited).length;
+ if(via!=null)addLog(`${DOORN[via]} 문으로 나와 ${first?'처음 보는 방':RT[c.type][1]+'(다시 옴)'}에 들어섰다`);
+ if(c.type==='boss')addLog(`${BOSSES[CH().final].name}의 방이다!`);
+ else if(c.nb.includes(D.boss))fmsg('붉은 봉인 문이 보인다. 그 너머에서 짙은 요기가 흘러나온다');
  camOn(F.px,F.py);renderAll();return true;
 }
+function goRoom(dr){walkTok++;F.steps++;addYogi(T.yogiStep);enterRoom(dr.to,dr.d);return 'room'}
+/* 할 일이 남은 방(지도에서 밝게): 서 있는 요괴가 살아 있다, 상자를 안 열었다, 상인에게 물건이 남았다, 쉼터를 안 썼다, 사건을 안 풀었다 */
+function roomTodo(c){const m=c.map;if(!m)return true;
+ switch(c.type){case 'elite':case 'mid':case 'boss':return m.mons.some(x=>!x.dead);case 'treasure':return m.boxes.some(b=>!b.open);case 'shop':return !m.shop.stock||m.shop.stock.length>0;case 'rest':return !m.rest.used;case 'event':return !m.event.done;default:return false}}
 /* 쉼터: 체력 30% 회복, 또는 가진 스킬 강화 하나(레벨업처럼 A·B) */
 function restPick(k){const pk=F.picks[0];if(!pk||pk.type!=='rest'||!F.rest||F.rest.used)return false;
  if(k==='heal'){for(const p of F.party){const mx=st(p).max;p.hp=Math.min(mx,p.hp+Math.ceil(mx*.3))}addLog('쉼터: 체력을 회복했다')}
  else{if(!F.party.some(p=>upIds(p).some(id=>upOf(p,id).length<3)))return false;F.picks.splice(1,0,{type:'level',lv:F.level,opts:null,rest:true})}
  F.rest.used=true;F.picks.shift();showPick();renderAll();return true}
-function viewRoute(){if(!F||S||F.over||F.picks.length)return;F.picks.push({type:'route',view:true});showPick()}
-/* 갈림길에서 다음 방을 고른다 */
-function chooseRoom(id){const R=F.route,c=R.nodes.get(R.cur);if(!c||!c.next.includes(id)||!F.picks[0]||F.picks[0].type!=='route'||F.picks[0].view)return false;c.done=true;F.picks.shift();enterRoom(id);showPick();return true}
-/* 갈림길 지도(SVG). 보이는 방: 지나온 방, 지금 방, 다음에 갈 수 있는 방, 보스방 */
-function routeHTML(view){
- const R=F.route,cur=R.nodes.get(R.cur),nx=new Set(view?[]:cur.next),X=c=>34+c*62,Y=l=>22+(LAYERS+1-l)*33,Hh=Y(0)+26;
- const known=n=>n.done||n.id===R.cur||cur.next.includes(n.id)||n.type==='boss';
- let ed='',nd='';
- for(const n of R.nodes.values())for(const m of n.next){const t=R.nodes.get(m),hot=n.id===R.cur&&!view;ed+=`<line x1="${X(n.c)}" y1="${Y(n.l)}" x2="${X(t.c)}" y2="${Y(t.l)}" stroke="${hot?'#e0661a':'#b9aaa1'}" stroke-width="${hot?3:1.5}" ${n.done&&t.done||(n.done&&t.id===R.cur)?'':'stroke-dasharray="3 3"'}/>`}
- for(const n of R.nodes.values()){const k=known(n),T0=RT[n.type],sel=nx.has(n.id),me=n.id===R.cur;
-  nd+=`<g ${sel?`data-node="${n.id}" style="cursor:pointer"`:''}><circle cx="${X(n.c)}" cy="${Y(n.l)}" r="${sel?14:12}" fill="${k?T0[2]:'#d8cfc0'}" stroke="${me?'#ffd23f':sel?'#e0661a':'#fff'}" stroke-width="${me||sel?3:1.5}" opacity="${n.done&&!me?.55:1}"/><text x="${X(n.c)}" y="${Y(n.l)+4}" text-anchor="middle" font-size="12" font-weight="800" fill="${k?'#fff':'#6b5d57'}">${k?T0[0]:'?'}</text>`+
-   (k&&n.type==='mid'?`<text x="${X(n.c)+15}" y="${Y(n.l)-8}" font-size="10" font-weight="800" fill="#a3220f">${REWN[n.rew][0]}</text>`:'')+`</g>`}
- const opts=view?'':cur.next.map(id=>{const n=R.nodes.get(id);return `<button class="opt" type="button" data-node="${id}"><span class="k" style="background:${RT[n.type][2]};color:#fff">${n.l>LAYERS?'보스':n.l+'층'}</span><b>${RT[n.type][1]}</b>${n.type==='mid'?`<small>${BOSSES[n.key].name} · 보상 ${REWN[n.rew][1]}</small>`:''}</button>`}).join('');
- return `<h2>${view?'갈림길 지도':'갈림길 · 다음 방을 고른다'}</h2><p class="mute small">보스까지 방 ${Math.max(0,LAYERS-(cur.l||0))}개 남았다. 지나온 방은 흐리게, 지금 방은 노란 테두리, 갈 수 있는 방은 주황 테두리. 시=시작 전=전투 정=정예 중=중간보스(장·회·기 = 보상) 보=보물 상=상점 쉼=쉼터 왕=보스 ?=아직 모름</p>`+
-  `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start"><svg viewBox="0 0 260 ${Hh}" style="width:260px;max-width:100%;height:auto;background:var(--bg);border-radius:8px">${ed}${nd}</svg><div class="opts" style="grid-template-columns:1fr;min-width:200px;flex:1">${opts}</div></div>`+
-  (view?`<div class="row" style="margin-top:14px"><button class="btn" id="routeClose" type="button">닫기</button></div>`:'');
+/* 곁가지를 밟았다. 수상한 풀숲은 가끔 요괴가 튀어나온다 */
+function takeFind(fd){fd.got=true;
+ if(fd.k==='coin'){const n=rint(5,10);F.coin=(F.coin||0)+n;addLog(`엽전 더미: 엽전 +${n}`);fmsg(`엽전 +${n}`)}
+ else if(fd.k==='herb'){let g=0;for(const p of F.party){const mx=st(p).max,b=p.hp;p.hp=Math.min(mx,p.hp+T.herb);g+=p.hp-b}addLog(`약초: 체력 +${g}`);fmsg(`약초 · 체력 +${g}`)}
+ else if(fd.k==='shrine'){F.bless=(F.bless||0)+1;addLog('작은 사당에 절했다: 다음 전투 하나 동안 공격 +1');fmsg('작은 사당 · 다음 전투 공격 +1')}
+ else{if(Math.random()*100<T.bushFoe){addLog('수상한 풀숲에서 요괴가 튀어나왔다!');startBattle(randomSpec());return 'battle'}const n=rint(4,8);F.coin=(F.coin||0)+n;addLog(`수상한 풀숲을 뒤졌다: 엽전 +${n}`);fmsg(`풀숲 · 엽전 +${n}`)}
+ return 'step'}
+const healAll=n=>{let g=0;for(const p of F.party){const mx=st(p).max,b=p.hp;p.hp=Math.min(mx,p.hp+n);g+=p.hp-b}return g};
+/* 사건 고르기 */
+function evPick(k){
+ const pk=F.picks[0],ev=F.event;if(!pk||pk.type!=='event'||!ev||ev.done)return false;
+ const E=EVENTS[ev.id],done=()=>{ev.done=true;F.picks.shift()},back=()=>{showPick();renderAll();return true};
+ if(k==='leave'){F.picks.shift();addLog(`${E.name}: 지나쳤다`);return back()}
+ if(ev.id==='bone'&&(k==='help'||k==='hit')){const demon=Math.random()<.5;done();
+  if(k==='help'){if(!demon){F.coin=(F.coin||0)+20;addLog('평범한 마을 처녀였다. 고맙다며 엽전 20닢을 건넨다');return back()}
+   for(const p of F.party)p.hp=Math.max(1,p.hp-4);addLog('백골부인이었다! 바구니에서 구더기가 쏟아지고 손을 물렸다(체력 -4)');startBattle(randomSpec());return true}
+  if(demon){addLog('여의봉에 맞자 백골부인이 정체를 드러낸다!');const s=randomSpec();s.after='box';s.afterTitle='백골부인이 숨겨 둔 보물';startBattle(s);return true}
+  addYogi(T.evYogi);addLog(`평범한 사람이었다… 죄 없는 사람을 쳤다(요기 +${T.evYogi})`);return back()}
+ if(ev.id==='earth'&&k==='pay'){if((F.coin||0)<15)return false;F.coin-=15;done();for(const r of F.dun.rooms.values()){r.known=true;if(r.type==='boss')r.bossSeen=true}addLog('토지신이 산의 길을 일러 준다: 방이 모두 지도에 뜬다');return back()}
+ if(ev.id==='captive'&&k==='fight'){done();const s=grpSpec(1,false);s.after='captive';addLog('나무꾼을 지키는 요괴들과 싸운다');startBattle(s);return true}
+ if(ev.id==='temple'&&k==='give'){if((F.coin||0)<10)return false;F.coin-=10;F.bless=(F.bless||0)+3;done();addLog('시주했다: 다음 전투 셋 동안 공격 +1');return back()}
+ if(ev.id==='temple'&&k==='pray'){done();addLog(`절을 하고 마음을 가다듬었다(체력 +${healAll(3)})`);return back()}
+ return false;
+}
+function viewMap(){if(!F||S||F.over||F.picks.length)return;F.picks.push({type:'map'});showPick()}
+/* 던전 지도(SVG). 가 본 방 옆은 ?, 나온 방은 아이콘(할 일이 남았으면 밝게, 끝났으면 흐리게), 지금 방은 노란 테두리 */
+function dunSVG(big){
+ const D=F.dun,rs=[...D.rooms.values()].filter(r=>r.known);if(!rs.length)return'';
+ const xs=rs.map(r=>r.gx),ys=rs.map(r=>r.gy),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0+1,h=Math.max(...ys)-y0+1;
+ const cw=big?46:24,ch=big?30:16,gp=big?8:4,W=w*(cw+gp)+gp,H=h*(ch+gp)+gp,X=r=>gp+(r.gx-x0)*(cw+gp),Y=r=>gp+(r.gy-y0)*(ch+gp);
+ let s='';
+ for(const r of rs){const e=r.nb[0]!=null&&D.rooms.get(r.nb[0]),dn=r.nb[2]!=null&&D.rooms.get(r.nb[2]);
+  if(e&&e.known)s+=`<rect x="${X(r)+cw}" y="${Y(r)+ch/2-2}" width="${gp}" height="4" fill="#b9aaa1"/>`;
+  if(dn&&dn.known)s+=`<rect x="${X(r)+cw/2-2}" y="${Y(r)+ch}" width="4" height="${gp}" fill="#b9aaa1"/>`}
+ for(const r of rs){const me=r.id===D.cur,show=r.left||r.type==='start'||(r.type==='boss'&&r.bossSeen),T0=RT[r.type],dim=show&&r.left&&!me&&!roomTodo(r);
+  s+=`<g opacity="${dim?.45:1}"><rect x="${X(r)}" y="${Y(r)}" width="${cw}" height="${ch}" rx="3" fill="${show?T0[2]:'#d8cfc0'}" stroke="${me?'#ffd23f':'#fff'}" stroke-width="${me?3:1}"/>`+
+   `<text x="${X(r)+cw/2}" y="${Y(r)+ch/2+(big?5:4)}" text-anchor="middle" font-size="${big?15:11}" font-weight="800" fill="${show?'#fff':'#6b5d57'}">${show?T0[0]:'?'}</text></g>`}
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="던전 지도" style="width:${Math.round(big?Math.min(W*1.2,640):Math.min(W*1.4,270))}px;max-width:100%;height:auto;display:block;margin:0 auto;background:#231d1a;border-radius:6px">${s}</svg>`;
 }
 /* 무리·정예·중간보스·보스의 전투 */
-function eliteSpec(){const st=stage()+T.eliteUp,L=LEVELS[st5(st)-1],C=CH(),pool=L.pool.concat(C.extra);
+function grpSpec(up,elite){const st=stage()+up,L=LEVELS[st5(st)-1],C=CH(),pool=L.pool.concat(C.extra);
  const types=[...Array(L.count+C.add+over(st))].map(()=>pool[rint(0,pool.length-1)]);for(let k=0;k<(L.strong||0);k++)types[k]='bearkin';if(!types.some(t=>ENEMIES[t].range===1))types[types.length-1]='grunt';
- return{kind:'random',elite:true,stage:st,list:types.map(t=>{const d=ENEMIES[t];return{d,hp:Math.round(d.hp*C.hp),atk:Math.max(1,d.atk+C.atk)+(C.up||0)}})}}
-function monSpec(mo){if(mo.kind==='mid')return bossSpec('mid',mo.key,mo);if(mo.kind==='boss')return bossSpec('final',mo.key,mo);const s=mo.kind==='elite'?eliteSpec():randomSpec();s.grp=mo;return s}
+ return{kind:'random',elite,stage:st,list:types.map(t=>{const d=ENEMIES[t];return{d,hp:Math.round(d.hp*C.hp),atk:Math.max(1,d.atk+C.atk)+(C.up||0)}})}}
+const eliteSpec=()=>grpSpec(T.eliteUp,true);
+function monSpec(mo){if(mo.kind==='mid')return bossSpec('mid',mo.key,mo);if(mo.kind==='boss')return bossSpec('final',mo.key,mo);const s=mo.kind==='elite'?eliteSpec():randomSpec();s.grp=mo;if(mo.kind==='elite')s.center={x:Math.round((mo.x+F.px)/2),y:Math.round((mo.y+F.py)/2)};return s}
+/* 서 있는 요괴: 시야에 들어서거나 바로 옆(8방향)에 붙으면 달려든다 */
+function standHit(x,y){return (F.mons||[]).find(m=>!m.dead&&(cheb(m.x,m.y,x,y)<=1||sightTiles(m).some(([a,b])=>a===x&&b===y)))}
 
 function newRun(){
  const g={t:new Uint8Array(MW*MH),start:{x:1,y:1},gate:{x:-99,y:-99},mids:[],zones:[],boxes:[],shop:null};   // M6: 진짜 맵은 방에 들어갈 때 만든다
  F={...g,ch:0,chDone:false,px:g.start.x,py:g.start.y,rev:new Uint8Array(MW*MH),noFog:F?F.noFog:false,
   party:ALLIES.map(member),
-  bag:[],coin:0,level:1,xp:0,yogi:0,pills:0,pillHeal:0,steps:0,battles:0,flees:0,grace:T.encGap,t0:Date.now(),over:false,cleared:false,dead:false,sealMsg:false,picks:[]};
+  bag:[],coin:0,level:1,xp:0,yogi:0,pills:0,pillHeal:0,steps:0,battles:0,flees:0,grace:T.encGap,t0:Date.now(),over:false,cleared:false,dead:false,sealMsg:false,picks:[],bless:0,rooms:0};
  walkTok++;S=null;gen++;logs=[];pickSel=[];
- addLog(`흑풍산. 방 ${LAYERS}개를 지나 보스방의 ${BOSSES[CHAPTERS[0].final].name}을(를) 쓰러뜨린다. 갈림길에서 다음 방을 고르고, 방마다 요괴를 다 잡아야 문이 열린다.`);
- F.rooms=0;F.route=genRoute();enterRoom(0);
+ addLog(`흑풍산. 안개 낀 방들 어딘가에 ${BOSSES[CHAPTERS[0].final].name}의 방이 있다. 가장 짧게 가도 방 ${MAIN}개를 지난다. 문은 늘 열려 있다.`);
+ F.dun=genDungeon();enterRoom(F.dun.start,null);
  camOn(F.px,F.py);setMode();$('ov').hidden=true;$('fmsg').textContent='';renderAll();showPick();
 }
 
-/* 한 걸음: 'block' | 'step' | 'event' | 'battle' */
+/* 한 걸음: 'block' | 'step' | 'event' | 'battle' | 'room' */
 function tryStep(dx,dy){
  if(!F||F.over||S||F.picks.length)return 'block';
  const nx=F.px+dx,ny=F.py+dy;
- /* M6: 나가는 문. 방의 요괴를 다 잡았으면 갈림길로 */
- if(F.exit&&nx===F.exit.x&&ny===F.exit.y){if(roomOpen()){F.picks.push({type:'route'});renderAll();showPick();return 'event'}fmsg('방의 요괴를 모두 쓰러뜨려야 문이 열린다');return 'block'}
- if(!walkable(nx,ny)){if(nx===F.gate.x&&ny===F.gate.y&&!gateOpen())fmsg(`${BOSSES[CH().final].name}의 봉인문이다. 중간보스를 ${F.mids.length-midsDead()}마리 더 쓰러뜨려야 열린다.`);return 'block'}
+ /* M6: 문은 늘 열려 있다. 밟으면 옆 방으로 */
+ const dr=(F.doors||[]).find(d=>d.x===nx&&d.y===ny);
+ if(dr)return goRoom(dr);
+ if(!walkable(nx,ny))return 'block';
  F.px=nx;F.py=ny;F.steps++;addYogi(T.yogiStep);camOn(nx,ny);
- /* M6: 방의 요괴 무리·정예·중간보스·보스에 2칸 안으로 다가가면 싸운다 */
- const mo=(F.mons||[]).find(m=>!m.dead&&cheb(m.x,m.y,nx,ny)<=2);
- if(mo){startBattle(monSpec(mo));return 'battle'}
+ /* 서 있는 요괴(정예·중간보스·보스)의 시야에 들어서면 "!" 하고 달려든다 */
+ const mo=standHit(nx,ny);
+ if(mo){const nm=mo.kind==='elite'?'정예 무리':BOSSES[mo.key].name;fmsg(`! ${nm}이(가) 손오공을 보았다`);addLog(`! ${nm}이(가) 달려든다`);startBattle(monSpec(mo));return 'battle'}
  if(F.rest&&!F.rest.used&&F.rest.x===nx&&F.rest.y===ny){F.picks.push({type:'rest'});renderAll();showPick();return 'event'}
- const m=F.mids.find(m=>!m.dead&&cheb(m.x,m.y,nx,ny)<=2);
- if(m){startBattle(bossSpec('mid',m.key,m));return 'battle'}
- if(cheb(F.gate.x,F.gate.y,nx,ny)<=2){
-  if(gateOpen()){startBattle(bossSpec('final',CH().final,F.gate));return 'battle'}
-  if(!F.sealMsg){F.sealMsg=true;fmsg(`${BOSSES[CH().final].name}의 봉인문이다. 중간보스를 ${F.mids.length-midsDead()}마리 더 쓰러뜨려야 열린다.`)}
- }
  if(F.shop&&F.shop.x===nx&&F.shop.y===ny){if(!F.shop.stock)F.shop.stock=shopStock();addLog('상인을 만났다');F.picks.push({type:'shop'});renderAll();showPick();return 'event'}
+ if(F.event&&!F.event.done&&F.event.x===nx&&F.event.y===ny){F.picks.push({type:'event',ev:F.event.id});renderAll();showPick();return 'event'}
  const bx=(F.boxes||[]).find(b=>!b.open&&b.x===nx&&b.y===ny);
- if(bx){bx.open=true;addLog('보물 상자를 열었다');F.picks.push({type:'gear',title:'보물 상자',sub:'장비 셋 중 하나를 고른다.',opts:gearOpts('box')});renderAll();showPick();return 'event'}
+ if(bx){bx.open=true;
+  /* 가끔 요괴가 둔갑한 상자다. 이기면 요괴가 품고 있던 보물을 고른다 */
+  if(bx.fake){addLog('상자가 요괴로 변했다!');const s=randomSpec();s.after='box';s.afterTitle='요괴가 품고 있던 보물';startBattle(s);return 'battle'}
+  addLog('보물 상자를 열었다');F.picks.push({type:'gear',title:'보물 상자',sub:'장비 셋 중 하나를 고른다.',opts:gearOpts('box')});renderAll();showPick();return 'event'}
+ const fd=(F.finds||[]).find(f=>!f.got&&f.x===nx&&f.y===ny);
+ if(fd&&takeFind(fd)==='battle')return 'battle';
  if(F.grace>0)F.grace--;
  else if(zoneHit(nx,ny)){startBattle(randomSpec());return 'battle'}
  renderAll();return 'step';
@@ -1139,8 +1260,13 @@ function showPick(){
   const p=F.party[pk.member];
   $('pickBox').innerHTML=(pk.catchup?`<h2>합류 준비 · ${p.name} (${pk.catchup.k}/${pk.catchup.n})</h2><p class="mute small">파티 레벨 Lv ${F.level}에 맞춰 레벨업 몫을 한꺼번에 고른다. ${kitLine(p)}</p>`:`<h2>스킬 두루마리 · ${p.name}</h2><p class="mute small">${kitLine(p)}</p>`)+`<div class="opts">`+
    pk.opts.map(o=>optCard(p,o,'data-sc',v=>v,()=>false)).join('')+`</div>`;
- }else if(pk.type==='route'){
-  $('pickBox').innerHTML=routeHTML(pk.view);
+ }else if(pk.type==='map'){
+  $('pickBox').innerHTML=`<h2>던전 지도</h2><p class="mute small">들른 방 ${F.rooms}개. 가 본 방에 붙은 방은 ?, 나온 방에는 아이콘이 붙는다. 밝은 아이콘은 할 일이 남은 방(상자를 못 찾았거나, 서 있는 요괴를 피해 왔거나, 사건을 지나쳤다), 흐린 아이콘은 끝난 방. 노란 테두리가 지금 방.</p>`+dunSVG(true)+
+   `<p class="tl" style="margin-top:10px">${Object.keys(RT).map(k=>`<span><i style="background:${RT[k][2]}"></i>${RT[k][0]}=${RT[k][1]}</span>`).join('')}<span><i style="background:#d8cfc0"></i>?=아직 모름</span></p><div class="row" style="margin-top:14px"><button class="btn" id="mapClose" type="button">닫기 (M)</button></div>`;
+ }else if(pk.type==='event'){
+  const E=EVENTS[pk.ev],cn=F.coin||0;
+  $('pickBox').innerHTML=`<h2>사건 · ${E.name}</h2><p>${E.text}</p><p class="mute small">엽전 ${cn} · ${F.party.map(p=>`${p.name} ${p.hp}/${st(p).max}`).join(' · ')}</p><div class="opts" style="grid-template-columns:1fr">`+
+   E.opts.map(([k,n,d])=>{const dis=(k==='pay'&&cn<15)||(k==='give'&&cn<10);return `<button class="opt" type="button" data-ev="${k}"${dis?' disabled':''}><b>${n}</b>${d?`<small>${d}</small>`:''}</button>`}).join('')+`</div>`;
  }else if(pk.type==='rest'){
   const can=F.party.some(p=>upIds(p).some(id=>upOf(p,id).length<3));
   $('pickBox').innerHTML=`<h2>쉼터</h2><p class="mute small">하나를 고른다. 쉼터는 한 번만 쓴다.</p><div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="opt" type="button" data-rest="heal"><span class="k kc">회복</span><b>체력 30% 회복</b><small>${F.party.map(p=>`${p.name} ${p.hp}/${st(p).max}`).join(' · ')}</small></button><button class="opt" type="button" data-rest="up"${can?'':' disabled'}><span class="k ks">강화</span><b>가진 스킬 강화 하나</b><small>${can?'강화 후보 셋 중 하나(A·B를 고른다)':'올릴 스킬이 없다'}</small></button></div>`;
@@ -1229,8 +1355,8 @@ $('pick').addEventListener('click',e=>{
  const sc=e.target.closest('[data-sc]');if(sc){applyScroll(sc.dataset.sc);return}
  const mt=e.target.closest('[data-mate]');if(mt){applyMate(mt.dataset.mate);return}
  if(e.target.closest('#pickOk')){if(pickSel.every(Boolean))applyLevel(pickSel);return}
- const nd=e.target.closest('[data-node]');if(nd){chooseRoom(+nd.dataset.node);return}
- if(e.target.closest('#routeClose')){if(F.picks[0]&&F.picks[0].type==='route')F.picks.shift();showPick();return}
+ const ev=e.target.closest('[data-ev]');if(ev){evPick(ev.dataset.ev);return}
+ if(e.target.closest('#mapClose')){if(F.picks[0]&&F.picks[0].type==='map')F.picks.shift();showPick();return}
  const rs=e.target.closest('[data-rest]');if(rs){restPick(rs.dataset.rest);return}
  const by=e.target.closest('[data-buy]');if(by){buyGear(+by.dataset.buy);return}
  const sl=e.target.closest('[data-sell]');if(sl){sellGear(+sl.dataset.sell);return}
@@ -1314,10 +1440,21 @@ function render(){
   }
  }
  const pv=S&&u&&!S.over&&S.phase==='player'?previewAct(u):null;
- const gOpen=gateOpen();
+ const gOpen=gateOpen(),fog=!S&&!F.noFog,sight=new Set();
+ /* 서 있는 요괴의 시야(붉은 칸): 요괴를 본 뒤에만, 밝힌 칸에만 */
+ if(!S)for(const m of F.mons||[])if(!m.dead&&(!fog||F.rev[mk(m.x,m.y)]))for(const [a,b] of sightTiles(m))if(!fog||F.rev[mk(a,b)])sight.add(mk(a,b));
+ /* 멀리서도 보이는 신호: 요기 기둥(중간보스·보스), 상인의 등불, 쉼터의 향 연기 */
+ const sigAt=(x,y)=>(F.mons||[]).some(m=>!m.dead&&m.kind!=='elite'&&m.x===x&&m.y===y)?'mid':F.shop&&F.shop.x===x&&F.shop.y===y?'shop':F.rest&&!F.rest.used&&F.rest.x===x&&F.rest.y===y?'rest':null;
+ const SIGN={mid:'보랏빛 요기 기둥',shop:'등불',rest:'향 연기'};
  cells.forEach((c,i)=>{
   const x=cam.x+i%VW,y=cam.y+((i/VW)|0),k=mk(x,y),t=F.t[k];
-  let cls='c'+tileClass(x,y),h='',label=`${x+1}열 ${y+1}행`;
+  if(fog&&!F.rev[k]){
+   /* 문은 안개 너머로도 보인다(방의 틀). 신호도 멀리서 보인다 */
+   const fd0=(F.doors||[]).find(d=>d.x===x&&d.y===y);if(fd0){const bs=F.dun.rooms.get(fd0.to).type==='boss';c.className='c fog';c.innerHTML=`<span class="bz door open${bs?' boss':''}">${bs?'봉':'문'}</span>`;c.setAttribute('aria-label',`${x+1}열 ${y+1}행 ${bs?'붉은 봉인 문':'문'}(안개 너머)`);return}
+   const sg=sigAt(x,y);c.className='c fog';c.innerHTML=sg?`<span class="sig ${sg}"></span>`:'';c.setAttribute('aria-label',`${x+1}열 ${y+1}행 안개${sg?' · 멀리 '+SIGN[sg]+'가 보인다':''}`);return}
+  let cls='c'+tileClass(x,y),h='',label=`${x+1}열 ${y+1}행`,dr=null,q=null,fd=null;
+  if(fog&&!seeNow(x,y))cls+=' dim';
+  if(sight.has(k)){cls+=' sight';label+=' 요괴의 시야'}
   if(t===TREE)label+=' 나무';else if(t===WATER)label+=' 물';else if(t===ROCK)label+=' 바위';
   if(S){const f=S.fx.get(k);if(f){if(f.ot>0)label+=' '+FXNAME[f.o];if(f.gt>0)label+=' '+FXNAME[f.g]}}
   if(mv.has(k))cls+=' mv';if(sk2.has(k))cls+=' sk2';if(sk.has(k))cls+=' sk';if(th.has(k))cls+=' th';if(tg.has(k))cls+=' tg';if(tg2.has(k))cls+=' tg2';if(ie.has(k))cls+=' ie';if(it.has(k))cls+=' it';
@@ -1326,8 +1463,10 @@ function render(){
   if(pv&&pv.moves.has(k)){cls+=' pvm';if(!o){const g=pv.moves.get(k);h=`<span class="gh">${g.short}</span>`;label+=` ${g.name}이(가) 올 칸`}}
   if(o){let pb='';if(pv&&(pv.dmg.has(o)||pv.stun.has(o))){const dh=pv.dmg.get(o)||0,ko=o.hp+dh<=0,sn=pv.stun.has(o)&&!ko;pb=ko?'<em class="pv k">KO</em>':`<em class="pv${dh>0?' h':''}">${dh>0?'+'+dh:dh||''}${sn?(dh?' ':'')+'기절':pv.imm.has(o)?(ST(o,'hold')?' 이미 기절':' 면역'):''}</em>`;label+=` 예상 ${ko?'쓰러짐':(dh||'')+(sn?' 기절':'')}`}h=unitHTML(o,pb);label+=` ${o.name} 체력 ${o.hp}`}
   else if(!S&&x===F.px&&y===F.py){h='<span class="u ally lead"><b>오</b></span>';label+=' 일행'}
-  else if(!S&&F.exit&&x===F.exit.x&&y===F.exit.y){const op=roomOpen();h=`<span class="bz door${op?' open':''}">문</span>`;label+=op?' 나가는 문(열림, 밟으면 갈림길)':' 나가는 문(방의 요괴를 다 잡으면 열린다)'}
-  else if(!S&&(F.mons||[]).some(q=>!q.dead&&q.x===x&&q.y===y)){const q=F.mons.find(q=>!q.dead&&q.x===x&&q.y===y);if(q.kind==='mid'||q.kind==='boss'){const rn=q.kind==='mid'?REWN[q.rew]:null;h=`<span class="bz" style="background:${BOSSES[q.key].color}">${BOSSES[q.key].short}${rn?`<i class="rw">${rn[0]}</i>`:''}</span>`;label+=` ${q.kind==='mid'?'중간보스':'최종보스'} ${BOSSES[q.key].name}${rn?' · 보상 '+rn[1]:''}`}else{h=`<span class="bz mon${q.kind==='elite'?' elite':''}">${q.kind==='elite'?'정':'요'}</span>`;label+=q.kind==='elite'?' 정예 무리(세다, 장비가 꼭 떨어진다)':' 요괴 무리(2칸 안으로 다가가면 싸운다)'}}
+  else if(!S&&(dr=(F.doors||[]).find(d=>d.x===x&&d.y===y))){const to=F.dun.rooms.get(dr.to),bs=to.type==='boss';h=`<span class="bz door open${bs?' boss':''}">${bs?'봉':'문'}</span>`;label+=bs?' 붉은 봉인 문(그 너머가 보스방)':` 문(${to.left?RT[to.type][1]:'모르는 방'}, 밟으면 넘어간다)`}
+  else if(!S&&(q=(F.mons||[]).find(q=>!q.dead&&q.x===x&&q.y===y))){const fc=`<i class="fc f${q.face}"></i>`,dn=DOORN[q.face];if(q.kind==='mid'||q.kind==='boss'){h=`<span class="bz stand" style="background:${BOSSES[q.key].color}">${BOSSES[q.key].short}${fc}</span>`;label+=` ${q.kind==='mid'?'중간보스':'최종보스'} ${BOSSES[q.key].name}(${dn}을 본다. 시야에 들어서거나 바로 옆에 붙으면 달려든다${q.kind==='mid'?'. 보상은 잡아야 안다':''})`}else{h=`<span class="bz mon elite stand">정${fc}</span>`;label+=` 정예 무리(${dn}을 본다. 시야에 들어서거나 바로 옆에 붙으면 달려든다. 잡으면 장비가 꼭 떨어진다)`}}
+  else if(!S&&F.event&&!F.event.done&&F.event.x===x&&F.event.y===y){h='<span class="bz ev">?</span>';label+=` 사건: ${EVENTS[F.event.id].name}`}
+  else if(!S&&(fd=(F.finds||[]).find(f=>!f.got&&f.x===x&&f.y===y))){h=`<span class="bz find ${fd.k}">${FINDN[fd.k][0]}</span>`;label+=' '+FINDN[fd.k][1]}
   else if(!S&&F.rest&&!F.rest.used&&F.rest.x===x&&F.rest.y===y){h='<span class="bz rest">쉼</span>';label+=' 쉼터(회복이나 강화 하나)'}
   else if(x===F.gate.x&&y===F.gate.y&&!(S&&B.kind==='final')){h=`<span class="bz gate${gOpen?' open':''}">${BOSSES[CH().final].short}</span>`;label+=gOpen?` 최종보스 ${BOSSES[CH().final].name}`:' 봉인된 최종보스 문'}
   else if(m&&!(S&&B.mid===m)){const rn={gear:['장','장비 셋 중 하나'],heal:['회','체력 회복'],skill:['기','스킬 하나 더']}[m.rew||'gear'];h=`<span class="bz" style="background:${BOSSES[m.key].color}">${BOSSES[m.key].short}<i class="rw">${rn[0]}</i></span>`;label+=` 중간보스 ${BOSSES[m.key].name} · 보상 ${rn[1]}`}
@@ -1342,26 +1481,10 @@ function renderHud(){
  const st=stage(),inSt=(F.yogi%T.yogiPer)/T.yogiPer;
  $('ygs').innerHTML=YCOL.map((col,i)=>`<i><em style="background:${col};width:${i<st-1?100:i===st-1?(st>=5?100:Math.round(inSt*100)):0}%"></em></i>`).join('');
  $('ygt').textContent=`${st>5?`5단계 · 폭주 +${st-5}`:`${st}단계`}`;
- $('hs').innerHTML=`<span>챕터 <b>${F.ch+1}</b> ${CH().name}</span><span>방 <b>${F.rooms||0}/${LAYERS}</b> ${F.route?RT[F.route.nodes.get(F.route.cur).type][1]:''}</span><span>엽전 <b>${F.coin||0}</b></span><span>걸음 <b>${F.steps}</b></span><span>전투 <b>${F.battles}</b>${F.flees?` · 도망 <b>${F.flees}</b>`:''}</span><span><button class="btn sm" id="routeBtn" type="button">갈림길 지도</button></span>`;
+ $('hs').innerHTML=`<span>챕터 <b>${F.ch+1}</b> ${CH().name}</span><span>들른 방 <b>${F.rooms||0}</b></span><span>엽전 <b>${F.coin||0}</b></span><span>걸음 <b>${F.steps}</b></span><span>전투 <b>${F.battles}</b>${F.flees?` · 도망 <b>${F.flees}</b>`:''}</span>${F.bless?`<span>축복 <b>${F.bless}</b>번</span>`:''}<span><button class="btn sm" id="hudMap" type="button">지도 (M)</button></span>`;
 }
-function drawMini(){
- const cv=$('mini');const g=cv.getContext&&cv.getContext('2d');if(!g)return;
- const s=3;cv.width=MW*s;cv.height=MH*s;
- const col=['#d8cfc0','#3d7a35','#1f8f8a','#8b8079'];
- g.fillStyle='#231d1a';g.fillRect(0,0,cv.width,cv.height);
- for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const k=mk(x,y);if(!(F.noFog||F.rev[k]))continue;g.fillStyle=col[F.t[k]];g.fillRect(x*s,y*s,s,s)}
- g.fillStyle='rgba(255,255,255,.35)';for(const z of F.zones)if(z.done)g.fillRect((z.id%ZW)*ZS*s,((z.id/ZW)|0)*ZS*s,Math.min(ZS,MW-(z.id%ZW)*ZS)*s,Math.min(ZS,MH-((z.id/ZW)|0)*ZS)*s);
- const dot=(x,y,c,r=1)=>{g.fillStyle=c;g.fillRect(x*s-(r-1)*s/2,y*s-(r-1)*s/2,s*r,s*r)};
- for(const m of F.mids)if(!m.dead)dot(m.x,m.y,'#ff3b1f',2);
- for(const m of F.mons||[])if(!m.dead)dot(m.x,m.y,m.kind==='fight'?'#d9a514':'#ff3b1f',2);
- if(F.exit)dot(F.exit.x,F.exit.y,roomOpen()?'#e0661a':'#6b5d57',2);
- for(const b of F.boxes||[])if(!b.open&&(F.noFog||F.rev[mk(b.x,b.y)]))dot(b.x,b.y,'#ffd23f',2);
- if(F.shop&&(F.noFog||F.rev[mk(F.shop.x,F.shop.y)]))dot(F.shop.x,F.shop.y,'#3fbf9c',2);
-
- const ld=S?S.units.find(u=>u.ref===F.party[0]):null;
- dot(ld?ld.x:F.px,ld?ld.y:F.py,'#4f8dff',2);
- g.strokeStyle='#fff';g.lineWidth=1;g.strokeRect(cam.x*s+.5,cam.y*s+.5,VW*s-1,VH*s-1);
-}
+/* 던전 지도(오른쪽 작은 지도). 방 안 지도는 두지 않는다: 문은 늘 테두리 가운데이고, 어느 쪽에 문이 있는지는 던전 지도로 안다 */
+function drawMini(){const dm=$('dmap');if(dm&&F.dun)dm.innerHTML=dunSVG(false)}
 function renderParty(){
  const inB=!!S;
  $('party').innerHTML=`<b>파티 · Lv ${F.level}</b><div class="xp"><i style="width:${Math.min(100,F.xp/xpNeed()*100)}%"></i></div>
@@ -1387,11 +1510,12 @@ function usePill(i){
  const mx=st(p).max;if(p.hp>=mx)return false;
  F.pills--;F.pillHeal++;p.hp=Math.min(mx,p.hp+pillHeal(mx,p));addLog(`${p.name}이(가) 내단을 삼켰다`);renderAll();return true;
 }
-$('hs').addEventListener('click',e=>{if(e.target.closest('#routeBtn'))viewRoute()});
+$('hs').addEventListener('click',e=>{if(e.target.closest('#hudMap'))viewMap()});
+$('mapBtn').onclick=()=>viewMap();
 $('party').addEventListener('click',e=>{const b=e.target.closest('[data-pill]');if(b){usePill(+b.dataset.pill);return}const ge=e.target.closest('[data-geq]');if(ge){equipFromBag(+ge.dataset.geq);return}const gd=e.target.closest('[data-gdrop]');if(gd){dropBag(+gd.dataset.gdrop);return}const gu=e.target.closest('[data-gun]');if(gu){const [i,sl]=gu.dataset.gun.split('|');unequip(+i,sl);return}const w=e.target.closest('[data-wsw]');if(w)switchWeapon(+w.dataset.wsw)});
 
-let runs=[];try{runs=JSON.parse(localStorage.getItem("m5-runs"))||[]}catch(e){}
-const saveRuns=()=>{try{localStorage.setItem("m5-runs",JSON.stringify(runs))}catch(e){}};
+let runs=[];try{runs=JSON.parse(localStorage.getItem("m6-runs"))||[]}catch(e){}
+const saveRuns=()=>{try{localStorage.setItem("m6-runs",JSON.stringify(runs))}catch(e){}};
 const fmtT=m=>`${Math.floor(m)}:${String(Math.round((m%1)*60)).padStart(2,'0')}`;
 function renderRuns(){
  $('runs').innerHTML=runs.length?`<tr><th>결과</th><th>챕터</th><th>동료</th><th>시간</th><th>걸음</th><th>전투</th><th>내단 회복</th><th>요기</th><th>Lv</th></tr>`+runs.map(r=>`<tr><td>${r.win?'돌파':'전멸'}</td><td>${r.ch||1}</td><td>${r.mate||''}</td><td>${fmtT(r.time)}</td><td>${r.steps}</td><td>${r.battles}${r.flees?`+${r.flees}도망`:''}</td><td>${r.pills||''}</td><td>${r.yogi}</td><td>${r.level}</td></tr>`).join(''):'<tr><td class="mute">아직 없음</td></tr>';
@@ -1422,6 +1546,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&S.mode){const u=curU();if(u&&SK[S.mode.id].tgt==='self'){e.preventDefault();useSkill(u,S.mode.id,{x:u.x,y:u.y,pull:!!S.mode.pull})}return}
   if(/^[1-9]$/.test(e.key)){const u=curU();if(u&&(!u.ctrl||u.canSkill)){const id=slotIds(u)[+e.key-1];if(id)pressSkill(id)}return}
   const pd=KEYS[e.key];if(pd){e.preventDefault();if(e.shiftKey||!curU())panCam(pd[0],pd[1]);else moveSel(pd[0],pd[1])}return}
+ if((e.key==='m'||e.key==='M')&&F&&!F.over){if(F.picks[0]&&F.picks[0].type==='map'){F.picks.shift();showPick()}else viewMap();return}
  const d=KEYS[e.key];if(d&&F&&!F.over){e.preventDefault();walkTok++;tryStep(d[0],d[1])}
 });
 
@@ -1767,6 +1892,8 @@ async function startBattle(spec){
  for(const a of heroes())if(a.pas.has('wk_p5')){const s=N4(a.x,a.y).find(([x,y])=>freeT(x,y));if(s){spawnUnit('clone',a,s[0],s[1]).boom=a.pas.has('wk_p1')?3:0;log('털 한 가닥: 분신이 선다')}}
  const bell=heroes().reduce((n,a)=>n+a.bell,0);
  if(bell){addLog(`자금방울이 울린다! 요괴 전체에 ${bell} 피해`);alive('enemy').forEach(e=>hit(e,bell,null));render();await sleep(dl(400));if(g!==gen)return;if(checkEnd())return}
+ /* 축복(작은 사당·버려진 절): 이번 전투 공격 +1 */
+ if(F.bless>0){for(const a of heroes())a.bb=(a.bb||0)+1;F.bless--;log(`축복: 이번 전투 공격 +1${F.bless?` (남은 ${F.bless}번)`:''}`)}
  /* 장비: 전투 시작 보호막(몸), 가장 가까운 요괴 하나 기절(머리) */
  for(const a of heroes()){if(a.gear.shield)shieldU(a,a.gear.shield);if(a.gear.open){const e=alive('enemy').sort((p,q)=>man(p.x,p.y,a.x,a.y)-man(q.x,q.y,a.x,a.y))[0];if(e){log(`${a.name}의 장비: ${e.name} 기절`);stunU(e,1)}}}
  for(const a of heroes())a.mvNow=a.move+(a.pas.has('sj_p6')&&isWater(a.x,a.y)?2:0)+(a.pas.has('pg_p10')&&byWater(a)?1:0);
@@ -1991,7 +2118,10 @@ function finish(win){
    /* 무리 처치: T.gearDrop% 확률로 장비 하나(요기가 높을수록 좋은 등급). 경험치를 받은 뒤에 준다 */
    if(B.elite)drop=makeGear(Math.random()<.05?'u':Math.random()<.5?'r':'m');   // 정예: 장비가 꼭 떨어지고 희귀가 잘 나온다
    else if(Math.random()*100<T.gearDrop)drop=makeGear(rollRar(B.stage));
-   coin=(T.coinRand+T.coinYogi*(B.stage-1)+rint(-2,2))*(B.elite?2:1)}
+   coin=(T.coinRand+T.coinYogi*(B.stage-1)+rint(-2,2))*(B.elite?2:1);
+   /* 둔갑한 상자·백골부인: 이기면 장비 셋 중 하나. 묶인 나무꾼: 엽전 */
+   if(B.after==='box'){F.picks.push({type:'gear',title:B.afterTitle||'요괴가 품고 있던 보물',sub:'장비 셋 중 하나를 고른다.',opts:gearOpts('box')});res.push('보물: 장비 셋 중 하나를 고른다(필드로 돌아가면)')}
+   if(B.after==='captive'){coin+=T.evCaptive;res.push(`나무꾼이 고맙다며 엽전 ${T.evCaptive}닢을 건넨다`)}}
   else if(B.kind==='mid'){xp=Math.round(T.xpMid*CH().xp);B.mid.dead=true;coin=T.coinMid;
    /* 중간보스 보상은 보스마다 하나: 장비 셋 중 하나 · 체력 T.midHeal% 회복 · 스킬 하나 더(레벨업 후보 3택1) */
    const rw=B.mid.rew||'gear';
@@ -2004,7 +2134,6 @@ function finish(win){
   if(coin){F.coin=(F.coin||0)+coin;res.push(`엽전 +${coin} (모두 ${F.coin})`)}
   if(drop)giveGear(drop,res);
   if(ups)res.push(`레벨 업! Lv ${F.level} · 필드로 돌아가면 스킬을 고른다`);
-  if(B.kind!=='final'&&roomOpen()&&F.exit)res.push('방의 요괴를 다 잡았다 · 나가는 문이 열렸다');
   res.push(`요기 +${T.yogiBattle}`);
   res.push(F.party.map(p=>`${p.name} ${p.hp}/${st(p).max}`).join(' · '));
   addLog(B.kind==='final'?`${B.list[0].d.name}을(를) 쓰러뜨렸다!`:'승리');
@@ -2357,8 +2486,8 @@ $('dbgPill').onclick=()=>{if(!F||F.over)return;F.pills++;addLog('(디버그) 내
 $('dbgNew').onclick=newRun;
 
 window.addEventListener('resize',()=>buildBoard());
-window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,enemyPlan,
- applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,st,makeGear,gearFx,gearOpts,giveGear,applyGear,equipFromBag,dropBag,unequip,rollRar,AFX,UNIQ,stunU,bleedU,shopStock,buyGear,sellGear,closeShop,priceOf,sellOf,genRoute,genRoom,enterRoom,chooseRoom,roomOpen,restPick,viewRoute,monSpec,LAYERS,RT,heroes,alive,unitAt,atkOf,
+window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get B(){return B},render:()=>renderAll(),get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,enemyPlan,
+ applyLevel,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,st,makeGear,gearFx,gearOpts,giveGear,applyGear,equipFromBag,dropBag,unequip,rollRar,AFX,UNIQ,stunU,bleedU,shopStock,buyGear,sellGear,closeShop,priceOf,sellOf,genDungeon,genRoom,enterRoom,goRoom,rollZones,sightTiles,standHit,roomTodo,takeFind,evPick,viewMap,dunSVG,doorIn,restPick,monSpec,grpSpec,MAIN,RT,EVENTS,FINDN,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,gAt,push,dotTick,soakPath,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
 buildBoard();newRun();
