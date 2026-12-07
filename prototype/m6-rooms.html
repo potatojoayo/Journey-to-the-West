@@ -1669,7 +1669,9 @@ $('pick').addEventListener('click',e=>{
 });
 function fieldPath(tx,ty){
  const isT=(x,y)=>x===tx&&y===ty;
- const ok=(x,y)=>(F.noFog||F.rev[mk(x,y)]||isT(x,y))&&(walkable(x,y)||isT(x,y));
+ /* 문·굴 입구·굴의 나가는 곳은 목적지일 때만 밟는다(지나가다 옆 방이나 굴로 빨려 들어가지 않게) */
+ const portal=(x,y)=>(F.doors||[]).some(d=>d.x===x&&d.y===y)||(F.cave&&F.cave.x===x&&F.cave.y===y)||(F.cexit&&F.cexit.x===x&&F.cexit.y===y);
+ const ok=(x,y)=>(F.noFog||F.rev[mk(x,y)]||isT(x,y))&&((walkable(x,y)&&!portal(x,y))||isT(x,y));
  const m=mbfs(F.t,{x:F.px,y:F.py},ok),tk=mk(tx,ty);
  if(!m.has(tk))return null;
  const path=[];let k=tk;while(k!==mk(F.px,F.py)){path.push(mun(k));k=m.get(k)}
