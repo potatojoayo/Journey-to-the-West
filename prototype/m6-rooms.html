@@ -518,14 +518,15 @@ const SK={
    if(UP(u,'sj_hook',1)==='B')path.slice(n1-1,n0).forEach(([x,y])=>setWater(x,y,1));
    if(UP(u,'sj_hook',2)==='A'&&e.hp>0&&wAt(e.x,e.y)===1){log(`${e.name}을(를) 물에 처박는다`);setWater(e.x,e.y,2)}
    if(UP(u,'sj_hook',3)==='B'&&e.hp>0&&ST(e,'bleed')){const d=e.st.bleed;e.st.bleed--;log(`${e.name} 피를 쏟는다 ${d}`);float(e,'피 쏟기','fx');hit(e,d,u);if(e.hp<=0)sjKillFx(e,'bleed')}}},
- sj_wound:{ch:'sj',cd:3,own:true,name:'물어뜯기',d1:'붙은 요괴를 물어뜯어 2 피해, 출혈 +1. 물어뜯을 때 그 요괴에 걸려 있던 출혈만큼 사오정 체력 회복(출혈은 그대로)',tgt:'unit',
+ sj_wound:{ch:'sj',cd:3,own:true,name:'물어뜯기',d1:'붙은 요괴를 물어뜯어 2 피해, 출혈 +1. 그 요괴의 출혈(방금 건 +1 포함)만큼 사오정 체력 회복(출혈은 그대로)',tgt:'unit',
   up:[['피 냄새: 요괴가 출혈 피해로 쓰러질 때마다(누가 건 출혈이든) 이 스킬의 쿨타임이 1 줄어든다','이빨 박기: 이빨을 깊이 박는다. 물고 난 뒤 출혈이 6 이상이면 요괴가 아파서 기절한다'],
       ['상처 벌리기: 물어뜯은 상처를 벌려, 회복한 뒤 그 요괴의 출혈을 두 배로 만든다','독 섞기: 출혈만큼 독도 건다'],
       ['피폭발: 출혈이 남은 체력보다 많으면 요괴가 터져 쓰러진다. 둘레 8칸의 요괴는 터진 요괴의 남은 체력만큼 피해를 받는다(아군은 맞지 않고, 이 피해로 쓰러진 요괴는 터지지 않는다)','빈혈: 출혈 수치와 상관없이 물린 요괴를 기절시킨다. 이미 기절해 있으면 혼절(2턴)한다']],
   opts:u=>N4(u.x,u.y).filter(([x,y])=>enemyAt(x,y)),
   run(u,lv,a){const e=enemyAt(a.x,a.y);if(!e)return;const b0=ST(e,'bleed');log(`${u.name}: ${e.name}을(를) 물어뜯는다`);
    sdmg(u,e,2);if(e.hp>0)sjBleed(u,e,1);
-   if(b0>0){log(`피를 마신다 +${b0}`);heal(u,b0)}
+   const hb=e.hp>0?ST(e,'bleed'):b0+1;   // 방금 건 출혈까지 마신다
+   if(hb>0){log(`피를 마신다 +${hb}`);heal(u,hb)}
    if(e.hp<=0)return;
    if(UP(u,'sj_wound',2)==='A'&&ST(e,'bleed')){e.st.bleed*=2;float(e,'상처가 벌어진다','fx');log(`${e.name}의 상처가 벌어진다: 출혈 ${e.st.bleed}`)}
    const b=ST(e,'bleed');
