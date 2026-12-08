@@ -344,7 +344,7 @@ const TRAITS=[['특성 없음','없음'],
 const CHARS={
  wk:{id:'wk',name:'손오공',short:'오',hp:30,atk:2,move:3,pushAtk:1,role:'주인공. 여의봉으로 찌르고 밀어 요괴를 부딪히게 하고, 모아서 한 번에 친다.',weapons:['ruyi'],get trait(){return TRAITS[T.trait]||TRAITS[0]}},
  pg:{id:'pg',name:'저팔계',short:'팔',hp:28,atk:5,move:2,role:'튼튼한 앞잡이. 요괴를 밀고 던지고 끌어오고, 바닥을 진흙으로 만든다.',weapons:['rake','vajra'],trait:['두꺼운 살','받는 피해 -1']},
- sj:{id:'sj',name:'사오정',short:'사',hp:30,atk:2,move:3,role:'유사하의 요괴. 월아산으로 베어 출혈을 쌓고, 물을 깔아 요괴를 빠뜨리고, 독을 쌓아 터뜨린다. 깊은 물을 헤엄치고 젖지 않으며 독에 걸리지 않는다.',weapons:['spade'],trait:['월아산','베는 공격과 스킬은 모두 출혈 +1']},
+ sj:{id:'sj',name:'사오정',short:'사',hp:30,atk:2,move:3,role:'유사하의 요괴. 월아산으로 베어 출혈을 쌓고, 물을 깔아 요괴를 빠뜨리고, 독을 쌓아 터뜨린다. 깊은 물을 헤엄치고 젖지 않으며 독 피해를 받지 않는다.',weapons:['spade'],trait:['월아산','베는 공격과 스킬은 모두 출혈 +1']},
  sz:{id:'sz',name:'삼장법사',short:'삼',hp:20,atk:2,move:4,role:'백룡마를 탄 스승. 직접 공격은 약하지만 보호막·묶기·옮기기로 제자들을 살린다.',weapons:['tin','bowl'],trait:['백룡마를 탄다','이동 4. 직접 공격은 약하다']}};
 const ALLIES=[CHARS.wk];
 const MATES=['pg','sj','sz'];
@@ -518,19 +518,21 @@ const SK={
    if(UP(u,'sj_hook',1)==='B')path.slice(n1-1,n0).forEach(([x,y])=>setWater(x,y,1));
    if(UP(u,'sj_hook',2)==='A'&&e.hp>0&&wAt(e.x,e.y)===1){log(`${e.name}을(를) 물에 처박는다`);setWater(e.x,e.y,2)}
    if(UP(u,'sj_hook',3)==='B'&&e.hp>0&&ST(e,'bleed')){const d=e.st.bleed;e.st.bleed--;log(`${e.name} 피를 쏟는다 ${d}`);float(e,'피 쏟기','fx');hit(e,d,u);if(e.hp<=0)sjKillFx(e,'bleed')}}},
- sj_wound:{ch:'sj',cd:3,own:true,name:'상처 벌리기',d1:'붙은 요괴에게 2 피해(특성으로 출혈 +1), 그 요괴의 출혈을 두 배로 만든다',tgt:'unit',
-  up:[['피 냄새: 요괴가 출혈 피해로 쓰러질 때마다(누가 건 출혈이든) 이 스킬의 쿨타임이 1 줄어든다','비틀어 벌리기: 날을 비틀어 벌린다. 두 배로 만든 출혈이 6 이상이면 요괴가 아파서 기절한다'],
-      ['피를 마시다: 늘어난 출혈만큼 사오정 체력 회복','독 섞기: 출혈만큼 독도 건다'],
-      ['피폭발: 두 배로 만든 출혈이 남은 체력보다 많으면 요괴가 터져 쓰러진다. 둘레 8칸의 요괴는 터진 요괴의 남은 체력만큼 피해를 받는다(아군은 맞지 않고, 이 피해로 쓰러진 요괴는 터지지 않는다)','빈혈: 출혈 수치와 상관없이 벌린 요괴를 기절시킨다. 이미 기절해 있으면 혼절(2턴)한다']],
+ sj_wound:{ch:'sj',cd:3,own:true,name:'물어뜯기',d1:'붙은 요괴를 물어뜯어 2 피해, 출혈 +1. 물어뜯을 때 그 요괴에 걸려 있던 출혈만큼 사오정 체력 회복(출혈은 그대로)',tgt:'unit',
+  up:[['피 냄새: 요괴가 출혈 피해로 쓰러질 때마다(누가 건 출혈이든) 이 스킬의 쿨타임이 1 줄어든다','이빨 박기: 이빨을 깊이 박는다. 물고 난 뒤 출혈이 6 이상이면 요괴가 아파서 기절한다'],
+      ['상처 벌리기: 물어뜯은 상처를 벌려, 회복한 뒤 그 요괴의 출혈을 두 배로 만든다','독 섞기: 출혈만큼 독도 건다'],
+      ['피폭발: 출혈이 남은 체력보다 많으면 요괴가 터져 쓰러진다. 둘레 8칸의 요괴는 터진 요괴의 남은 체력만큼 피해를 받는다(아군은 맞지 않고, 이 피해로 쓰러진 요괴는 터지지 않는다)','빈혈: 출혈 수치와 상관없이 물린 요괴를 기절시킨다. 이미 기절해 있으면 혼절(2턴)한다']],
   opts:u=>N4(u.x,u.y).filter(([x,y])=>enemyAt(x,y)),
-  run(u,lv,a){const e=enemyAt(a.x,a.y);if(!e)return;cutHit(u,e,2);if(e.hp<=0)return;
-   const b0=ST(e,'bleed');if(b0){e.st.bleed=b0*2;float(e,'상처가 벌어진다','fx');log(`${e.name}의 상처가 벌어진다: 출혈 ${e.st.bleed}`)}
+  run(u,lv,a){const e=enemyAt(a.x,a.y);if(!e)return;const b0=ST(e,'bleed');log(`${u.name}: ${e.name}을(를) 물어뜯는다`);
+   sdmg(u,e,2);if(e.hp>0)sjBleed(u,e,1);
+   if(b0>0){log(`피를 마신다 +${b0}`);heal(u,b0)}
+   if(e.hp<=0)return;
+   if(UP(u,'sj_wound',2)==='A'&&ST(e,'bleed')){e.st.bleed*=2;float(e,'상처가 벌어진다','fx');log(`${e.name}의 상처가 벌어진다: 출혈 ${e.st.bleed}`)}
    const b=ST(e,'bleed');
-   if(UP(u,'sj_wound',2)==='A'&&b0){log('피를 마시다');heal(u,b0)}
    if(UP(u,'sj_wound',2)==='B'&&b)sjPoison(u,e,b);
    if(UP(u,'sj_wound',3)==='A'&&b>e.hp){const rem=e.hp,x=e.x,y=e.y;log(`${e.name}의 상처가 터진다! 둘레에 ${rem} 피해`);float(e,'피폭발','fx');hit(e,rem,u);if(e.hp<=0)sjKillFx(e,'bleed');
     for(const o of foes(A8(x,y)).filter(o=>o.side==='enemy'&&o.hp>0))hit(o,rem,u);return}
-   if(UP(u,'sj_wound',1)==='B'&&b>=6){log('비틀어 벌린다');stunU(e,1)}
+   if(UP(u,'sj_wound',1)==='B'&&b>=6){log('이빨을 깊이 박는다');stunU(e,1)}
    if(UP(u,'sj_wound',3)==='B'){log('빈혈');stunU(e,stunnedE(e)?2:1)}}},
  sj_combo:{ch:'sj',cd:3,own:true,name:'연속 베기',d1:'붙은 요괴를 두 번 벤다. 1 피해씩, 벨 때마다 특성으로 출혈 +1',tgt:'unit',
   up:[['물 먹은 칼날: 젖은 요괴를 벨 때마다 출혈 +1 더(특성과 합쳐 +2)','스며드는 독: 젖은 요괴를 벨 때마다 독 +1'],
@@ -606,10 +608,10 @@ const SK={
    const amt=(o('1A')?3:4)+(u.sd||0)+(o('1B')?fs.length:0);
    for(const t of pals(all)){const g=heal(t,amt);if(o('3B')&&amt-g>0)shieldU(t,amt-g);
     if(o('1A')){t.st.sip=3;t.st.sipSh=o('3B')?1:0}
-    if(o('2A')){t.st.burn=0;t.st.bleed=0;if(!(t.d&&t.d.id==='sj'&&t.pas&&t.pas.has('sp_med')))t.st.poison=0}}
+    if(o('2A')){t.st.burn=0;t.st.bleed=0;t.st.poison=0}}
    ring.filter(([x,y])=>!unitAt(x,y)).forEach(([x,y])=>setWater(x,y,1));
    if(o('3A'))all.forEach(([x,y])=>{if(hardBlock(x,y))return;const f=fxRec(x,y);if(f.pz>0)return;setWater(x,y,1);f.pool=2})}},
- sj_bog:{ch:'sj',cd:3,own:true,name:'독 가스',d1:'직선 3칸에 독 가스를 뿌린다(3턴). 가스에 들어오거나 그 안에서 차례를 마친 요괴는 독 +1. 물 위의 칸은 가스가 녹아 사라지고 독물이 된다(젖음과 독). 불이 닿으면 폭발한다',tgt:'tile',
+ sj_bog:{ch:'sj',cd:3,own:true,name:'독 가스',d1:'직선 3칸에 독 가스를 뿌린다(3턴). 가스에 들어오거나 그 안에서 차례를 마친 유닛은 독 +1(아군도). 물 위의 칸은 가스가 녹아 사라지고 독물이 된다(젖음과 독). 불이 닿으면 폭발한다',tgt:'tile',
   up:[['넓은 가스: 직선 대신 3칸 안의 한 칸을 가운데로 3×3','피어오르는 독: 직선 대신 사오정 둘레 8칸에 뿌린다(사오정 칸은 빼고)'],
       ['숨 막히는 가스: 가스에 들어온 요괴는 그 차례 이동이 끝난다','스며드는 독: 가스가 물에 녹아 생긴 독물이 이어진 물 전체로 번진다'],
       ['걷히지 않는 가스: 마른 땅의 가스가 전투 끝까지 남는다','독안개: 가스 속의 요괴는 원거리 공격을 못 한다']],
@@ -617,11 +619,11 @@ const SK={
   how:u=>UP(u,'sj_bog',1)==='A'?'3칸 안의 칸 하나를 누르면 그 둘레 3×3에 뿌린다':UP(u,'sj_bog',1)==='B'?'자신을 누르면 둘레 8칸에 뿌린다':'붙은 칸을 눌러 그쪽 직선 3칸에 뿌린다',
   area:(u,lv,a)=>sjGasTiles(u,a),
   run(u,lv,a){const n=UP(u,'sj_bog',3)==='A'?999:3,o={choke:UP(u,'sj_bog',2)==='A',seep:UP(u,'sj_bog',2)==='B',fog:UP(u,'sj_bog',3)==='B'};log(`${u.name}: 독 가스를 뿌린다`);sjGasTiles(u,a).forEach(([x,y])=>setGas(x,y,n,o))}},
- sj_spread:{ch:'sj',cd:3,own:true,name:'독 번지기',d1:'독에 걸린 요괴 하나의 몸에서 독기가 터져 나와, 그 독을 둘레 8칸의 요괴들에게 똑같이 옮긴다(원래 요괴의 독은 그대로). 사오정에게 독이 있으면 자신에게도 쓸 수 있다',tgt:'unit',
+ sj_spread:{ch:'sj',cd:3,own:true,name:'독 번지기',d1:'독에 걸린 요괴 하나의 몸에서 독기가 터져 나와, 그 독을 둘레 8칸의 요괴들에게 똑같이 옮긴다(원래 요괴의 독은 그대로). 사오정에게 독이 있으면 자신에게도 쓸 수 있다(사오정의 독도 그대로)',tgt:'unit',
   up:[['맞닿은 무리로: 둘레 8칸 대신, 그 요괴와 둘레 8칸으로 이어 붙은 요괴 무리 전체에 옮긴다','물길 따라: 그 요괴가 물 위에 있으면, 둘레 8칸 대신 이어진 물 위의 요괴 모두에게 옮긴다(물 위가 아니면 기본처럼)'],
       ['피도 번진다: 출혈도 함께 옮긴다','물 먹은 몸: 젖은 요괴에게는 독이 더 스며, 옮기는 독 +2'],
       ['독기가 피어오른다: 독을 옮겨 받은 요괴들의 칸에 독 가스가 남는다(3턴, 물 위 칸은 독물이 된다)','먼저 키우기: 옮기기 전에 고른 대상(요괴나 사오정)의 독 +3']],
-  opts:u=>{const pre=UP(u,'sj_spread',3)==='B';return[...alive('enemy').filter(e=>(pre||ST(e,'poison')>0)&&man(u.x,u.y,e.x,e.y)<=3).map(e=>[e.x,e.y]),...(ST(u,'poison')>0?[[u.x,u.y]]:[])]},
+  opts:u=>{const pre=UP(u,'sj_spread',3)==='B';return[...alive('enemy').filter(e=>(pre||ST(e,'poison')>0)&&man(u.x,u.y,e.x,e.y)<=3).map(e=>[e.x,e.y]),...(pre||ST(u,'poison')>0?[[u.x,u.y]]:[])]},
   area:(u,lv,a)=>{const t=unitAt(a.x,a.y);return t?[[a.x,a.y],...sjSpreadTo(u,t).map(e=>[e.x,e.y])]:[[a.x,a.y]]},
   run(u,lv,a){const t=unitAt(a.x,a.y);if(!t)return;
    if(UP(u,'sj_spread',3)==='B'){if(t===u)poisonU(u,3);else sjPoison(u,t,3);float(t,'먼저 키우기','fx')}
@@ -637,7 +639,7 @@ const SK={
    if(UP(u,'sj_wail',2)==='A'){const ov=Math.floor(Math.max(0,r.d-r.hp0)/2);if(ov){log(`원한이 둘레로 옮는다(독 +${ov})`);foes(A8(x,y)).filter(o=>o.side==='enemy'&&o.hp>0).forEach(o=>sjPoison(u,o,ov))}}
    if(UP(u,'sj_wail',3)==='A'){const ns=foes(A8(x,y)).filter(o=>o.side==='enemy'&&o.hp>0&&(ST(o,'poison')||(UP(u,'sj_wail',1)==='A'&&ST(o,'bleed'))));if(ns.length)log('울음이 둘레로 번진다');ns.forEach(o=>sjBurst(u,o))}
    if(UP(u,'sj_wail',3)==='B'){coolOf(u).cool.sj_wail=0;float(u,'다시 우는 해골','fx');log('해골이 다시 울 준비를 한다')}}},
- sj_spew:{ch:'sj',cd:3,own:true,name:'독 뿜기',d1:'사오정 자신과 둘레 8칸의 모두에게 독 +3. 한 번 걸고 바닥에는 남지 않는다. 아군도 걸린다. 사오정은 독을 약으로(패시브)가 없으면 걸리지 않는다',tgt:'self',
+ sj_spew:{ch:'sj',cd:3,own:true,name:'독 뿜기',d1:'사오정 자신과 둘레 8칸의 모두에게 독 +3. 한 번 걸고 바닥에는 남지 않는다. 아군도 걸린다. 사오정도 독에 걸리지만 독 피해는 받지 않는다',tgt:'self',
   up:[['가려 뿜기: 아군은 피한다','독물 뿜기: 독 섞인 물을 뿜어, 맞은 모두가 젖기도 한다'],
       ['크게 뿜기: 둘레 2칸(5×5), 대신 독 +2','진한 독: 독 +4(아군도)'],
       ['피 섞인 독: 피가 섞인 독을 뿜어, 맞은 모두에게 독을 건 뒤 출혈 +2도 건다','터뜨리며 뿜기: 이미 독이 있던 요괴는 독만큼 바로 피해(독은 남는다)']],
@@ -990,8 +992,8 @@ KIT.sj={sig:'sj_sig',act:['sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','
 Object.assign(PAS,{
  sp_venom:['독 묻히기','베는 공격과 스킬이 독 +1도 남긴다'],
  sp_woundp:['상처에 독','출혈이 있는 요괴에게 사오정이 독을 걸면 독 +1 더'],
- sp_rot:['시체 부패','독으로 쓰러진 요괴의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다'],
- sp_med:['독을 약으로','사오정도 독에 걸리고, 독 피해 대신 그만큼 회복한다. 독이 줄어드는 것은 같다'],
+ sp_rot:['시체 부패','독에 걸린 채 쓰러진 요괴(독·출혈·화상 피해, 해골 울음)의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다'],
+ sp_med:['독을 약으로','독에 걸려 있는 동안 차례가 시작될 때 체력 +2(사오정은 원래 독 피해를 받지 않는다)'],
  sp_leech:['흡혈','출혈이 있는 요괴를 베면 사오정 체력 +1. 원전의 사오정은 유사하에서 사람을 잡아먹던 요괴다'],
  sp_body:['물의 몸','물(얕은·깊은) 위에서 차례를 시작하면 체력 +2'],
  sp_mist:['물안개','깊은 물 안에 있는 사오정은 원거리 공격을 받지 않는다. 물에 잠겨 화살을 피한다'],
@@ -1064,7 +1066,7 @@ const SKS={wk_sig:'늘리기',wn_swing:'휘두르기',wn_hair:'분신',wn_slam:'
 for(const id of ['wk_sig','wn_swing','wn_slam','wn_vault','wn_ram','wn_pull'])AFX['sd_'+id]={s:'w',ch:'wk',r:'m',a:SKS[id]+'용',t:()=>`${SKN(id)} 피해 +1`,fx:g=>{g.skd[id]=(g.skd[id]||0)+1}};
 for(const id of ['wk_sig','wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram','wn_pull','wn_throw','wn_swap','wn_rock','wn_needle','wn_cloud'])AFX['cd_'+id]={s:'w',ch:'wk',r:'r',t:()=>`${SKN(id)} 쿨타임 -1(2 아래로는 안 내려간다)`,fx:g=>{g.cd[id]=(g.cd[id]||0)+1}};
 /* 사오정 무기 줄: 피해가 있는 스킬은 피해 +1(일반), 모든 스킬은 쿨타임 -1(희귀) */
-Object.assign(SKS,{sj_sig:'해골',sj_sweep:'휘두르기',sj_hook:'갈고리',sj_wound:'상처',sj_combo:'연속 베기',sj_wave:'물결',sj_pit:'구덩이',sj_dive:'잠행',sj_clear:'맑은 물',sj_bog:'가스',sj_spread:'번지기',sj_wail:'울음',sj_spew:'뿜기'});
+Object.assign(SKS,{sj_sig:'해골',sj_sweep:'휘두르기',sj_hook:'갈고리',sj_wound:'물기',sj_combo:'연속 베기',sj_wave:'물결',sj_pit:'구덩이',sj_dive:'잠행',sj_clear:'맑은 물',sj_bog:'가스',sj_spread:'번지기',sj_wail:'울음',sj_spew:'뿜기'});
 for(const id of ['sj_sweep','sj_wound','sj_combo','sj_wave'])AFX['sd_'+id]={s:'w',ch:'sj',r:'m',a:SKS[id]+'용',t:()=>`${SKN(id)} 피해 +1`,fx:g=>{g.skd[id]=(g.skd[id]||0)+1}};
 for(const id of ['sj_sig','sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_pit','sj_dive','sj_clear','sj_bog','sj_spread','sj_wail','sj_spew'])AFX['cd_'+id]={s:'w',ch:'sj',r:'r',t:()=>`${SKN(id)} 쿨타임 -1(2 아래로는 안 내려간다)`,fx:g=>{g.cd[id]=(g.cd[id]||0)+1}};
 const afxT=k=>{const t=AFX[k].t;return typeof t==='function'?t():t};
@@ -2145,12 +2147,12 @@ function zapWater(x,y){if(!isWater(x,y))return;const seen=new Set([mk(x,y)]),q=[
  log(`물을 타고 감전이 번진다 (${n}칸)`)}
 /* 칸에 들어설 때(걷기·밀림·끌림·떨어짐): 가스·독물은 요괴에게 독, 감전된 물은 감전 */
 function tileFx(u,x,y){if(!u||u.hp<=0||!S)return;const f=fxOf(x,y),wl=wAt(x,y);if(!f)return;
- if(f.gas>0&&!wl&&u.side==='enemy')poisonU(u,1);
- if(f.pz>0&&wl&&u.side==='enemy')poisonU(u,wl===2?2:1);
+ if(f.gas>0&&!wl)poisonU(u,1,{tile:true});   // 독 가스·독물은 아군에게도 걸린다
+ if(f.pz>0&&wl)poisonU(u,wl===2?2:1,{tile:true});
  if(f.zap>0&&wl&&u.x===x&&u.y===y)zapU(u)}
 /* 요괴가 차례를 마칠 때 서 있는 칸: 가스 독 +1, 얕은 독물 +1, 깊은 독물 +2 */
-function tileStay(u){if(!u||u.hp<=0||!S||u.side!=='enemy')return;const f=fxOf(u.x,u.y),wl=wAt(u.x,u.y);if(!f)return;
- if(f.gas>0&&!wl)poisonU(u,1);if(f.pz>0&&wl)poisonU(u,wl===2?2:1)}
+function tileStay(u){if(!u||u.hp<=0||!S)return;const f=fxOf(u.x,u.y),wl=wAt(u.x,u.y);if(!f)return;
+ if(f.gas>0&&!wl)poisonU(u,1,{tile:true});if(f.pz>0&&wl)poisonU(u,wl===2?2:1,{tile:true})}
 /* 빠진 요괴의 차례: 공격·스킬 없이 물 밖으로 한 칸(가장 가까운 아군 쪽). 나올 칸이 모두 막혀 있으면 못 나온다 */
 function climbOut(e){const al=alive('ally'),near=(x,y)=>al.length?Math.min(...al.map(a=>man(a.x,a.y,x,y))):0;
  const o=N4(e.x,e.y).filter(([x,y])=>terrainOK(e,x,y)&&!unitAt(x,y)).sort((p,q)=>near(p[0],p[1])-near(q[0],q[1]));
@@ -2175,9 +2177,9 @@ function cutHit(u,t,base,o){if(!t||t.hp<=0)return;const pre=cutPre(t);sdmg(u,t,b
 /* 독·출혈로 쓰러질 때: 시체 부패, 피 냄새, 샘솟는 물 */
 function rotAt(x,y){log('시체가 썩어 독 가스가 피어오른다');[[x,y],...N4(x,y)].forEach(([a,b])=>setGas(a,b,3))}
 function springAt(x,y){log('쓰러진 자리에서 물이 솟는다');[[x,y],...N4(x,y)].forEach(([a,b])=>setWater(a,b,1))}
-function sjKillFx(t,kind){if(!S||t.side!=='enemy')return;
- if(kind==='poison'&&hasPas('sp_rot'))rotAt(t.x,t.y);
- if(kind==='bleed')for(const a of heroes())if(UP(a,'sj_wound',1)==='A'&&(a.cool.sj_wound||0)>0){a.cool.sj_wound--;float(a,'피 냄새','fx');log(`${a.name}: 피 냄새 — 상처 벌리기 쿨타임 -1`)}
+function sjKillFx(t,kind,hadP){if(!S||t.side!=='enemy')return;
+ if((kind==='poison'||hadP)&&hasPas('sp_rot'))rotAt(t.x,t.y);
+ if(kind==='bleed')for(const a of heroes())if(UP(a,'sj_wound',1)==='A'&&(a.cool.sj_wound||0)>0){a.cool.sj_wound--;float(a,'피 냄새','fx');log(`${a.name}: 피 냄새 — 물어뜯기 쿨타임 -1`)}
  if(heroWith('sp_spring'))springAt(t.x,t.y)}
 /* 사오정 차례 시작: 물의 몸, 맑은 물 웅덩이, 물을 머금다 */
 function sjTurnStart(a){if(!a||a.hp<=0)return;
@@ -2297,7 +2299,7 @@ function calmU(u){if(!u||u.hp<=0)return;u.st.calm=Math.max(ST(u,'calm'),1);float
 function weakU(u){if(!u||u.hp<=0)return;u.st.weaken=1;float(u,'공격 -2','fx')}
 /* 출혈·독·화상·동상 */
 function bleedU(u,n){if(!u||u.hp<=0||(u.gear&&u.gear.noBleed))return;u.st.bleed=Math.max(ST(u,'bleed'),n);float(u,'출혈','fx')}
-function poisonU(u,n){if(!u||u.hp<=0)return;if(u.side==='ally'&&u.d&&u.d.id==='sj'&&!(u.pas&&u.pas.has('sp_med')))return;   // 사오정은 독에 걸리지 않는다(독을 약으로가 있을 때만)
+function poisonU(u,n,o){if(!u||u.hp<=0)return;   // 사오정도 독에 걸린다(독 피해는 0, dotTick)
  u.st.poison=ST(u,'poison')+n;float(u,'독 +'+n,'fx')}
 function burnU(u,n){if(!u||u.hp<=0)return;if(ST(u,'wet')){u.st.wet=0;float(u,'젖음이 마른다','fx');log(`${u.name} 불에 젖음이 마른다`);return}if(u.side==='ally'&&u.pas&&(u.pas.has('wk_p2')||u.pas.has('ws_furnace')))return;
  if(ST(u,'frozen')){u.st.frozen=0;u.st.wet=2;float(u,'얼음이 녹는다','fx');return}u.st.burn=ST(u,'burn')+n;float(u,'화상 +'+n,'fx');log(`${u.name} 화상 +${n}`)}
@@ -2307,11 +2309,14 @@ function coldU(u){if(!u||u.hp<=0)return;if(ST(u,'burn')){u.st.burn=0;float(u,'�
 /* 독·화상은 자기 차례 시작에 피해. 쓰러지면 true */
 function dotTick(u){
  u.pushN=-1;   // 지속 피해로 쓰러지는 것은 민 것으로 치지 않는다(날려 보내기)
- if(ST(u,'poison')){const d=u.st.poison;u.st.poison--;if(u.side==='ally'&&sjHas(u,'sp_med')){log(`${u.name}: 독을 약으로 +${d}`);heal(u,d)}else{log(`${u.name} 독 ${d}`);hit(u,d,null);if(u.hp<=0)sjKillFx(u,'poison')}}
+ const hadP=ST(u,'poison')>0;   // 독에 걸린 채 지속 피해로 쓰러지면 시체 부패
+ if(ST(u,'poison')){const d=u.st.poison;u.st.poison--;
+  /* 사오정은 독 피해를 받지 않는다. 독을 약으로가 있으면 독에 걸려 있는 동안 차례 시작에 체력 +2 */
+  if(u.side==='ally'&&u.d&&u.d.id==='sj'){if(sjHas(u,'sp_med')){log(`${u.name}: 독을 약으로 +2`);heal(u,2)}}else{log(`${u.name} 독 ${d}`);hit(u,d,null);if(u.hp<=0)sjKillFx(u,'poison')}}
  /* 화상: 출혈처럼 자기 턴이 시작될 때 화상 수치만큼 피해, 수치가 1 준다 */
- if(u.hp>0&&ST(u,'burn')){const d=u.st.burn;u.st.burn--;log(`${u.name} 화상 ${d}`);hit(u,d,null)}
+ if(u.hp>0&&ST(u,'burn')){const d=u.st.burn;u.st.burn--;log(`${u.name} 화상 ${d}`);hit(u,d,null);if(u.hp<=0)sjKillFx(u,'burn',hadP)}
  /* 출혈: 자기 턴이 시작될 때 출혈 수치만큼 피해, 수치가 1 준다 */
- if(u.hp>0&&ST(u,'bleed')){const d=u.st.bleed;u.st.bleed--;log(`${u.name} 출혈 ${d}`);hit(u,d,null);if(u.hp<=0)sjKillFx(u,'bleed')}
+ if(u.hp>0&&ST(u,'bleed')){const d=u.st.bleed;u.st.bleed--;log(`${u.name} 출혈 ${d}`);hit(u,d,null);if(u.hp<=0)sjKillFx(u,'bleed',hadP)}
  return u.hp<=0}
 function bleedMove(u,n){}   // 예전 출혈(움직일 때 피해)은 없앴다
 function cleanse(t){t.st.bind=0;t.st.frozen=0;t.st.bleed=0;t.st.poison=0;t.st.burn=0;t.st.frost=0;const f=fxOf(t.x,t.y);if(f&&f.g==='fire'&&f.gt>0){f.g=null;f.gt=0}}
@@ -3023,7 +3028,7 @@ function newRound(){
 async function enemyPhase(){
  const g=gen;S.phase='enemy';S.sel=null;S.mode=null;S.inspect=null;S.manualCam=false;
  for(const a of heroes())if(!a.acted&&a.pas.has('sz_p11'))a.zen=true;
- for(const a of heroes())bleedMove(a,man(a.ox,a.oy,a.x,a.y));
+ for(const a of heroes()){bleedMove(a,man(a.ox,a.oy,a.x,a.y));tileStay(a)}   // 아군 차례가 끝날 때 서 있는 칸(독 가스·독물)
  render();if(checkEnd())return;
  for(const m of alive('ally').filter(a=>a.summon&&a.atk)){S.acting=m;summonAct(m);render();await sleep(dl(220));if(g!==gen)return;if(checkEnd())return}
  S.acting=null;render();if(checkEnd())return;
@@ -3055,7 +3060,7 @@ async function enemyPhase(){
 }
 /* 봇의 수 읽기용: 요괴 차례를 애니메이션 없이 한 번에 */
 function simEnemyPhase(){
- for(const a of heroes())bleedMove(a,man(a.ox,a.oy,a.x,a.y));
+ for(const a of heroes()){bleedMove(a,man(a.ox,a.oy,a.x,a.y));tileStay(a)}   // 아군 차례가 끝날 때 서 있는 칸(독 가스·독물)
  for(const m of alive('ally').filter(a=>a.summon&&a.atk))summonAct(m);
  for(const e of S.units.slice()){
   if(e.side!=='enemy'||e.hp<=0)continue;if(!heroes().length)break;
