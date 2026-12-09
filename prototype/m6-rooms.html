@@ -572,8 +572,8 @@ const SK={
    /* 맑은 물결(3A): 물결에 맞은 동료 체력 +3 */
    if(UP(u,'sj_wave',3)==='A')L.map(([x,y])=>unitAt(x,y)).filter(o=>o&&o!==u&&o.side==='ally'&&!o.summon&&o.hp>0).forEach(o=>{log(`${o.name}: 맑은 물결에 씻긴다 +3`);heal(o,3)})}},
  sj_dive:{ch:'sj',cd:3,own:true,name:'물속 잠행',d1:'물 위에 있을 때, 7칸 안의 다른 물로 잠겨 나온다. 나온 자리 둘레 8칸의 요괴를 적신다',tgt:'tile',
-  up:[['씻겨 나오기: 물속을 지나며 몸이 씻긴다. 나오면 체력 +2, 화상과 출혈이 풀린다','독물 남기기: 떠난 자리와 그 상하좌우 칸이 독물이 된다(독 3턴)'],
-      ['물 넓히기: 나온 자리 둘레 8칸의 빈 칸이 물이 된다','발목 잡기: 요괴가 서 있는 물 칸도 고를 수 있다. 물속에서 그 요괴의 발목을 잡아끌어 자리를 바꾼다. 사오정은 그 칸으로 나오고, 요괴는 사오정이 떠난 칸으로 끌려간다(밀리지 않는 요괴는 고를 수 없다)'],
+  up:[['씻겨 나오기: 물속을 지나며 몸이 씻긴다. 나오면 체력 +2, 화상과 출혈이 풀린다','솟구쳐 베기: 물에서 솟구치며 월아산을 휘둘러, 나온 자리 상하좌우의 요괴를 모두 1씩 벤다(특성으로 출혈 +1)'],
+      ['해골 독기: 잠긴 동안 목에 건 아홉 해골에서 독기가 배어 나와, 나온 자리 둘레 8칸이 독물이 된다(독 3턴, 그 위의 동료도 걸린다)','발목 잡기: 요괴가 서 있는 물 칸도 고를 수 있다. 물속에서 그 요괴의 발목을 잡아끌어 자리를 바꾼다. 사오정은 그 칸으로 나오고, 요괴는 사오정이 떠난 칸으로 끌려간다(밀리지 않는 요괴는 고를 수 없다)'],
       ['숨 돌리기: 이동처럼 쓴다(행동이 남는다)','땅에서도: 물 위가 아니어도 쓸 수 있다. 땅에서 물로 뛰어들어 잠긴다(고르는 칸은 물이어야 한다)']],
   opts:u=>{if(!isWater(u.x,u.y)&&UP(u,'sj_dive',3)!=='B')return[];const ank=UP(u,'sj_dive',2)==='B';
    return within(u.x,u.y,7,(x,y)=>(x!==u.x||y!==u.y)&&isWater(x,y)&&!hardBlock(x,y)&&(!unitAt(x,y)||(ank&&sjAnkleOK(u,x,y))))},
@@ -581,30 +581,33 @@ const SK={
   freeIf:u=>UP(u,'sj_dive',3)==='A',
   run(u,lv,a){const from=[u.x,u.y],e=unitAt(a.x,a.y),grab=!!(e&&e!==u);if(grab&&!sjAnkleOK(u,a.x,a.y))return;
    log(grab?`${u.name}: 물속에서 ${e.name}의 발목을 잡아끈다`:`${u.name}: 물속으로 잠겨 건너간다`);
-   if(UP(u,'sj_dive',1)==='B'){log('떠난 자리에 독물이 남는다');[from,...N4(from[0],from[1])].forEach(([x,y])=>{if(setWater(x,y)){const f=fxRec(x,y);f.pz=Math.max(f.pz||0,3)}})}
    u.x=a.x;u.y=a.y;u.skMoved=true;
    if(grab){place(e,from[0],from[1]);if(e.hp>0)float(e,'끌려간다','fx')}
    enterTile(u);
    if(UP(u,'sj_dive',1)==='A'){heal(u,2);if(ST(u,'burn')||ST(u,'bleed')){u.st.burn=0;u.st.bleed=0;float(u,'씻겼다','fx')}}
-   if(UP(u,'sj_dive',2)==='A')A8(u.x,u.y).filter(([x,y])=>!unitAt(x,y)).forEach(([x,y])=>setWater(x,y));
-   foes(A8(u.x,u.y)).filter(o=>o.side==='enemy').forEach(o=>{if(!ST(o,'wet'))float(o,'젖음','fx');wetU(o,2)})}},
- sj_clear:{ch:'sj',cd:4,own:true,name:'맑은 물',d1:'자신과 둘레 8칸 아군의 체력 4 회복. 둘레 8칸의 빈 칸을 물로 만든다. 독·화상·출혈은 풀지 않는다',tgt:'self',
-  up:[['물을 머금다: 회복받은 아군(사오정 포함)은 지금 3, 다음 차례가 시작될 때 3을 더 회복한다','휘감는 물: 물이 둘레 8칸의 요괴를 휘감아 돌고 기운을 싣고 돌아온다. 둘레의 요괴 하나마다 회복 +1. 요괴가 선 칸도 물이 되고 그 요괴는 젖는다'],
-      ['씻어 내기: 회복받은 아군(사오정 포함)의 독·화상·출혈을 푼다','멀리 뿌리기: 3칸 안의 칸 하나를 가운데로 쓸 수 있다. 사오정이 둘레 밖이면 사오정은 회복하지 않는다'],
-      ['맑은 물 웅덩이: 가운데와 둘레 8칸이 2턴 동안 맑은 물 웅덩이가 된다(독물 칸은 빼고). 아군(사오정 포함)이 그 위에서 차례를 시작하면 체력 +2. 웅덩이가 끝나도 물은 남는다','넘쳐흐르는 물: 이 스킬의 회복이 체력을 가득 채우고 넘치면, 넘친 만큼 보호막이 된다(회복받은 아군 모두, 사오정 포함)']],
-  jumps:u=>UP(u,'sj_clear',2)==='B'?within(u.x,u.y,3,(x,y)=>(x!==u.x||y!==u.y)&&!hardBlock(x,y)):[],
-  jumpHow:'자신을 누르면 제자리를, 노란 칸을 누르면 그 칸을 가운데로 쓴다',
-  area:(u,lv,c)=>{const z=c||u;return A8(z.x,z.y)},
-  run(u,lv,a){const c=a&&a.x!=null?{x:a.x,y:a.y}:{x:u.x,y:u.y},ring=A8(c.x,c.y),all=[[c.x,c.y],...ring],o=k=>UP(u,'sj_clear',k[0])===k[1];
-   log(`${u.name}: 맑은 물을 부른다`);
-   const fs=foes(ring).filter(e=>e.side==='enemy');
-   if(o('1B'))fs.forEach(e=>{setWater(e.x,e.y);if(!ST(e,'wet'))float(e,'젖음','fx');wetU(e,2)});
-   const amt=(o('1A')?3:4)+(u.sd||0)+(o('1B')?fs.length:0);
-   for(const t of pals(all)){const g=heal(t,amt);if(o('3B')&&amt-g>0)shieldU(t,amt-g);
-    if(o('1A')){t.st.sip=3;t.st.sipSh=o('3B')?1:0}
-    if(o('2A')){t.st.burn=0;t.st.bleed=0;t.st.poison=0}}
-   ring.filter(([x,y])=>!unitAt(x,y)).forEach(([x,y])=>setWater(x,y));
-   if(o('3A'))all.forEach(([x,y])=>{if(hardBlock(x,y))return;const f=fxRec(x,y);if(f.pz>0)return;setWater(x,y);f.pool=2})}},
+   /* 해골 독기(2A): 나온 자리 둘레 8칸이 독물(요괴·동료가 선 칸도) */
+   if(UP(u,'sj_dive',2)==='A'){log('아홉 해골에서 독기가 배어 나온다');A8(u.x,u.y).forEach(([x,y])=>{if(setWater(x,y)){const f=fxRec(x,y);f.pz=Math.max(f.pz||0,3)}})}
+   foes(A8(u.x,u.y)).filter(o=>o.side==='enemy').forEach(o=>{if(!ST(o,'wet'))float(o,'젖음','fx');wetU(o,2)});
+   /* 솟구쳐 베기(1B): 나온 자리 상하좌우의 요괴를 모두 1씩 벤다(베기라 특성 출혈·독 묻히기·흡혈) */
+   if(UP(u,'sj_dive',1)==='B'){const ts=N4(u.x,u.y).map(([x,y])=>enemyAt(x,y)).filter(t=>t&&t.hp>0);if(ts.length){log(`${u.name}: 물에서 솟구치며 벤다`);float(u,'솟구쳐 베기','fx')}ts.forEach(t=>cutHit(u,t,1))}}},
+ sj_clear:{ch:'sj',cd:4,own:true,name:'맑은 물',d1:'사오정 자신이나 둘레 8칸의 아군 한 명을 골라 체력 4 회복. 독·화상·출혈은 풀지 않는다',tgt:'unit',
+  up:[['물을 머금다: 회복받은 아군은 지금 3, 다음 차례가 시작될 때 3을 더 회복한다','물방울 튕기기: 회복한 뒤 물방울이 튕겨, 고른 아군 둘레 3칸 안의 다른 아군 하나(가장 다친 아군)도 2 회복'],
+      ['씻어 내기: 회복받은 아군의 독·화상·출혈을 푼다','멀리 뿌리기: 3칸 안의 아군 한 명까지 고를 수 있다'],
+      ['맑은 물 웅덩이: 고른 아군이 선 칸이 2턴 동안 맑은 물 웅덩이가 된다. 아군이 그 위에서 차례를 시작하면 체력 +2. 웅덩이가 끝나도 물은 남는다(독물 칸은 웅덩이가 되지 않는다)','넘쳐흐르는 물: 이 스킬의 회복이 체력을 가득 채우고 넘치면, 넘친 만큼 보호막이 된다(회복받은 아군 모두)']],
+  opts:u=>{const far=UP(u,'sj_clear',2)==='B',ok=(x,y)=>{const o=unitAt(x,y);return !!(o&&o.side==='ally'&&!o.summon&&o.hp>0)};
+   return far?within(u.x,u.y,3,ok):[[u.x,u.y],...A8(u.x,u.y)].filter(([x,y])=>inMap(x,y)&&ok(x,y))},
+  /* 물방울 튕기기(1B)가 튕겨 갈 아군: 고른 아군 둘레 3칸 안, 가장 다친 아군 */
+  bounce(u,t){return heroes().filter(o=>o!==t&&o.hp>0&&man(o.x,o.y,t.x,t.y)<=3).sort((a,b)=>(b.max-b.hp)-(a.max-a.hp)||man(a.x,a.y,t.x,t.y)-man(b.x,b.y,t.x,t.y))[0]||null},
+  area(u,lv,a){const t=unitAt(a.x,a.y),b=t&&UP(u,'sj_clear',1)==='B'?this.bounce(u,t):null;return b?[[a.x,a.y],[b.x,b.y]]:[[a.x,a.y]]},
+  run(u,lv,a){const t=unitAt(a.x,a.y),o=k=>UP(u,'sj_clear',k[0])===k[1];if(!t||t.side!=='ally')return;
+   log(`${u.name}: ${t===u?'자신에게':t.name+'에게'} 맑은 물을 부른다`);
+   const cure=(v,amt)=>{const g=heal(v,amt);if(o('3B')&&amt-g>0)shieldU(v,amt-g);if(o('2A')){v.st.burn=0;v.st.bleed=0;v.st.poison=0}};
+   cure(t,(o('1A')?3:4)+(u.sd||0));
+   if(o('1A')){t.st.sip=3;t.st.sipSh=o('3B')?1:0}
+   /* 물방울 튕기기(1B) */
+   if(o('1B')){const b=this.bounce(u,t);if(b){log(`물방울이 튕겨 ${b.name}에게 간다`);cure(b,2)}}
+   /* 맑은 물 웅덩이(3A): 고른 아군의 칸, 2턴 */
+   if(o('3A')){const f=fxRec(t.x,t.y);if(!(f.pz>0)){setWater(t.x,t.y);f.pool=2;log('맑은 물 웅덩이가 생긴다')}}}},
  sj_bog:{ch:'sj',cd:3,own:true,name:'독 가스',d1:'직선 3칸에 독 가스를 뿌린다(3턴). 가스에 들어오거나 그 안에서 차례를 마친 유닛은 독 +1(아군도). 물 위의 칸은 가스가 녹아 사라지고 독물이 된다(젖음과 독). 불이 닿으면 폭발한다',tgt:'tile',
   up:[['넓은 가스: 직선 대신 3칸 안의 한 칸을 가운데로 3×3','피어오르는 독: 직선 대신 사오정 둘레 8칸에 뿌린다(사오정 칸은 빼고)'],
       ['숨 막히는 가스: 가스에 들어온 요괴는 그 차례 이동이 끝난다','스며드는 독: 가스가 물에 녹아 생긴 독물이 이어진 물 전체로 번진다'],
