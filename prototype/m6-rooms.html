@@ -503,7 +503,7 @@ const SK={
      if(e.hp<=0&&UP(u,'sj_sweep',2)==='A'&&!reaped.has(e)){reaped.add(e);log('피를 거두다');heal(u,2)}}};
    swing(2);if(UP(u,'sj_sweep',3)==='A'){log('한 번 더 휘두른다');swing(1)}}},
  sj_hook:{ch:'sj',cd:2,own:true,name:'걸어 당기기',d1:'월아산의 초승달 날을 쏘아 상하좌우 직선 2~4칸에서 처음 만나는 요괴를 건다. 봉 안의 사슬을 감아 날과 함께 바로 앞 칸까지 끌어오며 벤다. 2 피해(특성으로 출혈 +1). 끌려오다 막히면 부딪힌다',tgt:'unit',
-  up:[['깊이 긁기: 날에 걸려 끌려오며 긁힌다. 끌려온 칸 수만큼 출혈(2칸 앞이면 1, 3칸 앞이면 2, 4칸 앞이면 3)','독 바르기: 날에 독을 발라 둔다. 걸려 끌려온 요괴는 끌려온 칸 수만큼 독(2칸 앞이면 1, 3칸 앞이면 2, 4칸 앞이면 3)'],
+  up:[['깊이 긁기: 날에 걸려 끌려오며 긁힌다. 끌려온 칸 수만큼 출혈(2칸 앞이면 1, 3칸 앞이면 2, 4칸 앞이면 3)','독 묻은 사슬: 독이 묻은 사슬에 감겨 끌려온다. 끌려온 칸 수만큼 독(2칸 앞이면 1, 3칸 앞이면 2, 4칸 앞이면 3)'],
       ['어깨 너머로 넘기기: 날에 걸려 온 요괴를 사슬째 머리 위로 휘둘러 사오정 어깨 너머 등 뒤 칸에 떨어뜨린다. 등 뒤 칸이 막혀 있으면 넘기지 못하고 앞에 둔다. 내려놓인 칸의 효과를 받는다','끝까지 끌기: 다른 요괴 너머의 요괴도 건다(사거리 안이면 누구든). 끌려오다 사이의 요괴에 부딪혀도 멈추지 않는다. 부딪힌 둘 다 충돌 피해와 기절을 받고, 걸린 요괴는 그 요괴를 넘어 바로 앞까지 기절한 채 끌려온다'],
       ['긴 사슬: 봉 안의 사슬을 더 풀어 직선 6칸 안의 요괴까지 건다(2~6칸)','피 쏟기: 날을 빼며 피가 쏟아진다. 걸린 요괴는 출혈을 바로 한 번 흘린다(자기 차례처럼 출혈만큼 피해, 1 줄어든다)']],
   opts:u=>{const R=UP(u,'sj_hook',3)==='A'?6:4,thru=UP(u,'sj_hook',2)==='B',o=[];
@@ -523,7 +523,7 @@ const SK={
    if(UP(u,'sj_hook',1)==='B'&&pulled>0)sjPoison(u,e,pulled);
    /* 어깨 너머로 넘기기(2A): 바로 앞까지 끌려온 요괴를 등 뒤 칸에 내려놓는다(깊이 긁기의 출혈은 넘기기 전까지만 센다) */
    if(UP(u,'sj_hook',2)==='A'&&e.hp>0&&n1===1){const b=sjBehind(u,dx,dy);if(b){log(`${u.name}: ${e.name}을(를) 어깨 너머로 넘긴다`);float(e,'넘긴다','fx');place(e,b[0],b[1])}}
-   /* 날에 걸린 채 끌려온 요괴를 벤다: 2 피해, 특성 출혈 +1(베기라 독 묻히기·흡혈도 걸린다) */
+   /* 날에 걸린 채 끌려온 요괴를 벤다: 2 피해, 특성 출혈 +1(베기라 독 바르기·흡혈도 걸린다) */
    if(e.hp>0)cutHit(u,e,2);
    if(UP(u,'sj_hook',3)==='B'&&e.hp>0&&ST(e,'bleed')){const d=e.st.bleed;e.st.bleed--;log(`${e.name} 피를 쏟는다 ${d}`);float(e,'피 쏟기','fx');hit(e,d,u);if(e.hp<=0)sjKillFx(e,'bleed')}}},
  sj_wound:{ch:'sj',cd:3,own:true,name:'물어뜯기',d1:'붙은 요괴를 물어뜯어 2 피해, 출혈 +1. 그 요괴의 출혈(방금 건 +1 포함)만큼 사오정 체력 회복(출혈은 그대로)',tgt:'unit',
@@ -588,7 +588,7 @@ const SK={
    /* 해골 독기(2A): 나온 자리 둘레 8칸이 독물(요괴·동료가 선 칸도) */
    if(UP(u,'sj_dive',2)==='A'){log('아홉 해골에서 독기가 배어 나온다');A8(u.x,u.y).forEach(([x,y])=>{if(setWater(x,y)){const f=fxRec(x,y);f.pz=Math.max(f.pz||0,3)}})}
    foes(A8(u.x,u.y)).filter(o=>o.side==='enemy').forEach(o=>{if(!ST(o,'wet'))float(o,'젖음','fx');wetU(o,2)});
-   /* 솟구쳐 베기(1B): 나온 자리 상하좌우의 요괴를 모두 1씩 벤다(베기라 특성 출혈·독 묻히기·흡혈) */
+   /* 솟구쳐 베기(1B): 나온 자리 상하좌우의 요괴를 모두 1씩 벤다(베기라 특성 출혈·독 바르기·흡혈) */
    if(UP(u,'sj_dive',1)==='B'){const ts=N4(u.x,u.y).map(([x,y])=>enemyAt(x,y)).filter(t=>t&&t.hp>0);if(ts.length){log(`${u.name}: 물에서 솟구치며 벤다`);float(u,'솟구쳐 베기','fx')}ts.forEach(t=>cutHit(u,t,1))}}},
  sj_clear:{ch:'sj',cd:4,own:true,name:'맑은 물',d1:'사오정 자신이나 둘레 8칸의 아군 한 명을 골라 체력 4 회복. 독·화상·출혈은 풀지 않는다',tgt:'unit',
   up:[['물을 머금다: 회복받은 아군은 지금 3, 다음 차례가 시작될 때 3을 더 회복한다','물방울 튕기기: 회복한 뒤 물방울이 튕겨, 고른 아군 둘레 3칸 안의 다른 아군 하나(가장 다친 아군)도 2 회복'],
@@ -616,17 +616,15 @@ const SK={
   how:u=>UP(u,'sj_bog',1)==='A'?'3칸 안의 칸 하나를 누르면 그 둘레 3×3에 뿌린다':UP(u,'sj_bog',1)==='B'?'자신을 누르면 둘레 8칸에 뿌린다':'붙은 칸을 눌러 그쪽 직선 3칸에 뿌린다',
   area:(u,lv,a)=>sjGasTiles(u,a),
   run(u,lv,a){const n=UP(u,'sj_bog',3)==='A'?999:3,o={choke:UP(u,'sj_bog',2)==='A',seep:UP(u,'sj_bog',2)==='B',fog:UP(u,'sj_bog',3)==='B'};log(`${u.name}: 독 가스를 뿌린다`);sjGasTiles(u,a).forEach(([x,y])=>setGas(x,y,n,o))}},
- sj_spread:{ch:'sj',cd:3,own:true,name:'독 번지기',d1:'독에 걸린 요괴 하나의 몸에서 독기가 터져 나와, 그 독을 둘레 8칸의 요괴들에게 똑같이 옮긴다(원래 요괴의 독은 그대로). 사오정에게 독이 있으면 자신에게도 쓸 수 있다(사오정의 독도 그대로)',tgt:'unit',
-  up:[['맞닿은 무리로: 둘레 8칸 대신, 그 요괴와 둘레 8칸으로 이어 붙은 요괴 무리 전체에 옮긴다','물길 따라: 그 요괴가 물 위에 있으면, 둘레 8칸 대신 이어진 물 위의 요괴 모두에게 옮긴다(물 위가 아니면 기본처럼)'],
-      ['피도 번진다: 출혈도 함께 옮긴다','물 먹은 몸: 젖은 요괴에게는 독이 더 스며, 옮기는 독 +2'],
-      ['독기가 피어오른다: 독을 옮겨 받은 요괴들의 칸에 독 가스가 남는다(3턴, 물 위 칸은 독물이 된다)','먼저 키우기: 옮기기 전에 고른 대상(요괴나 사오정)의 독 +3']],
-  opts:u=>{const pre=UP(u,'sj_spread',3)==='B';return[...alive('enemy').filter(e=>(pre||ST(e,'poison')>0)&&man(u.x,u.y,e.x,e.y)<=3).map(e=>[e.x,e.y]),...(pre||ST(u,'poison')>0?[[u.x,u.y]]:[])]},
-  area:(u,lv,a)=>{const t=unitAt(a.x,a.y);return t?[[a.x,a.y],...sjSpreadTo(u,t).map(e=>[e.x,e.y])]:[[a.x,a.y]]},
-  run(u,lv,a){const t=unitAt(a.x,a.y);if(!t)return;
-   if(UP(u,'sj_spread',3)==='B'){if(t===u)poisonU(u,3);else sjPoison(u,t,3);float(t,'먼저 키우기','fx')}
-   const P=ST(t,'poison'),B=ST(t,'bleed');if(!P)return;const rs=sjSpreadTo(u,t);
-   log(`${t.name}의 몸에서 독기가 터져 나온다(독 ${P}, ${rs.length}마리)`);
-   for(const e of rs){if(e.hp<=0)continue;const wet=ST(e,'wet')>0;sjPoison(u,e,P+(UP(u,'sj_spread',2)==='B'&&wet?2:0));if(UP(u,'sj_spread',2)==='A'&&B)sjBleed(u,e,B);if(UP(u,'sj_spread',3)==='A')setGas(e.x,e.y,3)}}},
+ sj_coat:{ch:'sj',cd:4,own:true,name:'독 바르기',d1:'월아산 날에 독을 바른다. 다음 차례부터 3턴 동안, 베는 공격과 스킬이 독 +1도 남긴다',tgt:'self',
+  up:[['진하게 바르기: 바른 독이 진해져, 베면 독 +2','두껍게 바르기: 두껍게 발라 1턴 더 간다(4턴)'],
+      ['독 기운 마시기: 바른 독이 요괴에게 들 때 피어오르는 독 기운을 마셔, 그때마다 사오정 체력 +1','동료 무기에도: 둘레 8칸 동료들의 무기에도 발라 준다. 3턴 동안 그 동료들의 공격과 스킬에 맞은 요괴도 바른 만큼 독이 묻는다'],
+      ['재빨리 바르기: 바르는 데 행동도 이동도 쓰지 않는다. 바르고 나서 그대로 움직이고 벨 수 있다. 3턴은 바른 차례부터 센다','물에 풀리는 독: 바른 동안 물 위의 요괴를 베면, 날의 독이 물에 풀려 그 칸이 독물이 된다(독 3턴)']],
+  area:u=>UP(u,'sj_coat',2)==='B'?A8(u.x,u.y):[],
+  noCostIf:u=>UP(u,'sj_coat',3)==='A',   // 행동도 이동도 쓰지 않는다
+  run(u){const n=UP(u,'sj_coat',1)==='A'?2:1,T=UP(u,'sj_coat',1)==='B'?4:3,fresh=UP(u,'sj_coat',3)!=='A';log(`${u.name}: 월아산 날에 독을 바른다`);float(u,'독 바르기','fx');
+   u.st.coat=T;u.coatFresh=fresh;u.coatN=n;u.coatBy=u;
+   if(UP(u,'sj_coat',2)==='B')heroes().filter(o=>o!==u&&o.hp>0&&cheb(o.x,o.y,u.x,u.y)===1).forEach(o=>{o.st.coat=T;o.coatFresh=fresh;o.coatN=n;o.coatBy=u;float(o,'독 바른 무기','fx');log(`${o.name}의 무기에도 독을 바른다`)})}},
  sj_wail:{ch:'sj',cd:4,own:true,name:'해골 울음',d1:'목에 건 해골이 울어, 3칸 안의 독에 걸린 요괴 하나의 남은 독을 한 번에 터뜨린다. 독 3이면 3+2+1=6. 독은 사라진다',tgt:'unit',
   up:[['피도 운다: 출혈도 함께 터뜨린다','해골이 먹는다: 준 피해의 절반만큼 사오정 체력 회복'],
       ['원한이 옮는다: 터뜨려 쓰러뜨리면, 넘친 피해의 절반(내림)만큼 둘레 8칸 요괴들의 독이 된다','여운: 터뜨린 뒤 독이 다 사라지지 않고 절반이 남는다(내림)'],
@@ -637,14 +635,14 @@ const SK={
    if(UP(u,'sj_wail',3)==='A'){const ns=foes(A8(x,y)).filter(o=>o.side==='enemy'&&o.hp>0&&(ST(o,'poison')||(UP(u,'sj_wail',1)==='A'&&ST(o,'bleed'))));if(ns.length)log('울음이 둘레로 번진다');ns.forEach(o=>sjBurst(u,o))}
    if(UP(u,'sj_wail',3)==='B'){coolOf(u).cool.sj_wail=0;float(u,'다시 우는 해골','fx');log('해골이 다시 울 준비를 한다')}}},
  sj_spew:{ch:'sj',cd:3,own:true,name:'독 뿜기',d1:'사오정 자신과 둘레 8칸의 모두에게 독 +3. 한 번 걸고 바닥에는 남지 않는다. 아군도 걸린다. 사오정도 독에 걸리지만 독 피해는 받지 않는다',tgt:'self',
-  up:[['가려 뿜기: 아군은 피한다','독물 뿜기: 독 섞인 물을 뿜어, 맞은 모두가 젖기도 한다'],
+  up:[['가려 뿜기: 아군은 피한다','물에 독 타기: 뿜은 독이 물에 풀려, 뿜은 자리 안의 물이 독물이 된다(독 3턴)'],
       ['크게 뿜기: 둘레 2칸(5×5), 대신 독 +2','진한 독: 독 +4(아군도)'],
       ['피 섞인 독: 피가 섞인 독을 뿜어, 맞은 모두에게 독을 건 뒤 출혈 +2도 건다','터뜨리며 뿜기: 이미 독이 있던 요괴는 독만큼 바로 피해(독은 남는다)']],
   area:u=>UP(u,'sj_spew',2)==='A'?sq(u.x,u.y,2).filter(([x,y])=>x!==u.x||y!==u.y):A8(u.x,u.y),
   run(u){const n=UP(u,'sj_spew',2)==='A'?2:UP(u,'sj_spew',2)==='B'?4:3,hitU=this.area(u).map(([x,y])=>unitAt(x,y)).filter(o=>o&&!(UP(u,'sj_spew',1)==='A'&&o.side==='ally')),had=new Map(hitU.map(o=>[o,ST(o,'poison')]));
    log(`${u.name}: 독을 뿜는다`);
+   if(UP(u,'sj_spew',1)==='B'){const ws=this.area(u).filter(([x,y])=>isWater(x,y));ws.forEach(([x,y])=>{const f=fxRec(x,y);f.pz=Math.max(f.pz||0,3)});if(ws.length)log('뿜은 독이 물에 풀려 독물이 된다')}
    for(const o of hitU){if(o.hp<=0)continue;if(o.side==='enemy')sjPoison(u,o,n);else poisonU(o,n);
-    if(UP(u,'sj_spew',1)==='B'&&o.hp>0){if(!ST(o,'wet'))float(o,'젖음','fx');wetU(o,2)}
     if(UP(u,'sj_spew',3)==='A'&&o.hp>0){if(o.side==='enemy')sjBleed(u,o,2);else addBleed(o,2)}
     if(UP(u,'sj_spew',3)==='B'&&o.side==='enemy'&&o.hp>0&&had.get(o)>0){log(`${o.name}의 독이 끓어오른다 ${had.get(o)}`);hit(o,had.get(o),u);if(o.hp<=0)sjKillFx(o,'poison')}}
    poisonU(u,n)}},
@@ -986,12 +984,11 @@ Object.assign(PAS,{
  ws_iron:['동두철액','요괴가 붙어서 손오공을 치면(기본 공격이든 스킬이든) 그 요괴를 1칸 튕겨 낸다. 막히면 충돌 피해와 기절. 멀리서 쏜 공격은 튕겨 내지 않는다'],
  ws_sage:['제천대성','전설. 한 번의 행동으로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 차례를 처음부터 다시 한다: 그 자리에서 이동력만큼 움직이고 한 번 더 행동한다. 전투마다 한 번. 휘두르기나 발구르기가 있어야 후보에 나온다']});
 KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram','wn_pull','wn_throw','wn_swap','wn_rock','wn_needle','wn_cloud'],pas:['ws_rush','ws_thrust','ws_aim','ws_hair','ws_vigor','ws_flyoff','ws_iron','ws_sage','ws_wound','ws_furnace','ws_nimbus','ws_launch']};
-KIT.sj={sig:'sj_sig',act:['sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_bog','sj_spread','sj_wail','sj_spew'],pas:['sp_venom','sp_woundp','sp_rot','sp_med','sp_leech','sp_back','sp_bloodw','sp_spring','sp_porter','sp_ride']};
+KIT.sj={sig:'sj_sig',act:['sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_bog','sj_coat','sj_wail','sj_spew'],pas:['sp_woundp','sp_rot','sp_med','sp_leech','sp_back','sp_bloodw','sp_spring','sp_porter','sp_ride']};
 Object.assign(PAS,{
- sp_venom:['독 묻히기','베는 공격과 스킬이 독 +1도 남긴다'],
  sp_woundp:['상처에 독','출혈이 있는 요괴에게 사오정이 독을 걸면 독 +1 더'],
  sp_rot:['시체 부패','독에 걸린 채 쓰러진 요괴(독·출혈·화상 피해, 해골 울음)의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다'],
- sp_med:['독을 약으로','독에 걸려 있는 동안 차례가 시작될 때 체력 +2(사오정은 원래 독 피해를 받지 않는다)'],
+ sp_med:['독을 약으로','독에 걸려 있는 동안 차례가 시작될 때 체력 +1(사오정은 원래 독 피해를 받지 않는다)'],
  sp_leech:['흡혈','출혈이 있는 요괴를 베면 사오정 체력 +1. 원전의 사오정은 유사하에서 사람을 잡아먹던 요괴다'],
  sp_back:['등을 보이면','사오정 둘레 8칸에 있던 요괴가 그 밖으로 움직이면, 사오정이 그 등을 한 번 벤다(기본 공격과 같은 베기). 요괴들의 차례 동안 한 번만'],
  sp_bloodw:['피 풀리는 물','물 위의 요괴에게 사오정이 출혈을 걸면 출혈 +1 더'],
@@ -1062,9 +1059,9 @@ const SKS={wk_sig:'늘리기',wn_swing:'휘두르기',wn_hair:'분신',wn_slam:'
 for(const id of ['wk_sig','wn_swing','wn_slam','wn_vault','wn_ram','wn_pull'])AFX['sd_'+id]={s:'w',ch:'wk',r:'m',a:SKS[id]+'용',t:()=>`${SKN(id)} 피해 +1`,fx:g=>{g.skd[id]=(g.skd[id]||0)+1}};
 for(const id of ['wk_sig','wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram','wn_pull','wn_throw','wn_swap','wn_rock','wn_needle','wn_cloud'])AFX['cd_'+id]={s:'w',ch:'wk',r:'r',t:()=>`${SKN(id)} 쿨타임 -1(2 아래로는 안 내려간다)`,fx:g=>{g.cd[id]=(g.cd[id]||0)+1}};
 /* 사오정 무기 줄: 피해가 있는 스킬은 피해 +1(일반), 모든 스킬은 쿨타임 -1(희귀) */
-Object.assign(SKS,{sj_sig:'해골',sj_sweep:'휘두르기',sj_hook:'갈고리',sj_wound:'물기',sj_combo:'연속 찍기',sj_wave:'물결',sj_dive:'잠행',sj_clear:'맑은 물',sj_bog:'가스',sj_spread:'번지기',sj_wail:'울음',sj_spew:'뿜기'});
+Object.assign(SKS,{sj_sig:'해골',sj_sweep:'휘두르기',sj_hook:'갈고리',sj_wound:'물기',sj_combo:'연속 찍기',sj_wave:'물결',sj_dive:'잠행',sj_clear:'맑은 물',sj_bog:'가스',sj_coat:'바르기',sj_wail:'울음',sj_spew:'뿜기'});
 for(const id of ['sj_sweep','sj_wound','sj_combo','sj_wave'])AFX['sd_'+id]={s:'w',ch:'sj',r:'m',a:SKS[id]+'용',t:()=>`${SKN(id)} 피해 +1`,fx:g=>{g.skd[id]=(g.skd[id]||0)+1}};
-for(const id of ['sj_sig','sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_bog','sj_spread','sj_wail','sj_spew'])AFX['cd_'+id]={s:'w',ch:'sj',r:'r',t:()=>`${SKN(id)} 쿨타임 -1(2 아래로는 안 내려간다)`,fx:g=>{g.cd[id]=(g.cd[id]||0)+1}};
+for(const id of ['sj_sig','sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_bog','sj_coat','sj_wail','sj_spew'])AFX['cd_'+id]={s:'w',ch:'sj',r:'r',t:()=>`${SKN(id)} 쿨타임 -1(2 아래로는 안 내려간다)`,fx:g=>{g.cd[id]=(g.cd[id]||0)+1}};
 const afxT=k=>{const t=AFX[k].t;return typeof t==='function'?t():t};
 /* 유니크: 스킬 하나를 크게 바꾼다. sk는 바꾸는 스킬(그 스킬 주인 전용) */
 const UNIQ={
@@ -2145,13 +2142,16 @@ const sjHas=(u,k)=>!!(u&&u.pas&&u.pas.has&&u.pas.has(k));
 function sjPoison(u,t,n){if(!t||t.hp<=0||n<=0)return;if(t.side==='enemy'&&sjHas(u,'sp_woundp')&&ST(t,'bleed')>0)n+=1;poisonU(t,n)}
 /* 사오정이 거는 출혈: 피 풀리는 물(물 위의 요괴 +1) */
 function sjBleed(u,t,n){if(!t||t.hp<=0||n<=0)return;if(t.side==='enemy'&&sjHas(u,'sp_bloodw')&&isWater(t.x,t.y))n+=1;addBleed(t,n)}
-/* 베기(기본 공격·베는 스킬): 특성 출혈 +1, 독 묻히기, 흡혈 */
+/* 베기(기본 공격·베는 스킬): 특성 출혈 +1, 독 바르기, 흡혈 */
+/* 독 바르기: 바른 동안(st.coat 턴) 벨 때 바른 만큼(coatN) 독. 독 기운 마시기(2A)면 그때마다 체력 +1 */
 const cutPre=t=>({bl:ST(t,'bleed')>0});
 function cutAfter(u,t,pre,o={}){
  if(pre&&pre.bl&&sjHas(u,'sp_leech'))heal(u,1);
  if(!t||t.hp<=0||t.side!=='enemy')return;
  sjBleed(u,t,(1+(o.bleed||0))*(o.bleedMul||1));
- const pz=(sjHas(u,'sp_venom')?1:0)+(o.poison||0);if(pz)sjPoison(u,t,pz)}
+ const ct=ST(u,'coat')?(u.coatN||1):0,pz=ct+(o.poison||0);if(pz)sjPoison(u,t,pz);
+ if(ct&&UP(u,'sj_coat',2)==='A'&&heal(u,1))float(u,'독 기운','fx');
+ if(ct&&UP(u,'sj_coat',3)==='B'&&t.hp>0&&isWater(t.x,t.y)){const f=fxRec(t.x,t.y);if(!(f.pz>0)){float(t,'독이 풀린다','fx');log(`날의 독이 물에 풀린다`)}f.pz=Math.max(f.pz||0,3)}}
 function cutHit(u,t,base,o){if(!t||t.hp<=0)return;const pre=cutPre(t);sdmg(u,t,base);cutAfter(u,t,pre,o)}
 /* 독·출혈로 쓰러질 때: 시체 부패, 피 냄새, 샘솟는 물 */
 function rotAt(x,y){log('시체가 썩어 독 가스가 피어오른다');[[x,y],...N4(x,y)].forEach(([a,b])=>setGas(a,b,3))}
@@ -2201,11 +2201,6 @@ const sjAnkleOK=(u,x,y)=>{const e=unitAt(x,y);return !!(e&&e.side==='enemy'&&!e.
 /* 독 가스 칸 */
 function sjGasTiles(u,a){if(UP(u,'sj_bog',1)==='A')return sq(a.x,a.y,1).filter(([x,y])=>!hardBlock(x,y));if(UP(u,'sj_bog',1)==='B')return A8(u.x,u.y).filter(([x,y])=>!hardBlock(x,y));
  const dx=Math.sign(a.x-u.x),dy=Math.sign(a.y-u.y),t=[];if(!dx&&!dy)return t;for(let i=1;i<=3;i++){const x=u.x+dx*i,y=u.y+dy*i;if(!inMap(x,y)||hardBlock(x,y))break;t.push([x,y])}return t}
-/* 독 번지기 받는 요괴 */
-function sjSpreadTo(u,t){const E=o=>o&&o.side==='enemy'&&o.hp>0&&o!==t;
- if(UP(u,'sj_spread',1)==='A'){const seen=new Set([t]),q=[t],out=[];while(q.length){const v=q.shift();for(const [x,y] of A8(v.x,v.y)){const o=unitAt(x,y);if(E(o)&&!seen.has(o)){seen.add(o);out.push(o);q.push(o)}}}return out}
- if(UP(u,'sj_spread',1)==='B'&&isWater(t.x,t.y)){const seen=new Set([mk(t.x,t.y)]),q=[[t.x,t.y]],out=[];while(q.length){const [cx,cy]=q.shift();const o=unitAt(cx,cy);if(E(o))out.push(o);for(const [nx,ny] of N4(cx,cy)){const k=mk(nx,ny);if(seen.has(k)||!isWater(nx,ny))continue;seen.add(k);q.push([nx,ny])}}return out}
- return foes(A8(t.x,t.y)).filter(E)}
 /* 해골 울음: 독(피도 운다면 출혈도)을 한 번에. 여운이면 독 절반이 남는다 */
 const tri=n=>n*(n+1)/2;
 function sjBurst(u,e){const P=ST(e,'poison'),B=UP(u,'sj_wail',1)==='A'?ST(e,'bleed'):0,d=tri(P)+tri(B),hp0=e.hp;
@@ -2305,8 +2300,8 @@ function dotTick(u){
  u.pushN=-1;   // 지속 피해로 쓰러지는 것은 민 것으로 치지 않는다(날려 보내기)
  const hadP=ST(u,'poison')>0;   // 독에 걸린 채 지속 피해로 쓰러지면 시체 부패
  if(ST(u,'poison')){const d=u.st.poison;u.st.poison--;
-  /* 사오정은 독 피해를 받지 않는다. 독을 약으로가 있으면 독에 걸려 있는 동안 차례 시작에 체력 +2 */
-  if(u.side==='ally'&&u.d&&u.d.id==='sj'){if(sjHas(u,'sp_med')){log(`${u.name}: 독을 약으로 +2`);heal(u,2)}}else{log(`${u.name} 독 ${d}`);hit(u,d,null);if(u.hp<=0)sjKillFx(u,'poison')}}
+  /* 사오정은 독 피해를 받지 않는다. 독을 약으로가 있으면 독에 걸려 있는 동안 차례 시작에 체력 +1 */
+  if(u.side==='ally'&&u.d&&u.d.id==='sj'){if(sjHas(u,'sp_med')){log(`${u.name}: 독을 약으로 +1`);heal(u,1)}}else{log(`${u.name} 독 ${d}`);hit(u,d,null);if(u.hp<=0)sjKillFx(u,'poison')}}
  /* 화상: 출혈처럼 자기 턴이 시작될 때 화상 수치만큼 피해, 수치가 1 준다 */
  if(u.hp>0&&ST(u,'burn')){const d=u.st.burn;u.st.burn--;log(`${u.name} 화상 ${d}`);hit(u,d,null);if(u.hp<=0)sjKillFx(u,'burn',hadP)}
  /* 출혈: 자기 턴이 시작될 때 출혈 수치만큼 피해, 수치가 1 준다 */
@@ -2423,7 +2418,9 @@ function hit(t,dmg,src){
  t.hp=Math.max(0,t.hp-dmg);
  if(t.side==='ally'&&!t.summon)S.taken+=dmg;
  if(dmg)float(t,'-'+dmg);
- if(src&&src.side==='ally'&&t.side==='enemy'&&!t.hp&&src.hp>0){src.kt=(src.kt||0)+1;if(src.drain)heal(src,src.drain);if(sjHas(src,'sp_spring'))springAt(t.x,t.y)}
+ if(src&&src.side==='ally'&&t.side==='enemy'&&!t.hp&&src.hp>0){src.kt=(src.kt||0)+1;if(src.drain)heal(src,src.drain);if(sjHas(src,'sp_spring'))springAt(t.x,t.y);}
+ /* 동료 무기에도(독 바르기 2B): 독을 발라 준 동료의 공격·스킬에 맞은 요괴도 독 */
+ if(dmg>0&&t.hp>0&&t.side==='enemy'&&src&&src.side==='ally'&&!src.summon&&src.d&&src.d.id!=='sj'&&ST(src,'coat'))sjPoison(src.coatBy||src,t,src.coatN||1);
  if(!t.hp)onDeath(t);
  else if(src&&src.side==='enemy'&&t.side==='ally'&&src.hp>0&&man(src.x,src.y,t.x,t.y)===1){
   if(t.counter){log(`${t.name} 반격 ${t.counter}`);hit(src,t.counter,null)}
@@ -2727,7 +2724,8 @@ function cast(u,id,a){
  u.deep=(s.deepOpt?optIs(s.deepOpt):(!s.own&&UP(u,id,3)==='B'))||(u.ctrl&&u.deep);const o2=s.own||s.own2;
  u.rupture=(s.rupOpt?optIs(s.rupOpt):(!o2&&UP(u,id,2)==='A'))?new Set():null;u.rupN=s.rupN||2;u.vsStun=!o2&&UP(u,id,2)==='B'?new Set(alive('enemy').filter(stunnedE)):null;
  const from=flyFrom();u.later=T.first&&u.d.id==='wk'?[]:null;s.run(u,lv,a||{});if(u.force)forcePush(u,a||{});flushLater(u);u.deep=u.ctrl?u.deep:false;u.rupture=null;u.vsStun=null;u.curSk=null;u.firstDmgNow=0;flyShow(from);
- if(s.free||(s.freeIf&&s.freeIf(u))){u.freeUsed=true;u.lock=true}
+ if(s.noCostIf&&s.noCostIf(u)){}   // 행동도 이동도 쓰지 않는다(독 바르기 재빨리 바르기)
+ else if(s.free||(s.freeIf&&s.freeIf(u))){u.freeUsed=true;u.lock=true}
  else{u.acted=true;actEnd(u,b,id)}
 }
 function useSkill(u,id,a){if(!canCast(u,id))return false;cast(u,id,a);afterAction();return true}
@@ -3023,6 +3021,7 @@ function newRound(){
   if(ST(a,'stunImm'))a.st.stunImm--;
   if(ST(a,'frost'))a.st.frost--;
   for(const k of ['half','stealth','inv','taunt','chill','rooted','giant','ambush'])if(a.st[k])a.st[k]--;
+  if(a.st.coat){if(a.coatFresh)a.coatFresh=false;else a.st.coat--}   // 독 바르기: 바른 다음 차례부터 3턴
   a.buffs=a.buffs.filter(b=>--b.t>0);
   if((a.kt||0)>=2&&a.pas.has('wk_p10')){a.buffs.push({v:3,t:1});log(`${a.name} 제천대성의 기세! 기본 공격 +3`)}
   a.kt=0;a.acted=false;a.moveOnly=false;a.chainN=0;a.lock=false;a.freeUsed=false;a.skMoved=false;a.mvCap=null;a.ox=a.x;a.oy=a.y;
@@ -3137,12 +3136,13 @@ function chips(o){const s=o.st||{},c=[];
  if(s.shield)c.push(`<span class="x sh">${s.shield}</span>`);if(s.bind)c.push('<span class="x b">묶</span>');if(s.frozen)c.push('<span class="x f">얼</span>');
  if(s.calm)c.push('<span class="x c">설</span>');if(s.weaken)c.push('<span class="x g">약</span>');if(s.wet)c.push('<span class="x w">젖</span>');
  if(s.bleed)c.push(`<span class="x bl">피${s.bleed}</span>`);if(s.poison)c.push(`<span class="x ps">독${s.poison}</span>`);if(s.burn)c.push('<span class="x bn">화</span>');if(s.frost)c.push('<span class="x fr">동</span>');
- if(s.half)c.push('<span class="x h">½</span>');if(s.taunt)c.push('<span class="x u">도</span>');if(s.rooted)c.push('<span class="x g">거</span>');
+ if(s.coat)c.push(`<span class="x ps">날${s.coat}</span>`);if(s.half)c.push('<span class="x h">½</span>');if(s.taunt)c.push('<span class="x u">도</span>');if(s.rooted)c.push('<span class="x g">거</span>');
  if(o.buffs&&o.buffs.length)c.push(`<span class="x u">+${o.buffs.reduce((n,b)=>n+b.v,0)}</span>`);
  return c.join('')}
 function statusText(u){const s=u.st||{},t=[];
  if(s.stun)t.push(s.stun>1?`혼절: 다음 ${s.stun}차례를 쉰다`:'기절: 다음 차례를 통째로 쉰다');if(s.hold)t.push('기절(곧 깨어남): 다음 요괴 차례가 시작될 때 깨어나 바로 움직인다. 그동안 다시 기절하지 않는다');if(s.stunImm)t.push('기절 면역: 이번엔 부딪혀도 기절하지 않는다');
  if(s.sip)t.push(`물을 머금다: 다음 차례 시작에 +${s.sip}`);
+ if(s.coat)t.push(`독 바른 날: ${u.coatFresh?'다음 차례부터 ':''}${s.coat}턴${u.coatFresh?'':' 남음(이번 차례 포함)'}. ${u.d&&u.d.id==='sj'?'베는 공격과 스킬':'공격과 스킬'}이 독 +${u.coatN||1}을 남긴다`);
  if(s.shield)t.push(`보호막 ${s.shield}`);if(s.bind)t.push(`묶임 ${s.bind}턴`);if(s.frozen)t.push(`얼음 ${s.frozen}턴`);if(s.calm)t.push('설법: 다음 차례에 공격 안 함');if(s.weaken)t.push('다음 공격 -2');
  if(s.bleed)t.push(`출혈 ${s.bleed}: 자기 턴이 시작될 때 ${s.bleed} 피해, 그 뒤 1씩 준다`);if(s.poison)t.push(`독 ${s.poison}`);if(s.burn)t.push(`화상 ${s.burn}턴`);if(s.frost)t.push('동상: 이동 -1, 냉기를 또 받으면 언다');
  if(s.wet)t.push(`젖음 ${s.wet}턴`);if(s.wet)t.push('이동 -1');if(s.half)t.push(`받는 피해 절반 ${s.half}턴`);if(s.stealth)t.push('변신: 노려지지 않음');if(s.inv)t.push('바위: 받는 피해 0');if(s.rock)t.push('바위 둔갑: 피해 0 · 밀리지 않음 · 친 요괴를 튕겨 냄');
@@ -3197,12 +3197,12 @@ function renderBattlePanel(u,insp){
  else if(u&&S.mode){const s=SK[S.mode.id],lv=lvOf(u,S.mode.id);hint=`${skLabel(u,s.id)}${canPull(u,s.id)?` [${altName(s.id,S.mode.pull?1:0)}, R로 바꾸기]`:''}: ${skText(u,s.id)} — ${s.tgt==='carry'?(S.mode.step===1?'태울 아군을 누른다':'내려 줄 칸을 누른다(삼장은 진한 칸에 선다)'):s.jumps&&s.jumps(u).length?(typeof s.jumpHow==='function'?s.jumpHow(u):s.jumpHow):(S.mode.a&&s.nextHow?s.nextHow(u,S.mode.a):typeof s.how==='function'?s.how(u):(s.how||HOW[s.tgt]))}. Esc 취소`}
  else if(u&&u.ctrl)hint=u.canPoke||u.canSkill?`${u.name}: 2칸까지 움직이고 ${u.canPoke?'찌르기':'손오공의 스킬'}로 차례를 끝낸다(피해 없음, 밀기·충돌·기절은 그대로). 손오공을 누르면 손오공으로 바뀐다`:`${u.name}: 파란 칸을 누르면 그리로 옮기고 이번 차례 끝(2칸까지). 대기는 그 자리에. 손오공을 누르면 손오공으로 바뀐다${u.canSwap&&!S.swapUsed?' · X: 손오공과 자리 바꾸기(행동 아님)':''}`;
  else if(u&&u.moveOnly)hint='치고 빠지기! 파란 칸으로 2칸까지 더 움직일 수 있다. 다 움직였으면 대기(또는 턴 종료)';
- else if(u)hint=u.lock?(u.freeUsed?'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.':'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~9: 스킬';
+ else if(u)hint=u.lock?(u.freeUsed?(u.d&&u.d.id==='sj'?'이동은 끝났다. 이제 공격·스킬·대기 중 하나.':'근두운으로 내렸다. 이제 공격·스킬·대기 중 하나.'):'연타! 제자리에서 한 번 더 행동한다.'):'파란 칸·방향키: 이동(행동 전까지 몇 번이든) · 노란 테두리: 바로 공격 · 점선: 이동해서 공격 · 1~9: 스킬';
  else hint='행동할 아군을 누른다.';
  if(u&&!S.over&&S.phase==='player'){const pv=previewAct(u);if(pv)hint+=` · 맞는 요괴 ${pv.n}${pv.stun.size?` · 기절 ${pv.stun.size}`:''}`}
  $('hint').textContent=hint;
  const bar=$('skbar');
- bar.innerHTML=u&&u.ctrl&&!u.canSkill?`<span class="mute small">털 분신은 ${u.canPoke?'움직이고 찌른다(피해 없음)':'움직이기만 한다'}</span>`:u?slotIds(u).map((id,i)=>{const s=SK[id],n=coolOf(u).cool[id]||0,on=!!(S.mode&&S.mode.id===id);return `<button class="btn skb${s.sig?' sig':''}${s.free?' free':''}" type="button" data-sk="${id}" aria-pressed="${on}"${canCast(u,id)?'':' disabled'} title="${skText(coolOf(u),id)}"><span>${i+1}. ${skLabel(coolOf(u),id)}</span><small>${n?`${n}턴 뒤`:`쿨타임 ${cdOf(coolOf(u),id)}`}${s.free?' · 이동 대신':''}</small></button>`}).join(''):'<span class="mute small">스킬: 행동할 아군을 고르면 나온다</span>';
+ bar.innerHTML=u&&u.ctrl&&!u.canSkill?`<span class="mute small">털 분신은 ${u.canPoke?'움직이고 찌른다(피해 없음)':'움직이기만 한다'}</span>`:u?slotIds(u).map((id,i)=>{const s=SK[id],n=coolOf(u).cool[id]||0,on=!!(S.mode&&S.mode.id===id);return `<button class="btn skb${s.sig?' sig':''}${s.free?' free':''}" type="button" data-sk="${id}" aria-pressed="${on}"${canCast(u,id)?'':' disabled'} title="${skText(coolOf(u),id)}"><span>${i+1}. ${skLabel(coolOf(u),id)}</span><small>${n?`${n}턴 뒤`:`쿨타임 ${cdOf(coolOf(u),id)}`}${s.free||(s.freeIf&&s.freeIf(u))?' · 이동 대신':s.noCostIf&&s.noCostIf(u)?' · 행동 안 씀':''}</small></button>`}).join(''):'<span class="mute small">스킬: 행동할 아군을 고르면 나온다</span>';
  $('waitBtn').disabled=!u;
  {const b=$('swapBtn');b.hidden=!(u&&u.canSwap);b.disabled=!!S.swapUsed||S.phase!=='player';b.textContent=S.swapUsed?'자리 바꾸기 (이번 차례는 썼다)':'손오공과 자리 바꾸기 (X)'}
  {const b=$('altBtn'),m=S.mode;b.hidden=!(u&&m&&canPull(u,m.id));if(!b.hidden)b.textContent=`방향 바꾸기 (R) · 지금 ${altName(m.id,m.pull?1:0)}`}
@@ -3230,7 +3230,7 @@ window.addEventListener('resize',()=>buildBoard());
 window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get B(){return B},render:()=>renderAll(),get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,pinnedAt,wwAt,wwBlocks,gourdPick,sjLiveSkull,skullBite,liveSkulls,enemyPlan,enemyStrike,
  applyLevel,applyOpt,optCard,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,rockBack,enemyPost,st,makeGear,gearFx,gearOpts,giveGear,applyGear,equipFromBag,dropBag,unequip,rollRar,AFX,UNIQ,stunU,bleedU,shopStock,buyGear,sellGear,closeShop,priceOf,sellOf,genDungeon,genRoom,enterRoom,goRoom,sightTiles,standHit,roomTodo,takeFind,encPlan,exitDist,enterMini,exitMini,genMini,MINI,miniOf,useProp,PROPN,roomStage,stage,evPick,viewMap,dunSVG,doorIn,restPick,monSpec,grpSpec,MAIN,RT,EVENTS,FINDN,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,gAt,push,dotTick,soakPath,cloudsFall,cloudCover,shockU,setG,simAct,useItem,dropItem,rollBox,itemCount,CONS,
- sjPoison,sjBleed,cutHit,sjBurst,sjSpreadTo,chokeAt,backCut,backRisk,sjTurnStart,advPick,itemN,rotAt,springAt,
+ sjPoison,sjBleed,cutHit,sjBurst,newRound,chokeAt,backCut,backRisk,sjTurnStart,advPick,itemN,rotAt,springAt,
  wAt,setWater,setGas,igniteGas,zapWater,pickHero,heroPick,tileStay,poisonU,addBleed,cutHit,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
 buildBoard();newRun();
