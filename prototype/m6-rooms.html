@@ -619,7 +619,7 @@ const SK={
   run(u,lv,a){const n=UP(u,'sj_bog',3)==='A'?999:3,o={choke:UP(u,'sj_bog',2)==='A',seep:UP(u,'sj_bog',2)==='B',fog:UP(u,'sj_bog',3)==='B'};log(`${u.name}: 독 가스를 뿌린다`);sjGasTiles(u,a).forEach(([x,y])=>setGas(x,y,n,o))}},
  sj_coat:{ch:'sj',cd:4,own:true,name:'독 바르기',d1:'월아산 날에 독을 바른다. 다음 차례부터 3턴 동안, 베는 공격과 스킬이 독 +1도 남긴다',tgt:'self',
   up:[['진하게 바르기: 바른 독이 진해져, 베면 독 +2','두껍게 바르기: 두껍게 발라 1턴 더 간다(4턴)'],
-      ['독 기운 마시기: 바른 독이 요괴에게 들 때 피어오르는 독 기운을 마셔, 그때마다 사오정 체력 +1','동료 무기에도: 둘레 8칸 동료들의 무기에도 발라 준다. 3턴 동안 그 동료들의 공격과 스킬에 맞은 요괴도 바른 만큼 독이 묻는다'],
+      ['독날 핥기: 벨 때마다 날에 묻은 독을 핥아, 바른 독이 요괴에게 들면 사오정 체력 +1','동료 무기에도: 둘레 8칸 동료들의 무기에도 발라 준다. 3턴 동안 그 동료들의 공격과 스킬에 맞은 요괴도 바른 만큼 독이 묻는다'],
       ['재빨리 바르기: 바르는 데 행동도 이동도 쓰지 않는다. 바르고 나서 그대로 움직이고 벨 수 있다. 3턴은 바른 차례부터 센다','물에 풀리는 독: 바른 동안 물 위의 요괴를 베면, 날의 독이 물에 풀려 그 칸이 독물이 된다(독 3턴)']],
   area:u=>UP(u,'sj_coat',2)==='B'?A8(u.x,u.y):[],
   noCostIf:u=>UP(u,'sj_coat',3)==='A',   // 행동도 이동도 쓰지 않는다
@@ -2147,14 +2147,14 @@ function sjPoison(u,t,n){if(!t||t.hp<=0||n<=0)return;if(t.side==='enemy'&&sjHas(
 /* 사오정이 거는 출혈: 피 풀리는 물(물 위의 요괴 +1) */
 function sjBleed(u,t,n){if(!t||t.hp<=0||n<=0)return;if(t.side==='enemy'&&sjHas(u,'sp_bloodw')&&isWater(t.x,t.y))n+=1;addBleed(t,n)}
 /* 베기(기본 공격·베는 스킬): 특성 출혈 +1, 독 바르기, 흡혈 */
-/* 독 바르기: 바른 동안(st.coat 턴) 벨 때 바른 만큼(coatN) 독. 독 기운 마시기(2A)면 그때마다 체력 +1 */
+/* 독 바르기: 바른 동안(st.coat 턴) 벨 때 바른 만큼(coatN) 독. 독날 핥기(2A)면 그때마다 체력 +1 */
 const cutPre=t=>({bl:ST(t,'bleed')>0});
 function cutAfter(u,t,pre,o={}){
  if(pre&&pre.bl&&sjHas(u,'sp_leech'))heal(u,1);
  if(!t||t.hp<=0||t.side!=='enemy')return;
  sjBleed(u,t,(1+(o.bleed||0))*(o.bleedMul||1));
  const ct=ST(u,'coat')?(u.coatN||1):0,pz=ct+(o.poison||0);if(pz)sjPoison(u,t,pz);
- if(ct&&UP(u,'sj_coat',2)==='A'&&heal(u,1))float(u,'독 기운','fx');
+ if(ct&&UP(u,'sj_coat',2)==='A'&&heal(u,1))float(u,'독날 핥기','fx');
  if(ct&&UP(u,'sj_coat',3)==='B'&&t.hp>0&&isWater(t.x,t.y)){const f=fxRec(t.x,t.y);if(!(f.pz>0)){float(t,'독이 풀린다','fx');log(`날의 독이 물에 풀린다`)}pzAt(t.x,t.y)}}
 function cutHit(u,t,base,o){if(!t||t.hp<=0)return;const pre=cutPre(t);sdmg(u,t,base);cutAfter(u,t,pre,o)}
 /* 독·출혈로 쓰러질 때: 시체 부패, 피 냄새, 샘솟는 물 */
