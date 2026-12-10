@@ -618,6 +618,29 @@ const SK={
    if(o('1B')){const b=this.bounce(u,t);if(b){log(`물방울이 튕겨 ${b.name}에게 간다`);cure(b,2)}}
    /* 맑은 물 웅덩이(3A): 고른 아군의 칸, 2턴 */
    if(o('3A')){const f=fxRec(t.x,t.y);if(!(f.pz>0)){setWater(t.x,t.y);f.pool=2;log('맑은 물 웅덩이가 생긴다')}}}},
+ sj_rise:{ch:'sj',cd:3,own:true,name:'유사하 솟구치기',d1:'물 위에 있을 때 쓴다. 사오정이 선 물과 이어진 물 전체(방의 연못 포함)가 솟구쳐, 그 위의 요괴 모두에게 2 피해. 솟구친 물은 사라진다(연못은 이번 전투 동안 마른 땅이 된다)',tgt:'tile',
+  up:[['물기둥: 이어진 물 위의 요괴 모두를 치는 대신, 솟구친 물을 한 줄기로 모아 3칸 안의 요괴 하나에게 내리꽂는다. 솟구친 물 칸 수만큼 피해','마르지 않는 강: 솟구쳐도 물이 사라지지 않는다'],
+      ['핏물: 맞은 요괴에게 출혈이 있으면 상처에서 피가 쏟아진다(출혈만큼 바로 피해, 출혈 1 줄어든다)','끓는 독물: 솟구친 물이 독물이었으면 맞은 요괴의 독이 한 번 돈다(독만큼 바로 피해, 독 1 줄어든다). 물기둥이면 솟구친 물에 독물이 섞여 있었을 때'],
+      ['강의 무게: 맞은 요괴 모두에게 2 대신 이어진 물 칸 수의 4분의 1(올림)만큼 피해(적어도 2). 물기둥이면 물기둥 피해에 그만큼 더한다','물보라 안개: 솟구친 물보라가 흩어지며, 솟구친 칸에 안개가 2턴 낀다']],
+  /* 사오정이 선 물과 상하좌우로 이어진 물 칸(스킬로 깐 물, 독물, 방의 연못) */
+  pool:u=>{if(!isWater(u.x,u.y))return[];const seen=new Set([key(u.x,u.y)]),q=[[u.x,u.y]],o=[];while(q.length){const [x,y]=q.shift();o.push([x,y]);for(const [nx,ny] of N4(x,y)){const k=key(nx,ny);if(seen.has(k)||!isWater(nx,ny))continue;seen.add(k);q.push([nx,ny])}}return o},
+  opts:u=>{if(!isWater(u.x,u.y))return[];return UP(u,'sj_rise',1)==='A'?within(u.x,u.y,3,(x,y)=>{const e=enemyAt(x,y);return !!(e&&e.side==='enemy')}):[[u.x,u.y]]},
+  how:u=>UP(u,'sj_rise',1)==='A'?'물 위에서 3칸 안의 요괴를 누르면 이어진 물을 모아 물기둥을 내리꽂는다':'물 위에서 자신을 누르면 이어진 물이 솟구친다',
+  area:(u,lv,a)=>{const P=SK.sj_rise.pool(u);return UP(u,'sj_rise',1)==='A'&&a&&(a.x!==u.x||a.y!==u.y)?[...P,[a.x,a.y]]:P},
+  run(u,lv,a){const P=this.pool(u);if(!P.length)return;const n=P.length,col=UP(u,'sj_rise',1)==='A',keep=UP(u,'sj_rise',1)==='B';
+   const pzK=new Set(P.filter(([x,y])=>{const f=fxOf(x,y);return !!(f&&f.pz>0)}).map(([x,y])=>key(x,y)));
+   const wt=UP(u,'sj_rise',3)==='A',heavy=Math.max(2,Math.ceil(n/4)),onWater=foes(P).filter(e=>e.side==='enemy');
+   /* 맞는 요괴와 피해: 기본은 물 위의 요괴 모두 2(강의 무게면 무게만큼). 물기둥은 표적 하나에 물 칸 수만큼(강의 무게면 그 4분의 1을 더) */
+   const hits=[];
+   if(col){const e=enemyAt(a.x,a.y);if(!e||e.side!=='enemy')return;log(`${u.name}: 유사하의 물을 모아 물기둥을 내리꽂는다 (물 ${n}칸)`);
+    hits.push([e,wt?n+Math.ceil(n/4):n,pzK.size>0])}
+   else{log(`${u.name}: 유사하가 솟구친다 (물 ${n}칸)`);onWater.forEach(o=>hits.push([o,wt?heavy:2,pzK.has(key(o.x,o.y))]))}
+   /* 끓는 독물(2B)은 솟구치기 전에 그 요괴가 독물 위에 있었는지로 본다(물기둥 표적은 솟구친 물에 독물이 섞였는지) */
+   for(const [e,dmg,onPz] of hits){if(e.hp<=0)continue;sdmg(u,e,dmg);if(e.hp<=0)continue;
+    if(UP(u,'sj_rise',2)==='A'&&ST(e,'bleed')){const d=e.st.bleed;e.st.bleed--;log(`${e.name}: 상처에서 핏물이 솟는다 ${d}`);float(e,'핏물','fx');hit(e,d,u);if(e.hp<=0){sjKillFx(e,'bleed');continue}}
+    if(UP(u,'sj_rise',2)==='B'&&onPz&&ST(e,'poison')){const d=e.st.poison;e.st.poison--;log(`${e.name}: 독물이 끓는다 ${d}`);float(e,'끓는 독물','fx');hit(e,d,u);if(e.hp<=0)sjKillFx(e,'poison')}}
+   if(!keep){P.forEach(([x,y])=>dryAt(x,y));log('솟구친 물이 사라진다')}
+   if(UP(u,'sj_rise',3)==='B')P.forEach(([x,y])=>mistAt(x,y,2,'솟구친 물보라가 흩어지며 안개가 낀다'))}},
  sj_bog:{ch:'sj',cd:3,own:true,name:'독 가스',d1:'사오정 칸과 둘레 8칸(3×3)에 독 가스를 뿌린다(3턴). 가스에 들어오거나 그 안에서 차례를 마친 유닛은 독 +1(아군도, 사오정도. 사오정은 독 피해를 받지 않는다). 물 위의 칸은 가스가 녹아 사라지고 독물이 된다(젖음과 독). 불이 닿으면 폭발한다',tgt:'tile',
   up:[['멀리 뿌리기: 사오정 둘레 대신 3칸 안의 한 칸을 가운데로 3×3에 뿌린다','힘 빠지는 독: 뿌린 자리(3×3)에 있던 요괴는 독기에 힘이 빠져 약해진다(2턴, 공격력 75%). 사오정은 약해지지 않는다'],
       ['숨 막히는 가스: 가스에 들어온 요괴는 그 차례 이동이 끝난다','스며드는 독: 가스가 물에 녹아 생긴 독물이 이어진 물 전체로 번진다'],
@@ -995,7 +1018,7 @@ Object.assign(PAS,{
  ws_iron:['동두철액','요괴가 붙어서 손오공을 치면(기본 공격이든 스킬이든) 그 요괴를 1칸 튕겨 낸다. 막히면 충돌 피해와 기절. 멀리서 쏜 공격은 튕겨 내지 않는다'],
  ws_sage:['제천대성','전설. 한 번의 행동으로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 차례를 처음부터 다시 한다: 그 자리에서 이동력만큼 움직이고 한 번 더 행동한다. 전투마다 한 번. 휘두르기나 발구르기가 있어야 후보에 나온다']});
 KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram','wn_pull','wn_throw','wn_swap','wn_rock','wn_needle','wn_cloud'],pas:['ws_rush','ws_thrust','ws_aim','ws_hair','ws_vigor','ws_flyoff','ws_iron','ws_sage','ws_wound','ws_furnace','ws_nimbus','ws_launch']};
-KIT.sj={sig:'sj_sig',act:['sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_bog','sj_coat','sj_wail','sj_spew'],pas:['sp_woundp','sp_rot','sp_med','sp_leech','sp_back','sp_bloodw','sp_spring','sp_ride','sp_skull','sp_fog','sp_drain']};
+KIT.sj={sig:'sj_sig',act:['sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_rise','sj_bog','sj_coat','sj_wail','sj_spew'],pas:['sp_woundp','sp_rot','sp_med','sp_leech','sp_back','sp_bloodw','sp_spring','sp_ride','sp_skull','sp_fog','sp_drain']};
 Object.assign(PAS,{
  sp_woundp:['상처에 독','출혈이 있는 요괴에게 사오정이 독을 걸면 독 +1 더'],
  sp_rot:['시체 부패','독에 걸린 채 쓰러진 요괴(독·출혈·화상 피해, 해골 울음)의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다'],
@@ -1072,9 +1095,9 @@ const SKS={wk_sig:'늘리기',wn_swing:'휘두르기',wn_hair:'분신',wn_slam:'
 for(const id of ['wk_sig','wn_swing','wn_slam','wn_vault','wn_ram','wn_pull'])AFX['sd_'+id]={s:'w',ch:'wk',r:'m',a:SKS[id]+'용',t:()=>`${SKN(id)} 피해 +1`,fx:g=>{g.skd[id]=(g.skd[id]||0)+1}};
 for(const id of ['wk_sig','wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram','wn_pull','wn_throw','wn_swap','wn_rock','wn_needle','wn_cloud'])AFX['cd_'+id]={s:'w',ch:'wk',r:'r',t:()=>`${SKN(id)} 쿨타임 -1(2 아래로는 안 내려간다)`,fx:g=>{g.cd[id]=(g.cd[id]||0)+1}};
 /* 사오정 무기 줄: 피해가 있는 스킬은 피해 +1(일반), 모든 스킬은 쿨타임 -1(희귀) */
-Object.assign(SKS,{sj_sig:'해골',sj_sweep:'휘두르기',sj_hook:'갈고리',sj_wound:'물기',sj_combo:'연속 찍기',sj_wave:'물결',sj_dive:'잠행',sj_clear:'맑은 물',sj_bog:'가스',sj_coat:'바르기',sj_wail:'울음',sj_spew:'뿜기'});
-for(const id of ['sj_sweep','sj_wound','sj_combo','sj_wave'])AFX['sd_'+id]={s:'w',ch:'sj',r:'m',a:SKS[id]+'용',t:()=>`${SKN(id)} 피해 +1`,fx:g=>{g.skd[id]=(g.skd[id]||0)+1}};
-for(const id of ['sj_sig','sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_bog','sj_coat','sj_wail','sj_spew'])AFX['cd_'+id]={s:'w',ch:'sj',r:'r',t:()=>`${SKN(id)} 쿨타임 -1(2 아래로는 안 내려간다)`,fx:g=>{g.cd[id]=(g.cd[id]||0)+1}};
+Object.assign(SKS,{sj_sig:'해골',sj_sweep:'휘두르기',sj_hook:'갈고리',sj_wound:'물기',sj_combo:'연속 찍기',sj_wave:'물결',sj_dive:'잠행',sj_clear:'맑은 물',sj_rise:'솟구침',sj_bog:'가스',sj_coat:'바르기',sj_wail:'울음',sj_spew:'뿜기'});
+for(const id of ['sj_sweep','sj_wound','sj_combo','sj_wave','sj_rise'])AFX['sd_'+id]={s:'w',ch:'sj',r:'m',a:SKS[id]+'용',t:()=>`${SKN(id)} 피해 +1`,fx:g=>{g.skd[id]=(g.skd[id]||0)+1}};
+for(const id of ['sj_sig','sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_rise','sj_bog','sj_coat','sj_wail','sj_spew'])AFX['cd_'+id]={s:'w',ch:'sj',r:'r',t:()=>`${SKN(id)} 쿨타임 -1(2 아래로는 안 내려간다)`,fx:g=>{g.cd[id]=(g.cd[id]||0)+1}};
 const afxT=k=>{const t=AFX[k].t;return typeof t==='function'?t():t};
 /* 유니크: 스킬 하나를 크게 바꾼다. sk는 바꾸는 스킬(그 스킬 주인 전용) */
 const UNIQ={
@@ -1909,7 +1932,8 @@ function tileClass0(x,y){
    const wl=wAt(x,y);if(wl)return' water'+(f.pz>0?' pz':'')+(f.zap>0?' zap':'')+(f.pool>0?' pool':'')+(S&&f.ww===S.turn?' ww':'');
    if(f.gt>0&&t!==TREE&&t!==ROCK){if(f.g==='mud')return' mud';if(f.g==='fire')return' fire'+(f.gas>0?' gas':'');if(f.g==='wet')return((x+y)%2?' k':'')+' wet'}
    if(f.gas>0&&t!==TREE&&t!==ROCK)return((x+y)%2?' k':'')+' gas'}}
- return (t===TREE?' tree':t===WATER?' water':t===ROCK?' rock':((x+y)%2?' k':''))+(F.look?LKC[F.look[k]]:'');
+ const dry=S&&(S.fx.get(k)||{}).dry;
+ return (t===TREE?' tree':t===WATER&&!dry?' water':t===ROCK?' rock':((x+y)%2?' k':''))+(F.look?LKC[F.look[k]]:'');
 }
 const FXNAME={earth:'흙벽',pole:'꽂은 여의봉',icewall:'얼음 벽',water:'물',bridge:'뗏목',ice:'얼음',mud:'진흙',fire:'불',wet:'젖은 바닥'};
 function render(){
@@ -1946,7 +1970,7 @@ function render(){
   let cls='c'+tileClass(x,y),h='',label=`${x+1}열 ${y+1}행`,dr=null,q=null,fd=null;
   if(fog&&!seeNow(x,y))cls+=' dim';
   if(sight.has(k)){cls+=' sight';label+=' 요괴의 시야'}
-  if(t===TREE)label+=' 나무';else if(t===WATER)label+=' 물';else if(t===ROCK)label+=' 바위';
+  if(t===TREE)label+=' 나무';else if(t===WATER&&!(S&&(S.fx.get(k)||{}).dry))label+=' 물';else if(t===ROCK)label+=' 바위';
   if(S){const f=S.fx.get(k);if(f){if(f.ot>0)label+=' '+FXNAME[f.o];if(f.gt>0)label+=' '+FXNAME[f.g];if(f.pool>0)label+=' 맑은 물 웅덩이';if(f.pz>0)label+=' 독물';if(f.ww===S.turn)label+=' 물벽(요괴의 원거리 공격을 막는다)';if(f.gas>0)label+=' 독 가스';if(f.zap>0)label+=' 감전된 물';if(f.mist>0)label+=' 안개'}
    const cc=cloudCover(x,y);if(cc){cls+=' cloud'+(cc===2?' cloudc':'');label+=` 먹구름${cc===2?' 가운데':''}(요괴 차례가 끝나면 벼락)`}}
   if(mv.has(k))cls+=' mv';if(sk2.has(k))cls+=' sk2';if(sk.has(k))cls+=' sk';if(th.has(k))cls+=' th';if(tg.has(k))cls+=' tg';if(tg2.has(k))cls+=' tg2';if(ie.has(k))cls+=' ie';if(it.has(k))cls+=' it';
@@ -2068,7 +2092,7 @@ const gAt=(x,y)=>{const f=fxOf(x,y);return f&&f.gt>0?f.g:null};
 const oAt=(x,y)=>{const f=fxOf(x,y);return f&&f.ot>0?f.o:null};
 function fxRec(x,y){const k=mk(x,y);let f=S.fx.get(k);if(!f){f={g:null,gt:0,trap:false,o:null,ot:0};S.fx.set(k,f)}return f}
 /* 물: 0 없음, 1 물. 방의 물(WATER)과 스킬로 깐 물은 같은 물이다(깊은 물은 없다) */
-function wAt(x,y){if(!inMap(x,y))return 0;const f=fxOf(x,y);if(f){if(f.ot>0&&f.o==='bridge')return 0;if(f.gt>0&&f.g==='ice')return 0;if(f.w)return f.w;if(f.ot>0&&f.o==='water')return 1}return F.t[mk(x,y)]===WATER?1:0}
+function wAt(x,y){if(!inMap(x,y))return 0;const f=fxOf(x,y);if(f){if(f.ot>0&&f.o==='bridge')return 0;if(f.gt>0&&f.g==='ice')return 0;if(f.w)return f.w;if(f.ot>0&&f.o==='water')return 1;if(f.dry)return 0}return F.t[mk(x,y)]===WATER?1:0}
 function isWater(x,y){return wAt(x,y)>0}
 function hardBlock(x,y){if(!inMap(x,y))return true;const t=F.t[mk(x,y)];if(t===TREE||t===ROCK)return true;if(!S)return false;const o=oAt(x,y);return o==='pole'||o==='icewall'||o==='earth'||S.block.has(mk(x,y))}
 function blocksShot(x,y){const t=F.t[mk(x,y)];if(t===TREE||t===ROCK)return true;const o=oAt(x,y);return o==='pole'||o==='icewall'||o==='earth'}
@@ -2085,10 +2109,10 @@ function soak(u){if(u&&u.hp>0&&isWater(u.x,u.y)&&!u.swim){if(!ST(u,'wet'))float(
 const freeT=(x,y)=>terrainOK(null,x,y)&&!unitAt(x,y);
 /* 안개(공용): 물 칸에 불이 닿으면 불은 붙지 않고 수증기가 피어올라 그 칸에 안개가 낀다(2턴). 물은 그대로 남는다. 안개 자체는 아무 일도 하지 않는다(오리무중 같은 효과가 쓴다) */
 const mistOn=(x,y)=>{const f=S&&fxOf(x,y);return !!(f&&f.mist>0)};
-function mistAt(x,y,n=2){if(!S||!inMap(x,y))return;const f=fxRec(x,y);f.mist=Math.max(f.mist||0,n);const k=S.turn+':'+(S.actN||0);if(S.mistLog!==k){S.mistLog=k;log('물에 불이 닿아 수증기가 피어오른다. 안개가 낀다')}}
+function mistAt(x,y,n=2,msg){if(!S||!inMap(x,y))return;const f=fxRec(x,y);f.mist=Math.max(f.mist||0,n);const k=S.turn+':'+(S.actN||0);if(S.mistLog!==k){S.mistLog=k;log(msg||'물에 불이 닿아 수증기가 피어오른다. 안개가 낀다')}}
 function setG(x,y,type,t,trap){
  if(!inMap(x,y))return;const tt=F.t[mk(x,y)];if(tt===TREE||tt===ROCK)return;
- const f=fxRec(x,y),cur=f.gt>0?f.g:null,water=tt===WATER||(f.ot>0&&f.o==='water')||!!f.w;
+ const f=fxRec(x,y),cur=f.gt>0?f.g:null,water=(tt===WATER&&!f.dry)||(f.ot>0&&f.o==='water')||!!f.w;
  if(type==='wet'){if(cur==='fire'){f.g=null;f.gt=0;return}if(water||cur==='ice'||cur==='mud')return}
  if(type==='fire'){if(water){if(wAt(x,y))mistAt(x,y);return}if(cur==='wet')return;if(cur==='ice'){f.g='wet';f.gt=2;return}}
  if(type==='mud'&&water)return;
@@ -2099,7 +2123,7 @@ function setG(x,y,type,t,trap){
 function setO(x,y,type,t){
  if(!inMap(x,y))return;const tt=F.t[mk(x,y)];if(tt===TREE||tt===ROCK)return;
  const f=fxRec(x,y);
- if(type==='bridge'&&!(tt===WATER||(f.ot>0&&f.o==='water')))return;
+ if(type==='bridge'&&!((tt===WATER&&!f.dry)||(f.ot>0&&f.o==='water')))return;
  if((type==='pole'||type==='icewall'||type==='earth')&&unitAt(x,y))return;
  f.o=type;f.ot=t;
  if(type==='water'&&f.g!=='ice'){f.g=null;f.gt=0}
@@ -2120,6 +2144,8 @@ function setWater(x,y){
  if(toPz)pzAt(x,y);
  return 1;
 }
+/* 물을 걷어 낸다(유사하 솟구치기). 스킬로 깐 물·독물은 지우고, 방의 연못은 이번 전투 동안 마른 땅이 된다(전투 fx라 전투가 끝나면 돌아온다) */
+function dryAt(x,y){if(!S||!wAt(x,y))return;const f=fxRec(x,y);f.w=0;f.pz=0;f.zap=0;f.pool=0;if(f.ot>0&&f.o==='water'){f.o=null;f.ot=0}if(F.t[mk(x,y)]===WATER)f.dry=true}
 /* 독물로 만든다(물 칸에만, 독 n턴). 새로 독물이 된 칸에 서 있던 유닛은 바로 독 +1(아군도, 살아있는 해골은 빼고) */
 function pzAt(x,y,n=3){if(!S||!wAt(x,y))return;const f=fxRec(x,y),was=f.pz>0;f.pz=Math.max(f.pz||0,n);if(was)return;const v=unitAt(x,y);if(v&&v.hp>0&&v.summon!=='skull')poisonU(v,1,{tile:true})}
 /* 독 가스(마른 땅 위 n턴). 물 위의 가스는 녹아 독물이 된다. 불바닥에 닿으면 바로 터진다 */
@@ -3250,7 +3276,7 @@ window.addEventListener('resize',()=>buildBoard());
 window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get B(){return B},render:()=>renderAll(),get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,pinnedAt,wwAt,wwBlocks,gourdPick,sjLiveSkull,skullBite,liveSkulls,enemyPlan,enemyStrike,
  applyLevel,applyOpt,optCard,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,rockBack,enemyPost,st,makeGear,gearFx,gearOpts,giveGear,applyGear,equipFromBag,dropBag,unequip,rollRar,AFX,UNIQ,stunU,bleedU,shopStock,buyGear,sellGear,closeShop,priceOf,sellOf,genDungeon,genRoom,enterRoom,goRoom,sightTiles,standHit,roomTodo,takeFind,encPlan,exitDist,enterMini,exitMini,genMini,MINI,miniOf,useProp,PROPN,roomStage,stage,evPick,viewMap,dunSVG,doorIn,restPick,monSpec,grpSpec,MAIN,RT,EVENTS,FINDN,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,gAt,push,dotTick,soakPath,cloudsFall,cloudCover,shockU,setG,simAct,useItem,dropItem,rollBox,itemCount,CONS,
- sjPoison,sjBleed,cutHit,sjBurst,newRound,pzAt,sjSkullTake,mistAt,mistOn,roundEnd,weakU,eAtk,sjGasTiles,chokeAt,backCut,backRisk,sjTurnStart,advPick,itemN,rotAt,springAt,
+ sjPoison,sjBleed,cutHit,sjBurst,newRound,pzAt,sjSkullTake,mistAt,mistOn,roundEnd,dryAt,weakU,eAtk,sjGasTiles,chokeAt,backCut,backRisk,sjTurnStart,advPick,itemN,rotAt,springAt,
  wAt,setWater,setGas,igniteGas,zapWater,pickHero,heroPick,tileStay,poisonU,addBleed,cutHit,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
 buildBoard();newRun();
