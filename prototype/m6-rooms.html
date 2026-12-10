@@ -623,7 +623,7 @@ const SK={
       ['핏물: 맞은 요괴에게 출혈이 있으면 상처에서 피가 쏟아진다(출혈만큼 바로 피해, 출혈 1 줄어든다)','끓는 독물: 솟구친 물이 독물이었으면 맞은 요괴의 독이 한 번 돈다(독만큼 바로 피해, 독 1 줄어든다). 물기둥이면 솟구친 물에 독물이 섞여 있었을 때'],
       ['강의 무게: 맞은 요괴 모두에게 2 대신 이어진 물 칸 수의 4분의 1(올림)만큼 피해(적어도 2). 물기둥이면 물기둥 피해에 그만큼 더한다','물보라 안개: 솟구친 물보라가 흩어지며, 솟구친 칸에 안개가 2턴 낀다']],
   /* 사오정이 선 물과 상하좌우로 이어진 물 칸(스킬로 깐 물, 독물, 방의 연못) */
-  pool:u=>{if(!isWater(u.x,u.y))return[];const seen=new Set([key(u.x,u.y)]),q=[[u.x,u.y]],o=[];while(q.length){const [x,y]=q.shift();o.push([x,y]);for(const [nx,ny] of N4(x,y)){const k=key(nx,ny);if(seen.has(k)||!isWater(nx,ny))continue;seen.add(k);q.push([nx,ny])}}return mistOn(u.x,u.y)?o.filter(([x,y])=>man(u.x,u.y,x,y)<=1):o},   // 안개 속이면 상하좌우 1칸까지만
+  pool:u=>{if(!isWater(u.x,u.y))return[];const seen=new Set([key(u.x,u.y)]),q=[[u.x,u.y]],o=[];while(q.length){const [x,y]=q.shift();o.push([x,y]);for(const [nx,ny] of N4(x,y)){const k=key(nx,ny);if(seen.has(k)||!isWater(nx,ny))continue;seen.add(k);q.push([nx,ny])}}return fogged(u)?o.filter(([x,y])=>man(u.x,u.y,x,y)<=1):o},   // 안개 속이면 상하좌우 1칸까지만
   opts:u=>{if(!isWater(u.x,u.y))return[];return UP(u,'sj_rise',1)==='A'?within(u.x,u.y,3,(x,y)=>{const e=enemyAt(x,y);return !!(e&&e.side==='enemy')}):[[u.x,u.y]]},
   how:u=>UP(u,'sj_rise',1)==='A'?'물 위에서 3칸 안의 요괴를 누르면 이어진 물을 모아 물기둥을 내리꽂는다':'물 위에서 자신을 누르면 이어진 물이 솟구친다',
   area:(u,lv,a)=>{const P=SK.sj_rise.pool(u);return UP(u,'sj_rise',1)==='A'&&a&&(a.x!==u.x||a.y!==u.y)?[...P,[a.x,a.y]]:P},
@@ -1018,7 +1018,7 @@ Object.assign(PAS,{
  ws_iron:['동두철액','요괴가 붙어서 손오공을 치면(기본 공격이든 스킬이든) 그 요괴를 1칸 튕겨 낸다. 막히면 충돌 피해와 기절. 멀리서 쏜 공격은 튕겨 내지 않는다'],
  ws_sage:['제천대성','전설. 한 번의 행동으로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 차례를 처음부터 다시 한다: 그 자리에서 이동력만큼 움직이고 한 번 더 행동한다. 전투마다 한 번. 휘두르기나 발구르기가 있어야 후보에 나온다']});
 KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram','wn_pull','wn_throw','wn_swap','wn_rock','wn_needle','wn_cloud'],pas:['ws_rush','ws_thrust','ws_aim','ws_hair','ws_vigor','ws_flyoff','ws_iron','ws_sage','ws_wound','ws_furnace','ws_nimbus','ws_launch']};
-KIT.sj={sig:'sj_sig',act:['sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_rise','sj_bog','sj_coat','sj_wail','sj_spew'],pas:['sp_woundp','sp_rot','sp_med','sp_leech','sp_back','sp_bloodw','sp_spring','sp_ride','sp_skull','sp_drain']};
+KIT.sj={sig:'sj_sig',act:['sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_rise','sj_bog','sj_coat','sj_wail','sj_spew'],pas:['sp_woundp','sp_rot','sp_med','sp_leech','sp_back','sp_bloodw','sp_spring','sp_ride','sp_skull','sp_drain','sp_mistwalk']};
 Object.assign(PAS,{
  sp_woundp:['상처에 독','출혈이 있는 요괴에게 사오정이 독을 걸면 독 +1 더'],
  sp_rot:['시체 부패','독에 걸린 채 쓰러진 요괴(독·출혈·화상 피해, 해골 울음)의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다'],
@@ -1029,6 +1029,7 @@ Object.assign(PAS,{
  sp_spring:['샘솟는 물','사오정이 쓰러뜨린 요괴 자리와 상하좌우 1칸(십자 5칸)이 물이 된다(독·출혈로 쓰러진 요괴도)'],
  sp_skull:['해골 모으기','사오정이 요괴를 쓰러뜨리면(독·출혈로 쓰러진 요괴도) 아홉 해골의 재사용 대기 -1. 원전의 사오정은 잡아먹은 구도승의 해골을 모아 목에 걸었다'],
  sp_ride:['물살 타기','물 위에서 차례를 시작하면 그 차례 이동 +2'],
+ sp_mistwalk:['안개 사냥꾼','안개 속에서도 사오정의 공격과 기술은 상하좌우 1칸으로 줄지 않고, 이동도 2칸으로 줄지 않는다. 안개 속에서 멀리 있는 요괴도 친다'],
  sp_drain:['진 빼기','사오정이 건 약화는 공격력을 75% 대신 50%로 줄인다(내림, 최소 1)']});
 /* 전설 패시브: 조건을 채워야 레벨업 후보에 나온다 */
 const PAS_REQ={ws_sage:p=>!!(p.act.wn_swing||p.act.wn_stomp)},PAS_LEG=new Set(['ws_sage']);
@@ -2110,10 +2111,12 @@ const freeT=(x,y)=>terrainOK(null,x,y)&&!unitAt(x,y);
 const mistOn=(x,y)=>{const f=S&&fxOf(x,y);return !!(f&&f.mist>0)};
 /* 안개(공용): 안개 칸에 선 유닛의 공격·기술은 상하좌우 1칸까지만 닿는다(S.fogU = 지금 안개 속에서 행동하는 유닛).
    안개 속 유닛은 안개 밖에서 멀리서 노릴 수 없다(붙은 상하좌우는 된다). 안개 칸에서 움직이기 시작하면 2칸까지 */
+const fogFree=u=>!!(u&&u.pas&&u.pas.has&&u.pas.has('sp_mistwalk'));   // 사오정 패시브 안개 사냥꾼: 안개 속에서도 범위·이동이 줄지 않는다
+const fogged=u=>!!(S&&u&&mistOn(u.x,u.y)&&!fogFree(u));
 const fogX=(x,y)=>!!(S&&S.fogU&&man(S.fogU.x,S.fogU.y,x,y)>1);
 const fogT=t=>!!(t&&fogX(t.x,t.y));
-const fogR=(u,r)=>S&&u&&mistOn(u.x,u.y)?1:r;
-function withFog(u,fn){if(!S)return fn();const p=S.fogU;S.fogU=u&&mistOn(u.x,u.y)?u:null;try{return fn()}finally{S.fogU=p}}
+const fogR=(u,r)=>fogged(u)?1:r;
+function withFog(u,fn){if(!S)return fn();const p=S.fogU;S.fogU=fogged(u)?u:null;try{return fn()}finally{S.fogU=p}}
 function mistAt(x,y,n=2,msg){if(fogX(x,y))return;if(!S||!inMap(x,y))return;const f=fxRec(x,y);f.mist=Math.max(f.mist||0,n);const k=S.turn+':'+(S.actN||0);if(S.mistLog!==k){S.mistLog=k;log(msg||'물에 불이 닿아 수증기가 피어오른다. 안개가 낀다')}}
 function setG(x,y,type,t,trap){if(fogX(x,y))return;
  if(!inMap(x,y))return;const tt=F.t[mk(x,y)];if(tt===TREE||tt===ROCK)return;
@@ -2663,7 +2666,7 @@ function bfs(u,max,free){
  return m;
 }
 const CHASE_MAX=2;
-const mvOf=u=>{const v=Math.max(0,(u.side==='enemy'?u.move+(u.chase||0)-(ST(u,'wet')?1:0):(u.mvCap!=null?u.mvCap:(u.mvNow!=null?u.mvNow:u.move)))-(ST(u,'frost')?1:0));return S&&mistOn(u.x,u.y)?Math.min(v,2):v};   // 안개 칸에서 움직이기 시작하면 2칸까지
+const mvOf=u=>{const v=Math.max(0,(u.side==='enemy'?u.move+(u.chase||0)-(ST(u,'wet')?1:0):(u.mvCap!=null?u.mvCap:(u.mvNow!=null?u.mvNow:u.move)))-(ST(u,'frost')?1:0));return fogged(u)?Math.min(v,2):v};   // 안개 칸에서 움직이기 시작하면 2칸까지
 /* M6: 아군도 걸음 수로 움직인다(M5는 범위였다). 나무·바위는 돌아가야 하고, 요괴 칸은 지나가지 못한다(아군·분신 칸은 지나간다) */
 function reach(u){const O=occ(),out=[];
  for(const [k,v] of bfs(u,mvOf(u))){const o=O.get(k),[x,y]=unkey(k);if(o===u||(!o&&terrainOK(u,x,y)))out.push({x,y,d:v.d})}return out}
@@ -2694,7 +2697,7 @@ const rangedMelee=(e,x,y,t)=>e.side==='enemy'&&e.range>1&&man(x,y,t.x,t.y)===1;
 const meleeAtk=a=>Math.max(1,Math.floor(a/2));
 function canHit(u,fx,fy,tx,ty){
  const dx=Math.abs(tx-fx),dy=Math.abs(ty-fy),d=dx+dy;if(!d)return false;
- if(d>1&&(mistOn(fx,fy)||mistOn(tx,ty)))return false;   // 안개 속에서는 상하좌우 1칸만 치고, 안개 속 유닛은 멀리서 노릴 수 없다
+ if(d>1){if(mistOn(fx,fy)){if(!fogFree(u))return false}else if(mistOn(tx,ty))return false}   // 안개 속에서는 상하좌우 1칸만 친다(안개 사냥꾼은 그대로). 안개 밖에서는 안개 속 유닛을 멀리서 노릴 수 없다
  if(u.side==='enemy'){if(d>1){if(pinnedAt(u,fx,fy))return false;}return d<=u.range&&(d===1||(los(fx,fy,tx,ty)&&!wwBlocks(fx,fy,tx,ty)))}   // 붙어 있으면 못 쏜다(안개·독안개는 위의 안개 규칙)
  if(ST(u,'giant'))return Math.max(dx,dy)<=1;
  if(u.ranged)return d<=u.L&&(d===1||los(fx,fy,tx,ty));
@@ -2814,7 +2817,7 @@ function pressSkill(id){
  S.mode={id,step:1,data:null,ts:[],hx:null,hy:null};S.inspect=null;render();
 }
 /* 안개 속이면 범위 미리보기도 실제처럼 상하좌우 1칸까지만 */
-function skillPreview(u,sk,sk2){skillPreview0(u,sk,sk2);if(S&&mistOn(u.x,u.y))for(const set of [sk,sk2])for(const k of [...set]){const [x,y]=unkey(k);if(man(u.x,u.y,x,y)>1)set.delete(k)}}
+function skillPreview(u,sk,sk2){skillPreview0(u,sk,sk2);if(fogged(u))for(const set of [sk,sk2])for(const k of [...set]){const [x,y]=unkey(k);if(man(u.x,u.y,x,y)>1)set.delete(k)}}
 function skillPreview0(u,sk,sk2){
  const M=S.mode,s=SK[M.id],lv=lvOf(u,M.id),add=(set,ts)=>ts.forEach(([x,y])=>set.add(key(x,y)));
  if(s.tgt==='self'){const J=s.jumps?s.jumps(u):[],h=M.hx!=null&&J.find(([x,y])=>x===M.hx&&y===M.hy),c=h?{x:h[0],y:h[1]}:null;add(sk2,J);add(sk,c?[[c.x,c.y],...s.area(u,lv,c)]:[[u.x,u.y],...(s.area?s.area(u,lv):[])]);return}
@@ -3287,7 +3290,7 @@ $('dbgNew').onclick=newRun;
 window.addEventListener('resize',()=>buildBoard());
 /* 안개: 기술 대상 고르기. 안개 속에서는 상하좌우 1칸(자기 칸 포함)만 고르고, 안개 밖에서는 안개 속의 적을 멀리서 고를 수 없다 */
 for(const s0 of Object.values(SK)){if(typeof s0.opts!=='function')continue;const o0=s0.opts;s0.opts=function(u,...r){const L=o0.call(this,u,...r)||[];if(!S||!u)return L;
- if(mistOn(u.x,u.y))return L.filter(([x,y])=>man(u.x,u.y,x,y)<=1);
+ if(mistOn(u.x,u.y))return fogFree(u)?L:L.filter(([x,y])=>man(u.x,u.y,x,y)<=1);
  return L.filter(([x,y])=>{const o=unitAt(x,y);return !(o&&o.side!==u.side&&mistOn(x,y)&&man(u.x,u.y,x,y)>1)})}}
 window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get B(){return B},render:()=>renderAll(),get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,pinnedAt,wwAt,wwBlocks,gourdPick,sjLiveSkull,skullBite,liveSkulls,enemyPlan,enemyStrike,
  applyLevel,applyOpt,optCard,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,rockBack,enemyPost,st,makeGear,gearFx,gearOpts,giveGear,applyGear,equipFromBag,dropBag,unequip,rollRar,AFX,UNIQ,stunU,bleedU,shopStock,buyGear,sellGear,closeShop,priceOf,sellOf,genDungeon,genRoom,enterRoom,goRoom,sightTiles,standHit,roomTodo,takeFind,encPlan,exitDist,enterMini,exitMini,genMini,MINI,miniOf,useProp,PROPN,roomStage,stage,evPick,viewMap,dunSVG,doorIn,restPick,monSpec,grpSpec,MAIN,RT,EVENTS,FINDN,heroes,alive,unitAt,atkOf,
