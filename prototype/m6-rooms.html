@@ -645,12 +645,12 @@ const SK={
    if(UP(u,'sj_wail',2)==='A'){const ov=Math.floor(Math.max(0,r.d-r.hp0)/2);if(ov){log(`원한이 둘레로 옮는다(독 +${ov})`);foes(A8(x,y)).filter(o=>o.side==='enemy'&&o.hp>0).forEach(o=>sjPoison(u,o,ov))}}
    if(UP(u,'sj_wail',3)==='A'){const ns=foes(A8(x,y)).filter(o=>o.side==='enemy'&&o.hp>0&&(ST(o,'poison')||(UP(u,'sj_wail',1)==='A'&&ST(o,'bleed'))));if(ns.length)log('울음이 둘레로 번진다');ns.forEach(o=>sjBurst(u,o))}
    if(UP(u,'sj_wail',3)==='B'){coolOf(u).cool.sj_wail=0;float(u,'다시 우는 해골','fx');log('해골이 다시 울 준비를 한다')}}},
- sj_spew:{ch:'sj',cd:3,own:true,name:'독 뿜기',d1:'사오정 자신과 둘레 8칸의 모두에게 독 +3. 한 번 걸고 바닥에는 남지 않는다. 아군도 걸린다. 사오정도 독에 걸리지만 독 피해는 받지 않는다',tgt:'self',
+ sj_spew:{ch:'sj',cd:3,own:true,name:'독 뿜기',d1:'사오정 자신과 둘레 8칸의 모두에게 독 +2. 한 번 걸고 바닥에는 남지 않는다. 아군도 걸린다. 사오정도 독에 걸리지만 독 피해는 받지 않는다',tgt:'self',
   up:[['가려 뿜기: 아군은 피한다','물에 독 타기: 뿜은 독이 물에 풀려, 뿜은 자리 안의 물이 독물이 된다(독 3턴)'],
-      ['크게 뿜기: 둘레 2칸(5×5), 대신 독 +2','진한 독: 독 +4(아군도)'],
+      ['크게 뿜기: 둘레 2칸(5×5), 대신 독 +1','진한 독: 독 +3(아군도)'],
       ['피 섞인 독: 피가 섞인 독을 뿜어, 맞은 모두에게 독을 건 뒤 출혈 +2도 건다','터뜨리며 뿜기: 이미 독이 있던 요괴는 독만큼 바로 피해(독은 남는다)']],
   area:u=>UP(u,'sj_spew',2)==='A'?sq(u.x,u.y,2).filter(([x,y])=>x!==u.x||y!==u.y):A8(u.x,u.y),
-  run(u){const n=UP(u,'sj_spew',2)==='A'?2:UP(u,'sj_spew',2)==='B'?4:3,hitU=this.area(u).map(([x,y])=>unitAt(x,y)).filter(o=>o&&!(UP(u,'sj_spew',1)==='A'&&o.side==='ally')),had=new Map(hitU.map(o=>[o,ST(o,'poison')]));
+  run(u){const n=UP(u,'sj_spew',2)==='A'?1:UP(u,'sj_spew',2)==='B'?3:2,hitU=this.area(u).map(([x,y])=>unitAt(x,y)).filter(o=>o&&!(UP(u,'sj_spew',1)==='A'&&o.side==='ally')),had=new Map(hitU.map(o=>[o,ST(o,'poison')]));
    log(`${u.name}: 독을 뿜는다`);
    if(UP(u,'sj_spew',1)==='B'){const ws=this.area(u).filter(([x,y])=>isWater(x,y));ws.forEach(([x,y])=>pzAt(x,y));if(ws.length)log('뿜은 독이 물에 풀려 독물이 된다')}
    for(const o of hitU){if(o.hp<=0)continue;if(o.side==='enemy')sjPoison(u,o,n);else poisonU(o,n);
@@ -2470,7 +2470,7 @@ function launchCorpse(t){const [dx,dy]=t.pushD,w=t.pushBy;t.pushN=-1;let x=t.x,y
 function onDeath(t){
  log(`${t.name} 쓰러짐`);
  if(t.side==='enemy'&&t.pushD&&t.pushN===S.actN&&(S.phase==='player'||S.wkAct)&&wkPas(t.pushBy,'ws_launch'))launchCorpse(t);
- if(ST(t,'poison')){t.st.poison=0;const ns=alive().filter(o=>cheb(o.x,o.y,t.x,t.y)===1);if(ns.length)log('독이 번진다');ns.forEach(o=>poisonU(o,2))}
+ if(ST(t,'poison'))t.st.poison=0;   // 쓰러진 유닛의 독은 번지지 않는다(번지게 하는 것은 패시브 시체 부패와 해골 울음 울음이 번진다)
  if(t.boom){const b=t.boom;t.boom=0;log(`${t.name}이(가) 터진다! 주변에 ${b} 피해`);const o=t.owner&&t.owner.hp>0?t.owner:null;foes(A8(t.x,t.y)).forEach(e=>{if(o&&o.later)o.later.push([e,0,b]);else hit(e,b,o)})}
 }
 /* 아군이 줄 때의 추가 피해 (묶인 놈 패기, 얼음 깨기) */
