@@ -1017,7 +1017,7 @@ Object.assign(PAS,{
  ws_iron:['동두철액','요괴가 붙어서 손오공을 치면(기본 공격이든 스킬이든) 그 요괴를 1칸 튕겨 낸다. 막히면 충돌 피해와 기절. 멀리서 쏜 공격은 튕겨 내지 않는다'],
  ws_sage:['제천대성','전설. 한 번의 행동으로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 차례를 처음부터 다시 한다: 그 자리에서 이동력만큼 움직이고 한 번 더 행동한다. 전투마다 한 번. 휘두르기나 발구르기가 있어야 후보에 나온다']});
 KIT.wk={sig:'wk_sig',act:['wn_swing','wn_hair','wn_slam','wn_stomp','wn_vault','wn_ram','wn_pull','wn_throw','wn_swap','wn_rock','wn_needle','wn_cloud'],pas:['ws_rush','ws_thrust','ws_aim','ws_hair','ws_vigor','ws_flyoff','ws_iron','ws_sage','ws_wound','ws_furnace','ws_nimbus','ws_launch']};
-KIT.sj={sig:'sj_sig',act:['sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_rise','sj_bog','sj_coat','sj_wail','sj_spew'],pas:['sp_woundp','sp_rot','sp_med','sp_leech','sp_back','sp_bloodw','sp_spring','sp_ride','sp_skull','sp_drain','sp_mistwalk']};
+KIT.sj={sig:'sj_sig',act:['sj_sweep','sj_hook','sj_wound','sj_combo','sj_wave','sj_dive','sj_clear','sj_rise','sj_bog','sj_coat','sj_wail','sj_spew'],pas:['sp_woundp','sp_rot','sp_med','sp_leech','sp_back','sp_bloodw','sp_spring','sp_ride','sp_skull','sp_drain','sp_mistwalk','sp_quiet']};
 Object.assign(PAS,{
  sp_woundp:['상처에 독','출혈이 있는 요괴에게 사오정이 독을 걸면 독 +1 더'],
  sp_rot:['시체 부패','독에 걸린 채 쓰러진 요괴(독·출혈·화상 피해, 해골 울음)의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다'],
@@ -1029,6 +1029,7 @@ Object.assign(PAS,{
  sp_skull:['해골 모으기','사오정이 요괴를 쓰러뜨리면(독·출혈로 쓰러진 요괴도) 아홉 해골의 재사용 대기 -1. 원전의 사오정은 잡아먹은 구도승의 해골을 모아 목에 걸었다'],
  sp_ride:['물살 타기','물 위에서 차례를 시작하면 그 차례 이동 +2'],
  sp_mistwalk:['안개 사냥꾼','안개 속에서도 사오정의 공격과 기술은 상하좌우 1칸으로 줄지 않고, 이동도 2칸으로 줄지 않는다. 안개 속에서 멀리 있는 요괴도 친다'],
+ sp_quiet:['묵묵히','공격도 기술도 쓰지 않고 차례를 마치면(움직이기는 해도 된다) 모든 스킬의 재사용 대기 -1'],
  sp_drain:['진 빼기','사오정이 건 약화는 공격력을 75% 대신 50%로 줄인다(내림, 최소 1)']});
 /* 전설 패시브: 조건을 채워야 레벨업 후보에 나온다 */
 const PAS_REQ={ws_sage:p=>!!(p.act.wn_swing||p.act.wn_stomp)},PAS_LEG=new Set(['ws_sage']);
@@ -2210,6 +2211,8 @@ function cutHit(u,t,base,o){if(!t||t.hp<=0)return;const pre=cutPre(t);sdmg(u,t,b
 function rotAt(x,y){log('시체가 썩어 독 가스가 피어오른다');[[x,y],...N4(x,y)].forEach(([a,b])=>setGas(a,b,3))}
 function springAt(x,y){log('쓰러진 자리에서 물이 솟는다');[[x,y],...N4(x,y)].forEach(([a,b])=>setWater(a,b))}
 /* 해골 모으기: 사오정이 쓰러뜨린 요괴(독·출혈로 쓰러진 요괴도)마다 아홉 해골 재사용 대기 -1. 한 요괴에 한 번 */
+/* 사오정 패시브 묵묵히: 공격도 기술도 쓰지 않고 차례를 마치면(움직이기는 해도 된다) 모든 재사용 대기 -1 */
+function quietEnd(a){if(!sjHas(a,'sp_quiet')||a.hp<=0||a.didAct)return;const c=coolOf(a).cool;let n=0;for(const k in c)if(c[k]>0){c[k]--;n++}if(n){float(a,'묵묵히','fx');log(`${a.name}: 묵묵히 숨을 고른다, 재사용 대기 -1`)}}
 function sjSkullTake(t){if(!S||!t||t.skC)return;const a=heroWith('sp_skull');if(!a)return;t.skC=1;const c=coolOf(a).cool;if((c.sj_sig||0)>0){c.sj_sig--;float(a,'해골 모으기','fx');log(`${a.name}: 해골 모으기, 아홉 해골 쿨타임 -1`)}}
 function sjKillFx(t,kind,hadP){if(!S||t.side!=='enemy')return;sjSkullTake(t);
  if((kind==='poison'||hadP)&&hasPas('sp_rot'))rotAt(t.x,t.y);
@@ -2752,7 +2755,7 @@ function aimDir(u,t){
  return c.find(([dx,dy])=>{const o=enemyAt(t.x+dx,t.y+dy);return o&&o!==t})||null;
 }
 function doAttack(u,t){return withFog(u,()=>doAttack0(u,t))}
-function doAttack0(u,t){
+function doAttack0(u,t){u.didAct=true;
  const b=actStart(u);let d=atkOf(u);
  const cut=u.d&&u.d.id==='sj';log(`${u.name} ${cut?'베기':'찌르기'} → ${t.name} ${d} 피해`);
  const aim=u.pas.has('ws_aim')?aimDir(u,t):null;
@@ -2770,7 +2773,7 @@ const slotIds=u=>u.ctrl?(u.canSkill&&u.owner?[u.owner.d.id+'_sig',...Object.keys
 /* u.cool[id]: 남은 쿨타임. 0이면 쓸 수 있고, 아군 차례가 올 때마다 1 줄어든다. 전투가 시작되면 모두 0 */
 function canCast(u,id){const s=SK[id];if(!s||(coolOf(u).cool[id]||0)>0||u.moveOnly||(u.ctrl&&!u.canSkill))return false;if((s.free||(s.freeIf&&s.freeIf(u)))&&(u.freeUsed||u.lock||ST(u,'rooted')))return false;return true}
 function cast(u,id,a){return withFog(u,()=>cast0(u,id,a))}
-function cast0(u,id,a){
+function cast0(u,id,a){u.didAct=true;
  const s=SK[id],lv=lvOf(u,id),b=actStart(u);
  log(`${u.name} ${skLabel(u,id)}!`);
  coolOf(u).cool[id]=cdOf(u,id);u.curSk=id;
@@ -3084,7 +3087,7 @@ function newRound(){
   if(a.st.coat){if(a.coatFresh)a.coatFresh=false;else a.st.coat--}   // 독 바르기: 바른 다음 차례부터 3턴
   a.buffs=a.buffs.filter(b=>--b.t>0);
   if((a.kt||0)>=2&&a.pas.has('wk_p10')){a.buffs.push({v:3,t:1});log(`${a.name} 제천대성의 기세! 기본 공격 +3`)}
-  a.kt=0;a.acted=false;a.moveOnly=false;a.chainN=0;a.lock=false;a.freeUsed=false;a.skMoved=false;a.mvCap=null;a.ox=a.x;a.oy=a.y;
+  a.kt=0;a.didAct=false;a.acted=false;a.moveOnly=false;a.chainN=0;a.lock=false;a.freeUsed=false;a.skMoved=false;a.mvCap=null;a.ox=a.x;a.oy=a.y;
   a.mvNow=a.move+(a.pas.has('sp_ride')&&isWater(a.x,a.y)?2:0)+(a.pas.has('pg_p10')&&byWater(a)?1:0)+(a.mvBonus||0)-(ST(a,'wet')?1:0);a.mvBonus=0;
   if(ST(a,'stun')){a.st.stun--;if(!a.st.stun)a.st.stunImm=1;a.acted=true;log(`${a.name} 기절해서 이번 턴을 쉰다`)}
   else if(ST(a,'frozen')||ST(a,'bind')){if(ST(a,'frozen'))a.st.frozen--;else a.st.bind--;a.acted=true;log(`${a.name} 묶여서 이번 턴을 쉰다`)}
@@ -3098,7 +3101,7 @@ function newRound(){
 async function enemyPhase(){
  const g=gen;S.phase='enemy';S.sel=null;S.mode=null;S.inspect=null;S.manualCam=false;
  for(const a of heroes())if(!a.acted&&a.pas.has('sz_p11'))a.zen=true;
- for(const a of heroes()){bleedMove(a,man(a.ox,a.oy,a.x,a.y));tileStay(a)}   // 아군 차례가 끝날 때 서 있는 칸(독 가스·독물)
+ for(const a of heroes()){bleedMove(a,man(a.ox,a.oy,a.x,a.y));tileStay(a);quietEnd(a)}   // 아군 차례가 끝날 때 서 있는 칸(독 가스·독물)
  render();if(checkEnd())return;
  for(const m of alive('ally').filter(a=>a.summon&&a.atk)){S.acting=m;summonAct(m);render();await sleep(dl(220));if(g!==gen)return;if(checkEnd())return}
  S.acting=null;render();if(checkEnd())return;
@@ -3129,7 +3132,7 @@ async function enemyPhase(){
 }
 /* 봇의 수 읽기용: 요괴 차례를 애니메이션 없이 한 번에 */
 function simEnemyPhase(){
- for(const a of heroes()){bleedMove(a,man(a.ox,a.oy,a.x,a.y));tileStay(a)}   // 아군 차례가 끝날 때 서 있는 칸(독 가스·독물)
+ for(const a of heroes()){bleedMove(a,man(a.ox,a.oy,a.x,a.y));tileStay(a);quietEnd(a)}   // 아군 차례가 끝날 때 서 있는 칸(독 가스·독물)
  for(const m of alive('ally').filter(a=>a.summon&&a.atk))summonAct(m);
  for(const e of S.units.slice()){
   if(e.side!=='enemy'||e.hp<=0)continue;if(!heroes().length)break;
@@ -3294,7 +3297,7 @@ for(const s0 of Object.values(SK)){if(typeof s0.opts!=='function')continue;const
 window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get B(){return B},render:()=>renderAll(),get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,pinnedAt,wwAt,wwBlocks,gourdPick,sjLiveSkull,skullBite,liveSkulls,enemyPlan,enemyStrike,
  applyLevel,applyOpt,optCard,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,rockBack,enemyPost,st,makeGear,gearFx,gearOpts,giveGear,applyGear,equipFromBag,dropBag,unequip,rollRar,AFX,UNIQ,stunU,bleedU,shopStock,buyGear,sellGear,closeShop,priceOf,sellOf,genDungeon,genRoom,enterRoom,goRoom,sightTiles,standHit,roomTodo,takeFind,encPlan,exitDist,enterMini,exitMini,genMini,MINI,miniOf,useProp,PROPN,roomStage,stage,evPick,viewMap,dunSVG,doorIn,restPick,monSpec,grpSpec,MAIN,RT,EVENTS,FINDN,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,gAt,push,dotTick,soakPath,cloudsFall,cloudCover,shockU,setG,simAct,useItem,dropItem,rollBox,itemCount,CONS,
- sjPoison,sjBleed,cutHit,sjBurst,newRound,pzAt,sjSkullTake,mistAt,mistOn,roundEnd,dryAt,mvOf,weakU,eAtk,sjGasTiles,chokeAt,backCut,backRisk,sjTurnStart,advPick,itemN,rotAt,springAt,
+ sjPoison,sjBleed,cutHit,sjBurst,newRound,pzAt,sjSkullTake,mistAt,mistOn,roundEnd,dryAt,mvOf,quietEnd,weakU,eAtk,sjGasTiles,chokeAt,backCut,backRisk,sjTurnStart,advPick,itemN,rotAt,springAt,
  wAt,setWater,setGas,igniteGas,zapWater,pickHero,heroPick,tileStay,poisonU,addBleed,cutHit,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
 buildBoard();newRun();
