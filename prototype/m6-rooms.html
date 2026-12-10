@@ -644,7 +644,7 @@ const SK={
  sj_bog:{ch:'sj',cd:3,own:true,name:'독 가스',d1:'사오정 칸과 둘레 8칸(3×3)에 독 가스를 뿌린다(3턴). 가스에 들어오거나 그 안에서 차례를 마친 유닛은 독 +1(아군도, 사오정도. 사오정은 독 피해를 받지 않는다). 물 위의 칸은 가스가 녹아 사라지고 독물이 된다(젖음과 독). 불이 닿으면 폭발한다',tgt:'tile',
   up:[['멀리 뿌리기: 사오정 둘레 대신 3칸 안의 한 칸을 가운데로 3×3에 뿌린다','힘 빠지는 독: 뿌린 자리(3×3)에 있던 요괴는 독기에 힘이 빠져 약해진다(2턴, 공격력 75%). 사오정은 약해지지 않는다'],
       ['숨 막히는 가스: 가스에 들어온 요괴는 그 차례 이동이 끝난다','스며드는 독: 가스가 물에 녹아 생긴 독물이 이어진 물 전체로 번진다'],
-      ['걷히지 않는 가스: 마른 땅의 가스가 전투 끝까지 남는다','독안개: 가스 속의 요괴는 원거리 공격을 못 한다']],
+      ['걷히지 않는 가스: 마른 땅의 가스가 전투 끝까지 남는다','독안개: 뿌린 가스에 안개가 섞여 독안개가 된다(가스가 있는 동안 안개 효과도. 물 위 칸은 독물이 되어 안개가 끼지 않는다)']],
   opts:u=>UP(u,'sj_bog',1)==='A'?within(u.x,u.y,3,(x,y)=>!hardBlock(x,y)):[[u.x,u.y]],
   how:u=>UP(u,'sj_bog',1)==='A'?'3칸 안의 칸 하나를 누르면 그 둘레 3×3에 뿌린다':'자신을 누르면 사오정 칸과 둘레 8칸에 뿌린다',
   area:(u,lv,a)=>sjGasTiles(u,a),
@@ -1970,7 +1970,7 @@ function render(){
   if(fog&&!seeNow(x,y))cls+=' dim';
   if(sight.has(k)){cls+=' sight';label+=' 요괴의 시야'}
   if(t===TREE)label+=' 나무';else if(t===WATER&&!(S&&(S.fx.get(k)||{}).dry))label+=' 물';else if(t===ROCK)label+=' 바위';
-  if(S){const f=S.fx.get(k);if(f){if(f.ot>0)label+=' '+FXNAME[f.o];if(f.gt>0)label+=' '+FXNAME[f.g];if(f.pool>0)label+=' 맑은 물 웅덩이';if(f.pz>0)label+=' 독물';if(f.ww===S.turn)label+=' 물벽(요괴의 원거리 공격을 막는다)';if(f.gas>0)label+=' 독 가스';if(f.zap>0)label+=' 감전된 물';if(f.mist>0)label+=' 안개'}
+  if(S){const f=S.fx.get(k);if(f){if(f.ot>0)label+=' '+FXNAME[f.o];if(f.gt>0)label+=' '+FXNAME[f.g];if(f.pool>0)label+=' 맑은 물 웅덩이';if(f.pz>0)label+=' 독물';if(f.ww===S.turn)label+=' 물벽(요괴의 원거리 공격을 막는다)';if(f.gas>0)label+=f.mist>0?' 독안개(독 가스와 안개)':' 독 가스';if(f.zap>0)label+=' 감전된 물';if(f.mist>0&&!(f.gas>0))label+=' 안개'}
    const cc=cloudCover(x,y);if(cc){cls+=' cloud'+(cc===2?' cloudc':'');label+=` 먹구름${cc===2?' 가운데':''}(요괴 차례가 끝나면 벼락)`}}
   if(mv.has(k))cls+=' mv';if(sk2.has(k))cls+=' sk2';if(sk.has(k))cls+=' sk';if(th.has(k))cls+=' th';if(tg.has(k))cls+=' tg';if(tg2.has(k))cls+=' tg2';if(ie.has(k))cls+=' ie';if(it.has(k))cls+=' it';
   const o=S?unitAt(x,y):null;
@@ -2153,11 +2153,12 @@ function setWater(x,y){if(fogX(x,y))return 0;
 function dryAt(x,y){if(fogX(x,y))return;if(!S||!wAt(x,y))return;const f=fxRec(x,y);f.w=0;f.pz=0;f.zap=0;f.pool=0;if(f.ot>0&&f.o==='water'){f.o=null;f.ot=0}if(F.t[mk(x,y)]===WATER)f.dry=true}
 /* 독물로 만든다(물 칸에만, 독 n턴). 새로 독물이 된 칸에 서 있던 유닛은 바로 독 +1(아군도, 살아있는 해골은 빼고) */
 function pzAt(x,y,n=3){if(fogX(x,y))return;if(!S||!wAt(x,y))return;const f=fxRec(x,y),was=f.pz>0;f.pz=Math.max(f.pz||0,n);if(was)return;const v=unitAt(x,y);if(v&&v.hp>0&&v.summon!=='skull')poisonU(v,1,{tile:true})}
-/* 독 가스(마른 땅 위 n턴). 물 위의 가스는 녹아 독물이 된다. 불바닥에 닿으면 바로 터진다 */
+/* 독 가스(마른 땅 위 n턴). 물 위의 가스는 녹아 독물이 된다. 불바닥에 닿으면 바로 터진다.
+   독안개: 안개 칸에 독 가스가 겹친 것(가스 효과 + 안개 효과). 불에 터지면 가스만 사라지고 안개는 남는다 */
 function setGas(x,y,n,o={}){if(fogX(x,y))return;
  if(!S||!inMap(x,y)||hardBlock(x,y))return;const f=fxRec(x,y);
  if(wAt(x,y)){pzAt(x,y);if(o.seep)seepPoison(x,y);return}
- f.gas=Math.max(f.gas||0,n);if(o.choke)f.choke=true;if(o.fog)f.fog=true;
+ f.gas=Math.max(f.gas||0,n);if(o.choke)f.choke=true;if(o.fog)mistAt(x,y,n,'가스에 안개가 섞여 독안개가 된다');
  if(f.gt>0&&f.g==='fire')igniteGas(x,y);
 }
 /* 폭발: 이어진 가스가 함께 터진다. 가스 칸의 유닛 모두 3 피해와 화상, 불이 처음 붙은 칸에서 멀어지는 쪽으로 1칸(그 칸의 유닛은 밀리지 않는다). 아군도 맞는다 */
@@ -2694,7 +2695,7 @@ const meleeAtk=a=>Math.max(1,Math.floor(a/2));
 function canHit(u,fx,fy,tx,ty){
  const dx=Math.abs(tx-fx),dy=Math.abs(ty-fy),d=dx+dy;if(!d)return false;
  if(d>1&&(mistOn(fx,fy)||mistOn(tx,ty)))return false;   // 안개 속에서는 상하좌우 1칸만 치고, 안개 속 유닛은 멀리서 노릴 수 없다
- if(u.side==='enemy'){if(d>1){if(pinnedAt(u,fx,fy))return false;const ff=fxOf(fx,fy);if(ff&&ff.gas>0&&ff.fog&&!wAt(fx,fy))return false;}return d<=u.range&&(d===1||(los(fx,fy,tx,ty)&&!wwBlocks(fx,fy,tx,ty)))}   // 붙어 있으면 못 쏜다, 독안개 속에서는 못 쏜다
+ if(u.side==='enemy'){if(d>1){if(pinnedAt(u,fx,fy))return false;}return d<=u.range&&(d===1||(los(fx,fy,tx,ty)&&!wwBlocks(fx,fy,tx,ty)))}   // 붙어 있으면 못 쏜다(안개·독안개는 위의 안개 규칙)
  if(ST(u,'giant'))return Math.max(dx,dy)<=1;
  if(u.ranged)return d<=u.L&&(d===1||los(fx,fy,tx,ty));
  return(dx===0||dy===0)&&d<=u.L&&(d===1||los(fx,fy,tx,ty));
