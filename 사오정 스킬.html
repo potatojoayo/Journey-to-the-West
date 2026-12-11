@@ -15,7 +15,9 @@ h1{font-size:30px;margin:0 0 6px;letter-spacing:-.5px}
 h2{font-size:22px;margin:52px 0 14px;padding-top:8px;border-top:2px solid var(--ink)}
 h3{font-size:19px;margin:0}
 h3.gh{margin:30px 0 4px}h3.gh .tag{font-size:15px;padding:3px 12px}
-.lead{color:var(--mute);margin:0 0 20px}
+.lead{color:var(--mute);margin:0 0 12px}
+.docs{margin:0 0 16px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px}
+.docs a{color:var(--blue)}.docs b{color:var(--ink)}
 .nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -16px;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
 .nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;min-height:44px;display:flex;align-items:center;border-radius:6px}
 .nav a:hover,.nav a:focus-visible{background:var(--panel);outline:2px solid var(--gold);outline-offset:-2px}
@@ -23,7 +25,10 @@ h3.gh{margin:30px 0 4px}h3.gh .tag{font-size:15px;padding:3px 12px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
 .stat small{display:block;color:var(--mute);font-size:13px}.stat b{font-size:22px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin:12px 0}
-.box h3{margin-bottom:6px}.box p{margin:0}.box ul{margin:4px 0 0}
+.box h3{margin-bottom:6px}.box p{margin:0}.box p+p{margin-top:8px}.box ul{margin:4px 0 0}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lv{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.lv b{display:block;margin-bottom:4px}.lv p{margin:0;font-size:15px}
 dl.terms{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:0}
 dl.terms dt{font-weight:700}dl.terms dd{margin:0}
 .skill{border:1px solid var(--line);border-left:5px solid var(--jade);border-radius:8px;padding:16px 18px;margin:16px 0;background:var(--bg)}
@@ -36,7 +41,8 @@ dl.terms dt{font-weight:700}dl.terms dd{margin:0}
 .cd{margin-left:auto;font-size:14px;color:var(--mute)}.cd b{color:var(--ink);font-size:16px}
 .eff{margin:0 0 6px;font-weight:500}
 .meta{margin:0 0 6px;font-size:14px;color:var(--mute)}
-.tip{margin:0 0 10px;font-size:15px}.tip b{color:var(--jade);margin-right:6px}
+.tip{margin:0 0 10px;font-size:15px}.tip b,.note b{color:var(--jade);margin-right:6px}
+.note{margin:0 0 10px;font-size:15px}
 .exc{margin:0 0 10px;font-size:14px;color:var(--red);font-weight:500}
 .shapes{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 22px;margin:6px 0 10px}
 .shapes figure{margin:0}.shapes figcaption{font-size:12px;color:var(--mute);margin-top:3px}
@@ -47,283 +53,151 @@ i.emp{background:var(--panel);border:1px solid var(--line)}
 i.hit{background:light-dark(#f3c7bd,#6b2a20);border:1px solid var(--cut)}
 i.me{background:var(--blue);color:#fff}
 i.path{background:light-dark(#cfe5f6,#1d3a52);color:var(--water);border:1px solid var(--water)}
-i.deep{background:var(--water);border:1px solid var(--water)}
-i.shal{background:light-dark(#cfe5f6,#1d3a52);border:1px solid var(--water)}
 .lg{font-size:12px;color:var(--mute);margin:0;flex-basis:100%}
 table{border-collapse:collapse;width:100%}
 table.up th,table.up td{border-top:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left;font-size:15px}
-table.up th{width:70px;white-space:nowrap}
-table.up td{width:calc(50% - 35px)}table.up td b{display:inline-block;min-width:16px;color:var(--gold)}
+table.up th{width:100px;white-space:nowrap}table.up th small{display:block;color:var(--mute);font-weight:400;font-size:12px;white-space:normal}
+table.up td{width:calc(50% - 50px)}table.up td b{display:inline-block;min-width:16px;color:var(--gold)}
 table.list th,table.list td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
 table.list th{white-space:nowrap;width:130px}table.list th a{color:var(--ink)}
 table.list td.c{width:70px;text-align:center;white-space:nowrap}
+table.react th,table.react td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;font-size:15px}
+table.react thead th{font-size:14px;color:var(--mute)}
 ul{padding-left:20px}li{margin:4px 0}
 .st{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:4px;vertical-align:1px}
-.q{border:1.5px solid var(--red);color:var(--red)}.ok{border:1.5px solid var(--jade);color:var(--jade)}
+.q{border:1.5px solid var(--red);color:var(--red)}.ok{border:1.5px solid var(--jade);color:var(--jade)}.pr{border:1.5px solid var(--blue);color:var(--blue)}
 footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:12px}
 @media(max-width:640px){
- h1{font-size:25px}
+ h1{font-size:25px}.grid3{grid-template-columns:1fr}
  dl.terms{grid-template-columns:1fr;gap:2px}dl.terms dd{margin-bottom:8px}
  table.up,table.up tbody,table.up tr,table.up th,table.up td{display:block;width:auto}
  table.up tr{border-top:1px solid var(--line);padding:6px 0}table.up th,table.up td{border:0;padding:4px 2px}
  table.list th{width:96px;white-space:normal}.cd{margin-left:0}
+ table.react,table.react tbody,table.react tr,table.react td{display:block;width:auto}table.react thead{display:none}
+ table.react tr{border-top:1px solid var(--line);padding:6px 0}table.react td{border:0;padding:3px 2px}
+ table.react td[data-h]::before{content:attr(data-h) " · ";color:var(--mute);font-size:13px}
 }
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1>사오정 스킬</h1>
-<p class="lead">대화로 짠 설계다. 깊은 물과 빠짐을 없앴다. 그래서 물구덩이와 패시브 물안개·끌어내리기를 빼고, 깊은 물에 기대던 강화(아홉 해골 원혼, 물속 잠행 발목 잡기)를 바꿔 다시 검토한다. 어질어질 상태는 아예 없앴다. 아홉 해골의 튀는 독물도 다시 검토한다. 프로토타입(m6-rooms.html)에 모두 넣었다: 시작 캐릭터 고르기, 고유 기술과 액티브 12종(강화 A·B 포함), 패시브 12종, 물·독 가스·독물·폭발·감전된 물·안개, 약화. 요괴는 아직 가스나 독물을 피하지 않는다. 쿨타임·피해·회복 숫자는 손오공에 맞춘 임시 숫자로, 넣은 뒤 직접 해 보고 봇으로 맞춘다.</p>
+<p class="lead">게임에 보이는 사오정의 능력치·스킬·패시브다. 스킬 설명과 강화 문구는 게임에 들어 있는 글 그대로다. 전투 규칙은 공용 규칙에, 세부 동작과 설계 메모는 사오정 설계에 있다.</p>
+<p class="docs"><span><a href="공용%20규칙.html">공용 규칙</a></span><span><a href="손오공%20스킬.html">손오공 스킬</a></span><span><a href="손오공%20설계.html">손오공 설계</a></span><span><b>사오정 스킬</b></span><span><a href="사오정%20설계.html">사오정 설계</a></span><span><a href="서유기%20로그라이크%20기획.html">기획</a></span></p>
 <nav class="nav" aria-label="문서 안 이동">
-<a href="#way">방향</a><a href="#base">기본</a><a href="#water">물 규칙</a><a href="#sig">고유 기술</a><a href="#act">액티브</a><a href="#pas">패시브</a><a href="#wk">손오공과</a><a href="#open">미정</a><a href="#cut">뺀 것</a>
+<a href="#base">기본</a><a href="#sig">고유 기술</a><a href="#act">액티브</a><a href="#pas">패시브</a>
 </nav>
-
-<h2 id="way">방향</h2>
-<div class="box"><h3>베기 + 출혈 + 물 + 독</h3>
-<p>판을 물로 바꿔 가며 싸우는 근접 소모전형이다. 손오공은 있는 지형을 이용해 밀고 부딪혀 묶는다. 사오정은 지형을 새로 만든다. 물과 독물을 깔아 요괴를 적셔 느리게 하고(기절도 조금 건다), 출혈과 독을 쌓아 두 배로 만든 뒤 한 번에 터뜨리고, 물 위에서 회복하며 버틴다. 바로 들어가는 피해는 작고, 피해는 쌓고 터뜨리는 데서 나온다.</p>
-<p>갈래마다 길이 갈린다. 베기는 붙어서 출혈을 쌓아 터뜨리는 근접형, 물은 적셔 느리게 하고 물에서 물로 뛰어다니는 견제형, 독은 멀리서 쌓아 터뜨리는 원거리형이다. 파티에서는 판을 깔아 주는 쪽이다. 사오정이 적신 요괴는 손오공의 벼락을 잇는다.</p></div>
-<ul>
-<li><span class="st ok">확정</span> 사오정 혼자 흑풍산(챕터 1)을 먼저 만든다. M6에 시작 캐릭터 고르기(손오공·사오정)를 넣고 방과 요괴는 그대로 쓴다. 그다음 챕터 2 통천하를 손오공과 사오정 둘이서 한다.</li>
-<li><span class="st ok">확정</span> 얼음과 동상은 사오정에서 빼고 통천하 챕터의 지형과 요괴로 쓴다. 원전 48회에서 영감대왕이 통천하를 얼려 삼장을 빠뜨린다.</li>
-<li><span class="st ok">확정</span> 사오정의 패시브는 사오정이 한 행동에만 걸린다. 다른 캐릭터가 만든 결과를 파티 전체로 키우는 패시브는 두지 않는다.</li>
-<li><span class="st ok">확정</span> 탱킹(막기, 대신 맞기, 반격 자세)은 저팔계의 몫이다.</li>
-<li><span class="st ok">확정</span> 새 상태는 늘리지 않는다. 사오정이 더하는 상태는 없다(빠짐은 깊은 물과 함께 뺐다). 따로 기억해야 하는 변형(예: 줄지 않는 출혈)도 새 상태로 친다.</li>
-<li><span class="st ok">확정</span> 깊은 물과 빠짐은 없다. 물은 한 가지다. 깊은 물로 해자를 둘러 버티는 것을 막으려고 둔 규칙(벽 옆에는 못 만든다, 3칸까지)이 쓰기를 애매하게 만들어서 통째로 뺐다. 방의 연못도 같은 물이다.</li>
-<li><span class="st ok">확정</span> 강화는 범위나 숫자보다 행동을 바꾼다. 공통 강화는 없다. 장면이 그려지지 않는 효과는 넣지 않는다.</li>
-</ul>
-
 <h2 id="base">기본</h2>
+<p>유사하의 요괴. 날을 쏘아 거는 월아산으로 베고 걸어 당겨 출혈을 쌓고, 물과 독물을 깔아 요괴를 적시고, 독을 쌓아 터뜨린다. 젖지 않으며 독 피해를 받지 않는다.</p>
 <div class="stats">
-<div class="stat"><small>체력</small><b>30</b> <small>임시, 손오공과 같게</small></div>
+<div class="stat"><small>체력</small><b>30</b> <small>레벨업마다 최대·지금 +3</small></div>
 <div class="stat"><small>기본 공격</small><b>2</b> <small>월아산 베기</small></div>
-<div class="stat"><small>이동</small><b>3</b> <small>임시</small></div>
-<div class="stat"><small>액티브</small><b>12종</b> <small>고유 기술은 따로</small></div>
+<div class="stat"><small>이동</small><b>3</b> <small>행동 전까지 몇 번이든</small></div>
+<div class="stat"><small>액티브 칸</small><b>4</b> <small>12종 중 · 고유 기술은 따로</small></div>
 </div>
-<div class="box"><h3>특성: 월아산</h3><p>베는 공격과 스킬은 모두 출혈 +1. 삽날로 찍는 것(연속 찍기)도 베기로 친다. 손오공의 찌르기에 밀침이 붙어 있는 것과 같은 자리다. 월아산은 초승달 날과 삽날이 달린 사오정의 무기다(원전 소설의 항요보장 대신 뒤에 굳은 모습을 쓴다). 우리 게임에서는 월아산의 초승달 날이 봉 안에 감긴 사슬로 봉과 이어져 있다. 평소에는 여느 월아산처럼 보이고, 날을 쏘면 봉 안에서 사슬이 풀려 나가며, 감으면 날이 봉 끝에 도로 붙는다. 사오정은 봉을 쥔 채다. 손오공의 여의봉이 도술로 봉 자체가 늘어나는 것과 달리, 날만 사슬을 끌고 날아간다.</p></div>
-<div class="box"><h3>기본 공격: 베기</h3><p>상하좌우로 붙은 요괴 하나에 공격력만큼 피해, 특성으로 출혈 +1.</p></div>
-<div class="box"><h3>타고난 몸</h3><p>젖지 않는다. 독에 걸리지만 독 피해는 받지 않는다. 패시브 독을 약으로가 있으면 독에 걸려 있는 동안 차례가 시작될 때 체력 +1.</p></div>
-
-<h2 id="water">물 규칙</h2>
-<p>사오정과 함께 들어오는 규칙이다. 누가 밀었든, 누가 만든 물이든 똑같이 걸린다.</p>
+<div class="box"><h3>특성: 월아산</h3><p>베는 공격과 스킬은 모두 출혈 +1(삽날로 찍는 것도 든다)</p></div>
 <dl class="terms">
-<dt>물</dt><dd>한 가지뿐이다(깊은 물은 없다). 누구나 지나가고, 지나가거나 그 위에 있으면 젖는다. 밀리는 요괴도 그대로 지나간다. 스킬이 바닥을 적시던 자리는 모두 물을 만든다(젖은 바닥은 따로 없다). 방의 연못도 같은 물이다.</dd>
-<dt>밀기·끌기 충돌</dt><dd>손오공만이 아니라 누가 밀거나 끌어오든, 밀리거나 끌려오다 막히면 부딪힌 둘 다 충돌 피해와 기절을 받는다(공용 규칙). 충돌 피해는 민 쪽의 순수 스탯 공격(무기 빼고)을 따른다. 사오정이 끌어온 것이면 사오정의 공격이다. 부딪힌 요괴가 1칸 더 밀리는 줄줄이는 손오공의 것이다.</dd>
-<dt>물은 남는다</dt><dd>지속시간 없이 전투 끝까지 남는다. 유사하 솟구치기로 솟구친 물만 사라진다(방의 연못은 그 전투 동안 마른 땅이 된다).</dd>
-<dt>독물</dt><dd>물에 독이 풀린 칸이다. 독 가스가 물 위에 뿌려지거나 독 가스 칸에 물이 깔리면, 가스가 물에 녹아 독물이 된다. 녹은 칸에는 가스가 남지 않는다(가스와 물은 한 칸에 겹치지 않는다). 독물은 젖음과 독을 함께 건다. 독물에 들어오거나 그 위에서 차례를 마친 유닛은 젖고 독 +1. 독물이 새로 생길 때 그 칸에 서 있던 유닛도 바로 독 +1(이미 독물이던 칸은 다시 걸지 않는다). 아군도 걸린다. 독은 3턴 뒤 빠지고 물은 그대로 남는다. 물이라 불이 닿아도 터지지 않는다. 사오정은 독 피해를 받지 않아 독물도 그대로 다닌다.</dd>
-<dt>독 가스</dt><dd>마른 땅 위에 3턴 동안 떠 있는 독이다. 들어오거나 그 안에서 차례를 마친 유닛은 독 +1(아군도). 물 위에 뿌려지면 그 칸의 가스는 물에 녹아 사라지고 독물이 된다. 그래서 물 위 칸에서는 폭발이나 가스 강화(숨 막히는 가스, 독안개)가 걸리지 않는다. 불(불 공격, 불바닥, 마른 칸에 떨어진 벼락)이 닿으면 폭발한다. 가스 칸의 유닛 모두 피해(3 제안)와 화상을 받고 1칸 밀린다(아군도, 제안). 이어진 가스도 함께 터진 뒤 사라진다. 독 늪을 독물을 거쳐 독 가스로 바꿨다.</dd>
-<dt>안개</dt><dd>물(독물 포함)에 불이 닿으면 불은 붙지 않고 수증기가 피어올라 그 칸에 안개가 2턴 낀다. 물과 독은 그대로 남는다. 유사하 솟구치기 3레벨 B 물보라 안개, 유사하 물결 1레벨 B 물안개, 물속 잠행 1레벨 B 물안개 피우기로도 안개가 낀다. 안개 칸에 선 유닛(아군·요괴 모두)은 공격과 기술이 상하좌우 1칸까지만 닿고, 그 밖의 칸과 유닛에는 아무 효과가 없다. 안개 칸에서 움직이기 시작하면 2칸까지만 움직인다. 안개 밖에서는 안개 속 유닛을 멀리서 노릴 수 없다(원거리 공격, 대상을 골라 쓰는 기술). 붙은 상하좌우에서는 된다. 범위 기술이 퍼져 들어오는 것은 닿는다. 사오정 패시브 안개 사냥꾼이 있으면 사오정은 안개 속에서도 범위와 이동이 줄지 않는다. 벼락 부르기의 벼락은 불이 아니라 물에 안개를 만들지 않는다(마른 칸에만 불바닥).</dd>
-<dt>독안개</dt><dd>독안개는 안개 칸에 독 가스가 겹친 것이다. 안개 효과(상하좌우 1칸까지만 닿는다, 2칸까지만 움직인다, 밖에서 멀리 노릴 수 없다)와 가스 효과(들어오거나 그 안에서 차례를 마치면 독 +1)를 함께 갖는다. 불이 닿으면 가스처럼 터지고, 가스만 사라지며 안개는 남는다. 가스와 안개는 따로 줄어서 먼저 끝난 쪽이 빠진다. 물 위의 안개에 가스가 닿으면 가스는 물에 녹아 독물이 되므로 독안개가 되지 않는다. 독물 칸에 안개가 끼면 독물(젖음과 독)과 안개 효과가 따로 함께 걸린다. 독안개와 달리 물이라 불에 터지지 않고, 요괴가 젖는다. 사오정은 독 가스 3레벨 B 독안개로 직접 만든다.</dd>
-<dt>물과 번개</dt><dd>번개가 물에 닿으면 이어진 물 전체가 2턴 동안 감전된 물이 되고, 그 위의 유닛은 감전(기절과 같다)된다. 감전된 물로 들어오는 유닛도 감전된다. 감전된 물 위에서 기절한 유닛은 그 칸에 머무는 동안 다시 감전되지 않고, 다른 감전된 물 칸으로 옮기면 다시 감전된다. 손오공의 벼락 부르기는 아군을 직접 맞히지 않지만 물 위의 아군은 감전된다. 물 위에 서 있는 사오정도 감전된다. 바닥과 원소의 반응 전체는 기획 문서의 타일 규칙에 있다.</dd>
-<dt>출혈과 독</dt><dd>같은 효과다. 쌓이고, 자기 차례가 시작될 때 쌓인 만큼 피해를 받고 1 줄어든다. 3이면 3+2+1=6. 독에 걸린 채 쓰러져도 독은 번지지 않는다. 퍼뜨리는 것은 패시브 시체 부패와 해골 울음 3레벨 A 울음이 번진다다.</dd>
-<dt>약화</dt><dd>요괴의 공격력이 75%가 된다(내림, 최소 1). 공격력 2는 1, 3은 2, 4는 3이 된다. 2턴이면 약해진 요괴 자신의 차례 2번 동안이고, 그 요괴의 차례가 끝날 때 1씩 줄어든다. 다시 걸면 남은 턴과 새 턴 중 긴 쪽을 따른다. 요괴에게만 걸린다. 패시브 진 빼기가 있으면 사오정이 건 약화는 50%다. 사오정은 유사하 물결(기본, 2턴), 독 가스 1레벨 B(2턴), 걸어 당기기 2레벨 A(3턴), 물어뜯기 2레벨 B(3턴)로 걸고, 삼장법사의 염주 던지기도 1턴 건다. 예전에는 다음 공격 -2였다.</dd>
-<dt>젖음</dt><dd>2턴, 이동 -1(지금 게임 기준). 젖은 요괴가 감전되면 상하좌우로 이어진 젖은 요괴도 감전된다(손오공의 벼락 부르기). 화상을 끈다.</dd>
+<dt>기본 공격</dt><dd>월아산 베기: 상하좌우로 붙은 요괴 하나에 공격력만큼 피해, 출혈 +1.</dd>
+<dt>타고난 몸</dt><dd>젖지 않는다. 독에 걸리지만 독 피해는 받지 않는다.</dd>
 </dl>
 
 <h2 id="sig">고유 기술</h2>
 <article class="skill sig" id="sj_sig">
-<header><h3>아홉 해골</h3><span class="tag t0">고유 기술</span><span class="tag rv-part">강화 일부 검토</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">목에 건 해골을 상하좌우 직선 4칸으로 굴린다. 해골이 지나간 칸(멈춘 칸 포함)이 독물이 된다(독 3턴, 물은 남는다). 해골은 처음 부딪힌 것에서 멈추고, 요괴면 물어 출혈 +1. 물린 요괴는 발밑이 독물이 되어 바로 젖고 독 +1. 원전에서 사오정이 목에 걸고 있던, 잡아먹은 구도승 아홉의 해골이다(유사하에서 이 해골만은 가라앉지 않았다).</p>
+<header><h3>아홉 해골</h3><span class="tag t0">고유 기술</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="eff">목에 건 해골을 상하좌우 직선 4칸으로 굴린다. 해골이 지나간 칸(멈춘 칸 포함)이 독물이 된다(독 3턴, 물은 남는다). 해골은 처음 부딪힌 것에서 멈추고, 요괴면 물어 출혈 +1. 물린 요괴는 발밑이 독물이 되어 바로 젖고 독 +1. 잡아먹은 구도승 아홉의 해골이다</p>
 <p class="meta">겨누기: 네 방향 중 하나 (처음 부딪힌 것에서 멈춘다. 요괴가 없으면 4칸 끝까지)</p>
-
-<p class="tip"><b>쓰는 법</b> 처음부터 물·독·출혈을 함께 까는 시작 기술이다. 무엇을 뽑든 물 갈래(물속 잠행, 피 풀리는 물, 물살 타기), 독 갈래(해골 울음), 베기 갈래(물어뜯기, 흡혈)가 바로 쓸 바탕을 얻는다. 해골은 물어 출혈만 걸고, 독은 독물이 건다. 물린 요괴는 발밑이 독물이 되며 바로 독 +1을 받고, 그 자리에서 차례를 마치거나 독물 줄을 따라 움직이면 칸마다 독 +1을 더 받는다. 요괴가 없는 쪽으로 굴려 미리 깔아 둘 수도 있다. 1레벨에서 줄을 꿰뚫을지(꿰뚫는 해골) 해골을 세워 둘지(살아있는 해골)를 고르고, 2레벨에서 독 피해를 바로 당겨 받게 할지(원한 서린 이빨) 독물을 넓힐지(튀는 독물)를, 3레벨에서 멀리서 묶을지(원혼) 끌어와 붙잡을지(끌고 오는 해골)를 고른다. 원혼은 미리 독을 걸어 둔 요괴를 4칸 밖에서 기절시킨다.</p>
-<p class="exc">원혼은 이번 해골이 깐 독물로 처음 독이 걸린 요괴에게는 걸리지 않는다(해골이 구르기 전에 독이 있었는지를 본다). 원한 서린 이빨도 같다. 독 가스·독물로 먼저 걸어 둔다. 원한 서린 이빨은 차례마다 들어올 독 피해를 한 번 앞당길 뿐이라 독 피해의 합은 그대로다(독 3이던 요괴는 발밑 독물로 4가 되어 바로 4 피해, 독 3이 남는다). 원한 서린 이빨과 원혼을 함께 가지면 독이 있던 요괴는 바로 피해를 받고 기절도 한다. 꿰뚫는 해골까지 있으면 줄 위의 독 걸린 요괴가 모두 기절한다. 끌고 오는 해골은 해골이 방금 깐 독물 줄을 거꾸로 끌고 와서, 4칸 밖의 요괴는 독물이 깔릴 때 +1, 끌려오며 지나는 독물 세 칸에서 +3, 모두 독 +4를 받는다. 끌어온 원거리 요괴는 붙어 있는 동안 쏘지 못하고(공용 규칙), 패시브 등을 보이면이 있으면 쏘려고 물러나다 베인다. 물기는 출혈만 건다. 독물의 독은 칸이 거는 독이라 상처에 독(사오정이 출혈 있는 요괴에게 독을 걸면 +1)은 붙지 않는다. 물린 요괴는 독물 위에 있어서 피 풀리는 물이 있으면 출혈이 +1 더 붙는다. 독물은 아군에게도 독을 거니, 동료 쪽으로는 굴리지 않는 게 좋다. 살아있는 해골은 해골에 깃든 원혼이 살아 그 자리에 서는 것이다. 처음 문 요괴 바로 앞에 서서 사오정 쪽 길을 막고, 그 요괴가 버티면 차례를 마칠 때마다 독물에서 독 +1, 해골이 또 물어 출혈 +1을 받는다. 끌고 오는 해골과 함께면 요괴를 사오정 바로 앞까지 끌고 온 뒤 앞에 자리가 없어 그 등 뒤에 선다. 앞에는 사오정, 뒤에는 해골이다. 해골은 아군이라 둘레 8칸의 원거리 요괴는 쏘지 못한다(공용 규칙). 해골이 무는 것에는 원한 서린 이빨과 원혼이 붙지 않는다(물 때마다 기절하면 요괴가 묶여 버린다). 사오정이 건 출혈로 쳐서 피 풀리는 물은 붙는다. 해골은 독·출혈·화상 피해를 받지 않고, 요괴가 치거나 밀려와 부딪히면 깎인다. 요괴는 해골 옆에서 차례를 마치는 것을 꺼린다.</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 꿰뚫는 해골: 줄 위의 요괴를 모두 뚫고 지나가며 문다</td><td><b>B</b> 살아있는 해골: 해골이 처음 문 요괴 앞(사오정 쪽) 칸에 살아 선다. 앞이 막혔으면 뒤 칸에, 뒤도 막혔으면 생기지 않는다. 아무도 물지 않았으면 멈춘 칸에 선다. 체력 3이고 요괴가 부술 수 있다. 상하좌우에서 차례를 마친 요괴를 문다(출혈 +1)</td></tr><tr><th>2레벨</th><td><b>A</b> 원한 서린 이빨: 이미 독이 있던 요괴는 물리자마자 독이 한 번 돈다(지닌 독만큼 바로 피해, 독 1 준다)</td><td><b>B</b> 튀는 독물: 해골이 멈춘 자리의 둘레 8칸도 독물이 된다(그 위의 요괴는 젖는다)</td></tr><tr><th>3레벨</th><td><b>A</b> 원혼: 이미 독에 걸려 있던 요괴는 해골에 깃든 아홉 원혼에 겁에 질려 기절한다</td><td><b>B</b> 끌고 오는 해골: 해골이 문 요괴(꿰뚫으면 가장 가까운 요괴)를 문 채 사오정 바로 앞까지 굴러 돌아온다. 끌려오며 지나는 칸의 효과(독물이면 젖음과 독)를 받고, 막히면 부딪힌다. 밀리지 않는 요괴는 끌려오지 않는다</td></tr></tbody></table>
 </article>
 
-<h2 id="act">액티브 <small style="font-size:15px;color:var(--mute);font-weight:400">12종 · 베기 4 · 물 4 · 독 4</small></h2>
-<p>모두 혼자서도 쓸 수 있게 짰다. 베는 스킬은 특성으로 출혈이 붙는다. 강화는 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나를 고른다.</p>
+<h2 id="act">액티브 <small style="font-size:15px;color:var(--mute);font-weight:400">12종 · 베기 4 · 물 4 · 독 4 · 4칸</small></h2>
+<p>레벨업에서 얻고, 4칸까지 낀다. 강화는 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나를 고른다.</p>
 <table class="list"><thead><tr><th>스킬</th><td class="c"><b>갈래</b></td><td class="c"><b>쿨타임</b></td><td><b>무엇을 하나</b></td></tr></thead><tbody><tr><th><a href="#sj_sweep">휘둘러 베기</a></th><td class="c"><span class="tag g-cut">베기</span></td><td class="c">3</td><td>앞쪽 3칸과 양옆을 벤다</td></tr><tr><th><a href="#sj_hook">걸어 당기기</a></th><td class="c"><span class="tag g-cut">베기</span></td><td class="c">2</td><td>4칸 안 요괴를 걸어 끌어오며 벤다</td></tr><tr><th><a href="#sj_wound">물어뜯기</a></th><td class="c"><span class="tag g-cut">베기</span></td><td class="c">3</td><td>출혈의 절반만큼 회복</td></tr><tr><th><a href="#sj_combo">연속 찍기</a></th><td class="c"><span class="tag g-cut">베기</span></td><td class="c">3</td><td>삽날로 한 요괴를 두 번 찍는다</td></tr><tr><th><a href="#sj_wave">유사하 물결</a></th><td class="c"><span class="tag g-water">물</span></td><td class="c">3</td><td>앞쪽 부채꼴을 물로, 맞은 요괴는 약화</td></tr><tr><th><a href="#sj_dive">물속 잠행</a></th><td class="c"><span class="tag g-water">물</span></td><td class="c">3</td><td>물에서 물로 건너간다</td></tr><tr><th><a href="#sj_clear">맑은 물</a></th><td class="c"><span class="tag g-water">물</span></td><td class="c">4</td><td>한 명을 회복</td></tr><tr><th><a href="#sj_rise">유사하 솟구치기</a></th><td class="c"><span class="tag g-water">물</span></td><td class="c">3</td><td>이어진 물을 솟구쳐 그 위 요괴 모두를 친다</td></tr><tr><th><a href="#sj_bog">독 가스</a></th><td class="c"><span class="tag g-poison">독</span></td><td class="c">3</td><td>사오정 둘레 3×3에 독 가스</td></tr><tr><th><a href="#sj_coat">독 바르기</a></th><td class="c"><span class="tag g-poison">독</span></td><td class="c">4</td><td>3턴 동안 벨 때 독 +1</td></tr><tr><th><a href="#sj_wail">해골 울음</a></th><td class="c"><span class="tag g-poison">독</span></td><td class="c">4</td><td>한 요괴의 독을 한 번에 터뜨린다</td></tr><tr><th><a href="#sj_spew">독 뿜기</a></th><td class="c"><span class="tag g-poison">독</span></td><td class="c">3</td><td>둘레 모두에게 독(아군도)</td></tr></tbody></table>
-<h3 class="gh"><span class="tag g-cut">베기</span></h3><article class="skill" id="sj_sweep">
-<header><h3>휘둘러 베기</h3><span class="tag g-cut">베기</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">월아산을 반원으로 크게 휘두른다. 앞쪽 가로 3칸과 양옆, 5칸의 요괴에게 2 피해.</p>
+<h3 class="gh"><span class="tag g-cut">베기</span></h3>
+<article class="skill" id="sj_sweep">
+<header><h3>휘둘러 베기</h3><span class="tag g-cut">베기</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="eff">월아산을 반원으로 휘두른다. 앞쪽 가로 3칸과 양옆, 5칸의 요괴에게 2 피해(특성으로 출혈 +1)</p>
 <p class="meta">겨누기: 네 방향 중 하나</p>
 <div class="shapes" role="img" aria-label="휘둘러 베기 범위 그림"><figure><div class="grid" style="grid-template-columns:repeat(3,22px)" aria-hidden="true"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="me">사</i><i class="hit"></i></div><figcaption>기본</figcaption></figure><figure><div class="grid" style="grid-template-columns:repeat(3,22px)" aria-hidden="true"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="me">사</i><i class="hit"></i></div><figcaption>넓게 휘두르기</figcaption></figure><p class="lg"><i class="me">사</i> 사오정 <i class="hit"></i> 맞는 칸</p></div>
-<p class="tip"><b>쓰는 법</b> 둘러싸였을 때나 요괴가 앞에 몰려 있을 때. 등 뒤는 비어 있다. 1레벨에서 물(물보라 베기, 물 위에서 휘둘러야 물이 번진다)이냐 독(독 묻은 날)이냐를 고르고, 2레벨에서 쓰러뜨려 버티기(피를 거두다)냐 독 위에 출혈을 크게 얹기(독 오른 상처)냐를 고른다.</p>
-
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 물보라 베기: 물 위에서 휘두르면 물보라가 일어, 벤 칸이 모두 물이 된다</td><td><b>B</b> 독 묻은 날: 벤 요괴 독 +2</td></tr><tr><th>2레벨</th><td><b>A</b> 피를 거두다: 이 스킬로 쓰러뜨린 요괴마다 사오정 체력 +2</td><td><b>B</b> 독 오른 상처: 독이 있는 요괴는 출혈이 두 배로 걸린다</td></tr><tr><th>3레벨</th><td><b>A</b> 두 번 휘두르기: 같은 범위를 한 번 더 벤다(1 피해)</td><td><b>B</b> 넓게 휘두르기: 앞쪽 한 줄을 더해 8칸이 된다</td></tr></tbody></table>
-</article><article class="skill" id="sj_hook">
-<header><h3>걸어 당기기</h3><span class="tag g-cut">베기</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>2</b></span></header>
-<p class="eff">월아산의 초승달 날을 쏘아 상하좌우 직선 2~4칸에서 처음 만나는 요괴를 건다. 봉 안의 사슬을 감아 날과 함께 바로 앞 칸까지 끌어오며 벤다. 2 피해(특성으로 출혈 +1). 베기라서 독 바르기·흡혈도 걸린다. 끌어온 뒤에 베므로, 베어 쓰러뜨려도 끌려온 자리에서 쓰러진다. 바로 앞의 요괴에게는 쓸 수 없고, 바로 앞에 요괴가 있으면 그쪽으로는 못 쓴다. 사이에 나무·바위가 있으면 걸 수 없다. 끌려오며 지나는 칸의 효과(물이면 젖음, 독물이면 젖음과 독, 독 가스면 독)를 받는다.</p>
+</article>
+<article class="skill" id="sj_hook">
+<header><h3>걸어 당기기</h3><span class="tag g-cut">베기</span><span class="cd">쿨타임 <b>2</b></span></header>
+<p class="eff">월아산의 초승달 날을 쏘아 상하좌우 직선 2~4칸에서 처음 만나는 요괴를 건다. 봉 안의 사슬을 감아 날과 함께 바로 앞 칸까지 끌어오며 벤다. 2 피해(특성으로 출혈 +1). 끌려오다 막히면 부딪힌다</p>
 <p class="meta">겨누기: 상하좌우 직선 2~4칸 (처음 만나는 요괴)</p>
 <div class="shapes" role="img" aria-label="걸어 당기기 범위 그림"><figure><div class="grid" style="grid-template-columns:repeat(3,22px)" aria-hidden="true"><i class="emp"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="path">↓</i><i class="emp"></i><i class="emp"></i><i class="path">↓</i><i class="emp"></i><i class="emp"></i><i class="path">↓</i><i class="emp"></i><i class="emp"></i><i class="me">사</i><i class="emp"></i></div><figcaption>4칸 앞을 걸 때</figcaption></figure><p class="lg"><i class="me">사</i> 사오정 <i class="hit"></i> 맞는 칸 <i class="path">↓</i> 끌려오는 길</p></div>
-<p class="tip"><b>쓰는 법</b> 월아산의 날을 쏘아 걸고, 사슬을 봉 안으로 감아 날이 봉 끝에 도로 붙는 그대로 벤다. 그림은 날이 봉에서 떨어져 날아가고(봉 안에서 사슬이 풀린다), 요괴에 박히고, 사슬을 감으며 요괴가 길을 따라 미끄러져 오고, 날이 봉 끝에 붙으며 앞에서 베기가 번쩍이는 순서다. 뒤에서 쏘는 활·여우를 끌어오거나, 물 너머의 요괴를 물 위로 끌어와 적신다. 끌어온 원거리 요괴는 사오정이 둘레 8칸에 붙어 있는 동안 쏘지 못하고 근접으로 약하게만 친다(공용 규칙). 쏘려면 한 칸 물러나야 한다. 끌어온 요괴는 바로 붙어 있으니 다음 차례에 연속 찍기나 물어뜯기로 이어진다. 손오공의 이리오너라(5칸, 박치기·기절)와 달리 기절은 없고, 베어 출혈을 남긴다.</p>
-<p class="exc">끌려온 요괴는 끌어온 뒤에 베인다. 그래서 깊이 긁기는 끌려온 칸 수만큼에 베기의 출혈 +1이 더해지고(4칸 앞이면 출혈 4), 3레벨 B 피 쏟기는 그 출혈을 바로 한 번 돌린다. 2레벨 A 목 조르기는 걸린 요괴를 3턴 동안 약하게 만든다(진 빼기가 있으면 50%). 끌어온 요괴는 사오정 바로 앞에 붙어 있으니, 그 요괴가 사오정을 쳐도 덜 아프다. 2레벨 B 끝까지 끌기는 사거리 4칸에서 사이의 요괴를 둘까지 꿰고 지나가며 모두 기절시킬 수 있다.</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 깊이 긁기: 날에 걸려 끌려오며 긁힌다. 끌려온 칸 수만큼 출혈(2칸 앞이면 1, 3칸 앞이면 2, 4칸 앞이면 3)</td><td><b>B</b> 독 묻은 사슬: 독이 묻은 사슬에 감겨 끌려온다. 끌려온 칸 수만큼 독(2칸 앞이면 1, 3칸 앞이면 2, 4칸 앞이면 3)</td></tr><tr><th>2레벨</th><td><b>A</b> 목 조르기: 끌어온 요괴의 목에 사슬을 감아 조인다. 숨이 막혀 약해진다(3턴, 공격력 75%)</td><td><b>B</b> 끝까지 끌기: 다른 요괴 너머의 요괴도 건다(사거리 안이면 누구든). 끌려오다 사이의 요괴에 부딪혀도 멈추지 않는다. 부딪힌 둘 다 충돌 피해와 기절을 받고, 걸린 요괴는 그 요괴를 넘어 바로 앞까지 기절한 채 끌려온다</td></tr><tr><th>3레벨</th><td><b>A</b> 긴 사슬: 봉 안의 사슬을 더 풀어 직선 6칸 안의 요괴까지 건다(2~6칸)</td><td><b>B</b> 피 쏟기: 날을 빼며 피가 쏟아진다. 걸린 요괴는 출혈을 바로 한 번 흘린다(자기 차례처럼 출혈만큼 피해, 1 줄어든다)</td></tr></tbody></table>
-</article><article class="skill" id="sj_wound">
-<header><h3>물어뜯기</h3><span class="tag g-cut">베기</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">붙은 요괴를 물어뜯어 2 피해, 출혈 +1. 그 요괴의 출혈(방금 건 +1 포함)의 절반(올림)만큼 사오정 체력 회복(출혈은 그대로). 손오공이 건 출혈도 된다.</p>
+</article>
+<article class="skill" id="sj_wound">
+<header><h3>물어뜯기</h3><span class="tag g-cut">베기</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="eff">붙은 요괴를 물어뜯어 2 피해, 출혈 +1. 그 요괴의 출혈(방금 건 +1 포함)의 절반(올림)만큼 사오정 체력 회복(출혈은 그대로)</p>
 <p class="meta">겨누기: 붙어 있는 요괴 하나</p>
-
-<p class="tip"><b>쓰는 법</b> 사람을 잡아먹던 유사하의 요괴답게 물어뜯어 피를 마신다. 연속 찍기나 휘둘러 베기로 출혈을 쌓은 요괴, 손오공의 여의봉 바늘에 꿰인 요괴를 물수록 크게 회복한다(출혈 5면 3, 8이면 4). 출혈이 없는 요괴를 물어도 방금 건 출혈 1로 1은 회복한다.</p>
-<p class="exc">회복은 방금 건 출혈 +1까지 센 출혈의 절반(올림)이다(피 풀리는 물이면 +2까지 센다). 상처 벌리기(2A)를 고르면 회복한 뒤 출혈이 두 배가 되어(회복은 커지지 않는다) 피폭발(3A)과 이빨 박기(1B)가 쉬워진다. 베기 갈래에서 출혈을 두 배로 만드는 것은 이 강화 하나다. 피 빨기(2B)는 붙어 있는 요괴를 3턴 약하게 해서, 물어뜯은 요괴가 사오정을 쳐도 덜 아프다. 피폭발로 터진 요괴는 출혈로 쓰러진 것으로 쳐서 피 냄새의 쿨타임도 1 줄인다. 이빨 박기로 기절한 요괴에게 빈혈이 걸리면 혼절이 된다. 혼절은 지금 게임에 있는 2턴 기절이다. 지금 규칙대로, 기절했다가 깨어나는 중인 요괴는 기절이 더 늘지 않고, 막 깨어난 요괴는 기절하지 않는다.</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 피 냄새: 요괴가 출혈 피해로 쓰러질 때마다(누가 건 출혈이든) 이 스킬의 쿨타임이 1 줄어든다</td><td><b>B</b> 이빨 박기: 이빨을 깊이 박는다. 물고 난 뒤 출혈이 6 이상이면 요괴가 아파서 기절한다</td></tr><tr><th>2레벨</th><td><b>A</b> 상처 벌리기: 물어뜯은 상처를 벌려, 회복한 뒤 그 요괴의 출혈을 두 배로 만든다</td><td><b>B</b> 피 빨기: 피를 빨린 요괴는 기운이 빠져 약해진다(3턴, 공격력 75%)</td></tr><tr><th>3레벨</th><td><b>A</b> 피폭발: 출혈이 남은 체력보다 많으면 요괴가 터져 쓰러진다. 둘레 8칸의 요괴는 터진 요괴의 남은 체력만큼 피해를 받는다(아군은 맞지 않고, 이 피해로 쓰러진 요괴는 터지지 않는다)</td><td><b>B</b> 빈혈: 출혈 수치와 상관없이 물린 요괴를 기절시킨다. 이미 기절해 있으면 혼절(2턴)한다</td></tr></tbody></table>
-</article><article class="skill" id="sj_combo">
-<header><h3>연속 찍기</h3><span class="tag g-cut">베기</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">월아산의 삽날로 붙은 요괴 하나를 두 번 찍는다(1 피해씩). 삽날도 날이라 베기로 쳐서, 찍을 때마다 특성의 출혈이 붙어 출혈이 두 번 쌓인다.</p>
+</article>
+<article class="skill" id="sj_combo">
+<header><h3>연속 찍기</h3><span class="tag g-cut">베기</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="eff">월아산의 삽날로 붙은 요괴를 두 번 찍는다. 1 피해씩, 찍을 때마다 특성으로 출혈 +1</p>
 <p class="meta">겨누기: 상하좌우로 붙은 요괴 하나</p>
-
-<p class="tip"><b>쓰는 법</b> 초승달 날로 두 번 베기는 어렵지만, 삽날로는 내리찍고 들어 다시 찍기 쉽다. 한 요괴에게 출혈을 깊게 쌓는다. 흡혈처럼 벨 때마다 걸리는 패시브와 독 바르기도 두 번 켜진다. 연속 찍기로 쌓고 물어뜯기로 마시는 짝이다.</p>
-<p class="exc">강화는 모두 출혈을 더 얹지 않는 쪽으로 맞췄다. 출혈을 더하는 것은 1레벨 A 벌어진 상처 하나이고, 찍기 전 출혈로 세서 한 번 쓸 때 한 번만 붙는다. 1레벨은 출혈을 더 깊게 쌓을지(벌어진 상처), 다 찍은 뒤 쌓인 출혈을 바로 받아낼지(피 짜내기) 고른다. 피 짜내기는 출혈 4면 바로 4 피해라, 천천히 받는 4+3+2+1=10보다 적지만 요괴가 움직이기 전에 쓰러뜨릴 수 있다. 짜내서 쓰러진 요괴는 출혈로 쓰러진 것으로 친다. 2레벨은 약화 갈래(기 꺾기: 남은 약화를 두 배로)와 독 갈래(심장 찍기: 다 찍은 뒤 독이 한 번 돈다) 중에서 고른다. 심장 찍기로 쓰러진 요괴는 독으로 쓰러진 것으로 친다. 3레벨 A 힘 빠진 먹잇감은 약해진 요괴를 세 번 찍어, 약화를 거는 스킬(유사하 물결, 독 가스 힘 빠지는 독, 목 조르기, 피 빨기)과 기 꺾기로 이어진다. 3레벨 B 쉬지 않는 삽은 연속 찍기로 요괴를 쓰러뜨리면(피 짜내기·심장 찍기로 쓰러뜨려도) 재사용 대기가 1 줄어든다. 사거리를 늘리는 강화는 넣지 않는다(삽날로 멀리 찍는 모습을 그리기 어렵다).</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 벌어진 상처: 이미 출혈이 3 이상인 요괴를 찍으면 출혈 +1 더(한 번 쓸 때 한 번)</td><td><b>B</b> 피 짜내기: 두 번 다 찍은 뒤 삽날을 비틀어 상처를 짜낸다. 그 요괴의 출혈만큼 바로 피해를 주고, 출혈은 없어진다</td></tr><tr><th>2레벨</th><td><b>A</b> 기 꺾기: 약해진 요괴를 찍으면 남은 약화가 두 배가 된다(2턴이면 4턴)</td><td><b>B</b> 심장 찍기: 독에 걸린 요괴의 심장을 찍어 독이 한 번 돈다(그 요괴의 차례가 온 것처럼 독만큼 바로 피해, 독 1 줄어든다). 다 찍은 뒤 한 번</td></tr><tr><th>3레벨</th><td><b>A</b> 힘 빠진 먹잇감: 약해진 요괴는 세 번 찍는다</td><td><b>B</b> 쉬지 않는 삽: 연속 찍기로 요괴를 쓰러뜨리면 재사용 대기 -1</td></tr></tbody></table>
-</article><h3 class="gh"><span class="tag g-water">물</span></h3><article class="skill" id="sj_wave">
-<header><h3>유사하 물결</h3><span class="tag g-water">물</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">앞쪽 부채꼴(1·3·5칸)의 요괴에게 1 피해를 주고 약화(2턴, 공격력 75%)를 건다. 그 칸들이 물이 된다(그 위의 요괴는 젖는다).</p>
+</article>
+<h3 class="gh"><span class="tag g-water">물</span></h3>
+<article class="skill" id="sj_wave">
+<header><h3>유사하 물결</h3><span class="tag g-water">물</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="eff">앞쪽 부채꼴(1·3·5칸)의 요괴에게 1 피해를 주고 약화(2턴, 공격력 75%)를 건다. 그 칸들이 물이 된다(그 위의 요괴는 젖는다)</p>
 <p class="meta">겨누기: 네 방향 중 하나 (바가지 던지기면 상하좌우 1~3칸)</p>
 <div class="shapes" role="img" aria-label="유사하 물결 범위 그림"><figure><div class="grid" style="grid-template-columns:repeat(5,22px)" aria-hidden="true"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="me">사</i><i class="emp"></i><i class="emp"></i></div><figcaption>기본</figcaption></figure><figure><div class="grid" style="grid-template-columns:repeat(5,22px)" aria-hidden="true"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="path">↑</i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="path">↑</i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="me">사</i><i class="emp"></i><i class="emp"></i></div><figcaption>2레벨 A 바가지 던지기 (2칸 앞에 던질 때)</figcaption></figure><figure><div class="grid" style="grid-template-columns:repeat(7,22px)" aria-hidden="true"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="me">사</i><i class="emp"></i><i class="emp"></i><i class="emp"></i></div><figcaption>2레벨 B 넓은 물결</figcaption></figure><p class="lg"><i class="me">사</i> 사오정 <i class="hit"></i> 맞는 칸</p></div>
-<p class="tip"><b>쓰는 법</b> 판에 물을 까는 기본기다. 물은 전투 끝까지 남아서, 물속 잠행으로 건너갈 자리가 된다. 젖은 요괴는 손오공의 벼락을 타고 감전이 번진다. 물을 먼저 깔고 때리므로, 맞은 요괴는 늘 물 위에 서 있다. 맞은 요괴는 약해져(2턴) 다가와 쳐도 덜 아프다.</p>
-<p class="exc">1레벨은 초반 딜(모래 물결)이냐 안개(물안개)냐다. 모래 물결은 물을 먼저 깔고 긁으니 피 풀리는 물이 있으면 출혈이 늘 +1 더 붙어 2가 된다. 물안개는 부채꼴에 물 대신 안개를 2턴 끼워, 맞은 요괴들이 안개 속에서 상하좌우 1칸까지만 치고 2칸까지만 움직이게 한다. 물이 깔리지 않아 요괴가 젖지 않고 피 풀리는 물도 붙지 않는다. 안개 속 요괴는 사오정도 멀리서 골라 칠 수 없지만, 물결·독 뿜기 같은 범위 기술은 닿는다. 패시브 안개 사냥꾼이 있으면 사오정은 그 안개로 들어가 제 범위대로 싸운다. 2레벨은 어디서 터뜨리느냐(바가지)와 얼마나 넓게냐(넓은 물결)다. 바가지는 사오정에게서 최대 6줄 앞까지 닿아, 물안개와 함께면 멀리 있는 궁수 줄을 안개로 덮어 쏘지 못하게 할 수 있다. 바가지가 떨어진 칸은 물이 되지 않는다. 3레벨은 아군이냐 요괴냐다. 맑은 물결은 바가지로 멀리 있는 동료까지 씻어 줄 수 있다. 독 물결은 부채꼴 전체를 독물 터로 만들어, 머물거나 들어온 요괴가 칸마다 독 +1을 받는다. 독물은 동료에게도 걸린다.</p>
-<table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 모래 물결: 유사하의 모래가 섞인 물결에 긁혀, 맞은 요괴 출혈 +1</td><td><b>B</b> 물안개: 물 대신 고운 물안개를 뿌린다. 부채꼴 칸에 물이 깔리지 않고 안개가 2턴 낀다(맞은 요괴는 젖지 않는다)</td></tr><tr><th>2레벨</th><td><b>A</b> 바가지 던지기: 바가지를 상하좌우 직선 1~3칸에 던져, 바가지 앞에서부터 던진 쪽으로 물결이 퍼진다(나무·바위 칸에는 못 던진다)</td><td><b>B</b> 넓은 물결: 부채꼴 뒤에 7칸 줄이 하나 더 붙는다(1·3·5·7)</td></tr><tr><th>3레벨</th><td><b>A</b> 맑은 물결: 물결에 맞은 동료는 체력 +3(사오정 자신은 아니다)</td><td><b>B</b> 독 물결: 물 대신 독물을 뿌린다(독 3턴). 물안개와 함께면 독 가스가 섞여 마른 칸은 독안개가 된다(물 위 칸은 독물과 안개)</td></tr></tbody></table>
-</article><article class="skill" id="sj_dive">
-<header><h3>물속 잠행</h3><span class="tag g-water">물</span><span class="tag rv-part">강화 일부 검토</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">물 위에 있을 때, 7칸 안의 다른 물로 잠겨 나온다. 나온 자리 둘레 8칸의 요괴를 적신다.</p>
+<table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 모래 물결: 유사하의 모래가 섞인 물결에 긁혀, 맞은 요괴 출혈 +1</td><td><b>B</b> 물안개: 물 대신 고운 물안개를 뿌린다. 부채꼴 칸에 물이 깔리지 않고 안개가 2턴 낀다(맞은 요괴는 젖지 않는다)</td></tr><tr><th>2레벨</th><td><b>A</b> 바가지 던지기: 바가지를 상하좌우 직선 1~3칸에 던져, 바가지 앞에서부터 던진 쪽으로 물결이 퍼진다(나무·바위 칸에는 못 던진다)</td><td><b>B</b> 넓은 물결: 부채꼴 뒤에 7칸 줄이 하나 더 붙는다(1·3·5·7)</td></tr><tr><th>3레벨</th><td><b>A</b> 맑은 물결: 물결에 맞은 동료는 체력 +3(사오정 자신은 아니다)</td><td><b>B</b> 독 물결: 물 대신 독물을 뿌린다(독 3턴). 물안개와 함께면 독 가스가 섞여 마른 칸은 독안개가 된다</td></tr></tbody></table>
+</article>
+<article class="skill" id="sj_dive">
+<header><h3>물속 잠행</h3><span class="tag g-water">물</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="eff">물 위에 있을 때, 7칸 안의 다른 물로 잠겨 나온다. 나온 자리 둘레 8칸의 요괴를 적신다</p>
 <p class="meta">겨누기: 7칸 안의 물 칸 하나</p>
-
-<p class="tip"><b>쓰는 법</b> 물을 깔아 둔 만큼 멀리 움직인다. 둘러싸였을 때 빠져나오거나, 멀리 있는 요괴 무리 곁의 물로 건너가 적신다.</p>
-<p class="exc">사오정은 젖지 않아서 물에 들어가도 화상이 꺼지지 않는다. 씻겨 나오기는 잠겨 지나가는 동안 화상과 출혈을 씻어 낸다. 숨 돌리기와 함께 가지면 이동처럼 건너가며 회복하고 공격도 한다. 1레벨은 나오며 회복하느냐(씻겨 나오기), 나오며 안개를 피우느냐(물안개 피우기)다. 물안개 피우기는 나온 자리 둘레 8칸에 안개를 2턴 끼운다. 사오정 칸은 빼서 사오정은 안개 밖에 서고, 둘레 요괴들은 안개 속에서 상하좌우 1칸까지만 치고 2칸까지만 움직인다. 패시브 안개 사냥꾼이 있으면 바로 옆 안개 칸으로 들어가 제 범위대로 싸운다. 발목 잡기는 물에 선 요괴와 자리를 바꿔, 멀리서 쏘는 요괴를 사오정이 있던 자리로 끌어온다. 물안개 피우기와 함께 가지면 요괴 무리 한가운데 물 칸의 요괴와 자리를 바꾸며 그 둘레를 안개로 덮는다. 숨 돌리기와 함께 가지면 자리를 바꾸거나 안개를 피운 뒤에도 행동이 남는다. 해골 독기는 나온 자리 둘레 요괴들을 독물 위에 세운다. 패시브 등을 보이면이 있으면 버티면 차례마다 독 +1, 벗어나면 베인다. 물안개 피우기와 함께면 둘레가 독물이자 안개가 되어(두 효과가 함께 걸린다), 요괴들이 독물 위에서 1칸·2칸으로 묶인다. 씻겨 나오기와 함께면 회복하며 빠져나와 쫓아오는 요괴에게 독물 터를 남긴다. 둘레의 동료도 독물에 걸리고 안개에 묶인다.</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 씻겨 나오기: 물속을 지나며 몸이 씻긴다. 나오면 체력 +2, 화상과 출혈이 풀린다</td><td><b>B</b> 물안개 피우기: 물에서 솟구치며 물안개를 피워, 나온 자리 둘레 8칸에 안개가 2턴 낀다(사오정 칸은 빼고)</td></tr><tr><th>2레벨</th><td><b>A</b> 해골 독기: 잠긴 동안 목에 건 아홉 해골에서 독기가 배어 나와, 나온 자리 둘레 8칸이 독물이 된다(독 3턴, 그 위의 동료도 걸린다)</td><td><b>B</b> 발목 잡기: 요괴가 서 있는 물 칸도 고를 수 있다. 물속에서 그 요괴의 발목을 잡아끌어 자리를 바꾼다. 사오정은 그 칸으로 나오고, 요괴는 사오정이 떠난 칸으로 끌려간다(밀리지 않는 요괴는 고를 수 없다)</td></tr><tr><th>3레벨</th><td><b>A</b> 숨 돌리기: 이동처럼 쓴다(행동이 남는다)</td><td><b>B</b> 땅에서도: 물 위가 아니어도 쓸 수 있다. 땅에서 물로 뛰어들어 잠긴다(고르는 칸은 물이어야 한다)</td></tr></tbody></table>
-</article><article class="skill" id="sj_clear">
-<header><h3>맑은 물</h3><span class="tag g-water">물</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>4</b></span></header>
-<p class="eff">사오정 자신이나 둘레 8칸의 아군 한 명을 골라 체력 4 회복. 독·화상·출혈은 풀지 않는다(2레벨 A 씻어 내기). 둘레를 물로 만들지 않는다.</p>
+</article>
+<article class="skill" id="sj_clear">
+<header><h3>맑은 물</h3><span class="tag g-water">물</span><span class="cd">쿨타임 <b>4</b></span></header>
+<p class="eff">사오정 자신이나 둘레 8칸의 아군 한 명을 골라 체력 4 회복. 독·화상·출혈은 풀지 않는다</p>
 <p class="meta">겨누기: 자신이나 둘레 8칸의 아군 한 명</p>
 <div class="shapes" role="img" aria-label="맑은 물 범위 그림"><figure><div class="grid" style="grid-template-columns:repeat(3,22px)" aria-hidden="true"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="me">사</i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i></div><figcaption>기본 (고를 수 있는 칸)</figcaption></figure><figure><div class="grid" style="grid-template-columns:repeat(7,22px)" aria-hidden="true"><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="me">사</i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i><i class="hit"></i><i class="emp"></i><i class="emp"></i><i class="emp"></i></div><figcaption>2레벨 B 멀리 뿌리기 (고를 수 있는 칸)</figcaption></figure><p class="lg"><i class="me">사</i> 사오정 <i class="hit"></i> 맞는 칸</p></div>
-<p class="tip"><b>쓰는 법</b> 사오정의 회복 중심이지만 한 번에 한 명만 고친다. 동료가 있으면 누구를 먼저 살릴지 고르는 기술이 된다.</p>
-<p class="exc">1레벨은 한 명을 크게(물을 머금다, 두 차례에 걸쳐 6) 고치느냐, 둘에게 나누느냐(물방울 튕기기, 고른 아군 4와 가장 다친 이웃 2)다. 물방울은 고른 아군 둘레 3칸 안의 아군에게만 튀고, 사오정 자신도 받을 수 있다. 씻어 내기와 넘쳐흐르는 물은 튕긴 물방울을 받은 아군에게도 걸린다. 멀리 뿌리기는 떨어진 동료를 살리는 강화다. 맑은 물 웅덩이는 고른 아군이 그 자리에 버티면 차례마다 +2를 더 받는다.</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 물을 머금다: 회복받은 아군은 지금 3, 다음 차례가 시작될 때 3을 더 회복한다</td><td><b>B</b> 물방울 튕기기: 회복한 뒤 물방울이 튕겨, 고른 아군 둘레 3칸 안의 다른 아군 하나(가장 다친 아군)도 2 회복</td></tr><tr><th>2레벨</th><td><b>A</b> 씻어 내기: 회복받은 아군의 독·화상·출혈을 푼다</td><td><b>B</b> 멀리 뿌리기: 3칸 안의 아군 한 명까지 고를 수 있다</td></tr><tr><th>3레벨</th><td><b>A</b> 맑은 물 웅덩이: 고른 아군이 선 칸이 2턴 동안 맑은 물 웅덩이가 된다. 아군이 그 위에서 차례를 시작하면 체력 +2. 웅덩이가 끝나도 물은 남는다(독물 칸은 웅덩이가 되지 않는다)</td><td><b>B</b> 넘쳐흐르는 물: 이 스킬의 회복이 체력을 가득 채우고 넘치면, 넘친 만큼 보호막이 된다(회복받은 아군 모두)</td></tr></tbody></table>
-</article><article class="skill" id="sj_rise">
-<header><h3>유사하 솟구치기</h3><span class="tag g-water">물</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">물 위에 있을 때 쓴다. 사오정이 선 물과 상하좌우로 이어진 물 전체(독물, 방의 연못 포함)가 솟구쳐, 그 위의 요괴 모두에게 2 피해. 솟구친 물은 사라진다. 방의 연못도 같은 물이라 이번 전투 동안 마른 땅이 되고, 전투가 끝나면 돌아온다.</p>
+</article>
+<article class="skill" id="sj_rise">
+<header><h3>유사하 솟구치기</h3><span class="tag g-water">물</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="eff">물 위에 있을 때 쓴다. 사오정이 선 물과 이어진 물 전체(방의 연못 포함)가 솟구쳐, 그 위의 요괴 모두에게 2 피해. 솟구친 물은 사라진다(연못은 이번 전투 동안 마른 땅이 된다)</p>
 <p class="meta">겨누기: 자신 (물기둥이면 3칸 안의 요괴 하나). 물 위에 있어야 한다</p>
-<p class="tip"><b>쓰는 법</b> 깔아 둔 물을 써서 마무리하는 물 갈래의 마지막 스킬이다. 유사하 물결이나 아홉 해골로 물을 깔고, 요괴가 물 위로 들어오면 솟구친다. 물이 사라지니 물속 잠행 길이나 피 풀리는 물을 잃는 대가가 있고, 언제 터뜨릴지 고르게 된다. 손오공의 벼락이 이어진 물 전체를 감전시키는 것과 짝이다. 사오정은 같은 물을 솟구치게 한다.</p>
-<p class="exc">1레벨은 물을 써서 한 요괴를 크게 때릴지(물기둥: 솟구친 물 칸 수만큼, 상한 없음, 물 위에 있지 않은 요괴도 맞힌다), 물을 남겨 두고 무리를 계속 칠지(마르지 않는 강)를 고른다. 2레벨은 물에 피가 섞였는지(핏물: 출혈이 한 번 흐른다) 독이 섞였는지(끓는 독물: 독물 위의 요괴는 독이 한 번 돈다)다. 끓는 독물은 솟구치기 전에 그 요괴가 독물 위에 있었는지로 보고, 물기둥이면 솟구친 물에 독물이 섞여 있었는지로 본다. 핏물로 쓰러지면 출혈로, 끓는 독물로 쓰러지면 독으로 쓰러진 것으로 친다. 3레벨은 물이 많을수록 세게 칠지(강의 무게: 2 대신 이어진 물 칸 수의 4분의 1, 올림, 적어도 2), 물보라로 안개를 피울지(물보라 안개: 솟구친 칸에 안개 2턴)를 고른다. 물보라 안개는 불 없이 안개를 만드는 두 번째 길이다. 안개 속의 요괴는 상하좌우 1칸까지만 치고 2칸까지만 움직이며, 사오정은 안개 밖에서 그 요괴들을 범위 기술로 칠 수 있다. 강의 무게는 물기둥이면 물기둥 피해에 물 칸 수의 4분의 1을 더한다(물 12칸이면 12에서 15로).</p>
-<table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 물기둥: 이어진 물 위의 요괴 모두를 치는 대신, 솟구친 물을 한 줄기로 모아 3칸 안의 요괴 하나에게 내리꽂는다. 솟구친 물 칸 수만큼 피해</td><td><b>B</b> 마르지 않는 강: 솟구쳐도 물이 사라지지 않는다</td></tr><tr><th>2레벨</th><td><b>A</b> 핏물: 맞은 요괴에게 출혈이 있으면 상처에서 피가 쏟아진다(출혈만큼 바로 피해, 출혈 1 줄어든다)</td><td><b>B</b> 끓는 독물: 솟구친 물이 독물이었으면 맞은 요괴의 독이 한 번 돈다(독만큼 바로 피해, 독 1 줄어든다)</td></tr><tr><th>3레벨</th><td><b>A</b> 강의 무게: 맞은 요괴 모두에게 2 대신 이어진 물 칸 수의 4분의 1(올림)만큼 피해(적어도 2). 물기둥이면 물기둥 피해에 그만큼 더한다</td><td><b>B</b> 물보라 안개: 솟구친 물보라가 흩어지며, 솟구친 칸에 안개가 2턴 낀다</td></tr></tbody></table>
-</article><h3 class="gh"><span class="tag g-poison">독</span></h3><article class="skill" id="sj_bog">
-<header><h3>독 가스</h3><span class="tag g-poison">독</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">사오정 칸과 둘레 8칸(3×3)에 독 가스를 뿌린다(3턴). 가스에 들어오거나 그 안에서 차례를 마친 유닛은 독 +1(아군도, 사오정도. 사오정은 독 피해를 받지 않는다). 물 위의 칸은 가스가 물에 녹아 사라지고 독물이 된다(젖음과 독). 불이 닿으면 폭발한다.</p>
+<table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 물기둥: 이어진 물 위의 요괴 모두를 치는 대신, 솟구친 물을 한 줄기로 모아 3칸 안의 요괴 하나에게 내리꽂는다. 솟구친 물 칸 수만큼 피해</td><td><b>B</b> 마르지 않는 강: 솟구쳐도 물이 사라지지 않는다</td></tr><tr><th>2레벨</th><td><b>A</b> 핏물: 맞은 요괴에게 출혈이 있으면 상처에서 피가 쏟아진다(출혈만큼 바로 피해, 출혈 1 줄어든다)</td><td><b>B</b> 끓는 독물: 솟구친 물이 독물이었으면 맞은 요괴의 독이 한 번 돈다(독만큼 바로 피해, 독 1 줄어든다). 물기둥이면 솟구친 물에 독물이 섞여 있었을 때</td></tr><tr><th>3레벨</th><td><b>A</b> 강의 무게: 맞은 요괴 모두에게 2 대신 이어진 물 칸 수의 4분의 1(올림)만큼 피해(적어도 2). 물기둥이면 물기둥 피해에 그만큼 더한다</td><td><b>B</b> 물보라 안개: 솟구친 물보라가 흩어지며, 솟구친 칸에 안개가 2턴 낀다</td></tr></tbody></table>
+</article>
+<h3 class="gh"><span class="tag g-poison">독</span></h3>
+<article class="skill" id="sj_bog">
+<header><h3>독 가스</h3><span class="tag g-poison">독</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="eff">사오정 칸과 둘레 8칸(3×3)에 독 가스를 뿌린다(3턴). 가스에 들어오거나 그 안에서 차례를 마친 유닛은 독 +1(아군도, 사오정도. 사오정은 독 피해를 받지 않는다). 물 위의 칸은 가스가 녹아 사라지고 독물이 된다(젖음과 독). 불이 닿으면 폭발한다</p>
 <p class="meta">겨누기: 자신 (멀리 뿌리기면 3칸 안의 칸 하나)</p>
-
-<p class="tip"><b>쓰는 법</b> 붙어 오는 요괴를 한꺼번에 감싼다. 사오정 칸에도 가스가 깔려 사오정도 독에 걸리지만 독 피해는 받지 않는다(독을 약으로가 있으면 차례 시작에 체력 +1). 물 위에서 뿌리면 둘레의 물이 독물이 되어 젖음과 독을 함께 건다. 손오공의 벼락이나 불 요괴의 불이 마른 칸의 가스에 닿으면 터지고, 가스 안에 선 사오정도 폭발을 맞는다.</p>
-<p class="exc">1레벨은 자리(멀리 뿌리기)와 약화(힘 빠지는 독) 중에서 고른다. 멀리 뿌리기는 예전 넓은 가스와 같다. 요괴가 붙기 전에 오는 길목에 깔 수 있다. 힘 빠지는 독은 뿌릴 때 그 자리에 있던 요괴만 약해지고, 나중에 가스로 들어온 요괴는 약해지지 않는다. 가스는 뿌린 칸에 남고 사오정을 따라다니지 않는다. 스며드는 독은 감전이 이어진 물 전체로 번지는 것과 같은 결이다. 물을 넓게 깔아 둔 판에서 물 위의 요괴 모두에게 젖음과 독을 건다(독은 3턴). 걷히지 않는 가스는 마른 땅의 가스만 남는다. 물 위에 뿌린 가스는 그대로 독물이 되고 그 독은 3턴이다. 사오정에게는 불이 없어서 가스를 터뜨리는 것은 불 요괴나 손오공 몫이다.</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 멀리 뿌리기: 사오정 둘레 대신 3칸 안의 한 칸을 가운데로 3×3에 뿌린다</td><td><b>B</b> 힘 빠지는 독: 뿌린 자리(3×3)에 있던 요괴는 독기에 힘이 빠져 약해진다(2턴, 공격력 75%). 사오정은 약해지지 않는다</td></tr><tr><th>2레벨</th><td><b>A</b> 숨 막히는 가스: 가스에 들어온 요괴는 그 차례 이동이 끝난다</td><td><b>B</b> 스며드는 독: 가스가 물에 녹아 생긴 독물이 이어진 물 전체로 번진다</td></tr><tr><th>3레벨</th><td><b>A</b> 걷히지 않는 가스: 마른 땅의 가스가 전투 끝까지 남는다</td><td><b>B</b> 독안개: 뿌린 가스에 안개가 섞여 독안개가 된다(가스가 있는 동안 안개 효과도. 물 위 칸은 독물이 되어 안개가 끼지 않는다)</td></tr></tbody></table>
-</article><article class="skill" id="sj_coat">
-<header><h3>독 바르기</h3><span class="tag g-poison">독</span><span class="tag rv-part">강화 일부 검토</span><span class="cd">쿨타임 <b>4</b></span></header>
-<p class="eff">월아산 날에 독을 바른다. 다음 차례부터 3턴 동안, 베는 공격과 스킬이 독 +1도 남긴다.</p>
+</article>
+<article class="skill" id="sj_coat">
+<header><h3>독 바르기</h3><span class="tag g-poison">독</span><span class="cd">쿨타임 <b>4</b></span></header>
+<p class="eff">월아산 날에 독을 바른다. 다음 차례부터 3턴 동안, 베는 공격과 스킬이 독 +1도 남긴다</p>
 <p class="meta">겨누기: 자신</p>
-
-<p class="tip"><b>쓰는 법</b> 요괴와 붙기 한 차례 전에 발라 둔다. 바르는 차례에는 행동을 써서 베지 못한다(재빨리 바르기면 바르고 바로 벤다). 연속 찍기(두 번 찍기), 등을 보이면, 걸어 당기기처럼 베는 일이 잦을 때 독이 빨리 쌓인다. 쌓은 독은 해골 울음으로 터뜨린다.</p>
-<p class="exc">늘 켜져 있던 패시브 독 묻히기(벨 때 독 +1)를 3턴만 가는 액티브로 옮겼다. 행동을 쓰는 스킬이라 3턴은 바른 다음 차례부터 센다(바른 뒤 요괴 차례의 등을 보이면에도 걸린다). 쿨타임이 4라서 독이 마르는 차례에 다시 바를 수 있다. 바른 동안 사오정 위에 &quot;날3&quot;처럼 남은 턴이 보인다. 1레벨은 진하게 바를지(벨 때 독 +2), 두껍게 바를지(4턴)를 고른다. 2레벨은 날에 묻은 독을 핥아 사오정이 회복할지(독날 핥기, 독이 들 때마다 +1), 곁의 동료 무기에도 바를지를 고른다. 독날 핥기는 벤 요괴가 살아남아 독이 들 때만 회복한다. 동료 무기에도는 바를 때 둘레 8칸에 있던 동료만 받고, 사오정과 같이 마른다(그 차례에 아직 움직이지 않은 동료는 바로 써도 된다). 3레벨은 바로 벨지(재빨리 바르기), 물과 이을지(물에 풀리는 독)를 고른다. 재빨리 바르기는 행동도 이동도 쓰지 않아서, 바르고 나서 그대로 움직이고 벤다. 스킬 버튼에 &quot;행동 안 씀&quot;이 붙는다. 바른 차례에 바로 벨 수 있으니 3턴을 바른 차례부터 센다. 두껍게 바르기와 함께면 4턴이 쿨타임 4와 맞아 날이 마르지 않는다.</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 진하게 바르기: 바른 독이 진해져, 베면 독 +2</td><td><b>B</b> 두껍게 바르기: 두껍게 발라 1턴 더 간다(4턴)</td></tr><tr><th>2레벨</th><td><b>A</b> 독날 핥기: 벨 때마다 날에 묻은 독을 핥아, 바른 독이 요괴에게 들면 사오정 체력 +1</td><td><b>B</b> 동료 무기에도: 둘레 8칸 동료들의 무기에도 발라 준다. 3턴 동안 그 동료들의 공격과 스킬에 맞은 요괴도 바른 만큼 독이 묻는다</td></tr><tr><th>3레벨</th><td><b>A</b> 재빨리 바르기: 바르는 데 행동도 이동도 쓰지 않는다. 바르고 나서 그대로 움직이고 벨 수 있다. 3턴은 바른 차례부터 센다</td><td><b>B</b> 물에 풀리는 독: 바른 동안 물 위의 요괴를 베면, 날의 독이 물에 풀려 그 칸이 독물이 된다(독 3턴)</td></tr></tbody></table>
-</article><article class="skill" id="sj_wail">
-<header><h3>해골 울음</h3><span class="tag g-poison">독</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>4</b></span></header>
-<p class="eff">목에 건 해골이 울어, 3칸 안의 독에 걸린 요괴 하나의 남은 독을 한 번에 터뜨린다. 독 3이면 3+2+1=6. 독은 사라진다.</p>
+</article>
+<article class="skill" id="sj_wail">
+<header><h3>해골 울음</h3><span class="tag g-poison">독</span><span class="cd">쿨타임 <b>4</b></span></header>
+<p class="eff">목에 건 해골이 울어, 3칸 안의 독에 걸린 요괴 하나의 남은 독을 한 번에 터뜨린다. 독 3이면 3+2+1=6. 독은 사라진다</p>
 <p class="meta">겨누기: 3칸 안의 독에 걸린 요괴 하나</p>
-
-<p class="tip"><b>쓰는 법</b> 기다리면 들어올 피해를 지금 앞당긴다. 독을 크게 키운 요괴나 보스에게 쓴다. 무리 전체를 터뜨리지는 않는다.</p>
-<p class="exc">기본은 한 요괴만 터뜨린다. 3칸 안 모두를 한 번에 터뜨리던 것은 독 번지기와 이어지면 너무 세서 바꿨다. A는 쓰러뜨려야 둘레로 번지는 길이다. 원한이 옮는다로 넘친 피해의 절반을 둘레의 독으로 옮기고, 울음이 번진다로 그 독을 함께 터뜨린다(한 번만 번진다). B는 버티고 이어 쓰는 길이다. 해골이 먹는다로 회복하고, 여운으로 독을 남겨 다시 터뜨리거나, 쓰러뜨리면 바로 다시 쓴다.</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 피도 운다: 출혈도 함께 터뜨린다</td><td><b>B</b> 해골이 먹는다: 터뜨린 독 수치만큼 사오정 체력 회복</td></tr><tr><th>2레벨</th><td><b>A</b> 원한이 옮는다: 터뜨려 쓰러뜨리면, 넘친 피해의 절반(내림)만큼 둘레 8칸 요괴들의 독이 된다</td><td><b>B</b> 여운: 터뜨린 뒤 독이 다 사라지지 않고 절반이 남는다(내림)</td></tr><tr><th>3레벨</th><td><b>A</b> 울음이 번진다: 터뜨린 요괴가 쓰러지면 둘레 8칸 요괴들의 독도 함께 터진다(번진 울음은 다시 번지지 않는다)</td><td><b>B</b> 다시 우는 해골: 이 스킬로 요괴를 쓰러뜨리면 쿨타임이 다 돈다</td></tr></tbody></table>
-</article><article class="skill" id="sj_spew">
-<header><h3>독 뿜기</h3><span class="tag g-poison">독</span><span class="tag rv-done">강화 검토 끝</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">사오정 자신과 둘레 8칸의 모두에게 독 +2. 한 번 걸고 바닥에는 남지 않는다. 아군도 걸린다. 사오정도 걸리지만 독 피해는 받지 않는다.</p>
+</article>
+<article class="skill" id="sj_spew">
+<header><h3>독 뿜기</h3><span class="tag g-poison">독</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="eff">사오정 자신과 둘레 8칸의 모두에게 독 +2. 한 번 걸고 바닥에는 남지 않는다. 아군도 걸린다. 사오정도 독에 걸리지만 독 피해는 받지 않는다</p>
 <p class="meta">겨누기: 자신</p>
 <div class="shapes" role="img" aria-label="독 뿜기 범위 그림"><figure><div class="grid" style="grid-template-columns:repeat(3,22px)" aria-hidden="true"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="me">사</i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i></div><figcaption>기본</figcaption></figure><p class="lg"><i class="me">사</i> 사오정 <i class="hit"></i> 맞는 칸</p></div>
-<p class="tip"><b>쓰는 법</b> 요괴 무리 한가운데서 쓴다. 손오공이 곁에 있으면 손오공도 맞는다. 독을 약으로와 함께면 맞은 독이 남아 있는 동안 차례마다 사오정이 +1 회복한다.</p>
-<p class="exc">1레벨은 아군을 지킬지(가려 뿜기), 둘레의 물을 독물로 바꿀지(물에 독 타기)를 고른다. 물에 독 타기는 물을 새로 깔지 않고 이미 있는 물만 독물로 바꾼다. 독물에 들어오거나 그 위에서 차례를 마친 유닛은 독 +1을 받는다(아군도). 2레벨은 넓게 뿜을지(크게 뿜기, 5×5에 독 +1), 진하게 뿜을지(둘레 8칸에 독 +3)를 고른다. 크게 뿜기는 넓게 독을 묻혀 두는 쪽이라, 해골 울음·원혼·심장 찍기·독 오른 상처처럼 독이 있는 요괴를 노리는 효과의 바탕이 된다. 피 섞인 독은 독 갈래에서 베기 갈래로 잇는다. 출혈이 붙으면 물어뜯기(출혈만큼 회복)와 흡혈이 걸린다. 출혈은 독을 건 뒤에 걸어서, 같은 뿜기에는 패시브 상처에 독(출혈 있는 요괴에게 독 +1)이 걸리지 않는다. 다음 뿜기부터 걸린다. 터뜨리며 뿜기는 독이 있던 요괴에게 한 차례치 독을 바로 준다(독은 남는다). 해골 울음이 한꺼번에 터뜨리던 것(3+2+1…)보다 훨씬 작아서 남겼다.</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 가려 뿜기: 아군은 피한다</td><td><b>B</b> 물에 독 타기: 뿜은 독이 물에 풀려, 뿜은 자리 안의 물이 독물이 된다(독 3턴)</td></tr><tr><th>2레벨</th><td><b>A</b> 크게 뿜기: 둘레 2칸(5×5), 대신 독 +1</td><td><b>B</b> 진한 독: 독 +3(아군도)</td></tr><tr><th>3레벨</th><td><b>A</b> 피 섞인 독: 피가 섞인 독을 뿜어, 맞은 모두에게 독을 건 뒤 출혈 +2도 건다</td><td><b>B</b> 터뜨리며 뿜기: 이미 독이 있던 요괴는 독만큼 바로 피해(독은 남는다)</td></tr></tbody></table>
 </article>
 
 <h2 id="pas">패시브</h2>
-<p>레벨업에서 고른다. 모두 사오정이 한 행동에만 걸린다.</p>
-<table class="list"><tbody><tr><th>상처에 독</th><td>출혈이 있는 요괴에게 사오정이 독을 걸면 독 +1 더.</td></tr><tr><th>시체 부패</th><td>독에 걸린 채 쓰러진 요괴(독·출혈·화상 피해, 해골 울음)의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다(타일 규칙).</td></tr><tr><th>독을 약으로</th><td>독에 걸려 있는 동안 차례가 시작될 때 체력 +1. 사오정은 원래 독 피해를 받지 않는다. 독은 독 뿜기, 요괴의 독 공격, 독 가스·독물로 걸린다.</td></tr><tr><th>흡혈</th><td>출혈이 있는 요괴를 베면 사오정 체력 +1. 원전의 사오정은 유사하에서 사람을 잡아먹던 요괴다.</td></tr><tr><th>등을 보이면</th><td>사오정 둘레 8칸에 있던 요괴가 그 밖으로 움직이면, 사오정이 그 등을 한 번 벤다(기본 공격과 같은 베기라 특성의 출혈, 흡혈, 독 바르기도 걸린다). 요괴들의 차례 동안 한 번만. 밀리거나 끌려가는 것은 치지 않는다. 원거리 요괴는 붙어 있으면 쏘지 못해서(공용 규칙) 쏘려고 물러나다 베인다. 요괴도 이것을 알아서, 베여 쓰러질 것 같으면 물러나지 않고 붙은 채 근접으로 친다.</td></tr><tr><th>피 풀리는 물</th><td>물 위의 요괴에게 사오정이 출혈을 걸면 출혈 +1 더. 물에 피가 잘 풀린다.</td></tr><tr><th>샘솟는 물</th><td>사오정이 쓰러뜨린 요괴 자리와 상하좌우 1칸(십자 5칸)이 물이 된다.</td></tr><tr><th>물살 타기</th><td>물 위에서 차례를 시작하면 그 차례 이동 +2.</td></tr><tr><th>진 빼기</th><td>사오정이 건 약화는 공격력을 75% 대신 50%로 줄인다(내림, 최소 1). 공격력 3인 요괴는 2 대신 1, 4는 3 대신 2가 된다. 사오정은 유사하 물결, 독 가스(힘 빠지는 독), 걸어 당기기(목 조르기), 물어뜯기(피 빨기)로 약화를 건다.</td></tr><tr><th>안개 사냥꾼</th><td>안개 속에서도 사오정의 공격과 기술은 상하좌우 1칸으로 줄지 않고, 이동도 2칸으로 줄지 않는다. 안개 속에서 멀리 있는 요괴(안개 속의 요괴도)를 친다. 요괴가 안개 밖에서 안개 속 사오정을 멀리서 노리지 못하는 것은 그대로라, 안개가 사오정에게만 유리해진다. 안개는 물에 불이 닿거나 유사하 물결 물안개, 물속 잠행 물안개 피우기, 유사하 솟구치기 물보라 안개, 독 가스 독안개로 생긴다.</td></tr><tr><th>묵묵히</th><td>공격도 기술도 쓰지 않고 차례를 마치면(움직이기는 해도 된다) 모든 스킬의 재사용 대기 -1. 말없이 짐을 지고 따르던 사오정처럼 숨을 고른다. 사오정은 한 차례에 행동이 하나라, 스킬이 여럿이면 대개 쓸 스킬이 남아 있어 이득이 작다. 해골 울음이나 물기둥처럼 큰 한 방을 빨리 다시 쓰고 싶을 때, 안개나 약화로 요괴를 묶어 둔 사이에 쓴다. 재빨리 바르기·숨 돌리기처럼 행동을 쓰지 않는 기술도 기술이라, 쓰면 켜지지 않는다.</td></tr><tr><th>해골 모으기</th><td>사오정이 요괴를 쓰러뜨리면(독·출혈로 쓰러진 요괴도) 아홉 해골의 재사용 대기 -1. 한 요괴는 한 번만 센다. 원전의 사오정은 잡아먹은 구도승의 해골을 모아 목에 걸었다.</td></tr></tbody></table>
+<p>레벨업에서 고른다. 각각 한 번씩. 모두 사오정이 한 행동에만 걸린다.</p>
+<table class="list"><tbody><tr><th>상처에 독</th><td>출혈이 있는 요괴에게 사오정이 독을 걸면 독 +1 더</td></tr><tr><th>시체 부패</th><td>독에 걸린 채 쓰러진 요괴(독·출혈·화상 피해, 해골 울음)의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다</td></tr><tr><th>독을 약으로</th><td>독에 걸려 있는 동안 차례가 시작될 때 체력 +1(사오정은 원래 독 피해를 받지 않는다)</td></tr><tr><th>흡혈</th><td>출혈이 있는 요괴를 베면 사오정 체력 +1. 원전의 사오정은 유사하에서 사람을 잡아먹던 요괴다</td></tr><tr><th>등을 보이면</th><td>사오정 둘레 8칸에 있던 요괴가 그 밖으로 움직이면, 사오정이 그 등을 한 번 벤다(기본 공격과 같은 베기). 요괴들의 차례 동안 한 번만</td></tr><tr><th>피 풀리는 물</th><td>물 위의 요괴에게 사오정이 출혈을 걸면 출혈 +1 더</td></tr><tr><th>샘솟는 물</th><td>사오정이 쓰러뜨린 요괴 자리와 상하좌우 1칸(십자 5칸)이 물이 된다(독·출혈로 쓰러진 요괴도)</td></tr><tr><th>물살 타기</th><td>물 위에서 차례를 시작하면 그 차례 이동 +2</td></tr><tr><th>해골 모으기</th><td>사오정이 요괴를 쓰러뜨리면(독·출혈로 쓰러진 요괴도) 아홉 해골의 재사용 대기 -1. 원전의 사오정은 잡아먹은 구도승의 해골을 모아 목에 걸었다</td></tr><tr><th>진 빼기</th><td>사오정이 건 약화는 공격력을 75% 대신 50%로 줄인다(내림, 최소 1)</td></tr><tr><th>안개 사냥꾼</th><td>안개 속에서도 사오정의 공격과 기술은 상하좌우 1칸으로 줄지 않고, 이동도 2칸으로 줄지 않는다. 안개 속에서 멀리 있는 요괴도 친다</td></tr><tr><th>묵묵히</th><td>공격도 기술도 쓰지 않고 차례를 마치면(움직이기는 해도 된다) 모든 스킬의 재사용 대기 -1</td></tr></tbody></table>
 
-<h2 id="wk">손오공과 이어지는 곳</h2>
-<p>짝 스킬 없이 공용 상태로만 이어진다.</p>
-<ul>
-<li><b>출혈</b> 손오공의 여의봉 바늘·내장파열·가시털이 건 출혈을 사오정이 물어뜯어 회복하고, 강화로 두 배로 만들거나 터뜨린다. 상처에 독은 손오공이 건 출혈 위에도 독을 +1 더 건다. 반대로 사오정이 건 출혈과 독 위에서는 손오공의 상처를 노린다가 켜진다.</li>
-<li><b>젖음</b> 사오정이 물을 깔아 적신 요괴들을 타고 손오공의 벼락이 번진다. 다만 물 위에는 불바닥이 생기지 않아 벼락의 불은 줄어든다. 벼락이 물에 닿으면 이어진 물 전체가 2턴 동안 감전된다. 물 위의 사오정도 감전되니, 벼락을 부를 때는 사오정이 물 밖에 있거나 그 물이 사오정 쪽과 이어지지 않아야 한다.</li>
-<li><b>독 가스</b> 손오공의 벼락이 마른 칸의 독 가스에 떨어지면 불이 붙어 터진다. 폭발은 아군도 맞으니(제안) 손오공은 가스 곁에서 벼락을 부를 때 자리를 본다.</li>
-<li><b>독 뿜기</b> 아군도 맞는다. 손오공 곁에서는 가려 뿜기를 고르거나 떨어져서 쓴다.</li>
-<li><b>독 바르기</b> 2레벨 B 동료 무기에도를 고르면 곁의 손오공 무기에도 독을 발라, 3턴 동안 손오공의 공격과 스킬에 맞은 요괴도 독이 묻는다.</li>
-</ul>
-
-<h2 id="open">미정과 메모</h2>
-<ul>
-<li><span class="st q">미정</span> 빈 자리는 없다. 물 갈래 액티브 자리(물구덩이 자리)는 유사하 솟구치기로 채웠다. 물의 몸 자리는 등을 보이면으로, 나머지는 해골 모으기, 진 빼기, 안개 사냥꾼, 묵묵히로 채웠다(오리무중은 안개에 공용 효과를 주며 뺐다). 패시브가 독·출혈 수치를 올리는 데 몰려 있어서, 빈 자리는 수치가 아닌 쪽으로 채운다.</li>
-<li><span class="st q">미정</span> 베기 강화의 독 빼기: 휘둘러 베기 1B, 걸어 당기기 1B를 독이 아닌 것으로 바꾼다. 연속 찍기는 강화를 모두 정했다.</li>
-<li><span class="st q">미정</span> 독 바르기 강화 중 진하게 바르기, 동료 무기에도, 물에 풀리는 독은 처음 짠 그대로다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 독 바르기 독날 핥기는 벨 때마다 +1이라, 흡혈(출혈 있는 요괴를 베면 +1)과 함께면 벨 때마다 +2, 연속 찍기면 한 번에 +4까지 된다.</li>
-<li><span class="st q">미정</span> 깊은 물을 빼며 바뀐 강화 둘(아홉 해골 원혼, 물속 잠행 발목 잡기)을 검토한다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 유사하 물결 맑은 물결(동료 체력 +3)은 사오정의 회복(맑은 물, 독을 약으로, 흡혈, 물어뜯기, 피를 거두다, 씻겨 나오기)에 더해지는 동료 회복이다. 동료가 있을 때 회복이 너무 넘치지 않는지, 혼자일 때 독 물결만 고르게 되지 않는지 본다. 물안개는 안개를 가장 자주 만드는 길이라, 안개가 판에 너무 흔해지지 않는지 본다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 걸어 당기기 기본 사거리를 4칸으로 늘리고 다시 베게(2 피해, 출혈 +1) 했다. 깊이 긁기와 합친 출혈이 최대 4(피 풀리는 물이면 5), 끝까지 끌기가 꿰는 요괴가 최대 둘이 됐다. 3레벨 A 긴 사슬(2~6칸)까지 가지면 출혈이 최대 6이고, 끝까지 끌기는 6칸 줄 위의 요괴를 여럿 꿰며 모두 기절시킬 수 있다. 쿨타임 2에 너무 세지 않은지 본다.</li>
-<li><span class="st ok">확정</span> 독 늪과 물이 겹치는 문제는 독 늪을 독 가스로 바꿔 풀었다. 가스가 물 위에 뿌려지거나 가스 칸에 물이 깔리면 독물이 되고, 독물의 독은 물을 다시 깔아도 지워지지 않는다(물 규칙).</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 독을 약으로를 +1로 줄였지만, 독 가스·독물 위에 서 있으면 계속 이어지는 모양은 그대로다. 동료에게는 피해인 독 칸이 사오정에게는 이득뿐이라 독 칸 위에 머무는 쪽으로 기우는지 본다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 물어뜯기 회복을 출혈의 절반으로 줄였다. 물어뜯기는 초반에 회복이 모자라 넣은 스킬이라, 초반에 버티기 힘들어지지 않는지 본다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 독 가스 기본이 사오정 칸을 덮어서 사오정이 늘 독에 걸린다. 독을 약으로와 함께면 회복이 늘고, 가스가 터지면 사오정도 맞는다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 약화: 1장 요괴는 공격력 2가 많아, 75%든 50%든 1이 된다. 진 빼기가 차이를 내는 것은 공격력 3 이상인 요괴(불 요괴, 늑대, 곰 졸개, 새우 병사, 보스)다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 유사하 솟구치기 물기둥은 상한이 없어서, 큰 연못 곁에서는 한 번에 10~20이 나올 수 있다. 대신 그 물이 다 사라진다. 연못이 마르면 그 방의 물속 잠행 길도 사라진다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 묵묵히: 행동을 버리고 재사용 대기를 줄이는 거라 스킬이 많을수록 약하다. 너무 약해서 고르지 않게 되는지, 반대로 쉬는 플레이가 정답이 되는지 본다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 해골 모으기: 요괴가 많은 방에서 아홉 해골을 거의 매 차례 굴리게 되지 않는지 본다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 회복이 겹치는 정도: 독을 약으로, 독 바르기 독날 핥기, 맑은 물, 물속 잠행 씻겨 나오기, 흡혈, 피를 거두다, 물어뜯기, 해골이 먹는다. 흡혈은 초반에 쿨타임 없이 꾸준히 들어오는 몇 안 되는 회복이라 남겼다. 흡혈과 독날 핥기는 베기 한 번마다 붙어서, 휘둘러 베기처럼 여럿을 베면 맞힌 요괴 수만큼 붙는다. 붙어 있는 요괴가 많을수록 맞을 위험도 크니 그대로 둔다. 같은 요괴를 여러 번 베는 연속 찍기(세 번 찍기면 최대 +6)와 휘둘러 베기 두 번 휘두르기(5마리면 +20)도 일단 두고, 해 보며 너무 많은지 본다. 약화로 위험이 줄어든 채 이 회복이 붙는 조합도 함께 본다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 물이 전투 끝까지 남아서 요괴가 자주 젖고, 젖으면 이동 -1이다. 사오정 쪽에 유리한 느림이 생각보다 커질 수 있다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 빠짐을 빼서 묶는 힘이 줄었다. 묶기는 기절(아홉 해골 원혼, 걸어 당기기 끝까지 끌기, 물어뜯기 이빨 박기·빈혈, 공용 충돌)과 느리게 하기(젖음 이동 -1)뿐이다. 나오는 스킬에 따라 너무 쉽거나 어렵지 않은지 본다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 맑은 물의 웅덩이·씻어 내기·넘쳐흐르는 물로 파티 회복과 보호막 몫이 생겼다. 동료가 늘면 사오정이 힐러로 굳거나 삼장법사와 겹치지 않는지 본다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 바로 들어가는 피해가 작아 요괴가 많은 방에서 전투가 길어지는지 본다. 해골 울음을 한 요괴만 터뜨리게 바꿔서, 떼 정리는 독 뿜기·독 가스로 둘레에 건 독이 차례마다 들어가는 것과 울음이 번진다(쓰러뜨릴 때만)에 기댄다. 독 번지기를 빼서 퍼뜨리는 힘이 더 줄었다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 보호막은 지금 게임에서 맞을 때까지 사라지지 않는다. 맑은 물 넘쳐흐르는 물을 체력이 가득한 채로 거듭 쓰면 보호막이 계속 쌓인다. 상한을 둘지 본다. 보호막은 삼장법사의 결이기도 하다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 감전이 이어진 물 전체로 번지고 물 위의 아군도 감전되어서, 늘 물 위에 있는 사오정과 벼락을 쓰는 손오공이 함께일 때 벼락을 쓰기 너무 어려워지지 않는지 본다. 반대로 사오정이 판 전체에 물을 깔아 두면 벼락 한 번에 요괴 모두가 묶일 수 있다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 독 갈래의 곱하기: 독 바르기(진하게 바르기)와 연속 찍기로 한 요괴에 쌓은 독 → 해골 울음(한 번에 터뜨리기, 울음이 번진다면 쓰러질 때 둘레까지)이 이어질 때 피해가 얼마나 불어나는지 잰다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 독 가스 2레벨 B 스며드는 독은 이어진 물 전체를 독물로 만든다. 사오정이 물을 넓게 깔면 한 번에 판 전체가 독물이 될 수 있고, 독물이 생길 때 그 위의 유닛 모두(아군도)가 바로 독 +1을 받는다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 따돌리기: 물살 타기, 물속 잠행으로 멀리서 독만 걸고 도망 다니는 플레이가 되는지 봇으로 따로 잰다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 물속 잠행 2레벨 B 발목 잡기 + 3레벨 A 숨 돌리기는 행동을 쓰지 않고 7칸 안의 물에 선 요괴와 자리를 바꾼 뒤 같은 차례에 친다. 멀리서 쏘는 요괴를 끌어오기에 너무 좋은지 본다.</li>
-<li><span class="st q">미정</span> 살아있는 해골(아홉 해골 1레벨 B)은 시간 제한 없이 부서질 때까지 남아, 아홉 해골을 쓸 때마다 하나씩 늘 수 있다. 한 번에 몇 개까지 둘지 해 보고 정한다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 등을 보이면은 맞아 주는 반격이 아니라 곁을 벗어나는 요괴를 베는 것이라 탱킹으로 치지 않았다. 붙은 원거리 요괴가 물러나지 못하고 근접으로만 치게 되어 원거리 요괴가 너무 쉬워지지 않는지 본다.</li>
-<li><span class="st q">넣은 뒤 볼 것</span> 꿰뚫는 해골 + 원혼으로 한 줄의 독 걸린 요괴를 한 번에 기절시키는 것이 너무 센지.</li>
-</ul>
-
-<h2 id="cut">검토하며 뺀 것</h2>
-<p>같은 것을 다시 꺼내지 않도록 이유와 함께 남긴다.</p>
-<ul>
-<li><b>물보라 베기</b> 처음에는 어디서 휘둘러도 벤 칸이 물이 됐는데, 물 위에서 휘둘렀을 때만 물이 되게 바꿨다.</li>
-<li><b>짐꾼</b> 뺐다(작은 함에서 소모품 하나 더, 소모품 칸 +2).</li>
-<li><b>빈 패시브 후보</b> 잠겨 버티기, 독 마시기, 끌려온 놈, 물꼬 트기, 자루 뒤끝 찍기, 피 번지는 물, 물가로 내치기, 덮치기, 건네 주기, 물에 뜨면 가볍다, 아물지 않는 상처, 물속 덮치기, 피 냄새 맡는 해골, 상처에 물, 멈추지 않는 날은 고르지 않았다. 물살 끌기(물 위에서 차례를 시작하면 가까운 요괴가 1칸 떠밀려 온다)는 요괴를 곁으로 데려와 오히려 맞을 일이 늘어서 뺐다. 유사하의 주인(물 위의 사오정은 밀리거나 끌리지 않는다)은 1장에서 사오정을 미는 요괴가 흑풍대왕뿐이라 너무 약해서 뺐다. 물 튀기기(물 위에서 벤 요괴의 칸이 물이 된다)는 물보라 베기에 물 위 조건을 붙이며 겹쳐서 접었다. 물에서 난 요괴(물 위에서 쓴 스킬의 재사용 대기 -1)는 너무 세서 뺐다. 물밑 지나기, 삽으로 길 내기, 쏙 잠기기, 원혼의 장막, 모래 덮기는 고르지 않았다.</li>
-<li><b>오리무중</b> 처음에는 독안개에 숨기(독 가스 칸에 선 사오정은 원거리 공격을 받지 않는다)였다. 독 가스 대신 안개로 바꾸고, 물에 불이 닿으면 안개가 끼는 공용 규칙을 새로 넣었다. 그 뒤 안개 자체에 공용 효과(안개 속에서는 상하좌우 1칸까지만 닿고 2칸까지만 움직인다, 밖에서 멀리 노릴 수 없다)를 주면서 오리무중은 뺐다.</li>
-<li><b>독 가스 기본과 1레벨</b> 기본은 직선 3칸이었는데, 사오정 칸을 포함한 둘레 3×3으로 바꿨다. 그래서 1레벨 B 피어오르는 독(사오정 둘레 8칸)은 기본에 들어가고, 그 자리를 힘 빠지는 독(약화 2턴)으로 바꿨다. 1레벨 A 넓은 가스는 멀리 뿌리기로 이름만 바꿔 그대로 두었다. 두르는 독(가스가 3턴 동안 사오정을 따라다닌다)은 고르지 않았다.</li>
-<li><b>베기 강화의 독</b> 독 바르기가 있으니 베기 스킬 강화에서 독을 거는 것은 뺀다. 물어뜯기 2레벨 B 독 섞기(출혈만큼 독)는 피 빨기(약화 3턴)로 바꿨다. 남은 넷(휘둘러 베기 1B 독 묻은 날, 걸어 당기기 1B 독 묻은 사슬, 연속 찍기 1B 스며드는 독, 2B 빈틈에 독)은 바꿀 것을 고르는 중이다. 바꿀 후보 중 자루 후려치기(휘둘러 베기 양옆 칸 기절)와 넘어뜨리기(3칸 이상 끌려오면 기절)는 너무 세서 뺐다. 나눠 찍기(두 번째 찍기는 붙은 다른 요괴에게)와 물구멍 파기(찍은 요괴 발밑이 물이 된다)는 고르지 않았다. 둘째 후보 중 기세 꺾기(휘둘러 벤 요괴 약화)와 빈틈에 약화(기절한 요괴를 찍으면 약화)는 약화가 너무 많아져서, 감아 돌기(끌어온 뒤 둘레 8칸 베기)는 너무 넓어서, 본보기 베기(쓰러뜨리면 나머지가 1칸 물러난다)는 1칸이 별 의미가 없어서 뺐다. 되감아 쏘기(걸어 당기기로 쓰러뜨리면 재사용 대기가 돌지 않는다)도 뺐다.</li>
-<li><b>연속 찍기 강화</b> 물 먹은 삽날(젖은 요괴를 찍을 때마다 출혈 +1)은 사오정 판에서 젖음이 거의 늘 켜져, 사실상 조건 없는 출혈 +2였다. 그래서 벌어진 상처(출혈 3 이상)로 바꿨다. 다른 후보 중 약한 곳 찍기(약해진 요괴 출혈 +1)는 약화가 젖음보다 드물어 애매하고, 외톨이 사냥(둘레에 요괴가 없으면 출혈 +1)은 물 먹은 삽날보다 약해서 뺐다. 발 묻기(다음 차례 이동 못 함)는 새 상태라서, 피 옮기기(쓰러뜨리면 남은 출혈이 옆 요괴로)는 출혈이 옮는 것이 말이 안 돼서, 무덤 쌓기(쓰러뜨린 칸이 흙무덤)는 찍고 묻기까지 동작이 많아서 뺐다. 대각선 찍기, 무거운 삽날(찍을 때마다 2 피해), 빠른 손(재사용 대기 2)은 고르지 않았다. 사거리를 늘리는 강화는 그리기 어려워 넣지 않는다. 1레벨 B는 피 짜내기로, 처음 안은 두 번째 찍기 대신 짜냈는데 두 번 다 찍은 뒤 짜내게 바꿨다. 2레벨 A 빈틈 찍기는 기절한 요괴 대신 약해진 요괴에게 출혈 +1로 바꿨다. 몰아치기(체력 절반 이하인 요괴는 세 번 찍는다)는 너무 세서 뺐다. 조건 보너스가 찍을 때마다 붙어 출혈이 지나치게 불어나서, 한 번 쓸 때 +1로 줄였다. 그 뒤 2레벨은 출혈 +1이 아닌 것으로 다시 짰다. 빈틈 찍기(약해진 요괴 출혈 +1)는 기 꺾기(남은 약화 두 배)로, 빈틈에 독은 심장 찍기(독이 한 번 돈다)로 바꿨다. 넋 나간 틈(기절한 요괴 출혈 +1)은 넣지 않았다. 3레벨 A 물 위의 사냥은 물 위 대신 약해진 요괴를 세 번 찍는 힘 빠진 먹잇감으로 바꿨다. 3레벨 B 멀리 찍기는 쉬지 않는 삽(쓰러뜨리면 재사용 대기 -1)으로 바꿨다. 무거운 삽날(찍을 때마다 2 피해)은 3레벨인데도 너무 약했고, 쉴 틈 없는 삽질(이동처럼 써서 행동이 남는다)은 넣지 않았다.</li>
-<li><b>물 액티브 자리</b> 물 갈래에 깔아 둔 물로 마무리하는 스킬이 없어서 유사하 솟구치기를 넣었다. 물기둥(한 요괴에게 모아 때리기)은 따로 스킬로 냈다가 솟구치기의 1레벨 A로 합쳤고, 최대 피해는 없앴다. 방의 연못도 그냥 물이라 기본으로 함께 솟구친다(처음 안의 3레벨 B 유사하의 주인을 기본으로). 쏟아지는 물(솟구친 물이 사오정 둘레로 쏟아진다)은 이상해서, 물기둥으로 쓰러지면 저절로 한 번 더 솟구치는 안은 부딪히는 규칙이 많아서 뺐다. 3레벨 후보 중 연달아 솟구치기(쓰러뜨리면 재사용 대기 -1), 짚어 솟구치기(물 위가 아니어도, 사거리만 는다), 떠오르는 해골(그리기 어렵고 약하다), 유사(물이 빠진 자리가 진흙. 유사하는 이름만 모래이고 물이 흐르는 강이다), 가라앉는 물(체력 4분의 1 이하면 가라앉는다), 범람(물이 맞닿은 칸까지 넘친다)은 고르지 않았다. 약수(약해진 요괴 2 더)와 물 타고 솟기(솟구친 물을 타고 옮겨 선다)도 고르지 않았다. 강의 무게를 물기둥에 붙이는 방법으로 물기둥이어도 솟구친 물이 무리를 치게 하는 안은 더 헷갈려서, 물기둥 피해에 4분의 1을 더하는 쪽으로 했다.</li>
-<li><b>마지막 패시브 자리</b> 후보 중 묵묵히를 넣었다. 끄떡없는 몸(독 가스·독안개 폭발에 다치지 않는다)은 불이 있는 판에서만 쓰이고 독안개를 터지게 둔 뜻과 부딪혀서, 물 밑의 손(둘레 물 칸에 들어온 요괴는 이동이 끝난다)은 요괴를 사오정 곁에 붙잡아 맞을 일이 늘어서 고르지 않았다.</li>
-<li><b>물속 잠행 1레벨 B</b> 솟구쳐 베기(나온 자리 상하좌우 요괴 1씩 베기)를 물안개 피우기(나온 자리 둘레 8칸 안개 2턴)로 바꿨다.</li>
-<li><b>유사하 물결 1레벨 B</b> 물벽(맨 끝 줄이 다음 차례까지 원거리 공격을 막는다)을, 안개 스킬이 있었으면 해서 물안개(물 대신 안개 2턴)로 바꿨다. 독 물결과 함께면 독안개가 된다.</li>
-<li><b>독 가스 3레벨 B</b> 독안개(가스 속 요괴는 원거리 공격을 못 한다)를, 안개에 공용 효과가 생기며 "뿌린 가스가 독안개(가스 + 안개)가 된다"로 바꿨다. 예전 효과는 안개 효과에 들어 있다. 독안개는 불에 터지게 했다(가스와 안개를 그대로 더한 것이라 예외를 두지 않는다).</li>
-<li><b>독 광역</b> 독 뿜기 한 번에 둘레 요괴당 6(진한 독이면 10)이 들어가고, 쓰러질 때 둘레 8칸에 독 2가 번지는 공용 규칙이 번진 독으로 다시 이어져서, 혼자 싸우는 1장에서는 단점 없이 가장 센 광역이었다. 그래서 번짐 규칙을 없애고(퍼뜨리는 것은 시체 부패와 울음이 번진다로) 독 뿜기를 +3에서 +2로, 크게 뿜기를 +2에서 +1로, 진한 독을 +4에서 +3으로 낮췄다.</li>
-<li><b>걸어 당기기 2레벨 A</b> 어깨 너머로 넘기기(끌어온 요괴를 사오정 등 뒤 칸에 내려놓는다)를 목 조르기(약화 3턴)로 바꿨다.</li>
-<li><b>약화 규칙</b> 다음 공격 -2(1턴)였던 것을 공격력 75%로 바꾸고 턴 수를 붙였다. 유사하 물결 기본에 약화 2턴을 넣었다.</li>
-<li><b>독 번지기</b> 독 뿜기와 너무 비슷해서 뺐다. 그 자리에 독 묻히기를 액티브로 옮긴 독 바르기를 넣었다.</li>
-<li><b>독 묻히기 → 독 바르기</b> 패시브가 독·출혈 수치를 올리는 데 몰려 있어서, 늘 켜져 있던 독 묻히기(벨 때 독 +1)를 3턴만 가는 액티브 독 바르기로 옮겼다. 걸어 당기기 1레벨 B의 이름이던 독 바르기는 독 묻은 사슬로 바꿨다.</li>
-<li><b>독 바르기 강화</b> 처음 안의 흩뿌리며 바르기(바를 때 둘레 8칸 요괴 독 +2)는 두껍게 바르기(1턴 더)로, 해골 이빨에도(해골이 무는 독도 더)는 독날 핥기(독이 들 때 체력 +1, 처음 이름은 독 기운 마시기)로, 다시 바르기(쓰러뜨리면 다시 3턴)는 재빨리 바르기(행동을 쓰지 않는다)로 바꿨다. 처음에는 기본이 이동처럼 쓰는 스킬(쓰면 이동이 끝나고 행동은 남는다)이었는데, 행동을 쓰게 바꿨다. 재빨리 바르기도 처음에는 이동처럼 썼는데, 바르는 것이 이동을 끝낼 까닭이 없어 행동도 이동도 쓰지 않게 했다.</li>
-<li><b>독 뿜기 1레벨 B</b> 독물 뿜기(맞은 모두가 젖는다)는 물에 독 타기(뿜은 자리 안의 물이 독물이 된다)로 바꿨다.</li>
-<li><b>규칙</b> 젖은 바닥(→ 물), 3턴짜리 물(→ 지속시간 없이, 깊은 물만 3칸 제한), 붙잡힘 상태(→ 빠짐 하나로), 물에 빠지면 저절로 물가로 기어 나오기(→ 다음 차례에 한 칸). 그 뒤 깊은 물과 빠짐을 통째로 뺐다. 해자를 막는 규칙(벽 옆에는 못 만든다, 3칸까지) 때문에 쓰기가 애매했다. 물은 한 가지로, 방의 연못 가운데도 같은 물로.</li>
-<li><b>방향</b> 얼음·동상(통천하로), 찌르기(→ 월아산 베기), 항요보장이라는 이름, 독 면역 없는 몸(→ 독을 약으로가 있을 때만 걸린다).</li>
-<li><b>이름</b> 독 늪·독물(→ 독 가스), 수호(→ 맑은 물), 약수(약수터의 약수로 읽혀서 → 물구덩이), 피를 보면(→ 흡혈).</li>
-<li><b>액티브</b> 소용돌이(여럿이 빨려 들어 부딪히면 한 번에 여럿이 기절해 너무 세다), 물살 가르기(물 위의 요괴만 베는 장면이 그려지지 않는다), 멀리 베기(휘둘러 베기 범위 안에 다 들어간다), 받아치기(탱킹), 강물 끌어올리기(맑은 물·물구덩이와 겹친다), 물구덩이(깊은 물을 파 빠뜨리는 스킬이라 깊은 물과 함께 뺐다. 자리는 다시 짠다).</li>
-<li><b>패시브</b> 썩은 물(너무 세다), 깊이 빠지다·약한 먹잇감(파티 전체에 영향), 권렴대장(탱킹), 핏물·물귀신(쓰기 어렵다), 비검의 흉터(맞아 주는 쪽), 넘치는 물(맑은 물 강화로). 해골의 원한(해골이 남아 턴마다 둘레 8칸에 독 2 → 시체 부패, 시체 자리와 십자 5칸에 독 가스), 독 푼 물(깊은 물에 빠진 요괴 독 +2, 물구덩이 독 풀기·깊은 독물과 겹친다 → 독기 서린 물(물을 깐 칸 위의 요괴 독 +1)로 바꿨다가 독물과 헷갈려 물에서 덮치기(물 위에서 마른 땅의 요괴를 베면 피해·출혈 +1)로, 다시 피 풀리는 물로). 물살 타기(물 칸을 지나는 이동은 칸을 세지 않는다)는 물이 남는 판에서 이동에 끝이 없어 물 위에서 시작하면 이동 +2로. 상처에 독은 독 두 배가 너무 세서 +1로, 끌어내리기는 너무 세서 빠질 때마다 한 번으로, 샘솟는 물은 한 칸이 너무 약해서 십자 5칸으로. 물안개(깊은 물 안에서 원거리 공격을 받지 않는다)와 끌어내리기(빠진 요괴를 베면 한 차례 더)는 깊은 물과 함께 뺐다. 물의 몸(물 위에서 차례를 시작하면 체력 +2)은 사오정이 늘 물 위에 있어 회복이 너무 쉬워서 등을 보이면으로 바꿨다. 등을 보이면은 처음에 물러서는 요괴 베기라고 불렀다.</li>
-<li><b>아홉 해골 강화</b> 튀는 해골, 돌아오는 해골, 두 갈래, 아홉 번 던지기. 독 +3은 너무 세서 +2로. 독물을 깔게 되면서 물린 자리도 독물이라 무는 독 +2도 세서(걸어오면 모두 +6) 독 +1, 출혈 +1로 나눴다. 원한(이미 독이 있던 요괴는 독이 두 배)은 너무 세서 원한 서린 이빨(독이 한 번 바로 돈다)로. 물 머금은 해골(맞은 요괴 칸을 물로)은 기본이 독물을 깔게 되면서 튀는 독물로 바꿨다. 가라앉히는 해골(물린 요괴 칸을 깊은 독물로)은 깊은 물을 빼며 원혼으로. 해골 표식(맞은 요괴에게 해골이 전투 끝까지 붙어, 사오정이 벨 때마다 독 +2)은 원혼보다 너무 약해서 끌고 오는 해골로. 끌어오는 것이 이득이 되도록 원거리 요괴는 붙으면 못 쏘는 공용 규칙과 패시브 등을 보이면을 함께 넣었다. 물어뜯는 해골(출혈 +2 더)은 기본 물기에 출혈이 들어오며 숫자만 더하는 강화가 되어 살아있는 해골로 바꿨다. 그 뒤 물린 요괴는 늘 해골이 깐 독물 위에 서서 젖음과 독을 받으니, 무는 독 +1과 젖게 하기는 겹쳐서 물기는 출혈 +1만 남겼다. 그러면서 독물이 생길 때 그 칸에 있던 유닛도 바로 독 +1을 받게 해서(모든 독물에 같은 규칙), 물린 요괴는 독물에서 바로 독을 받는다. 살아있는 해골의 물기도 출혈 +1만 남겼다. 해골을 요괴 앞에만 세우면 끌고 오는 해골과 부딪혀서, 앞에 자리가 없으면 뒤에 서게 했다. 피 냄새 맡는 해골(출혈 요괴를 쫓아 꺾여 구른다), 흔드는 해골(어질어질), 헛물면 돌아오는 해골은 후보로만 냈다.</li>
-<li><b>휘둘러 베기 강화</b> 베며 나아가기·베고 물러나기(이동만 붙는다), 넓은 반원, 베어 떨어뜨리기, 휩쓸기, 피 튀기기(그리기 어렵다), 다리 베기·팔 베기(새 상태), 베어 넘기기, 크게 젖혀 휘두르기, 터뜨리기(6칸에서 출혈과 독을 함께 터뜨려 너무 세다). 기본 범위는 앞 3×2에서 앞 3칸과 양옆으로 줄였다.</li>
-<li><b>독을 약으로</b> 독 피해 대신 그만큼 회복하던 것은 독이 쌓일수록 회복이 제곱으로 커져(독 5면 15) 너무 셌다. 독이 걸릴 때마다 대신 +2로 바꿨다가 너무 복잡해져서, 사오정도 독에 걸리되 독 피해는 0으로, 독을 약으로는 독에 걸려 있는 동안 차례 시작에 +2로 정리했다. 그 뒤 독 가스·독물이 사오정 스킬로 자주 깔려 거의 공짜로 이어지고, 걷히지 않는 가스 위에서는 전투 내내 이어져 세다고 보고 +1로 줄였다.</li>
-<li><b>회복 손질</b> 회복을 갖추면 너무 쉬워서 회복 출처를 살폈다. 출처를 빼면 맑은 물과 물어뜯기가 필수가 되어서 출처는 그대로 두고, 크게 불어나던 둘만 줄였다. 물어뜯기는 출혈만큼에서 출혈의 절반(올림)으로, 해골이 먹는다는 준 피해의 절반(독 6이면 10)에서 터뜨린 독 수치만큼(독 6이면 6)으로 바꿨다. 해골이 먹는다를 독의 절반으로 하면 피도 운다에 비해 너무 약해서 독 수치만큼으로 했다.</li>
-<li><b>상처 벌리기 → 물어뜯기</b> 회복 액티브가 맑은 물 하나라 초반에 계속 죽어서, 상처 벌리기(출혈 두 배)를 물어뜯기(출혈만큼 회복)로 바꿨다. 두 배는 2레벨 A 상처 벌리기로 옮겼다. 피를 마시다(늘어난 출혈만큼 회복)는 기본 효과와 겹쳐 뺐고, 비틀어 벌리기는 이빨 박기로. 레벨업에서 회복 스킬을 꼭 주는 안은 필수 스킬을 두지 않으려고 뺐다.</li>
-<li><b>상처 벌리기 강화</b> 3레벨 끊고 잇기(바로 끝내면 행동이 하나 더 남는다)와 덮쳐 벌리기(3칸 안 요괴에게 뛰어들어 벌린다)는 자연스럽지 않아 피폭발과 빈혈로. 벌어진 채로(줄지 않는 출혈은 새 상태), 독까지 벌리기, 이어 벌리기. 1레벨의 피 뿌리기(피가 둘레로 옮겨 가는 장면이 그려지지 않는다), 깊은 상처(세 배는 수치가 너무 세다), 양 끝 날(사오정 앞뒤의 요괴를 함께 벌린다)은 피 냄새와 비틀어 벌리기로. 3레벨 B 상처 터뜨리기(두 배를 대신해서 비틀어 벌리기·피를 마시다·독 섞기와 맞물리지 않는다)와 그 대신 낸 둘레 벌리기(둘레 8칸의 출혈 있는 요괴를 모두 벌린다), 3레벨 A 숨통 끊기(출혈이 남은 체력 이상이면 어차피 다음 차례 시작에 쓰러져서 바로 끝내는 의미가 없다)는 끊고 잇기와 덮쳐 벌리기로.</li>
-<li><b>유사하 물결 강화</b> 썰물(끌어오면 부채꼴의 요괴끼리 부딪힌다), 물결 타기(이동만 붙는다), 곧은 물살(부채꼴 대신 직선 5칸. 넓은 물결로), 휩쓸어 넣기·두 번 밀려온다(3레벨은 출혈·독을 거는 쪽으로). 모래 물결·독 물결은 1레벨 +1에서 3레벨 +2로. 깊어지는 물(맨 끝 줄 가운데가 깊은 물)은 깊은 물을 빼며 휩쓸리는 물결(어질어질, 다음 차례 이동 -2)로 바꿨다가, 어질어질 상태를 아예 없애며 뺐다. 손오공 패시브 어질어질도 함께 빠졌다. 느리게 하는 상태는 젖음(이동 -1) 하나만 둔다. 걸어 당기기 1레벨 B 후보였던 걸어 넘어뜨리기(어질어질)도 그래서 뺐다. 그 뒤 2레벨 B 넓은 물결만 남기고 모두 바꿨다. 떠미는 물결(1칸 밀기)과 발밑의 물(사오정 칸도 물)은 너무 약해서 모래 물결(출혈 +1)과 물벽으로, 모래 물결·독 물결(출혈·독 +2, 숫자만)은 맑은 물결(동료 회복)과 독 물결(물 대신 독물)로, 빈 2레벨 A는 바가지 던지기로 채웠다. 후보로 냈던 밀어내는 물결(부채꼴 너머까지 떠밀기), 끌어들이는 물결(사오정 앞 줄까지 끌어오기), 모래에 긁힌다(움직인 칸 수만큼 출혈)는 넣지 않았다.</li>
-<li><b>독 뿜기 강화</b> 진한 독(독 +5, 숫자만)은 독물 뿜기로. 조여 오는 독(둘레 2칸 요괴를 충돌 없이 끌어당긴다)은 공용 충돌 규칙과 어긋나고, 맞추면 여럿이 한꺼번에 기절해 뺐다. 그 대신 낸 들이켜 뿜기(둘레의 가스·독물을 들이켜 더 세게 뿜는다)는 뿜기와 결이 맞지 않아 여덟 줄기로. 연달아 뿜기(다음 차례가 시작될 때 저절로 한 번 더)는 쓰기 까다로워 독물이 고인다로 바꿨다가, 그것(뿜은 자리에 독물)도 별로라 침 뱉기(둘레 밖 3칸 안 요괴 하나에게도 같은 독)로 바꿨다가 다시 피 섞인 독으로. 여덟 줄기(여덟 방향 줄기로 3칸까지)는 진한 독(독 +4)으로 바꿨다.</li>
-<li><b>해골 울음</b> 기본을 3칸 안의 독에 걸린 요괴 모두에서 하나로 바꿨다(독 번지기와 이어지면 너무 세다). 강화의 하나만 깊게(하나만 터뜨리되 두 배)는 기본이 하나가 되며 뺐다. 메아리(다음 차례가 시작될 때 한 번 더 운다)는 다시 우는 해골로, 원한이 옮는다(쓰러진 요괴마다 둘레 독 +2)는 넘친 피해를 옮기는 것으로 바꿨다가, 절반만 옮기게 줄였다. 여운은 독 1에서 절반으로.</li>
-<li><b>독 번지기 강화</b> 옮겨 붓기(원래 독은 사라지고 옮기는 독이 두 배, 원한과 곱하기가 겹친다), 사슬(받은 요괴 둘레로 한 번 더 절반 → 맞닿은 무리로. 처음 낸 맞닿은 무리로는 상하좌우로만 이어 대각선 요괴가 빠져 기본보다 못할 수 있어 8칸으로 이었다), 끌어모으기(둘레의 독을 한 요괴에 모은다, 스킬 이름과 반대)와 그 마무리인 응어리(모인 독 10 이상이면 기절), 번지는 아픔(받은 요괴마다 1 피해, 숫자만), 물기도 번진다(젖음만 옮겨 너무 약하다 → 물 먹은 몸), 독이 스민다(받은 요괴들 칸이 독물 → 먼저 키우기를 되살렸다).</li>
-<li><b>독 가스 강화</b> 진한 독(가스 안에서 독 +2, 숫자만 오른다)은 피어오르는 독으로. 끓는 독(가스가 걷힐 때 독 두 배, 늪 시절 이름이고 걷히지 않는 가스와 부딪히며 원한과 곱하기가 겹친다)은 스며드는 독으로. 그 대신 낸 불똥(뿌릴 때 불똥이 튀어 다음 차례에 터진다)은 억지스러워 뺐다. 가스를 터뜨리는 불은 나중의 불 속성 동료 몫이다. 가라앉는 가스(걷힐 때 독물)는 걷히지 않는 가스를 남기며 뺐다.</li>
-<li><b>맑은 물 강화</b> 기본의 독·화상·출혈 풀기는 너무 좋아서 2레벨 A 씻어 내기로 옮겼다. 샘물(3턴 동안 차례마다 회복, 따로 기억하는 효과), 옛 씻어 내기(푼 상태마다 체력 +2), 넘치는 물(넘친 회복이 보호막, 버티기는 저팔계의 몫이라 뺐다가 3레벨 B 넘쳐흐르는 물로 되살렸다. 맞아 주는 기술이 아니라 넘친 회복이라 버티기로 치지 않는다), 둑 터뜨리기(상하좌우 4칸 깊은 물, 3칸 제한을 넘고 해자가 된다 → 붙은 요괴 하나만 빠뜨리는 차오르는 물로). 물을 마시다는 2레벨에서 1레벨로(회복 두 배인 8은 너무 커서 6으로), 멀리 뿌리기는 3레벨 B에서 2레벨 B로. 다시 짠 안에서 밀려드는 물(요괴가 선 칸도 물, 물을 마시다보다 너무 약하다 → 휘감는 물)과 깊은 샘(가운데 칸이 깊은 물 → 맑은 물 웅덩이)을 뺐다. 그다음 물을 마시다(물 위에서 쓰면 회복 6)는 물을 머금다(지금 3, 다음 차례 3)로, 차오르는 물(가운데 칸에 붙은 요괴 하나를 빠뜨린다)은 넘쳐흐르는 물로 바꿨다. 넘쳐흐르는 물은 처음에 넘친 회복만큼 둘레 요괴 하나에 피해를 주는 것이었다가 보호막으로 바꿨다. 그 뒤 너무 좋아서, 자신과 둘레 8칸 아군 모두 4 회복하고 둘레를 물로 만들던 기본을 둘레 8칸 안의 한 명 4 회복으로 줄이고 물은 깔지 않게 했다. 그래서 휘감는 물(둘레 요괴마다 회복 +1)은 물방울 튕기기로, 멀리 뿌리기(3칸 안을 가운데로)는 3칸 안의 아군 한 명을 고르는 것으로, 맑은 물 웅덩이(둘레 9칸)는 고른 아군의 한 칸으로 바꿨다. 2레벨 B 후보였던 물줄기(요괴에게 3 피해, 다른 공격 스킬보다 약하다)와 물의 장막(고른 아군 칸에 물기둥, 원거리 공격을 막는다)은 넣지 않았다.</li>
-<li><b>물속 잠행 강화</b> 솟구쳐 베기(나오며 둘레 8칸 요괴 1 피해)는 씻겨 나오기(회복)로. 발목 잡기는 3레벨 B에서 2레벨 B로 옮기며, 나온 자리에 붙은 요괴를 빠뜨리던 것을 요괴가 선 물 칸에서 나오며 빠뜨리는 것으로 바꿨다. 땅에서도는 2레벨 B에서 3레벨 B로. 깊은 물을 빼며 빈자리에 물(떠난 자리가 깊은 물)은 독물 남기기로, 발목 잡기는 빠뜨리던 것을 자리 바꾸기로 바꿨다. 독물 남기기는 사오정이 빠져나간 뒤라 판에 남는 게 적어서, 솟구쳐 베기를 상하좌우 베기(1 피해, 특성 출혈 +1)로 고쳐 1레벨 B로 되돌렸다. 후보였던 물기둥(나온 자리 둘레를 밀어낸다)은 넣지 않았다. 물 넓히기(나온 자리 둘레가 물)는 바로 생기는 일이 없어 해골 독기(둘레가 독물)로 바꿨다. 후보였던 소용돌이(둘레 2칸 안 물 위의 요괴를 끌어온다), 물속으로 끌고 가기(붙은 요괴를 데리고 잠긴다), 동료 데리고 잠기기, 물보라 장막(다음 차례까지 원거리 공격을 안 받는다), 솟구쳐 오르기(요괴 칸으로 나와 튕겨 낸다)는 넣지 않았다.</li>
-<li><b>물구덩이 강화</b> 두 구덩이(붙은 두 칸을 판다)는 둘러 파기로 바꿨다가, 1레벨에 두기엔 너무 세서(붙은 요괴 셋을 한 번에 빠뜨린다) 3레벨 B로 옮기고 1레벨 A는 솟구치는 물로. 깊은 구덩이(빠진 요괴는 첫 차례에 못 나온다)는 꺼지는 땅으로(있는 상태인 기절로 같은 몫을 한다). 삽날 베기(판 칸의 요괴만 출혈 +2, 독 풀기보다 너무 약하다)와 그 대신 낸 삽날 휘돌리기(판 칸과 둘레 8칸 출혈 +2)는 빨아들이기로, 무너지는 둑(상하좌우 4칸 물, 솟구치는 물과 겹친다), 메워 버리기(물이 빠질 때 빠져 있던 요괴 피해), 두 번 파기(한 차례에 행동이 둘), 뛰어들기(→ 땅속 물길·둘러 파기).</li>
-<li><b>연속 찍기(옛 연속 베기) 강화</b> 초승달 날로 두 번 베기는 어렵고 삽날로 두 번 찍기는 쉬워서, 이름을 연속 찍기로 바꾸고 삽날로 찍게 했다(효과는 그대로, 베기로 친다). 베고 빠지기(이동만 붙는다), 끊이지 않는 칼(쓰러지면 남은 베기를 다른 요괴에게. 옮겨 베기와 겹친다), 세 번 베기(숫자만 는다. 물 위의 요괴에게만 세 번으로), 빠진 자 베기(혼자서는 빠진 요괴를 벨 일이 드물어 물 위로 넓혔다), 물 묻은 날·옮겨 베기(출혈 갈래와 독 갈래로 나누며 뺐다).</li>
-<li><b>돌진 베기</b> 스킬째 뺐다. 달려가며 길 양옆을 모두 베는 것은 범위가 너무 넓고 장면도 어색하다. 그 강화였던 꿰뚫는 돌진, 되돌아 돌진, 내달려 베기, 독 발자국(물길 돌진과 겹치면 하나가 지워진다)도 함께 빠졌다. 자리는 걸어 당기기로.</li>
-<li><b>걸어 당기기 강화</b> 첫 안(비껴 걸기, 매달려 가기, 독 갈고리, 물귀신 갈고리, 찢어 내기, 두 번 걸기)은 모두 뺐다. 둘째 안에서 낚아 올리기(빠진 요괴를 끌어내 출혈 두 배, 쓸 일이 적다)와 넓게 걸기(→ 긴 자루)를 뺐다. 걸어서 끌어오며 베는 것은 두 동작이라, 당기기만 하게 바꾸며 되돌려 베기도 뺐다. 독 늪에 처박기(물길 끌기와 겹치면 늪이 지워진다)는 끝까지 끌기로. 요괴 너머의 요괴를 걸고 부딪히면 멈추는 것은 기본에서 빼고 끝까지 끌기로 옮겼다(기본은 처음 만나는 요괴만). 물에 처박기는 깊은 물을 빼며 빠뜨리던 것을 처박혀 기절하는 것으로 바꿨다가, 어깨 너머로 넘기기로 바꿨다. 끌어다 놓는 칸이 사오정 바로 앞이라, 사오정이 둘레에 물을 늘 깔고 물길 끌기까지 있으면 거의 언제나 기절이 걸렸다(쿨타임 2마다 4칸 밖 요괴 기절). 기본 사거리는 2~3칸에서 2~4칸으로 늘렸다. 물길 끌기(끌려온 길이 물이 된다)는 너무 약해서 독 바르기(끌려온 칸 수만큼 독)로 바꿨다. 깊이 긁기(출혈)와 짝을 이루는 단순한 강화다. 후보였던 줄줄이 끌기(뒤에 붙은 요괴도 딸려 온다)와 동료 걸기(아군도 건다)는 넣지 않았다. 당기기만 하던 기본을 다시 끌어오며 베게(2 피해, 특성 출혈 +1) 했다. 긴 자루는 사거리만 늘리는 강화라 바꿀 후보(삽날 퍼 넘기기, 삽날 밀기, 가벼운 손놀림)를 냈지만, 긴 자루를 그대로 두고 2~5칸에서 2~6칸으로 늘렸다(기본이 4칸이 되어 +1뿐이었다). 사거리 4~6칸은 자루로 닿지 않아, 월아산의 초승달 날이 봉 안의 사슬로 이어져 쏘았다 감는 모습으로 정하고 긴 자루를 긴 사슬로 이름을 바꿨다. 처음에는 월아산 전체를 사슬에 매어 던지는 안이었다가, 날만 봉 안의 사슬로 쏘는 안으로 바꿨다.</li>
-</ul>
-
-<footer>설계 대화에서 정한 내용으로 만든 문서다. 프로토타입에 넣으면 손오공 스킬 문서처럼 게임의 글에서 다시 만든다.</footer>
+<footer>게임(prototype/m6-rooms.html)의 스킬 글에서 만든 문서다. 스킬이 바뀌면 다시 만든다.</footer>
 </div>
 </body>
 </html>

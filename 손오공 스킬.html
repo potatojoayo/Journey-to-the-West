@@ -7,14 +7,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15100e);--ink:light-dark(#1d1412,#f3ebe3);--mute:light-dark(#6b5d57,#b9aaa1);--line:light-dark(#e8dfda,#3a2f2a);--panel:light-dark(#faf6f3,#1f1916);--gold:#e0a21c;--jade:light-dark(#17806a,#3cc4a3);--red:light-dark(#c92f1b,#ff7a62);--blue:light-dark(#2f6fd6,#7ea9ff)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#13201f,#e6f0ee);--mute:light-dark(#566664,#a3b5b2);--line:light-dark(#dde8e6,#2a3836);--panel:light-dark(#f4f9f8,#172022);--gold:#e0a21c;--jade:light-dark(#17806a,#3cc4a3);--red:light-dark(#c92f1b,#ff7a62);--blue:light-dark(#2463b8,#7ea9ff);--water:light-dark(#2f7fc4,#68b5f0);--poison:light-dark(#6a3fa8,#b48cf2);--cut:light-dark(#b8321e,#ff8a70)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",system-ui,sans-serif}
 .wrap{max-width:980px;margin:0 auto;padding:28px 16px 80px}
 h1{font-size:30px;margin:0 0 6px;letter-spacing:-.5px}
 h2{font-size:22px;margin:52px 0 14px;padding-top:8px;border-top:2px solid var(--ink)}
 h3{font-size:19px;margin:0}
-.lead{color:var(--mute);margin:0 0 20px}
+h3.gh{margin:30px 0 4px}h3.gh .tag{font-size:15px;padding:3px 12px}
+.lead{color:var(--mute);margin:0 0 12px}
+.docs{margin:0 0 16px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px}
+.docs a{color:var(--blue)}.docs b{color:var(--ink)}
 .nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -16px;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
 .nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;min-height:44px;display:flex;align-items:center;border-radius:6px}
 .nav a:hover,.nav a:focus-visible{background:var(--panel);outline:2px solid var(--gold);outline-offset:-2px}
@@ -22,50 +25,68 @@ h3{font-size:19px;margin:0}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
 .stat small{display:block;color:var(--mute);font-size:13px}.stat b{font-size:22px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin:12px 0}
-.box h3{margin-bottom:6px}
-dl.terms{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:0}
-dl.terms dt{font-weight:700}dl.terms dd{margin:0}
-.skill{border:1px solid var(--line);border-left:5px solid var(--jade);border-radius:8px;padding:16px 18px;margin:16px 0;background:var(--bg)}
-#wk_sig.skill{border-left-color:var(--blue)}
-.skill header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}
-.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;background:var(--panel);border:1px solid var(--line)}
-.tag.t0{background:var(--blue);color:#fff;border-color:transparent}
-.cd{margin-left:auto;font-size:14px;color:var(--mute)}.cd b{color:var(--ink);font-size:16px}
-.eff{margin:0 0 6px;font-weight:500}
-.meta{margin:0 0 6px;font-size:14px;color:var(--mute)}
-.tip{margin:0 0 10px;font-size:15px}.tip b{color:var(--jade);margin-right:6px}
-.exc{margin:0 0 10px;font-size:14px;color:var(--red);font-weight:500}
-table{border-collapse:collapse;width:100%}
-table.up th,table.up td{border-top:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left;font-size:15px}
-table.up th{width:120px;white-space:nowrap}table.up th small{display:block;color:var(--mute);font-weight:400;font-size:12px;white-space:normal}
-table.up td{width:calc(50% - 60px)}table.up td b{display:inline-block;min-width:16px;color:var(--gold)}
-.tag.tn{border-color:var(--gold);color:light-dark(#8a5d00,var(--gold))}
-table.list td.c{width:80px;text-align:center;white-space:nowrap}table.list th a{color:var(--ink)}table.list th .tag{margin-left:6px;font-weight:700}
-table.list th,table.list td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
-table.list th{white-space:nowrap;width:130px}
+.box h3{margin-bottom:6px}.box p{margin:0}.box p+p{margin-top:8px}.box ul{margin:4px 0 0}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .lv{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
 .lv b{display:block;margin-bottom:4px}.lv p{margin:0;font-size:15px}
+dl.terms{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:0}
+dl.terms dt{font-weight:700}dl.terms dd{margin:0}
+.skill{border:1px solid var(--line);border-left:5px solid var(--jade);border-radius:8px;padding:16px 18px;margin:16px 0;background:var(--bg)}
+.skill.sig{border-left-color:var(--blue)}
+.skill header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:8px}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+.tag.t0{background:var(--blue);color:#fff;border-color:transparent}
+.tag.g-cut{color:var(--cut);border-color:var(--cut)}.tag.g-water{color:var(--water);border-color:var(--water)}.tag.g-poison{color:var(--poison);border-color:var(--poison)}
+.tag.rv-done{color:var(--jade);border-color:var(--jade)}.tag.rv-part{color:light-dark(#8a5d00,var(--gold));border-color:var(--gold)}.tag.rv-todo{color:var(--mute)}
+.cd{margin-left:auto;font-size:14px;color:var(--mute)}.cd b{color:var(--ink);font-size:16px}
+.eff{margin:0 0 6px;font-weight:500}
+.meta{margin:0 0 6px;font-size:14px;color:var(--mute)}
+.tip{margin:0 0 10px;font-size:15px}.tip b,.note b{color:var(--jade);margin-right:6px}
+.note{margin:0 0 10px;font-size:15px}
+.exc{margin:0 0 10px;font-size:14px;color:var(--red);font-weight:500}
+.shapes{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 22px;margin:6px 0 10px}
+.shapes figure{margin:0}.shapes figcaption{font-size:12px;color:var(--mute);margin-top:3px}
+.grid{display:grid;gap:2px}
+.grid i,.lg i{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700;border-radius:3px}
+.lg i{vertical-align:-6px;margin:0 2px 0 8px}
+i.emp{background:var(--panel);border:1px solid var(--line)}
+i.hit{background:light-dark(#f3c7bd,#6b2a20);border:1px solid var(--cut)}
+i.me{background:var(--blue);color:#fff}
+i.path{background:light-dark(#cfe5f6,#1d3a52);color:var(--water);border:1px solid var(--water)}
+.lg{font-size:12px;color:var(--mute);margin:0;flex-basis:100%}
+table{border-collapse:collapse;width:100%}
+table.up th,table.up td{border-top:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left;font-size:15px}
+table.up th{width:100px;white-space:nowrap}table.up th small{display:block;color:var(--mute);font-weight:400;font-size:12px;white-space:normal}
+table.up td{width:calc(50% - 50px)}table.up td b{display:inline-block;min-width:16px;color:var(--gold)}
+table.list th,table.list td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+table.list th{white-space:nowrap;width:130px}table.list th a{color:var(--ink)}
+table.list td.c{width:70px;text-align:center;white-space:nowrap}
+table.react th,table.react td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;font-size:15px}
+table.react thead th{font-size:14px;color:var(--mute)}
 ul{padding-left:20px}li{margin:4px 0}
 .st{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:4px;vertical-align:1px}
-.q{border:1.5px solid var(--red);color:var(--red)}
+.q{border:1.5px solid var(--red);color:var(--red)}.ok{border:1.5px solid var(--jade);color:var(--jade)}.pr{border:1.5px solid var(--blue);color:var(--blue)}
 footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:12px}
 @media(max-width:640px){
  h1{font-size:25px}.grid3{grid-template-columns:1fr}
+ dl.terms{grid-template-columns:1fr;gap:2px}dl.terms dd{margin-bottom:8px}
  table.up,table.up tbody,table.up tr,table.up th,table.up td{display:block;width:auto}
  table.up tr{border-top:1px solid var(--line);padding:6px 0}table.up th,table.up td{border:0;padding:4px 2px}
- table.list th{width:96px}.cd{margin-left:0}
+ table.list th{width:96px;white-space:normal}.cd{margin-left:0}
+ table.react,table.react tbody,table.react tr,table.react td{display:block;width:auto}table.react thead{display:none}
+ table.react tr{border-top:1px solid var(--line);padding:6px 0}table.react td{border:0;padding:3px 2px}
+ table.react td[data-h]::before{content:attr(data-h) " · ";color:var(--mute);font-size:13px}
 }
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1>손오공 스킬</h1>
-<p class="lead">M6 프로토타입(prototype/m6-rooms.html) 기준으로 정리했다. 스킬 설명과 강화 문구는 게임에 들어 있는 글을 그대로 옮겼다. 큰 기획 문서는 참고로 두고, 손오공의 스킬은 이 문서를 기준으로 본다.</p>
+<p class="lead">게임에 보이는 손오공의 능력치·스킬·패시브·장비 유니크다. 스킬 설명과 강화 문구는 게임에 들어 있는 글 그대로다. 전투 규칙은 공용 규칙에, 쓰는 법과 설계 메모는 손오공 설계에 있다.</p>
+<p class="docs"><span><a href="공용%20규칙.html">공용 규칙</a></span><span><b>손오공 스킬</b></span><span><a href="손오공%20설계.html">손오공 설계</a></span><span><a href="사오정%20스킬.html">사오정 스킬</a></span><span><a href="사오정%20설계.html">사오정 설계</a></span><span><a href="서유기%20로그라이크%20기획.html">기획</a></span></p>
 <nav class="nav" aria-label="문서 안 이동">
-<a href="#base">기본</a><a href="#rules">공통 규칙</a><a href="#grow">성장</a><a href="#sig">고유 기술</a><a href="#act">액티브</a><a href="#pas">패시브</a><a href="#gear">장비 유니크</a><a href="#open">미정</a>
+<a href="#base">기본</a><a href="#rules">손오공의 규칙</a><a href="#sig">고유 기술</a><a href="#act">액티브</a><a href="#pas">패시브</a><a href="#gear">장비 유니크</a>
 </nav>
-
 <h2 id="base">기본</h2>
 <p>주인공. 여의봉으로 찌르고 밀어 요괴를 부딪히게 하고, 모아서 한 번에 친다.</p>
 <div class="stats">
@@ -74,186 +95,102 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 <div class="stat"><small>이동</small><b>3</b> <small>행동 전까지 몇 번이든</small></div>
 <div class="stat"><small>액티브 칸</small><b>4</b> <small>12종 중 · 고유 기술은 따로</small></div>
 </div>
-<div class="box"><h3>특성: 주체할 수 없는 힘</h3><p style="margin:0">모든 타격이 민다. 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다(안 밀 수는 없다).</p></div>
-<div class="box"><h3>기본 공격: 여의봉 찌르기</h3><p style="margin:0">인접한 요괴 하나에게 2 피해, 1칸 민다. 쿨타임이 없어 매 턴 쓸 수 있다. 요괴를 누르면 나가고, 닿지 않으면 다가가서 찌른다. 털 분신을 찌르려면 Shift를 누른 채 분신을 누른다.</p></div>
-
-<h2 id="rules">공통 규칙</h2>
+<div class="box"><h3>특성: 주체할 수 없는 힘</h3><p>모든 타격이 민다. 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다(안 밀 수는 없다)</p></div>
 <dl class="terms">
-<dt>충돌</dt><dd>밀리다 나무·바위·맵 테두리·다른 유닛에 막히면 부딪힌 둘 다 2 피해 + 기절. 보스도 예외 없다.</dd>
-<dt>줄줄이</dt><dd>손오공이 밀거나 던지거나 끌어온 요괴가 다른 요괴에 부딪히면, 부딪힌 요괴도 같은 방향으로 1칸 밀린다. 그 1칸이 또 막히면 거기서도 부딪히고 이어진다. 기본 공격 찌르기, 털 분신, 끌어오기(휘감아 치기)도 모두 해당한다. 손오공 쪽으로 밀리면 손오공과는 부딪히지 않고 그 앞에서 멈춘다.</dd>
-<dt>기절</dt><dd>요괴는 다음 자기 차례를 통째로 쉬고, 손오공의 다음 턴에도 기절해 있다(빈 별 ☆). 그다음 자기 차례가 시작될 때 깨어나 바로 움직인다. 기절해 있는 동안은 다시 기절해도 늘지 않는다. 그래서 기절한 요괴를 노리는 효과(정수리 깨기 등)를 다음 턴에 걸 수 있다.</dd>
-<dt>혼절</dt><dd>2턴 동안 기절. 여러 스킬의 혼절시키기 강화로 생긴다(그 스킬로 기절한 요괴만).</dd>
-<dt>출혈</dt><dd>독과 같은 효과다. 자기 턴이 시작될 때 출혈 수치만큼 피해, 그 뒤 1씩 준다. 2면 2, 1로 모두 3. 쌓인다.</dd>
-<dt>감전</dt><dd>기절과 같다(벼락 부르기). 젖은 요괴가 감전되면 상하좌우로 이어진 젖은 요괴도 감전된다(젖음의 규칙).</dd>
-<dt>먹구름</dt><dd>벼락 부르기가 띄운다. 판 위에 보랏빛으로, 가운데는 번개 표시로 보인다. 요괴 차례가 모두 끝나면 벼락이 떨어진다.</dd>
-<dt>불바닥</dt><dd>장대 3레벨 A 불타는 장대가 남긴다. 2턴 뒤 꺼진다. 걸어서든 밀려서든 들어올 때마다 화상 +2. 그 위에 서 있기만 해서는 타지 않는다. 물과 젖은 칸에는 붙지 않는다.</dd>
-<dt>화상</dt><dd>출혈처럼 자기 턴이 시작될 때 화상 수치만큼 피해, 그 뒤 1씩 준다. 쌓인다. 젖은 채로 불에 들어가면 타지 않고 젖음만 마른다. 물을 밟으면 불이 꺼진다.</dd>
-<dt>젖음</dt><dd>물 칸을 밟는 순간(지나가기만 해도) 젖음 2턴, 이동 -1. 물에 서 있는 동안은 계속 젖어 있다. 전투에서 물은 걸어 들어갈 수 있고 부딪히지 않는다.</dd>
-<dt>먼저 밀고 때리기</dt><dd>손오공에게 맞은 요괴는 먼저 밀리고 부딪힌 뒤 피해를 받는다. 쓰러질 요괴도 끝까지 밀리고 부딪힌다.</dd>
-<dt>쿨타임</dt><dd>3이면 1턴에 쓰고 4턴에 다시 쓴다. 전투가 시작되면 모두 쓸 수 있다.</dd>
-<dt>스킬 고르기</dt><dd>스킬을 누르면 겨누고, 같은 스킬을 다시 누르면 취소. 자기 둘레 스킬은 자신이나 노란 칸을 누르거나 Enter.</dd>
-<dt>털 분신</dt><dd>아군 차례에 골라 2칸씩 움직인다. 요괴가 먼저 노리고, 손오공의 공격에 맞으면 피해 없이 요괴처럼 밀린다.</dd>
+<dt>기본 공격</dt><dd>인접한 요괴 하나에게 2 피해, 1칸 민다. 쿨타임이 없어 매 턴 쓸 수 있다. 요괴를 누르면 나가고, 닿지 않으면 다가가서 찌른다. 털 분신을 찌르려면 Shift를 누른 채 분신을 누른다.</dd>
 </dl>
 
-<h2 id="grow">성장</h2>
-<div class="grid3">
-<div class="lv"><b>레벨업</b><p>새 액티브, 가진 스킬의 강화, 패시브가 하나씩 나오고 그중 1개를 고른다. 강화 카드는 A와 B 중 하나를 누른다. 첫 레벨업은 랜덤 전투 하나(경험치 30). Lv 5·10·15에는 공격·방어·이동 +1 중 하나를 더 고른다. 공격 +1은 스킬이 직접 주는 피해도 +1이다(충돌·출혈·화상·벼락은 그대로).</p></div>
-<div class="lv"><b>액티브 4칸</b><p>단계는 없다. 액티브 12종이 처음부터 모두 후보다. 칸이 다 찬 뒤 새 액티브를 고르면 뺄 스킬을 함께 누른다. 뺀 스킬의 강화도 사라진다.</p></div>
-<div class="lv"><b>레벨업 밖에서</b><p>중간보스 보상은 보스마다 하나: 장비 셋 중 하나, 체력 30% 회복, 스킬 하나 더(레벨업 후보 3택1). 늑대굴의 선단 화로도 스킬 하나 더. 쉼터에서는 체력 30% 대신 가진 스킬 강화 하나를 고를 수 있다. 내단은 없다.</p></div>
-</div>
-<div class="box"><h3>강화 3레벨</h3>
-<p style="margin:0">스킬마다 3레벨까지, 레벨마다 A와 B 중 하나를 고른다. 고르면 바꿀 수 없다. 공통 강화는 없다: 강화는 모두 그 스킬만의 것이다. 이름이 같은 강화(혼절시키기, 손에 익다, 정수리 깨기, 내장파열)도 스킬마다 따로이고, 고른 스킬에만 걸린다.</p>
-</div>
+<h2 id="rules">손오공의 규칙</h2>
+<p>손오공에게만 있는 규칙이다. 모두에게 걸리는 규칙(충돌, 기절, 출혈, 젖음 등)은 <a href="공용%20규칙.html">공용 규칙</a>에 있다.</p>
+<dl class="terms">
+<dt>줄줄이</dt><dd>손오공이 밀거나 던지거나 끌어온 요괴가 다른 요괴에 부딪히면, 부딪힌 요괴도 같은 방향으로 1칸 밀린다. 그 1칸이 또 막히면 거기서도 부딪히고 이어진다. 기본 공격 찌르기, 털 분신, 끌어오기(휘감아 치기)도 모두 해당한다. 손오공 쪽으로 밀리면 손오공과는 부딪히지 않고 그 앞에서 멈춘다.</dd>
+<dt>먼저 밀고 때리기</dt><dd>손오공에게 맞은 요괴는 먼저 밀리고 부딪힌 뒤 피해를 받는다. 쓰러질 요괴도 끝까지 밀리고 부딪힌다.</dd>
+<dt>털 분신</dt><dd>아군 차례에 골라 2칸씩 움직인다. 요괴가 먼저 노리고, 손오공의 공격에 맞으면 피해 없이 요괴처럼 밀린다.</dd>
+<dt>먹구름</dt><dd>벼락 부르기가 띄운다. 판 위에 보랏빛으로, 가운데는 번개 표시로 보인다. 요괴 차례가 모두 끝나면 벼락이 떨어진다.</dd>
+</dl>
 
 <h2 id="sig">고유 기술</h2>
-<article class="skill" id="wk_sig">
+<article class="skill sig" id="wk_sig">
 <header><h3>여의봉 늘리기</h3><span class="tag t0">고유 기술</span><span class="cd">쿨타임 <b>3</b></span></header>
 <p class="eff">일직선 4칸에서 처음 맞은 요괴 하나에게 2 피해, 봉 끝(최대 범위 + 1칸)까지 밀어낸다. 요괴에 부딪히면 그 요괴는 충돌 피해와 기절을 받고 1칸만 밀린다(바로 뒤에 또 있으면 줄줄이)</p>
 <p class="meta"><span>겨누기: 네 방향 중 하나</span></p>
-<p class="tip"><b>쓰는 법</b> 요괴를 일직선에 세워 봉 끝까지 날린다. 뒤에 다른 요괴나 벽이 있으면 부딪혀 기절하고, 그 요괴도 1칸 밀려 줄줄이 이어진다.</p>
-
-<table class="up"><tbody>
-<tr><th>1레벨<small>누구를 맞히나</small></th><td><b>A</b> 늘어나라!: 사거리와 봉 끝 +2칸</td><td><b>B</b> 굵은 봉: 사거리와 봉 끝 -1칸, 대신 양옆 줄의 첫 요괴도 똑같이 맞고 밀린다</td></tr>
-<tr><th>2레벨<small>내장파열이냐 정수리 깨기냐</small></th><td><b>A</b> 내장파열: 이 스킬로 부딪힌 요괴는 출혈 +2(자기 턴이 시작될 때 출혈만큼 피해, 1씩 준다)</td><td><b>B</b> 정수리 깨기: 기절 상태인 요괴에게 이 스킬의 피해 +4</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr>
-</tbody></table>
+<table class="up"><tbody><tr><th>1레벨<small>누구를 맞히나</small></th><td><b>A</b> 늘어나라!: 사거리와 봉 끝 +2칸</td><td><b>B</b> 굵은 봉: 사거리와 봉 끝 -1칸, 대신 양옆 줄의 첫 요괴도 똑같이 맞고 밀린다</td></tr><tr><th>2레벨<small>내장파열이냐 정수리 깨기냐</small></th><td><b>A</b> 내장파열: 이 스킬로 부딪힌 요괴는 출혈 +2(자기 턴이 시작될 때 출혈만큼 피해, 1씩 준다)</td><td><b>B</b> 정수리 깨기: 기절 상태인 요괴에게 이 스킬의 피해 +4</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr></tbody></table>
 </article>
 
 <h2 id="act">액티브 <small style="font-size:15px;color:var(--mute);font-weight:400">12종 중 4칸</small></h2>
-<p>손오공은 밀기·부딪히기·기절 유형이다. 액티브는 모두 이 셋 중 하나로 요괴를 묶거나 박는다. 단계가 없어 레벨업마다 안 배운 액티브 하나가 후보로 나온다. 동료 연계 스킬(변신!, 근두운 태우기)은 없앴다. 동료와의 시너지는 기절·젖음·출혈 같은 공용 상태로만 낸다. 출혈은 여의봉 바늘과 내장파열·가시털이, 불은 장대 내려꽂기(불타는 장대)와 벼락 부르기가 건다.</p>
-<table class="list"><thead><tr><th>스킬</th><td class="c"><b>쿨타임</b></td><td><b>무엇을 하나</b></td></tr></thead><tbody><tr><th><a href="#wn_swing">휘두르기</a></th><td class="c">3</td><td>둘레 8칸 2 피해, 바깥으로 민다</td></tr><tr><th><a href="#wn_hair">털 분신</a></th><td class="c">5</td><td>분신 둘을 세워 벽과 미끼로 쓴다</td></tr><tr><th><a href="#wn_slam">장대 내려꽂기</a></th><td class="c">3</td><td>뛰어내려 앞줄 한 줄을 기절시킨다</td></tr><tr><th><a href="#wn_stomp">발구르기</a></th><td class="c">4</td><td>둘레 8칸을 기절시킨다</td></tr><tr><th><a href="#wn_vault">여의봉 넘기기</a></th><td class="c">3</td><td>붙은 요괴를 너머로 던져 패대기친다</td></tr><tr><th><a href="#wn_ram">근두운 박치기</a></th><td class="c">3</td><td>날아가 들이받아 2칸 민다</td></tr><tr><th><a href="#wn_pull">이리오너라</a><span class="tag tn">새</span></th><td class="c">3</td><td>먼 요괴를 끌어와 박치기, 기절</td></tr><tr><th><a href="#wn_throw">여의봉 던지기</a><span class="tag tn">새</span></th><td class="c">3</td><td>먼 요괴의 머리를 맞혀 기절</td></tr><tr><th><a href="#wn_swap">몸 바꾸기</a><span class="tag tn">새</span></th><td class="c">3</td><td>요괴·분신과 자리를 바꾼다. 바뀐 요괴는 기절</td></tr><tr><th><a href="#wn_rock">바위 둔갑</a><span class="tag tn">새</span></th><td class="c">4</td><td>바위가 되어 버티고, 친 요괴를 튕겨 낸다</td></tr><tr><th><a href="#wn_needle">여의봉 바늘</a><span class="tag tn">새</span></th><td class="c">3</td><td>한 줄을 꿰뚫어 출혈을 건다</td></tr><tr><th><a href="#wn_cloud">벼락 부르기</a><span class="tag tn">새</span></th><td class="c">4</td><td>먹구름을 띄워 요괴 차례 끝에 벼락(감전·불)</td></tr></tbody></table>
+<p>레벨업에서 얻고, 4칸까지 낀다. 강화는 스킬마다 3레벨까지, 레벨마다 A와 B 중 하나를 고른다.</p>
+<table class="list"><thead><tr><th>스킬</th><td class="c"><b>쿨타임</b></td><td><b>무엇을 하나</b></td></tr></thead><tbody><tr><th><a href="#wn_swing">휘두르기</a></th><td class="c">3</td><td>둘레 8칸 2 피해, 바깥으로 민다</td></tr><tr><th><a href="#wn_hair">털 분신</a></th><td class="c">5</td><td>분신 둘을 세워 벽과 미끼로 쓴다</td></tr><tr><th><a href="#wn_slam">장대 내려꽂기</a></th><td class="c">3</td><td>뛰어내려 앞줄 한 줄을 기절시킨다</td></tr><tr><th><a href="#wn_stomp">발구르기</a></th><td class="c">4</td><td>둘레 8칸을 기절시킨다</td></tr><tr><th><a href="#wn_vault">여의봉 넘기기</a></th><td class="c">3</td><td>붙은 요괴를 너머로 던져 패대기친다</td></tr><tr><th><a href="#wn_ram">근두운 박치기</a></th><td class="c">3</td><td>날아가 들이받아 2칸 민다</td></tr><tr><th><a href="#wn_pull">이리오너라</a></th><td class="c">3</td><td>먼 요괴를 끌어와 박치기, 기절</td></tr><tr><th><a href="#wn_throw">여의봉 던지기</a></th><td class="c">3</td><td>먼 요괴의 머리를 맞혀 기절</td></tr><tr><th><a href="#wn_swap">몸 바꾸기</a></th><td class="c">3</td><td>요괴·분신과 자리를 바꾼다. 바뀐 요괴는 기절</td></tr><tr><th><a href="#wn_rock">바위 둔갑</a></th><td class="c">4</td><td>바위가 되어 버티고, 친 요괴를 튕겨 낸다</td></tr><tr><th><a href="#wn_needle">여의봉 바늘</a></th><td class="c">3</td><td>한 줄을 꿰뚫어 출혈을 건다</td></tr><tr><th><a href="#wn_cloud">벼락 부르기</a></th><td class="c">4</td><td>먹구름을 띄워 요괴 차례 끝에 벼락(감전·불)</td></tr></tbody></table>
 <article class="skill" id="wn_swing">
 <header><h3>휘두르기</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
 <p class="eff">주변 8칸의 요괴 모두에게 2 피해</p>
 <p class="meta"><span>겨누기: 자기 둘레 (자신을 누르거나 Enter)</span></p>
-<p class="tip"><b>쓰는 법</b> 둘러싸였을 때. 특성 때문에 맞고 살아남은 요괴가 모두 바깥으로 밀려, 뒤에 무엇이 있으면 부딪힌다. 날려 버리기와 큰 바퀴를 고르면 넓게 밀어 부딪히는 충돌 빌드, 묵직하게와 피바람을 고르면 약한 요괴를 쓸어 담고 바로 다시 쓰는 처치 빌드가 된다. 휘감아 치기로 끌려오던 요괴끼리 부딪히면 둘 다 기절한다.</p>
-<p class="exc">1레벨 B를 고르면 특성(주체할 수 없는 힘)도 이 스킬로는 밀지 않는다.</p>
-<table class="up"><tbody>
-<tr><th>1레벨<small>날릴까 칠까</small></th><td><b>A</b> 날려 버리기: 맞은 요괴를 2칸 민다</td><td><b>B</b> 묵직하게 휘두르기: 피해 +2, 대신 요괴를 밀지 않는다</td></tr>
-<tr><th>2레벨<small>둘러싸이는 법</small></th><td><b>A</b> 뛰어들어 휘두르기: 2칸 안의 빈 칸으로 뛰어든 뒤 휘두른다(요괴·나무·바위·물을 넘는다)</td><td><b>B</b> 휘감아 치기: 휘두르기 전에 범위 바로 바깥 한 바퀴의 요괴를 모두 1칸 끌어온다. 끌려오다 막히면 충돌</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 큰 바퀴: 범위가 둘레 2칸(5×5)으로 넓어진다</td><td><b>B</b> 피바람: 이 스킬로 요괴를 둘 이상 쓰러뜨리면 다음 턴에 바로 다시 쓸 수 있다</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_hair">
+<table class="up"><tbody><tr><th>1레벨<small>날릴까 칠까</small></th><td><b>A</b> 날려 버리기: 맞은 요괴를 2칸 민다</td><td><b>B</b> 묵직하게 휘두르기: 피해 +2, 대신 요괴를 밀지 않는다</td></tr><tr><th>2레벨<small>둘러싸이는 법</small></th><td><b>A</b> 뛰어들어 휘두르기: 2칸 안의 빈 칸으로 뛰어든 뒤 휘두른다(요괴·나무·바위·물을 넘는다)</td><td><b>B</b> 휘감아 치기: 휘두르기 전에 범위 바로 바깥 한 바퀴의 요괴를 모두 1칸 끌어온다. 끌려오다 막히면 충돌</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 큰 바퀴: 범위가 둘레 2칸(5×5)으로 넓어진다</td><td><b>B</b> 피바람: 이 스킬로 요괴를 둘 이상 쓰러뜨리면 다음 턴에 바로 다시 쓸 수 있다</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_hair">
 <header><h3>털 분신</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>5</b></span></header>
 <p class="eff">털을 뽑아 3칸 안의 빈 칸 둘에 분신을 세운다(체력은 손오공 최대 체력의 1/4, 다음 턴이 지나면 사라진다). 분신은 벽처럼 서 있고, 다음 아군 차례부터 2칸씩 직접 움직일 수 있다. 요괴는 분신을 먼저 노린다. 밀린 요괴가 분신에 부딪히면 충돌 피해와 기절을 받고, 분신도 충돌 피해를 받는다. 손오공의 공격에 맞으면 피해 없이 밀린다</p>
 <p class="meta"><span>겨누기: 빈 칸을 하나씩</span></p>
-<p class="tip"><b>쓰는 법</b> 요괴 뒤 빈 칸에 세워 두고 다음 턴에 찌르면 바로 박힌다. 분신을 직접 찔러(Shift+누르기) 요괴에 던질 수도 있다. 요괴가 분신을 먼저 쳐서 손오공은 덜 맞는다.</p>
-
-<table class="up"><tbody>
-<tr><th>1레벨<small>버티기</small></th><td><b>A</b> 오래 버티기: 분신이 1턴 더 남는다</td><td><b>B</b> 가시털: 분신을 공격한 요괴는 출혈 +1</td></tr>
-<tr><th>2레벨<small>분신이 할 일</small></th><td><b>A</b> 찌르기: 분신도 찌른다(피해 없이 1칸 밀기, 부딪히면 충돌은 그대로). 대신 분신 -1</td><td><b>B</b> 자리 바꾸기: 아군 차례마다 한 번, 행동을 쓰지 않고 손오공과 분신의 자리를 바꾼다</td></tr>
-<tr><th>3레벨<small>수와 터뜨리기</small></th><td><b>A</b> 분신 +1</td><td><b>B</b> 펑!: 분신을 공격해 쓰러뜨린 요괴는 기절한다</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_slam">
+<table class="up"><tbody><tr><th>1레벨<small>버티기</small></th><td><b>A</b> 오래 버티기: 분신이 1턴 더 남는다</td><td><b>B</b> 가시털: 분신을 공격한 요괴는 출혈 +1</td></tr><tr><th>2레벨<small>분신이 할 일</small></th><td><b>A</b> 찌르기: 분신도 찌른다(피해 없이 1칸 밀기, 부딪히면 충돌은 그대로). 대신 분신 -1</td><td><b>B</b> 자리 바꾸기: 아군 차례마다 한 번, 행동을 쓰지 않고 손오공과 분신의 자리를 바꾼다</td></tr><tr><th>3레벨<small>수와 터뜨리기</small></th><td><b>A</b> 분신 +1</td><td><b>B</b> 펑!: 분신을 공격해 쓰러뜨린 요괴는 기절한다</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_slam">
 <header><h3>장대 내려꽂기</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
 <p class="eff">봉을 짚고 상하좌우로 3칸 안의 빈 칸에 뛰어내려(요괴·나무·바위·물을 넘는다), 뛴 방향 앞쪽 직선 4칸을 내리친다. 맞은 요괴 모두 2 피해 + 기절, 밀지 않는다(특성의 밀림도). 앞줄에 요괴가 있어야 한다</p>
 <p class="meta"><span>겨누기: 노란 칸 하나</span></p>
-<p class="tip"><b>쓰는 법</b> 줄지어 다가오는 요괴의 앞에 뛰어들어 한 줄을 통째로 기절시킨다. 벽 없이 기절을 주는 스킬이다. 넘으며 걷어차기면 요괴 머리 위로 넘어가며 하나 더 기절시키고, 착지 충격이면 둘러싸인 자리에 내려도 곁의 요괴가 밀려 부딪힌다. 불타는 장대로 남긴 불바닥에 늘리기·휘두르기로 요괴를 밀어 넣으면 화상이 쌓인다.</p>
-
-<table class="up"><tbody>
-<tr><th>1레벨<small>무엇을 치나</small></th><td><b>A</b> 긴 장대: 앞쪽 직선 6칸</td><td><b>B</b> 넓은 장대: 앞쪽 2칸을 너비 3줄로 친다(6칸)</td></tr>
-<tr><th>2레벨<small>뛰는 길</small></th><td><b>A</b> 넘으며 걷어차기: 뛰어넘은 칸의 요괴도 2 피해 + 기절</td><td><b>B</b> 착지 충격: 내린 칸 둘레 8칸의 요괴를 바깥으로 1칸 민다(내리친 칸은 빼고). 막히면 충돌</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 불타는 장대: 내리친 칸이 2턴 동안 불바닥이 된다(들어올 때마다 화상 +2, 젖은 요괴는 젖음만 마른다)</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_stomp">
+<table class="up"><tbody><tr><th>1레벨<small>무엇을 치나</small></th><td><b>A</b> 긴 장대: 앞쪽 직선 6칸</td><td><b>B</b> 넓은 장대: 앞쪽 2칸을 너비 3줄로 친다(6칸)</td></tr><tr><th>2레벨<small>뛰는 길</small></th><td><b>A</b> 넘으며 걷어차기: 뛰어넘은 칸의 요괴도 2 피해 + 기절</td><td><b>B</b> 착지 충격: 내린 칸 둘레 8칸의 요괴를 바깥으로 1칸 민다(내리친 칸은 빼고). 막히면 충돌</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 불타는 장대: 내리친 칸이 2턴 동안 불바닥이 된다(들어올 때마다 화상 +2, 젖은 요괴는 젖음만 마른다)</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_stomp">
 <header><h3>발구르기</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>4</b></span></header>
 <p class="eff">발을 굴러 땅을 울린다. 주변 8칸의 요괴 모두 기절. 피해는 없고 밀지 않는다(특성의 밀림도)</p>
 <p class="meta"><span>겨누기: 자기 둘레 (자신을 누르거나 Enter)</span></p>
-<p class="tip"><b>쓰는 법</b> 둘러싸였을 때 둘레를 통째로 묶어 둔다. 요괴가 한 차례 쉬는 동안 빠져나가거나 하나씩 찌른다. 찍고 뛰기면 꽉 막혀도 요괴를 넘어 빠져나가고, 밀쳐내기면 기절한 요괴를 떼어 놓으며 벽에 박는다.</p>
-<p class="exc">1레벨 A로 피해가 생겨도 특성으로 밀지 않는다.</p>
-<table class="up"><tbody>
-<tr><th>1레벨<small>칠까 밀까</small></th><td><b>A</b> 묵직한 발: 피해 2</td><td><b>B</b> 밀쳐내기: 기절한 요괴를 바깥으로 1칸 민다. 막히면 충돌</td></tr>
-<tr><th>2레벨<small>들어갈까 빠질까</small></th><td><b>A</b> 뛰어 찍기: 2칸 안의 빈 칸으로 뛰어든 뒤 구른다(요괴·나무·바위·물을 넘는다)</td><td><b>B</b> 찍고 뛰기: 구른 뒤 2칸 안의 빈 칸으로 뛰어 나간다(요괴·나무·바위·물을 넘는다)</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 땅울림: 범위가 둘레 2칸(5×5)으로 넓어진다</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_vault">
+<table class="up"><tbody><tr><th>1레벨<small>칠까 밀까</small></th><td><b>A</b> 묵직한 발: 피해 2</td><td><b>B</b> 밀쳐내기: 기절한 요괴를 바깥으로 1칸 민다. 막히면 충돌</td></tr><tr><th>2레벨<small>들어갈까 빠질까</small></th><td><b>A</b> 뛰어 찍기: 2칸 안의 빈 칸으로 뛰어든 뒤 구른다(요괴·나무·바위·물을 넘는다)</td><td><b>B</b> 찍고 뛰기: 구른 뒤 2칸 안의 빈 칸으로 뛰어 나간다(요괴·나무·바위·물을 넘는다)</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 땅울림: 범위가 둘레 2칸(5×5)으로 넓어진다</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_vault">
 <header><h3>여의봉 넘기기</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
 <p class="eff">상하좌우로 붙은 요괴에게 2 피해, 손오공 너머로 넘겨 반대편 직선 4칸 중 고른 칸까지 날려 보낸다. 날아가다 막히면 거기서 부딪히고, 빈 칸에 떨어져도 땅에 패대기쳐져 부딪힌다(충돌 피해 + 기절)</p>
 <p class="meta"><span>겨누기: 노란 칸 하나</span></p>
-<p class="tip"><b>쓰는 법</b> 붙은 요괴를 손오공 너머 반대편 줄로 날려 보낸다. 날아가다 요괴나 벽에 막히면 거기서 부딪혀 둘 다 기절하고, 막은 요괴는 줄줄이로 밀린다. 빈 칸에 떨어져도 패대기로 땅에 부딪혀 기절한다. 지나가는 불바닥에서는 화상, 물에서는 젖는다. 요괴 무리 한가운데로 던지면 충격파·여파가 둘레까지 번진다.</p>
-<p class="exc">빈 칸에 떨어져도 패대기로 늘 부딪히므로, 2레벨 B 내장파열은 던질 때마다 들어간다.</p>
-<table class="up"><tbody>
-<tr><th>1레벨<small>멀리냐 세게냐</small></th><td><b>A</b> 멀리 던지기: 반대편 직선 6칸까지 던질 수 있다</td><td><b>B</b> 묵직하게 넘기기: 붙은 요괴에게 주는 피해 +2(4 피해)</td></tr>
-<tr><th>2레벨<small>기절이냐 출혈이냐</small></th><td><b>A</b> 충격파: 떨어지거나 부딪힌 요괴의 상하좌우 요괴도 기절한다</td><td><b>B</b> 내장파열: 이 스킬로 부딪힌 요괴는 출혈 +3(자기 턴이 시작될 때 출혈만큼 피해, 1씩 준다)</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td><td><b>B</b> 여파: 떨어지거나 부딪힌 요괴의 상하좌우 요괴에게 2 피해</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_ram">
+<table class="up"><tbody><tr><th>1레벨<small>멀리냐 세게냐</small></th><td><b>A</b> 멀리 던지기: 반대편 직선 6칸까지 던질 수 있다</td><td><b>B</b> 묵직하게 넘기기: 붙은 요괴에게 주는 피해 +2(4 피해)</td></tr><tr><th>2레벨<small>기절이냐 출혈이냐</small></th><td><b>A</b> 충격파: 떨어지거나 부딪힌 요괴의 상하좌우 요괴도 기절한다</td><td><b>B</b> 내장파열: 이 스킬로 부딪힌 요괴는 출혈 +3(자기 턴이 시작될 때 출혈만큼 피해, 1씩 준다)</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td><td><b>B</b> 여파: 떨어지거나 부딪힌 요괴의 상하좌우 요괴에게 2 피해</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_ram">
 <header><h3>근두운 박치기</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
 <p class="eff">일직선으로 6칸까지 날아가 처음 부딪힌 요괴에게 2 피해, 2칸 민다</p>
 <p class="meta"><span>겨누기: 네 방향 중 하나</span></p>
-<p class="tip"><b>쓰는 법</b> 멀리 떨어진 요괴에게 날아가 들이받거나, 둘러싸였을 때 빠져나간다. 몰아붙이기를 고르면 붙어 있는 요괴도 6칸 끝까지 밀고 가 벽이나 다른 요괴에 박는다. 가속은 멀리서 날아와 박을수록 세다.</p>
-
-<table class="up"><tbody>
-<tr><th>1레벨<small>멀리 밀까 세게 칠까</small></th><td><b>A</b> 몰아붙이기: 들이받은 요괴를 밀며 6칸 끝까지 함께 날아간다(적어도 2칸, 막히면 거기서 부딪힌다)</td><td><b>B</b> 묵직한 박치기: 피해 +2(4 피해)</td></tr>
-<tr><th>2레벨<small>기절이냐 가속이냐</small></th><td><b>A</b> 들이받아 기절: 들이받은 요괴는 밀리다 부딪히지 않아도 기절한다</td><td><b>B</b> 가속: 날아온 칸 수만큼 피해 +1</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td><td><b>B</b> 충돌 강화: 이 스킬로 생긴 충돌은 피해 +2(4 피해). 줄줄이로 이어진 충돌도</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_pull">
-<header><h3>이리오너라</h3><span class="tag">액티브</span><span class="tag tn">M6 새 스킬</span><span class="cd">쿨타임 <b>3</b></span></header>
+<table class="up"><tbody><tr><th>1레벨<small>멀리 밀까 세게 칠까</small></th><td><b>A</b> 몰아붙이기: 들이받은 요괴를 밀며 6칸 끝까지 함께 날아간다(적어도 2칸, 막히면 거기서 부딪힌다)</td><td><b>B</b> 묵직한 박치기: 피해 +2(4 피해)</td></tr><tr><th>2레벨<small>기절이냐 가속이냐</small></th><td><b>A</b> 들이받아 기절: 들이받은 요괴는 밀리다 부딪히지 않아도 기절한다</td><td><b>B</b> 가속: 날아온 칸 수만큼 피해 +1</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td><td><b>B</b> 충돌 강화: 이 스킬로 생긴 충돌은 피해 +2(4 피해). 줄줄이로 이어진 충돌도</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_pull">
+<header><h3>이리오너라</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
 <p class="eff">상하좌우 직선 5칸 안에서 처음 보이는 요괴 하나를 손오공 바로 앞까지 끌어와 박치기한다. 2 피해 + 기절. 붙어 있는 요괴는 고를 수 없다</p>
 <p class="meta"><span>겨누기: 상하좌우 직선 5칸 안에서 처음 보이는 요괴 하나 (붙은 요괴는 안 된다)</span></p>
-<p class="tip"><b>쓰는 법</b> 뒤에서 쏘는 활·여우나 멀리 선 요괴를 끌어와 바로 기절시킨다. 처음 보이는 요괴라 끌어오는 길은 늘 비어 있다. 받아 넘기기면 끌어온 요괴를 손오공 너머 2칸까지 넘겨 뒤쪽 요괴나 벽에 박는다. 다가가 박치기는 거꾸로 손오공이 날아가 붙으니, 요괴 무리 속으로 뛰어들 때 쓴다. 정수리 깨기는 이미 기절한 요괴를 끌어와 한 번에 잡는다.</p>
-
-<table class="up"><tbody>
-<tr><th>1레벨<small>세게냐 다가가냐</small></th><td><b>A</b> 묵직한 박치기: 피해 +2(4 피해)</td><td><b>B</b> 다가가 박치기: 끌어오지 않고 손오공이 그 요괴 바로 앞까지 날아가 박치기한다</td></tr>
-<tr><th>2레벨<small>넘기기냐 정수리냐</small></th><td><b>A</b> 받아 넘기기: 박치기한 요괴를 손오공 너머 반대편으로 넘겨 2칸 날려 보낸다. 막히면 거기서 부딪힌다(충돌 피해 + 기절)</td><td><b>B</b> 정수리 깨기: 기절 상태인 요괴에게 이 스킬의 피해 +4</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_throw">
-<header><h3>여의봉 던지기</h3><span class="tag">액티브</span><span class="tag tn">M6 새 스킬</span><span class="cd">쿨타임 <b>3</b></span></header>
+<table class="up"><tbody><tr><th>1레벨<small>세게냐 다가가냐</small></th><td><b>A</b> 묵직한 박치기: 피해 +2(4 피해)</td><td><b>B</b> 다가가 박치기: 끌어오지 않고 손오공이 그 요괴 바로 앞까지 날아가 박치기한다</td></tr><tr><th>2레벨<small>넘기기냐 정수리냐</small></th><td><b>A</b> 받아 넘기기: 박치기한 요괴를 손오공 너머 반대편으로 넘겨 2칸 날려 보낸다. 막히면 거기서 부딪힌다(충돌 피해 + 기절)</td><td><b>B</b> 정수리 깨기: 기절 상태인 요괴에게 이 스킬의 피해 +4</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_throw">
+<header><h3>여의봉 던지기</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
 <p class="eff">상하좌우 직선 2~7칸에서 처음 보이는 요괴 하나의 머리에 여의봉을 던져 기절시킨다. 피해는 없고 밀지 않는다(특성의 밀림도). 바로 앞 칸에는 던질 수 없다</p>
 <p class="meta"><span>겨누기: 상하좌우 직선 2~7칸에서 처음 보이는 요괴 하나</span></p>
-<p class="tip"><b>쓰는 법</b> 피해 없이 멀리서 기절만 건다. 달려오는 빠른 요괴나 쏘려는 요괴를 한 차례 묶어 둔다. 꽂히는 봉과 튕겨 내기를 함께 고르면 맞은 요괴가 뒤에 꽂힌 봉에 바로 부딪혀 충돌 피해까지 받는다. 꽂힌 봉은 2턴 동안 바위처럼 막아서 늘리기·찌르기로 박을 벽도 된다. 봉 따라가기는 던진 요괴 앞까지 날아가 붙는다.</p>
-<p class="exc">1레벨 A로 피해가 생겨도 특성으로 밀지 않는다.</p>
-<table class="up"><tbody>
-<tr><th>1레벨<small>칠까 꽂을까</small></th><td><b>A</b> 묵직한 봉: 2 피해도 준다</td><td><b>B</b> 꽂히는 봉: 튄 봉이 그 요괴 바로 뒤 칸에 꽂혀 2턴 동안 바위처럼 막는다(빈 칸일 때)</td></tr>
-<tr><th>2레벨<small>밀까 따라갈까</small></th><td><b>A</b> 튕겨 내기: 맞은 요괴를 손오공에게서 멀어지는 쪽으로 1칸 민다. 막히면 충돌</td><td><b>B</b> 봉 따라가기: 던진 뒤 손오공이 그 요괴 바로 앞까지 날아간다</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_swap">
-<header><h3>몸 바꾸기</h3><span class="tag">액티브</span><span class="tag tn">M6 새 스킬</span><span class="cd">쿨타임 <b>3</b></span></header>
+<table class="up"><tbody><tr><th>1레벨<small>칠까 꽂을까</small></th><td><b>A</b> 묵직한 봉: 2 피해도 준다</td><td><b>B</b> 꽂히는 봉: 튄 봉이 그 요괴 바로 뒤 칸에 꽂혀 2턴 동안 바위처럼 막는다(빈 칸일 때)</td></tr><tr><th>2레벨<small>밀까 따라갈까</small></th><td><b>A</b> 튕겨 내기: 맞은 요괴를 손오공에게서 멀어지는 쪽으로 1칸 민다. 막히면 충돌</td><td><b>B</b> 봉 따라가기: 던진 뒤 손오공이 그 요괴 바로 앞까지 날아간다</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_swap">
+<header><h3>몸 바꾸기</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
 <p class="eff">칠십이변. 4칸 안의 요괴나 털 분신 하나와 자리를 바꾼다(사이가 막혀 있어도 된다). 바뀐 요괴는 기절한다. 피해는 없고 밀지 않는다(특성의 밀림도)</p>
 <p class="meta"><span>겨누기: 4칸 안의 요괴나 털 분신 하나 (사이가 막혀도 된다)</span></p>
-<p class="tip"><b>쓰는 법</b> 둘러싸였을 때 바깥 요괴와 자리를 바꿔 빠져나가면, 바뀐 요괴가 손오공이 있던 무리 한가운데서 기절한다. 나무·바위 너머로도 바꾼다. 털 분신과도 바꿀 수 있어 분신을 세워 둔 자리로 옮겨 간다. 흩어 놓기면 들어간 자리 둘레의 요괴를 밀어 부딪힌다. 보스와도 바꿀 수 있다.</p>
-<p class="exc">1레벨 A·2레벨 B로 피해가 생겨도 특성으로 밀지 않는다.</p>
-<table class="up"><tbody>
-<tr><th>1레벨<small>칠까 밀까</small></th><td><b>A</b> 바꾸며 치기: 바뀐 요괴에게 2 피해</td><td><b>B</b> 내던지기: 바뀐 요괴를 손오공에게서 멀어지는 쪽으로 1칸 민다. 막히면 충돌</td></tr>
-<tr><th>2레벨<small>흩을까 깰까</small></th><td><b>A</b> 흩어 놓기: 바꾼 자리에서 손오공 둘레 8칸의 다른 요괴를 바깥으로 1칸씩 민다. 막히면 충돌</td><td><b>B</b> 정수리 깨기: 기절 상태인 요괴와 바꾸면 그 요괴에게 4 피해</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_rock">
-<header><h3>바위 둔갑</h3><span class="tag">액티브</span><span class="tag tn">M6 새 스킬</span><span class="cd">쿨타임 <b>4</b></span></header>
+<table class="up"><tbody><tr><th>1레벨<small>칠까 밀까</small></th><td><b>A</b> 바꾸며 치기: 바뀐 요괴에게 2 피해</td><td><b>B</b> 내던지기: 바뀐 요괴를 손오공에게서 멀어지는 쪽으로 1칸 민다. 막히면 충돌</td></tr><tr><th>2레벨<small>흩을까 깰까</small></th><td><b>A</b> 흩어 놓기: 바꾼 자리에서 손오공 둘레 8칸의 다른 요괴를 바깥으로 1칸씩 민다. 막히면 충돌</td><td><b>B</b> 정수리 깨기: 기절 상태인 요괴와 바꾸면 그 요괴에게 4 피해</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_rock">
+<header><h3>바위 둔갑</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>4</b></span></header>
 <p class="eff">칠십이변. 다음 턴이 올 때까지 바위로 변한다. 피해를 받지 않고, 밀리거나 끌려가거나 기절하지 않는다. 손오공을 공격한 요괴는 그 공격이 끝나면 1칸 튕겨 나간다(막히면 충돌 피해와 기절). 동두철액이 있으면 2칸</p>
 <p class="meta"><span>겨누기: 자신 (자신을 누르거나 Enter)</span></p>
-<p class="tip"><b>쓰는 법</b> 둘러싸여 다 맞게 생겼을 때 쓴다. 요괴 차례 동안 피해 없이 버티고, 친 요괴는 공격이 끝나면 하나씩 튕겨 나가 벽이나 다른 요괴에 박힌다. 멀리서 쏜 요괴도 튕겨 나간다. 손오공이 민 것으로 쳐서 줄줄이도 이어진다. 동두철액과 함께면 2칸 튕겨 낸다. 굴러 내리기면 둔갑하면서 곁의 요괴도 밀어낸다.</p>
-
-<table class="up"><tbody>
-<tr><th>1레벨<small>찌를까 울릴까</small></th><td><b>A</b> 가시 바위: 튕겨 낼 때 2 피해도 준다</td><td><b>B</b> 울리는 바위: 튕겨 나간 요괴는 부딪히지 않아도 기절한다</td></tr>
-<tr><th>2레벨<small>밀어낼까 터뜨릴까</small></th><td><b>A</b> 굴러 내리기: 둔갑할 때 둘레 8칸 요괴를 바깥으로 1칸씩 민다. 막히면 충돌</td><td><b>B</b> 내장파열: 튕겨 나가 부딪힌 요괴는 출혈 +2(자기 턴이 시작될 때 출혈만큼 피해, 1씩 준다)</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_needle">
-<header><h3>여의봉 바늘</h3><span class="tag">액티브</span><span class="tag tn">M6 새 스킬</span><span class="cd">쿨타임 <b>3</b></span></header>
+<table class="up"><tbody><tr><th>1레벨<small>찌를까 울릴까</small></th><td><b>A</b> 가시 바위: 튕겨 낼 때 2 피해도 준다</td><td><b>B</b> 울리는 바위: 튕겨 나간 요괴는 부딪히지 않아도 기절한다</td></tr><tr><th>2레벨<small>밀어낼까 터뜨릴까</small></th><td><b>A</b> 굴러 내리기: 둔갑할 때 둘레 8칸 요괴를 바깥으로 1칸씩 민다. 막히면 충돌</td><td><b>B</b> 내장파열: 튕겨 나가 부딪힌 요괴는 출혈 +2(자기 턴이 시작될 때 출혈만큼 피해, 1씩 준다)</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 손에 익다: 쿨타임 -1</td><td><b>B</b> 혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_needle">
+<header><h3>여의봉 바늘</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
 <p class="eff">여의봉을 바늘만 하게 줄여 상하좌우 일직선 4칸을 꿰뚫는다. 줄 위의 요괴 모두 출혈 +2(자기 턴이 시작될 때 출혈만큼 피해, 1씩 준다). 요괴는 뚫고 지나가고 나무·바위에서 멈춘다. 피해는 없고 밀지 않는다(특성의 밀림도)</p>
 <p class="meta"><span>겨누기: 네 방향 중 하나 (요괴는 뚫고 지나간다)</span></p>
-<p class="tip"><b>쓰는 법</b> 요괴가 한 줄로 서 있을 때 한 번에 출혈을 건다. 꿰어 당기기는 맨 끝 요괴를 손오공 앞까지 끌어오니, 사이에 선 요괴들과 줄줄이 부딪혀 모두 기절한다. 찢어진 상처와 함께면 끌려오며 부딪히는 순간 출혈이 더 붙는다. 먹구름·발구르기·장대로 기절시킨 다음 턴에 급소 찌르기로 꿰면 출혈이 두 배다. 터뜨리기는 내장파열·가시털로 쌓아 둔 출혈을 한 번에 받아 낸다.</p>
-<p class="exc">2레벨 A로 피해가 생겨도 특성으로 밀지 않는다. 출혈은 독과 같은 효과다.</p>
-<table class="up"><tbody>
-<tr><th>1레벨<small>당길까 깊이 찌를까</small></th><td><b>A</b> 꿰어 당기기: 맨 끝에 꿰인 요괴를 손오공 바로 앞까지 끌어온다. 오는 길에 다른 요괴에 막히면 거기서 부딪히고(충돌 피해 + 기절), 부딪힌 요괴는 줄줄이 밀린다</td><td><b>B</b> 깊이 찌르기: 출혈 +3, 사거리 6칸</td></tr>
-<tr><th>2레벨<small>터뜨릴까 찢을까</small></th><td><b>A</b> 터뜨리기: 이미 출혈이 있는 요괴는 꿰뚫리면 쌓인 출혈만큼 바로 피해를 받는다(출혈은 그대로 남는다)</td><td><b>B</b> 찢어진 상처: 이 스킬로 꿰뚫린 요괴는 다음에 부딪힐 때 출혈 +2를 더 받는다</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 급소 찌르기: 기절한 요괴는 출혈을 두 배로 받는다</td><td><b>B</b> 꿰미: 꿰뚫은 요괴 하나마다 줄 위 요괴 모두의 출혈 +1</td></tr>
-</tbody></table>
-</article><article class="skill" id="wn_cloud">
-<header><h3>벼락 부르기</h3><span class="tag">액티브</span><span class="tag tn">M6 새 스킬</span><span class="cd">쿨타임 <b>4</b></span></header>
+<table class="up"><tbody><tr><th>1레벨<small>당길까 깊이 찌를까</small></th><td><b>A</b> 꿰어 당기기: 맨 끝에 꿰인 요괴를 손오공 바로 앞까지 끌어온다. 오는 길에 다른 요괴에 막히면 거기서 부딪히고(충돌 피해 + 기절), 부딪힌 요괴는 줄줄이 밀린다</td><td><b>B</b> 깊이 찌르기: 출혈 +3, 사거리 6칸</td></tr><tr><th>2레벨<small>터뜨릴까 찢을까</small></th><td><b>A</b> 터뜨리기: 이미 출혈이 있는 요괴는 꿰뚫리면 쌓인 출혈만큼 바로 피해를 받는다(출혈은 그대로 남는다)</td><td><b>B</b> 찢어진 상처: 이 스킬로 꿰뚫린 요괴는 다음에 부딪힐 때 출혈 +2를 더 받는다</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 급소 찌르기: 기절한 요괴는 출혈을 두 배로 받는다</td><td><b>B</b> 꿰미: 꿰뚫은 요괴 하나마다 줄 위 요괴 모두의 출혈 +1</td></tr></tbody></table>
+</article>
+<article class="skill" id="wn_cloud">
+<header><h3>벼락 부르기</h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>4</b></span></header>
 <p class="eff">여의봉으로 하늘을 가리켜 5칸 안의 칸 하나에 먹구름(3×3)을 띄운다. 요괴 차례가 끝나면 벼락이 떨어진다: 가운데 칸 요괴 4 피해, 범위의 요괴 모두 감전(기절과 같다), 마른 칸은 2턴 불바닥. 젖은 요괴가 감전되면 상하좌우로 이어진 젖은 요괴도 감전된다. 아군은 맞지 않는다</p>
 <p class="meta"><span>겨누기: 5칸 안의 아무 칸 (나무·바위 너머도)</span></p>
-<p class="tip"><b>쓰는 법</b> 덫이다. 요괴는 손오공과 털 분신에게 다가오니, 내 머리 위나 분신 둘레에 띄우면 다가온 요괴가 차례 끝에 벼락을 맞는다(아군은 맞지 않는다). 멀리서 쏘는 요괴는 서 있는 자리에 띄운다. 감전은 기절과 같아서 다음 턴에 정수리 깨기·급소 찌르기로 노리기 좋고, 불바닥 위의 요괴를 늘리기·근두운으로 밀면 화상이 쌓인다. 물웅덩이가 많은 곳에서는 젖은 요괴를 타고 감전이 번진다.</p>
-<p class="exc">요괴 차례 끝에 떨어진 벼락은 손오공의 행동이 아니라서 기세·제천대성이 걸리지 않는다. 감전은 기절과 같아서 요괴는 다음 차례를 쉬고, 그사이 손오공 턴이 두 번 기절 상태로 지나간다.</p>
-<table class="up"><tbody>
-<tr><th>1레벨<small>덫이냐 저격이냐</small></th><td><b>A</b> 먹구름 키우기: 범위가 둘레 2칸(5×5)으로 넓어진다</td><td><b>B</b> 마른하늘에 날벼락: 기다리지 않고 바로 떨어진다. 대신 감전은 가운데 한 칸만</td></tr>
-<tr><th>2레벨<small>모을까 태울까</small></th><td><b>A</b> 휘몰아치는 구름: 벼락 직전에 범위 바로 바깥 한 바퀴의 요괴를 1칸 안으로 끌어들인다. 막히면 부딪힌다</td><td><b>B</b> 불벼락: 감전된 요괴는 화상 +2</td></tr>
-<tr><th>3레벨<small>마무리</small></th><td><b>A</b> 쫓는 구름: 구름 가운데 칸의 요괴가 움직이면 구름이 따라가 그 요괴 위에 떨어진다</td><td><b>B</b> 머무는 구름: 다음 요괴 차례가 끝날 때 같은 자리에 한 번 더 떨어진다</td></tr>
-</tbody></table>
+<table class="up"><tbody><tr><th>1레벨<small>덫이냐 저격이냐</small></th><td><b>A</b> 먹구름 키우기: 범위가 둘레 2칸(5×5)으로 넓어진다</td><td><b>B</b> 마른하늘에 날벼락: 기다리지 않고 바로 떨어진다. 대신 감전은 가운데 한 칸만</td></tr><tr><th>2레벨<small>모을까 태울까</small></th><td><b>A</b> 휘몰아치는 구름: 벼락 직전에 범위 바로 바깥 한 바퀴의 요괴를 1칸 안으로 끌어들인다. 막히면 부딪힌다</td><td><b>B</b> 불벼락: 감전된 요괴는 화상 +2</td></tr><tr><th>3레벨<small>마무리</small></th><td><b>A</b> 쫓는 구름: 구름 가운데 칸의 요괴가 움직이면 구름이 따라가 그 요괴 위에 떨어진다</td><td><b>B</b> 머무는 구름: 다음 요괴 차례가 끝날 때 같은 자리에 한 번 더 떨어진다</td></tr></tbody></table>
 </article>
 
 <h2 id="pas">패시브</h2>
@@ -264,22 +201,7 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 <p>장비는 무기·머리·몸 3칸이다. 무기는 손오공 전용이고 스킬 이름이 붙은 줄(예: 휘두르기 피해 +1, 휘두르기 쿨타임 -1)은 무기에만 있다. 유니크는 스킬 하나를 크게 바꾸고, 칸이 머리·몸이어도 그 스킬 주인 전용이다. 강화(A·B)와 함께 걸린다.</p>
 <table class="list"><tbody><tr><th>정해신침<br><small style="font-weight:400;color:var(--mute)">무기 · 여의봉 늘리기</small></th><td>여의봉 늘리기가 첫 요괴만이 아니라 줄에 선 요괴를 모두 꿰뚫어(각각 피해) 봉 끝까지 민다. 먼 요괴부터 밀려 서로 부딪힌다<br><small style="color:var(--mute)">동해 용궁의 바다를 누르던 쇠기둥. 여의봉의 본래 이름</small></td></tr><tr><th>흑풍봉<br><small style="font-weight:400;color:var(--mute)">무기 · 휘두르기</small></th><td>휘두르기가 두 바퀴 돈다. 첫 바퀴에 맞은 요괴를 1칸 밀어낸 뒤 한 바퀴 더 친다<br><small style="color:var(--mute)">흑풍대왕의 검은 바람을 머금은 봉</small></td></tr><tr><th>천근봉<br><small style="font-weight:400;color:var(--mute)">무기 · 장대 내려꽂기</small></th><td>장대 내려꽂기가 내리친 줄 끝에서 양옆 2칸으로 퍼져 T자로 친다<br><small style="color:var(--mute)">천 근 무게로 땅을 가르는 봉</small></td></tr><tr><th>봉시자금관<br><small style="font-weight:400;color:var(--mute)">머리 · 여의봉 넘기기</small></th><td>여의봉 넘기기로 떨어지거나 부딪힌 요괴의 둘레 8칸 요괴가 바깥으로 1칸씩 밀려난다(막히면 충돌)<br><small style="color:var(--mute)">남해 용왕에게서 받아 낸 봉황 깃털 관</small></td></tr><tr><th>긴고아 조각<br><small style="font-weight:400;color:var(--mute)">머리 · 발구르기</small></th><td>발구르기 범위가 한 바퀴 넓어진다. 대신 손오공은 다음 턴 이동할 수 없다<br><small style="color:var(--mute)">삼장이 씌운 금테에서 떨어져 나온 조각</small></td></tr><tr><th>쇄자황금갑<br><small style="font-weight:400;color:var(--mute)">몸 · 근두운 박치기</small></th><td>근두운 박치기가 처음 부딪힌 데서 멈추지 않고 6칸 끝까지 날며, 지나는 요괴를 번갈아 왼쪽·오른쪽으로 1칸씩 밀친다(각각 박치기 피해, 막히면 충돌)<br><small style="color:var(--mute)">북해 용왕의 황금 사슬 갑옷</small></td></tr><tr><th>호피 치마<br><small style="font-weight:400;color:var(--mute)">몸 · 털 분신</small></th><td>세운 털 분신이 상하좌우 4칸 안의 가장 가까운 요괴에게 돌진해 1칸 민다(막히면 충돌)<br><small style="color:var(--mute)">오행산을 나와 처음 잡은 호랑이의 가죽</small></td></tr><tr><th>금란가사<br><small style="font-weight:400;color:var(--mute)">몸 · 기세</small></th><td>패시브 기세의 회복이 맞힌 요괴 하나당 2가 된다. 전투가 끝나면 체력 3 회복<br><small style="color:var(--mute)">관음원에서 흑풍대왕이 훔쳐 간 가사</small></td></tr></tbody></table>
 
-<h2 id="open">미정과 메모</h2>
-<ul>
-<li><span class="st q">미정</span> 펑!(털 분신 3레벨 B)은 분신 체력이 7이라 늦게 터진다. 해 보며 본다.</li>
-<li><span class="st q">미정</span> 고비 레벨의 이동 +1과 치고 빠지기를 함께 들면 물러나기가 쉬워진다. 도망만 하는 쪽이 싸우는 쪽을 따라잡으면 손본다.</li>
-<li><span class="st q">써 보는 중</span> 액티브 4칸. 6칸에서 줄였다. 12종(나중에 12종) 중 4칸이라 런마다 끼는 스킬이 달라지고 고르는 무게가 커지는지 본다. 디버그 패널의 '액티브 칸 수'로 바꿀 수 있다.</li>
-<li><span class="st q">써 보는 중</span> 털 분신 쿨타임 4 → 5.</li>
-<li><span class="st q">써 보는 중</span> 여의봉 바늘(출혈)과 벼락 부르기(먹구름, 감전·불)로 12종을 채웠다.</li>
-<li><span class="st q">써 보는 중</span> 새 패시브 넷(상처를 노린다, 팔괘로 단련, 근두운, 날려 보내기)으로 패시브도 12종을 채웠다. 날려 보내기는 그 행동에서 민 요괴만 날아가고, 맞아서 쓰러진 요괴도 또 날아간다. 그 뒤 어질어질(기절시킨 요괴는 깨어난 차례에 이동 -2)을 상태째 없앴다. 느리게 하는 상태를 따로 두지 않기로 했다.</li>
-<li><span class="st q">써 보는 중</span> 어질어질 자리에 나가떨어지기를 넣어 다시 12종이다. 기절시킨 뒤에도 이득이 이어지되, 새 상태 없이 손오공의 밀기에만 걸린다. 기절시킨 요괴가 다음 행동에서 4칸 안 요괴를 기절시키는 포탄이 된다. 날려 보내기(민 요괴가 쓰러지면 날아간다)와 같은 결이다. 행동을 시작할 때 이미 기절해 있던 요괴만 날아가서, 한 행동 안에서 연쇄가 끝없이 번지지 않는다. 기절이 너무 잘 이어지지 않는지 본다. 검토하고 뺀 후보: 만삼천오백 근(큰 보스도 1칸 민다, 보스전에서만 켜진다), 화안금정(요괴가 갈 칸과 칠 아군이 보인다, 예고 없는 요괴라는 설계와 부딪힌다).</li>
-<li><span class="st q">써 보는 중</span> 충격(충돌 피해 +1)을 패시브에서 빼고 힘껏 찌르기(찌르기가 2칸 민다)를 넣었다. 충돌 피해 +1은 희귀 무기 줄로만 얻는다.</li>
-<li><span class="st q">미정</span> 불바닥은 들어갈 때마다 화상 +2라, 불을 거는 스킬(장대·벼락)과 미는 스킬이 겹치면 화상이 크게 쌓인다. 숫자를 본다.</li>
-<li><span class="st q">미정</span> 창 아이디어: 창을 들면 밀치기가 출혈이 된다. 여의봉의 밀치기와 기절이 자리 잡은 뒤에 본다(큰 기획 문서의 아이템 절).</li>
-<li>뺀 것: 날랜 발(이동은 고비 레벨로), 일망타진, 멀리 밀기, 긴 여의봉, 줄줄이, 단단한 몸, 쓸어치기, 여의봉 밀어내기, 제자리 내려꽂기, 2레벨의 당기기들, 흉내, 단계(Lv2·4·6에 열리던 1·2·3단계), 동료 연계 스킬(변신!, 근두운 태우기).</li>
-</ul>
-
-<footer>게임의 스킬 글에서 만든 문서다. 스킬이 바뀌면 다시 만든다.</footer>
+<footer>게임(prototype/m6-rooms.html)의 스킬 글에서 만든 문서다. 스킬이 바뀌면 다시 만든다.</footer>
 </div>
 </body>
 </html>

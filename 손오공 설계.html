@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>손오공 설계</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#13201f,#e6f0ee);--mute:light-dark(#566664,#a3b5b2);--line:light-dark(#dde8e6,#2a3836);--panel:light-dark(#f4f9f8,#172022);--gold:#e0a21c;--jade:light-dark(#17806a,#3cc4a3);--red:light-dark(#c92f1b,#ff7a62);--blue:light-dark(#2463b8,#7ea9ff);--water:light-dark(#2f7fc4,#68b5f0);--poison:light-dark(#6a3fa8,#b48cf2);--cut:light-dark(#b8321e,#ff8a70)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:30px;margin:0 0 6px;letter-spacing:-.5px}
+h2{font-size:22px;margin:52px 0 14px;padding-top:8px;border-top:2px solid var(--ink)}
+h3{font-size:19px;margin:0}
+h3.gh{margin:30px 0 4px}h3.gh .tag{font-size:15px;padding:3px 12px}
+.lead{color:var(--mute);margin:0 0 12px}
+.docs{margin:0 0 16px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px}
+.docs a{color:var(--blue)}.docs b{color:var(--ink)}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -16px;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;min-height:44px;display:flex;align-items:center;border-radius:6px}
+.nav a:hover,.nav a:focus-visible{background:var(--panel);outline:2px solid var(--gold);outline-offset:-2px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.stat small{display:block;color:var(--mute);font-size:13px}.stat b{font-size:22px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin:12px 0}
+.box h3{margin-bottom:6px}.box p{margin:0}.box p+p{margin-top:8px}.box ul{margin:4px 0 0}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lv{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.lv b{display:block;margin-bottom:4px}.lv p{margin:0;font-size:15px}
+dl.terms{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:0}
+dl.terms dt{font-weight:700}dl.terms dd{margin:0}
+.skill{border:1px solid var(--line);border-left:5px solid var(--jade);border-radius:8px;padding:16px 18px;margin:16px 0;background:var(--bg)}
+.skill.sig{border-left-color:var(--blue)}
+.skill header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:8px}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+.tag.t0{background:var(--blue);color:#fff;border-color:transparent}
+.tag.g-cut{color:var(--cut);border-color:var(--cut)}.tag.g-water{color:var(--water);border-color:var(--water)}.tag.g-poison{color:var(--poison);border-color:var(--poison)}
+.tag.rv-done{color:var(--jade);border-color:var(--jade)}.tag.rv-part{color:light-dark(#8a5d00,var(--gold));border-color:var(--gold)}.tag.rv-todo{color:var(--mute)}
+.cd{margin-left:auto;font-size:14px;color:var(--mute)}.cd b{color:var(--ink);font-size:16px}
+.eff{margin:0 0 6px;font-weight:500}
+.meta{margin:0 0 6px;font-size:14px;color:var(--mute)}
+.tip{margin:0 0 10px;font-size:15px}.tip b,.note b{color:var(--jade);margin-right:6px}
+.note{margin:0 0 10px;font-size:15px}
+.exc{margin:0 0 10px;font-size:14px;color:var(--red);font-weight:500}
+.shapes{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 22px;margin:6px 0 10px}
+.shapes figure{margin:0}.shapes figcaption{font-size:12px;color:var(--mute);margin-top:3px}
+.grid{display:grid;gap:2px}
+.grid i,.lg i{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700;border-radius:3px}
+.lg i{vertical-align:-6px;margin:0 2px 0 8px}
+i.emp{background:var(--panel);border:1px solid var(--line)}
+i.hit{background:light-dark(#f3c7bd,#6b2a20);border:1px solid var(--cut)}
+i.me{background:var(--blue);color:#fff}
+i.path{background:light-dark(#cfe5f6,#1d3a52);color:var(--water);border:1px solid var(--water)}
+.lg{font-size:12px;color:var(--mute);margin:0;flex-basis:100%}
+table{border-collapse:collapse;width:100%}
+table.up th,table.up td{border-top:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left;font-size:15px}
+table.up th{width:100px;white-space:nowrap}table.up th small{display:block;color:var(--mute);font-weight:400;font-size:12px;white-space:normal}
+table.up td{width:calc(50% - 50px)}table.up td b{display:inline-block;min-width:16px;color:var(--gold)}
+table.list th,table.list td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+table.list th{white-space:nowrap;width:130px}table.list th a{color:var(--ink)}
+table.list td.c{width:70px;text-align:center;white-space:nowrap}
+table.react th,table.react td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;font-size:15px}
+table.react thead th{font-size:14px;color:var(--mute)}
+ul{padding-left:20px}li{margin:4px 0}
+.st{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:4px;vertical-align:1px}
+.q{border:1.5px solid var(--red);color:var(--red)}.ok{border:1.5px solid var(--jade);color:var(--jade)}.pr{border:1.5px solid var(--blue);color:var(--blue)}
+footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:640px){
+ h1{font-size:25px}.grid3{grid-template-columns:1fr}
+ dl.terms{grid-template-columns:1fr;gap:2px}dl.terms dd{margin-bottom:8px}
+ table.up,table.up tbody,table.up tr,table.up th,table.up td{display:block;width:auto}
+ table.up tr{border-top:1px solid var(--line);padding:6px 0}table.up th,table.up td{border:0;padding:4px 2px}
+ table.list th{width:96px;white-space:normal}.cd{margin-left:0}
+ table.react,table.react tbody,table.react tr,table.react td{display:block;width:auto}table.react thead{display:none}
+ table.react tr{border-top:1px solid var(--line);padding:6px 0}table.react td{border:0;padding:3px 2px}
+ table.react td[data-h]::before{content:attr(data-h) " · ";color:var(--mute);font-size:13px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>손오공 설계</h1>
+<p class="lead">손오공 스킬의 쓰는 법, 강화 메모, 미정 사항이다. 게임에 보이는 글은 손오공 스킬에, 모든 캐릭터에 걸리는 규칙은 공용 규칙에 있다.</p>
+<p class="docs"><span><a href="공용%20규칙.html">공용 규칙</a></span><span><a href="손오공%20스킬.html">손오공 스킬</a></span><span><b>손오공 설계</b></span><span><a href="사오정%20스킬.html">사오정 스킬</a></span><span><a href="사오정%20설계.html">사오정 설계</a></span><span><a href="서유기%20로그라이크%20기획.html">기획</a></span></p>
+<nav class="nav" aria-label="문서 안 이동">
+<a href="#way">방향</a><a href="#sig">고유 기술</a><a href="#act">액티브</a><a href="#open">미정</a>
+</nav>
+<h2 id="way">방향</h2>
+<div class="box"><h3>밀기 + 부딪히기 + 기절</h3><p>손오공은 밀기·부딪히기·기절 유형이다. 액티브는 모두 이 셋 중 하나로 요괴를 묶거나 박는다. 단계가 없어 레벨업마다 안 배운 액티브 하나가 후보로 나온다. 동료 연계 스킬(변신!, 근두운 태우기)은 없앴다. 동료와의 시너지는 기절·젖음·출혈 같은 공용 상태로만 낸다. 출혈은 여의봉 바늘과 내장파열·가시털이, 불은 장대 내려꽂기(불타는 장대)와 벼락 부르기가 건다.</p></div>
+<dl class="terms">
+<dt>특성</dt><dd>주체할 수 없는 힘: 모든 타격이 민다. 밀기가 없는 스킬도 맞고 살아남은 요괴를 1칸 민다. 그래서 강화 중 "피해가 생겨도 특성으로 밀지 않는다"처럼 따로 적은 예외가 있다.</dd>
+<dt>패시브</dt><dd>레벨업에서 고른다. 각각 한 번씩. 제천대성은 전설이라 휘두르기나 발구르기를 가지고 있어야 후보에 나온다. 이동은 패시브가 아니라 고비 레벨(Lv 5·10·15)에서 공격·방어와 함께 고른다.</dd>
+</dl>
+
+<h2 id="sig">고유 기술</h2>
+<article class="skill sig" id="wk_sig">
+<header><h3><a href="손오공%20스킬.html#wk_sig" style="color:inherit">여의봉 늘리기</a></h3><span class="tag t0">고유 기술</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="tip"><b>쓰는 법</b>요괴를 일직선에 세워 봉 끝까지 날린다. 뒤에 다른 요괴나 벽이 있으면 부딪혀 기절하고, 그 요괴도 1칸 밀려 줄줄이 이어진다.</p>
+</article>
+
+<h2 id="act">액티브</h2>
+<p>게임에 보이는 설명과 강화 문구는 <a href="손오공%20스킬.html#act">손오공 스킬</a>에 있다. 여기에는 쓰는 법과 연계, 강화를 고를 때의 메모를 둔다.</p>
+<article class="skill" id="wn_swing">
+<header><h3><a href="손오공%20스킬.html#wn_swing" style="color:inherit">휘두르기</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="tip"><b>쓰는 법</b>둘러싸였을 때. 특성 때문에 맞고 살아남은 요괴가 모두 바깥으로 밀려, 뒤에 무엇이 있으면 부딪힌다. 날려 버리기와 큰 바퀴를 고르면 넓게 밀어 부딪히는 충돌 빌드, 묵직하게와 피바람을 고르면 약한 요괴를 쓸어 담고 바로 다시 쓰는 처치 빌드가 된다. 휘감아 치기로 끌려오던 요괴끼리 부딪히면 둘 다 기절한다.</p>
+<p class="note"><b>강화 메모</b>1레벨 B를 고르면 특성(주체할 수 없는 힘)도 이 스킬로는 밀지 않는다.</p>
+</article>
+<article class="skill" id="wn_hair">
+<header><h3><a href="손오공%20스킬.html#wn_hair" style="color:inherit">털 분신</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>5</b></span></header>
+<p class="tip"><b>쓰는 법</b>요괴 뒤 빈 칸에 세워 두고 다음 턴에 찌르면 바로 박힌다. 분신을 직접 찔러(Shift+누르기) 요괴에 던질 수도 있다. 요괴가 분신을 먼저 쳐서 손오공은 덜 맞는다.</p>
+</article>
+<article class="skill" id="wn_slam">
+<header><h3><a href="손오공%20스킬.html#wn_slam" style="color:inherit">장대 내려꽂기</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="tip"><b>쓰는 법</b>줄지어 다가오는 요괴의 앞에 뛰어들어 한 줄을 통째로 기절시킨다. 벽 없이 기절을 주는 스킬이다. 넘으며 걷어차기면 요괴 머리 위로 넘어가며 하나 더 기절시키고, 착지 충격이면 둘러싸인 자리에 내려도 곁의 요괴가 밀려 부딪힌다. 불타는 장대로 남긴 불바닥에 늘리기·휘두르기로 요괴를 밀어 넣으면 화상이 쌓인다.</p>
+</article>
+<article class="skill" id="wn_stomp">
+<header><h3><a href="손오공%20스킬.html#wn_stomp" style="color:inherit">발구르기</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>4</b></span></header>
+<p class="tip"><b>쓰는 법</b>둘러싸였을 때 둘레를 통째로 묶어 둔다. 요괴가 한 차례 쉬는 동안 빠져나가거나 하나씩 찌른다. 찍고 뛰기면 꽉 막혀도 요괴를 넘어 빠져나가고, 밀쳐내기면 기절한 요괴를 떼어 놓으며 벽에 박는다.</p>
+<p class="note"><b>강화 메모</b>1레벨 A로 피해가 생겨도 특성으로 밀지 않는다.</p>
+</article>
+<article class="skill" id="wn_vault">
+<header><h3><a href="손오공%20스킬.html#wn_vault" style="color:inherit">여의봉 넘기기</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="tip"><b>쓰는 법</b>붙은 요괴를 손오공 너머 반대편 줄로 날려 보낸다. 날아가다 요괴나 벽에 막히면 거기서 부딪혀 둘 다 기절하고, 막은 요괴는 줄줄이로 밀린다. 빈 칸에 떨어져도 패대기로 땅에 부딪혀 기절한다. 지나가는 불바닥에서는 화상, 물에서는 젖는다. 요괴 무리 한가운데로 던지면 충격파·여파가 둘레까지 번진다.</p>
+<p class="note"><b>강화 메모</b>빈 칸에 떨어져도 패대기로 늘 부딪히므로, 2레벨 B 내장파열은 던질 때마다 들어간다.</p>
+</article>
+<article class="skill" id="wn_ram">
+<header><h3><a href="손오공%20스킬.html#wn_ram" style="color:inherit">근두운 박치기</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="tip"><b>쓰는 법</b>멀리 떨어진 요괴에게 날아가 들이받거나, 둘러싸였을 때 빠져나간다. 몰아붙이기를 고르면 붙어 있는 요괴도 6칸 끝까지 밀고 가 벽이나 다른 요괴에 박는다. 가속은 멀리서 날아와 박을수록 세다.</p>
+</article>
+<article class="skill" id="wn_pull">
+<header><h3><a href="손오공%20스킬.html#wn_pull" style="color:inherit">이리오너라</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="tip"><b>쓰는 법</b>뒤에서 쏘는 활·여우나 멀리 선 요괴를 끌어와 바로 기절시킨다. 처음 보이는 요괴라 끌어오는 길은 늘 비어 있다. 받아 넘기기면 끌어온 요괴를 손오공 너머 2칸까지 넘겨 뒤쪽 요괴나 벽에 박는다. 다가가 박치기는 거꾸로 손오공이 날아가 붙으니, 요괴 무리 속으로 뛰어들 때 쓴다. 정수리 깨기는 이미 기절한 요괴를 끌어와 한 번에 잡는다.</p>
+</article>
+<article class="skill" id="wn_throw">
+<header><h3><a href="손오공%20스킬.html#wn_throw" style="color:inherit">여의봉 던지기</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="tip"><b>쓰는 법</b>피해 없이 멀리서 기절만 건다. 달려오는 빠른 요괴나 쏘려는 요괴를 한 차례 묶어 둔다. 꽂히는 봉과 튕겨 내기를 함께 고르면 맞은 요괴가 뒤에 꽂힌 봉에 바로 부딪혀 충돌 피해까지 받는다. 꽂힌 봉은 2턴 동안 바위처럼 막아서 늘리기·찌르기로 박을 벽도 된다. 봉 따라가기는 던진 요괴 앞까지 날아가 붙는다.</p>
+<p class="note"><b>강화 메모</b>1레벨 A로 피해가 생겨도 특성으로 밀지 않는다.</p>
+</article>
+<article class="skill" id="wn_swap">
+<header><h3><a href="손오공%20스킬.html#wn_swap" style="color:inherit">몸 바꾸기</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="tip"><b>쓰는 법</b>둘러싸였을 때 바깥 요괴와 자리를 바꿔 빠져나가면, 바뀐 요괴가 손오공이 있던 무리 한가운데서 기절한다. 나무·바위 너머로도 바꾼다. 털 분신과도 바꿀 수 있어 분신을 세워 둔 자리로 옮겨 간다. 흩어 놓기면 들어간 자리 둘레의 요괴를 밀어 부딪힌다. 보스와도 바꿀 수 있다.</p>
+<p class="note"><b>강화 메모</b>1레벨 A·2레벨 B로 피해가 생겨도 특성으로 밀지 않는다.</p>
+</article>
+<article class="skill" id="wn_rock">
+<header><h3><a href="손오공%20스킬.html#wn_rock" style="color:inherit">바위 둔갑</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>4</b></span></header>
+<p class="tip"><b>쓰는 법</b>둘러싸여 다 맞게 생겼을 때 쓴다. 요괴 차례 동안 피해 없이 버티고, 친 요괴는 공격이 끝나면 하나씩 튕겨 나가 벽이나 다른 요괴에 박힌다. 멀리서 쏜 요괴도 튕겨 나간다. 손오공이 민 것으로 쳐서 줄줄이도 이어진다. 동두철액과 함께면 2칸 튕겨 낸다. 굴러 내리기면 둔갑하면서 곁의 요괴도 밀어낸다.</p>
+</article>
+<article class="skill" id="wn_needle">
+<header><h3><a href="손오공%20스킬.html#wn_needle" style="color:inherit">여의봉 바늘</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>3</b></span></header>
+<p class="tip"><b>쓰는 법</b>요괴가 한 줄로 서 있을 때 한 번에 출혈을 건다. 꿰어 당기기는 맨 끝 요괴를 손오공 앞까지 끌어오니, 사이에 선 요괴들과 줄줄이 부딪혀 모두 기절한다. 찢어진 상처와 함께면 끌려오며 부딪히는 순간 출혈이 더 붙는다. 먹구름·발구르기·장대로 기절시킨 다음 턴에 급소 찌르기로 꿰면 출혈이 두 배다. 터뜨리기는 내장파열·가시털로 쌓아 둔 출혈을 한 번에 받아 낸다.</p>
+<p class="note"><b>강화 메모</b>2레벨 A로 피해가 생겨도 특성으로 밀지 않는다. 출혈은 독과 같은 효과다.</p>
+</article>
+<article class="skill" id="wn_cloud">
+<header><h3><a href="손오공%20스킬.html#wn_cloud" style="color:inherit">벼락 부르기</a></h3><span class="tag">액티브</span><span class="cd">쿨타임 <b>4</b></span></header>
+<p class="tip"><b>쓰는 법</b>덫이다. 요괴는 손오공과 털 분신에게 다가오니, 내 머리 위나 분신 둘레에 띄우면 다가온 요괴가 차례 끝에 벼락을 맞는다(아군은 맞지 않는다). 멀리서 쏘는 요괴는 서 있는 자리에 띄운다. 감전은 기절과 같아서 다음 턴에 정수리 깨기·급소 찌르기로 노리기 좋고, 불바닥 위의 요괴를 늘리기·근두운으로 밀면 화상이 쌓인다. 물웅덩이가 많은 곳에서는 젖은 요괴를 타고 감전이 번진다.</p>
+<p class="note"><b>강화 메모</b>요괴 차례 끝에 떨어진 벼락은 손오공의 행동이 아니라서 기세·제천대성이 걸리지 않는다. 감전은 기절과 같아서 요괴는 다음 차례를 쉬고, 그사이 손오공 턴이 두 번 기절 상태로 지나간다.</p>
+</article>
+
+<h2 id="open">미정과 메모</h2>
+<ul>
+<li><span class="st q">미정</span> 펑!(털 분신 3레벨 B)은 분신 체력이 7이라 늦게 터진다. 해 보며 본다.</li>
+<li><span class="st q">미정</span> 고비 레벨의 이동 +1과 치고 빠지기를 함께 들면 물러나기가 쉬워진다. 도망만 하는 쪽이 싸우는 쪽을 따라잡으면 손본다.</li>
+<li><span class="st q">써 보는 중</span> 액티브 4칸. 6칸에서 줄였다. 12종(나중에 12종) 중 4칸이라 런마다 끼는 스킬이 달라지고 고르는 무게가 커지는지 본다. 디버그 패널의 '액티브 칸 수'로 바꿀 수 있다.</li>
+<li><span class="st q">써 보는 중</span> 털 분신 쿨타임 4 → 5.</li>
+<li><span class="st q">써 보는 중</span> 여의봉 바늘(출혈)과 벼락 부르기(먹구름, 감전·불)로 12종을 채웠다.</li>
+<li><span class="st q">써 보는 중</span> 새 패시브 넷(상처를 노린다, 팔괘로 단련, 근두운, 날려 보내기)으로 패시브도 12종을 채웠다. 날려 보내기는 그 행동에서 민 요괴만 날아가고, 맞아서 쓰러진 요괴도 또 날아간다. 그 뒤 어질어질(기절시킨 요괴는 깨어난 차례에 이동 -2)을 상태째 없앴다. 느리게 하는 상태를 따로 두지 않기로 했다.</li>
+<li><span class="st q">써 보는 중</span> 어질어질 자리에 나가떨어지기를 넣어 다시 12종이다. 기절시킨 뒤에도 이득이 이어지되, 새 상태 없이 손오공의 밀기에만 걸린다. 기절시킨 요괴가 다음 행동에서 4칸 안 요괴를 기절시키는 포탄이 된다. 날려 보내기(민 요괴가 쓰러지면 날아간다)와 같은 결이다. 행동을 시작할 때 이미 기절해 있던 요괴만 날아가서, 한 행동 안에서 연쇄가 끝없이 번지지 않는다. 기절이 너무 잘 이어지지 않는지 본다. 검토하고 뺀 후보: 만삼천오백 근(큰 보스도 1칸 민다, 보스전에서만 켜진다), 화안금정(요괴가 갈 칸과 칠 아군이 보인다, 예고 없는 요괴라는 설계와 부딪힌다).</li>
+<li><span class="st q">써 보는 중</span> 충격(충돌 피해 +1)을 패시브에서 빼고 힘껏 찌르기(찌르기가 2칸 민다)를 넣었다. 충돌 피해 +1은 희귀 무기 줄로만 얻는다.</li>
+<li><span class="st q">미정</span> 불바닥은 들어갈 때마다 화상 +2라, 불을 거는 스킬(장대·벼락)과 미는 스킬이 겹치면 화상이 크게 쌓인다. 숫자를 본다.</li>
+<li><span class="st q">미정</span> 창 아이디어: 창을 들면 밀치기가 출혈이 된다. 여의봉의 밀치기와 기절이 자리 잡은 뒤에 본다(큰 기획 문서의 아이템 절).</li>
+<li>뺀 것: 날랜 발(이동은 고비 레벨로), 일망타진, 멀리 밀기, 긴 여의봉, 줄줄이, 단단한 몸, 쓸어치기, 여의봉 밀어내기, 제자리 내려꽂기, 2레벨의 당기기들, 흉내, 단계(Lv2·4·6에 열리던 1·2·3단계), 동료 연계 스킬(변신!, 근두운 태우기).</li>
+</ul>
+
+<footer>대화로 짠 설계 메모다. 규칙이 바뀌면 이 문서와 손오공 스킬, 공용 규칙을 함께 고친다.</footer>
+</div>
+</body>
+</html>
