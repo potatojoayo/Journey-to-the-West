@@ -88,7 +88,7 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 <a href="#base">기본</a><a href="#sig">고유 기술</a><a href="#act">액티브</a><a href="#pas">패시브</a>
 </nav>
 <h2 id="base">기본</h2>
-<p>유사하의 요괴. 날을 쏘아 거는 월아산으로 베고 걸어 당겨 출혈을 쌓고, 물과 독물을 깔아 요괴를 적시고, 독을 쌓아 터뜨린다. 젖지 않으며 독 피해를 받지 않는다.</p>
+<p>유사하의 요괴. 날을 쏘아 거는 월아산으로 베고 걸어 당겨 출혈을 쌓고, 물과 독물을 깔아 요괴를 적시고, 독을 쌓아 터뜨린다. 젖지 않으며 독에 걸리지 않는다.</p>
 <div class="stats">
 <div class="stat"><small>체력</small><b>30</b> <small>레벨업마다 최대·지금 +3</small></div>
 <div class="stat"><small>기본 공격</small><b>2</b> <small>월아산 베기</small></div>
@@ -99,7 +99,7 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 <div class="box"><h3>특성: 월아산</h3><p>베는 공격과 스킬은 모두 출혈 +기술(기본 1, 삽날로 찍는 것도 든다)</p></div>
 <dl class="terms">
 <dt>기본 공격</dt><dd>월아산 베기: 상하좌우로 붙은 요괴 하나에 공격력만큼 피해, 출혈 +기술(기본 1).</dd>
-<dt>타고난 몸</dt><dd>젖지 않는다. 독에 걸리지만 독 피해는 받지 않는다.</dd>
+<dt>타고난 몸</dt><dd>젖지 않는다. 독에 걸리지 않는다.</dd>
 </dl>
 
 <h2 id="sig">고유 기술</h2>
@@ -170,7 +170,7 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 <h3 class="gh"><span class="tag g-poison">독</span></h3>
 <article class="skill" id="sj_bog">
 <header><h3>독 가스</h3><span class="tag g-poison">독</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">사오정 칸과 둘레 8칸(3×3)에 독 가스를 뿌린다(3턴). 가스에 들어오거나 그 안에서 차례를 마친 유닛은 독 +1(아군도, 사오정도. 사오정은 독 피해를 받지 않는다). 물 위의 칸은 가스가 녹아 사라지고 독물이 된다(젖음과 독). 불이 닿으면 폭발한다</p>
+<p class="eff">사오정 칸과 둘레 8칸(3×3)에 독 가스를 뿌린다(3턴). 가스에 들어오거나 그 안에서 차례를 마친 유닛은 독 +1(아군도. 사오정은 독에 걸리지 않는다). 물 위의 칸은 가스가 녹아 사라지고 독물이 된다(젖음과 독). 불이 닿으면 폭발한다</p>
 <p class="meta">겨누기: 자신 (멀리 뿌리기면 3칸 안의 칸 하나)</p>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 멀리 뿌리기: 사오정 둘레 대신 3칸 안의 한 칸을 가운데로 3×3에 뿌린다</td><td><b>B</b> 힘 빠지는 독: 뿌린 자리(3×3)에 있던 요괴는 독기에 힘이 빠져 약해진다(2턴, 공격력 75%). 사오정은 약해지지 않는다</td></tr><tr><th>2레벨</th><td><b>A</b> 숨 막히는 가스: 가스에 들어온 요괴는 그 차례 이동이 끝난다</td><td><b>B</b> 스며드는 독: 가스가 물에 녹아 생긴 독물이 이어진 물 전체로 번진다</td></tr><tr><th>3레벨</th><td><b>A</b> 걷히지 않는 가스: 마른 땅의 가스가 전투 끝까지 남는다</td><td><b>B</b> 독안개: 뿌린 가스에 안개가 섞여 독안개가 된다(가스가 있는 동안 안개 효과도. 물 위 칸은 독물이 되어 안개가 끼지 않는다)</td></tr></tbody></table>
 </article>
@@ -188,7 +188,7 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 </article>
 <article class="skill" id="sj_spew">
 <header><h3>독 뿜기</h3><span class="tag g-poison">독</span><span class="cd">쿨타임 <b>3</b></span></header>
-<p class="eff">사오정 자신과 둘레 8칸의 모두에게 독 +2. 한 번 걸고 바닥에는 남지 않는다. 아군도 걸린다. 사오정도 독에 걸리지만 독 피해는 받지 않는다</p>
+<p class="eff">둘레 8칸의 모두에게 독 +2. 한 번 걸고 바닥에는 남지 않는다. 아군도 걸린다(사오정은 독에 걸리지 않는다)</p>
 <p class="meta">겨누기: 자신</p>
 <div class="shapes" role="img" aria-label="독 뿜기 범위 그림"><figure><div class="grid" style="grid-template-columns:repeat(3,22px)" aria-hidden="true"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="me">사</i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i></div><figcaption>기본</figcaption></figure><p class="lg"><i class="me">사</i> 사오정 <i class="hit"></i> 맞는 칸</p></div>
 <table class="up"><tbody><tr><th>1레벨</th><td><b>A</b> 가려 뿜기: 아군은 피한다</td><td><b>B</b> 물에 독 타기: 뿜은 독이 물에 풀려, 뿜은 자리 안의 물이 독물이 된다(독 2턴)</td></tr><tr><th>2레벨</th><td><b>A</b> 크게 뿜기: 둘레 2칸(5×5), 대신 독 +1</td><td><b>B</b> 진한 독: 독 +3(아군도)</td></tr><tr><th>3레벨</th><td><b>A</b> 피 섞인 독: 피가 섞인 독을 뿜어, 맞은 모두에게 독을 건 뒤 출혈 +2도 건다</td><td><b>B</b> 터뜨리며 뿜기: 이미 독이 있던 요괴는 독만큼 바로 피해(독은 남는다)</td></tr></tbody></table>
@@ -196,7 +196,7 @@ footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var
 
 <h2 id="pas">패시브</h2>
 <p>레벨업에서 고른다. 각각 한 번씩. 모두 사오정이 한 행동에만 걸린다.</p>
-<table class="list"><tbody><tr><th>상처에 독</th><td>출혈이 있는 요괴에게 사오정이 독을 걸면 독 +1 더</td></tr><tr><th>시체 부패</th><td>독에 걸린 채 쓰러진 요괴(독·출혈·화상 피해, 해골 울음)의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다</td></tr><tr><th>독을 약으로</th><td>독에 걸려 있는 동안 차례가 시작될 때 체력 +1(사오정은 원래 독 피해를 받지 않는다)</td></tr><tr><th>흡혈</th><td>출혈이 있는 요괴를 베면 사오정 체력 +1. 원전의 사오정은 유사하에서 사람을 잡아먹던 요괴다</td></tr><tr><th>등을 보이면</th><td>사오정 둘레 8칸에 있던 요괴가 그 밖으로 움직이면, 사오정이 그 등을 한 번 벤다(기본 공격과 같은 베기). 요괴들의 차례 동안 한 번만</td></tr><tr><th>피 풀리는 물</th><td>물 위의 요괴에게 사오정이 출혈을 걸면 출혈 +1 더</td></tr><tr><th>샘솟는 물</th><td>사오정이 쓰러뜨린 요괴 자리와 상하좌우 1칸(십자 5칸)이 물이 된다(독·출혈로 쓰러진 요괴도)</td></tr><tr><th>물살 타기</th><td>물 위에서 차례를 시작하면 그 차례 이동 +2</td></tr><tr><th>해골 모으기</th><td>사오정이 요괴를 쓰러뜨리면(독·출혈로 쓰러진 요괴도) 아홉 해골의 재사용 대기 -1. 원전의 사오정은 잡아먹은 구도승의 해골을 모아 목에 걸었다</td></tr><tr><th>진 빼기</th><td>사오정이 건 약화는 공격력을 75% 대신 50%로 줄인다(내림, 최소 1)</td></tr><tr><th>안개 사냥꾼</th><td>안개 속에서도 사오정의 공격과 기술은 상하좌우 1칸으로 줄지 않고, 이동도 2칸으로 줄지 않는다. 안개 속에서 멀리 있는 요괴도 친다</td></tr><tr><th>묵묵히</th><td>공격도 기술도 쓰지 않고 차례를 마치면(움직이기는 해도 된다) 모든 스킬의 재사용 대기 -1</td></tr></tbody></table>
+<table class="list"><tbody><tr><th>상처에 독</th><td>출혈이 있는 요괴에게 사오정이 독을 걸면 독 +1 더</td></tr><tr><th>시체 부패</th><td>독에 걸린 채 쓰러진 요괴(독·출혈·화상 피해, 해골 울음)의 시체가 썩어, 그 자리와 상하좌우 1칸(십자 5칸)에 독 가스가 생긴다(3턴). 물 위의 칸은 독물이 된다</td></tr><tr><th>독을 약으로</th><td>독물이나 독 가스(독안개 포함) 칸에서 차례를 시작하면 체력 +1(사오정은 독에 걸리지 않는다)</td></tr><tr><th>흡혈</th><td>출혈이 있는 요괴를 베면 사오정 체력 +1. 원전의 사오정은 유사하에서 사람을 잡아먹던 요괴다</td></tr><tr><th>등을 보이면</th><td>사오정 둘레 8칸에 있던 요괴가 그 밖으로 움직이면, 사오정이 그 등을 한 번 벤다(기본 공격과 같은 베기). 요괴들의 차례 동안 한 번만</td></tr><tr><th>피 풀리는 물</th><td>물 위의 요괴에게 사오정이 출혈을 걸면 출혈 +1 더</td></tr><tr><th>샘솟는 물</th><td>사오정이 쓰러뜨린 요괴 자리와 상하좌우 1칸(십자 5칸)이 물이 된다(독·출혈로 쓰러진 요괴도)</td></tr><tr><th>물살 타기</th><td>물 위에서 차례를 시작하면 그 차례 이동 +2</td></tr><tr><th>해골 모으기</th><td>사오정이 요괴를 쓰러뜨리면(독·출혈로 쓰러진 요괴도) 아홉 해골의 재사용 대기 -1. 원전의 사오정은 잡아먹은 구도승의 해골을 모아 목에 걸었다</td></tr><tr><th>진 빼기</th><td>사오정이 건 약화는 공격력을 75% 대신 50%로 줄인다(내림, 최소 1)</td></tr><tr><th>안개 사냥꾼</th><td>안개 속에서도 사오정의 공격과 기술은 상하좌우 1칸으로 줄지 않고, 이동도 2칸으로 줄지 않는다. 안개 속에서 멀리 있는 요괴도 친다</td></tr><tr><th>묵묵히</th><td>공격도 기술도 쓰지 않고 차례를 마치면(움직이기는 해도 된다) 모든 스킬의 재사용 대기 -1</td></tr></tbody></table>
 
 <footer>게임(prototype/m6-rooms.html)의 스킬 글에서 만든 문서다. 스킬이 바뀌면 다시 만든다.</footer>
 </div>
