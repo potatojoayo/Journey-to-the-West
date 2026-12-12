@@ -15,6 +15,7 @@ func check(name: String, got, want) -> void:
 
 
 func _initialize() -> void:
+	create_timer(30.0).timeout.connect(func(): print("TIMEOUT"); quit(2))   # 스크립트 오류로 멈추면 끝낸다
 	_run()
 
 

@@ -22,8 +22,18 @@ Godot 4(표준판, .NET 아님)를 설치하고 이 폴더의 `project.godot`를
 | 확정 | 고른 아군을 다시 누르거나 범위 밖을 누른다 | Enter |
 | 취소(처음 칸으로) | 오른쪽 클릭 | Esc |
 
+## HD-2D 시안(`scenes/battle3d.tscn`)
+
+같은 판 규칙과 조작을 3D로 그린 시안이다. 편집기에서 이 장면을 열고 "현재 씬 실행"(오른쪽 위 막대 달린 재생 단추, macOS Cmd+R, 그 밖 F6)으로 본다. "프로젝트 실행"(재생 단추, macOS Cmd+B, 그 밖 F5)은 메인 씬인 2D 장면을 띄운다. 3D를 기본으로 하려면 파일시스템 창에서 `battle3d.tscn`을 오른쪽 클릭해 "메인 씬으로 설정"을 누른다.
+
+- 3D 블록 지형: 칸마다 0~3층, 한 층은 3/4칸 높이. 한 번에 한 층까지만 오르내린다(`board.gd`의 heights·CLIMB)
+- 캐릭터·나무·바위는 32픽셀 도트를 세운 판(빌보드). 캐릭터는 언덕·나무 뒤에서도 늘 보인다
+- 햇빛과 그림자, 화면 위아래 심도 흐림, 빛 번짐, 앰비언트 오클루전, 옅은 안개, 색보정
+- 3D는 창 해상도 그대로 그린다(2D 장면은 640×360을 키운다)
+
 ## 시험
 
 ```
 godot --headless --path godot --script res://tests/smoke_test.gd
+godot --headless --path godot --script res://tests/hd2d_test.gd
 ```

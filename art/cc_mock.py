@@ -193,6 +193,7 @@ def rock(seed):
     im=render(w,h,[('e','rock',(12,10,11,6.5)),('e','rock',(8,7,6,4.5)),('e','rock',(16,8,6,5))],{'rock':['#2e3440','#4a5466','#6a7890','#93a2b8','#c4d2e2']},tex_noise=tn)
     return im
 TREEIM=tree(5);ROCKIM=rock(3)
+TREEIM.save(DST+'/tree-c32.png');ROCKIM.save(DST+'/rock-c32.png')   # Godot HD-2D 시안에서 쓴다
 def flames(r,c,seed):
     x,y=cell(r,c);rr=random.Random(seed)
     for k in range(3):

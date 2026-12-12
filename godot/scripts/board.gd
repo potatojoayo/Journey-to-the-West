@@ -10,6 +10,8 @@ var rows: int
 var cell_size := CELL
 var blocked := {}   # Vector2i -> true (나무·바위)
 var units := {}     # Vector2i -> 유닛 노드
+var heights := {}   # Vector2i -> 층(없으면 0). 한 번에 한 층까지만 오르내린다
+const CLIMB := 1
 
 
 func _init(c: int, r: int) -> void:
@@ -19,6 +21,15 @@ func _init(c: int, r: int) -> void:
 
 func in_bounds(p: Vector2i) -> bool:
 	return p.x >= 0 and p.y >= 0 and p.x < cols and p.y < rows
+
+
+func h(p: Vector2i) -> int:
+	return heights.get(p, 0)
+
+
+## 이웃한 두 칸을 걸어서 오갈 수 있는가(높이 차가 CLIMB 이하)
+func can_step(a: Vector2i, b: Vector2i) -> bool:
+	return absi(h(a) - h(b)) <= CLIMB
 
 
 func is_free(p: Vector2i) -> bool:
@@ -35,7 +46,7 @@ func reach(from: Vector2i, mv: int) -> Dictionary:
 			continue
 		for d in DIRS:
 			var n: Vector2i = c + d
-			if dist.has(n) or not is_free(n):
+			if dist.has(n) or not is_free(n) or not can_step(c, n):
 				continue
 			dist[n] = dist[c] + 1
 			queue.append(n)
@@ -72,7 +83,7 @@ func path_within(from: Vector2i, to: Vector2i, area: Dictionary) -> Array[Vector
 			break
 		for d in DIRS:
 			var n: Vector2i = c + d
-			if prev.has(n) or not area.has(n):
+			if prev.has(n) or not area.has(n) or not can_step(c, n):
 				continue
 			if units.has(n) and units[n] != units.get(from):
 				continue
