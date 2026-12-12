@@ -2,14 +2,17 @@
 # 풀·흙은 둘 다 걸을 수 있는 땅이라 경계가 칸을 따르지 않아도 된다(물·독물처럼 규칙이 있는 바닥만 칸을 따른다).
 import math, random, sys
 exec(open(__file__.replace('ground_test.py','bg_common.py'),encoding='utf-8').read())
-W,H=384,224          # 16픽셀 타일 24×14 = 전투 칸(32) 12×7
+import os
+W,H=int(os.environ.get('GW',384)),int(os.environ.get('GH',224))   # 기본: 16픽셀 타일 24×14 = 전투 칸(32) 12×7
+OUT=os.environ.get('GOUT','ground-test')
+KS=W/384   # 크기가 달라도 풀 덩이 크기가 같게 잡음 칸 수를 늘린다
 C={'d':'#c3b48c','d2':'#b9aa82','d3':'#a8996f','dL':'#ccbe96','sp':'#9e9070',
    'g':'#7a9446','gL':'#86a04e','gH':'#a2ba64','g2':'#67823c','g3':'#557034','g4':'#41582a'}
 T=lambda k:hx(C[k])+(255,)
 img=Image.new('RGBA',(W,H),T('d'));p=img.load()
 rnd=random.Random(11)
 # ---------- 어디가 풀인가: 부드러운 잡음 + 가장자리 픽셀 다듬기 ----------
-nb=noise(W,H,5,21,4);nm=noise(W,H,11,8,2);nf=noise(W,H,26,5,2)
+nb=noise(W,H,max(2,round(5*KS)),21,4);nm=noise(W,H,max(4,round(11*KS)),8,2);nf=noise(W,H,max(8,round(26*KS)),5,2)
 grass=[[nb[y][x]*0.68+nm[y][x]*0.22+nf[y][x]*0.10>0.5 for x in range(W)] for y in range(H)]
 for _ in range(2):   # 외톨이 픽셀 없애기(다수결)
     g2=[[False]*W for _ in range(H)]
@@ -20,20 +23,20 @@ for _ in range(2):   # 외톨이 픽셀 없애기(다수결)
     grass=g2
 G=lambda x,y:0<=x<W and 0<=y<H and grass[y][x]
 # ---------- 흙: 큰 덩이로 두 단, 경계는 바둑 디더, 작은 점과 자갈 ----------
-nd=noise(W,H,6,33,3)
+nd=noise(W,H,max(3,round(6*KS)),33,3)
 for y in range(H):
     for x in range(W):
         v=nd[y][x]
         k='d2' if v<0.40 else 'dL' if v>0.66 else 'd'
         if 0.38<v<0.42 or 0.64<v<0.68: k=k if (x+y)%2 else 'd'
         p[x,y]=T(k)
-for _ in range(120):
+for _ in range(int(120*KS*KS)):
     x,y=rnd.randrange(W),rnd.randrange(H);p[x,y]=T('sp' if rnd.random()<.6 else 'dL')
-for _ in range(14):   # 자갈
+for _ in range(int(14*KS*KS)):   # 자갈
     x,y=rnd.randrange(2,W-3),rnd.randrange(2,H-3)
     p[x,y]=hx('#a99d84')+(255,);p[x+1,y]=hx('#8b806a')+(255,);p[x,y+1]=hx('#7a6f5a')+(255,);p[x+1,y+1]=hx('#6a604c')+(255,);p[x,y-1]=hx('#cfc6ae')+(255,)
 # ---------- 풀: 세 단 덩이, 안쪽 덩이 무늬, 가장자리 ----------
-ng=noise(W,H,8,41,3)
+ng=noise(W,H,max(4,round(8*KS)),41,3)
 for y in range(H):
     for x in range(W):
         if not grass[y][x]: continue
@@ -55,7 +58,7 @@ def clump(x,y):
             if ch=='.': continue
             xx=x+((len(row)-1-i) if fl else i);yy=y+j
             if G(xx,yy) and G(xx,yy+2): p[xx,yy]=T(SP[ch])
-cn=noise(W,H,9,77,2)
+cn=noise(W,H,max(4,round(9*KS)),77,2)
 for y in range(1,H-6,4):          # 잎 덩이를 엇갈린 격자로 촘촘히(흔들어서)
     for x in range((y//4)%2*3,W-7,6):
         xx,yy=x+rnd.randrange(-2,3),y+rnd.randrange(-1,2)
@@ -85,18 +88,18 @@ for y in range(H):
 # ---------- 큰 풀포기(고사리) 몇 개 ----------
 FERN=['....g....','.g..g..g.','..g.G.g..','g.gGGGg.g','.gGGHGGg.','..gGGGg..','...ddd...']
 FP={'g':'g2','G':'g','H':'gH','d':'g4'}
-for _ in range(7):
+for _ in range(int(7*KS*KS)):
     x,y=rnd.randrange(6,W-10),rnd.randrange(8,H-8)
     if all(G(x+i,y+j) for i in (0,8) for j in (0,6)):
         for j,row in enumerate(FERN):
             for i,ch in enumerate(row):
                 if ch!='.': p[x+i,y+j]=T(FP[ch])
 # ---------- 작은 꽃 ----------
-for _ in range(30):
+for _ in range(int(30*KS*KS)):
     x,y=rnd.randrange(2,W-2),rnd.randrange(2,H-2)
     if G(x,y) and G(x+1,y) and G(x,y+1):
         col=rnd.choice(['#f4efe0','#f0d27a','#e9a7b8']);p[x,y]=hx(col)+(255,);p[x+1,y]=hx('#cfc6ae' if col=='#f4efe0' else col)+(255,)
-img.save(DST+'/ground-test-1x.png')
+img.save(DST+'/'+OUT+'-1x.png')
 # ---------- 보기: 그대로 / 전투 칸(32) / 이동 범위 얹기 ----------
 S=3
 def big(im): return im.resize((W*S,H*S),Image.NEAREST)
@@ -114,4 +117,4 @@ for (r,c) in cells:
     if (r,c+1) not in cells: od.line([x0+29,y0,x0+29,y0+29],fill=(170,220,255,255))
 gridded.alpha_composite(ov);b=big(gridded)
 sheet=Image.new('RGBA',(a.width,a.height*2+10),(24,22,26,255));sheet.alpha_composite(a,(0,0));sheet.alpha_composite(b,(0,a.height+10))
-sheet.save(DST+'/ground-test.png');print('ok',img.size,sheet.size)
+sheet.save(DST+'/'+OUT+'.png');print('ok',img.size,sheet.size)

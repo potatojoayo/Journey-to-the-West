@@ -59,6 +59,35 @@ func path_to(from: Vector2i, to: Vector2i, dist: Dictionary) -> Array[Vector2i]:
 	return path
 
 
+## area(칸 → 아무 값) 안의 칸만 밟아 from에서 to까지 가장 짧은 길(from 빼고 to 포함). 다른 유닛이 선 칸은 지나가지 못한다. 못 가면 빈 배열
+func path_within(from: Vector2i, to: Vector2i, area: Dictionary) -> Array[Vector2i]:
+	var none: Array[Vector2i] = []
+	if from == to or not area.has(to):
+		return none
+	var prev := {from: from}
+	var queue: Array[Vector2i] = [from]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		if c == to:
+			break
+		for d in DIRS:
+			var n: Vector2i = c + d
+			if prev.has(n) or not area.has(n):
+				continue
+			if units.has(n) and units[n] != units.get(from):
+				continue
+			prev[n] = c
+			queue.append(n)
+	if not prev.has(to):
+		return none
+	var path: Array[Vector2i] = []
+	var k := to
+	while k != from:
+		path.push_front(k)
+		k = prev[k]
+	return path
+
+
 func move_unit(u, to: Vector2i) -> void:
 	units.erase(u.cell)
 	units[to] = u
