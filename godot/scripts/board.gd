@@ -1,0 +1,65 @@
+extends RefCounted
+## 전투판: 칸, 막힌 칸, 유닛 자리. 화면과 떨어진 규칙 데이터라 나중에 시험하기 쉽다.
+## 칸 좌표는 Vector2i(열, 줄). 상하좌우만 쓴다.
+
+const CELL := 32
+const DIRS := [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
+
+var cols: int
+var rows: int
+var cell_size := CELL
+var blocked := {}   # Vector2i -> true (나무·바위)
+var units := {}     # Vector2i -> 유닛 노드
+
+
+func _init(c: int, r: int) -> void:
+	cols = c
+	rows = r
+
+
+func in_bounds(p: Vector2i) -> bool:
+	return p.x >= 0 and p.y >= 0 and p.x < cols and p.y < rows
+
+
+func is_free(p: Vector2i) -> bool:
+	return in_bounds(p) and not blocked.has(p) and not units.has(p)
+
+
+## from에서 상하좌우로 mv칸 안에 걸어갈 수 있는 칸과 거리(자기 칸은 빼고). 막힌 칸과 유닛 칸은 지나가지 못한다.
+func reach(from: Vector2i, mv: int) -> Dictionary:
+	var dist := {from: 0}
+	var queue: Array[Vector2i] = [from]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		if dist[c] >= mv:
+			continue
+		for d in DIRS:
+			var n: Vector2i = c + d
+			if dist.has(n) or not is_free(n):
+				continue
+			dist[n] = dist[c] + 1
+			queue.append(n)
+	dist.erase(from)
+	return dist
+
+
+## reach 결과로 from에서 to까지 걸어갈 칸 순서(from 빼고 to 포함)
+func path_to(from: Vector2i, to: Vector2i, dist: Dictionary) -> Array[Vector2i]:
+	var path: Array[Vector2i] = [to]
+	var c := to
+	var guard := 0
+	while dist.get(c, 0) > 1 and guard < 64:
+		guard += 1
+		for d in DIRS:
+			var n: Vector2i = c + d
+			if dist.get(n, -1) == dist[c] - 1:
+				c = n
+				break
+		path.push_front(c)
+	return path
+
+
+func move_unit(u, to: Vector2i) -> void:
+	units.erase(u.cell)
+	units[to] = u
+	u.cell = to

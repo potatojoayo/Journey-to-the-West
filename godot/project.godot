@@ -1,0 +1,26 @@
+; Engine configuration file.
+; 서유기 로그라이크 Godot 프로젝트. 640×360 화면을 정수 배율로 키운다(16픽셀 타일, 전투 칸 32픽셀).
+
+config_version=5
+
+[application]
+
+config/name="서유기 로그라이크"
+run/main_scene="res://scenes/battle.tscn"
+config/features=PackedStringArray("4.7")
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1920
+window/size/window_height_override=1080
+window/stretch/mode="viewport"
+window/stretch/scale_mode="integer"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true
+environment/defaults/default_clear_color=Color(0.09, 0.08, 0.1, 1)

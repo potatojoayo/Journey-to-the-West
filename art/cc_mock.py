@@ -26,6 +26,7 @@ for (x,y) in [(13,12),(14,12),(18,12),(19,12)]: fp[x,y]=(26,14,14,255)          
 for (x,y) in [(13,13),(18,13)]: fp[x,y]=(232,64,44,255)
 bp=BEAR.load()
 for (x,y) in [(13,10),(19,10)]: bp[x,y]=(12,8,8,255)                                  # 곰 눈
+for _n,_im in (('wukong',wk),('fox',FOX),('bear',BEAR)): _im.save(DST+f'/{_n}-c32-final.png')   # 손본 32픽셀 스프라이트(Godot에서 쓴다)
 # ---------- 판 ----------
 CS=32;COLS,ROWS=13,8;TOP=58;BW,BH=COLS*CS,ROWS*CS;SW,SH2=BW,TOP+BH+6
 def cell(r,c): return c*CS,TOP+r*CS
