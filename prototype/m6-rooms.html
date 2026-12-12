@@ -105,6 +105,9 @@ h1{font-size:20px;margin:0}
 .u small{position:absolute;top:3%;right:7%;font-size:clamp(8px,1.3vw,11px);font-weight:700;opacity:.92}
 .u i{position:absolute;left:10%;right:10%;bottom:10%;height:8%;background:#0007;border-radius:3px;overflow:hidden}
 .u i em{display:block;height:100%;background:#7ee08a}
+.u .fa{position:absolute;width:0;height:0;border:6px solid transparent;filter:drop-shadow(0 0 1px #000)}   /* 바라보는 쪽 */
+.u .fa.fr{right:-9px;top:calc(50% - 6px);border-left-color:#fff}.u .fa.fl{left:-9px;top:calc(50% - 6px);border-right-color:#fff}
+.u .fa.fd{bottom:-9px;left:calc(50% - 6px);border-top-color:#fff}.u .fa.fu{top:-9px;left:calc(50% - 6px);border-bottom-color:#fff}
 .u.enemy i em{background:#ffb3a3}
 .u.lead{border-radius:50%;inset:8%;box-shadow:0 0 0 2px #fff9,0 2px 0 #0004}
 .u.lead b{margin-top:0}
@@ -302,6 +305,7 @@ div.opt{cursor:default}
 <li>아군 차례: 아군(주인공과 털 분신 같은 부른 것)을 눌러 골라 움직인다. 이동력 안에서 행동하기 전까지 몇 번이든 움직이고(이번 차례에 이미 들어갔던 칸의 독·화상 같은 효과는 다시 받지 않는다), 행동은 하나(기본 공격이나 스킬)다. 행동하면 그 아군의 차례가 끝난다. 모두 끝내거나 턴 종료를 누르면 요괴 차례. 요괴 차례가 끝나면 바닥(불바닥·독 가스·독물·안개 등)의 남은 턴이 1씩 준다</li>
 <li>스킬: 누르면 겨누고, 같은 스킬을 다시 누르면 취소. 겨누거나 요괴에 마우스를 올리면 결과(피해·밀려날 칸·기절·맞는 수)가 미리 보인다. 요괴의 다음 행동은 보이지 않는다</li>
 <li>쿨타임: 스킬마다 다르다(버튼에 적혀 있다). 2면 1턴에 쓰고 3턴에 다시, 3이면 4턴에 다시 쓴다. 전투가 시작되면 모두 쓸 수 있다. 기본 공격은 쿨타임이 없다</li>
+<li>등 치기: 요괴는 마지막으로 걸은 쪽이나 친 쪽을 본다(흰 세모). 등 뒤(대각선까지)에서 직접 피해를 주면 +1, 칠 때마다. 밀리면 민 쪽을 보고 끌려오면 끈 쪽을 본다. 요괴를 눌러 다가가 칠 때는 등 뒤 칸을 먼저 고른다</li>
 <li>원거리 요괴: 아군이 둘레 8칸에 붙어 있으면 쏘지 못하고, 상하좌우로 붙은 아군만 근접으로 친다(공격 절반, 원거리 효과 없음)</li>
 <li>충돌: 밀리거나 끌려오다 나무·바위·맵 테두리·장애물·다른 유닛에 막히면 그 자리에서 멈추고, 부딪힌 둘 다 2 피해와 기절. 누가 밀었든 같고 보스도 예외 없다. 물은 막지 않는다(그대로 지나가며 젖는다). 밀리며 지나는 칸의 효과(젖음·독·화상)를 받는다. 무거운 요괴는 밀리거나 끌리지 않는다</li>
 <li>기절: 다음 자기 차례를 통째로 쉰다(☆ 곧 깨어남). 그다음 자기 차례가 시작될 때 깨어나 바로 움직인다. 기절해 있는 동안 다시 기절해도 늘지 않고, 막 깨어난 유닛은 그 차례에 다시 기절하지 않는다. 혼절은 2턴 기절, 감전은 기절과 같다. 묶임 상태는 없다(옛 스킬의 묶기는 기절)</li>
@@ -368,11 +372,11 @@ const man=(ax,ay,bx,by)=>Math.abs(ax-bx)+Math.abs(ay-by);
 const cheb=(ax,ay,bx,by)=>Math.max(Math.abs(ax-bx),Math.abs(ay-by));
 
 /* ===== 조정 가능한 수치 (디버그 패널) ===== */
-const BASE={view:4,sight:4,encMin:5,encMore:10,encDead:16,encQuiet:40,encLater:60,wellHeal:25,sideMin:6,sideMax:10,fakeBox:20,herb:5,boxCoin:50,boxHerb:25,bushFoe:30,evCurse:3,evCaptive:30,eliteUp:2,yogiDist:3,yogiEncN:3,fleeHp:3,yogiPer:115,encN:30,encGap:6,xpRandom:30,xpMid:100,xpFinal:150,xpFirst:30,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:40,pillN:1,coinRand:6,coinYogi:25,coinMid:15,priceM:30,priceR:90,priceU:220,sellPct:25,shopN:8,shopUni:20,midHeal:30,gearDrop:35,gearRare:3,gearRareY:2,gearUniY:2,gearMidR:35,gearBoxR:25,gearMidU:15,gearBoxU:5,boxN:2,bump:2,stun:1,trait:2,first:1,actMax:4};
+const BASE={view:4,sight:4,encMin:5,encMore:10,encDead:16,encQuiet:40,encLater:60,wellHeal:25,sideMin:6,sideMax:10,fakeBox:20,herb:5,boxCoin:50,boxHerb:25,bushFoe:30,evCurse:3,evCaptive:30,eliteUp:2,yogiDist:3,yogiEncN:3,fleeHp:3,yogiPer:115,encN:30,encGap:6,xpRandom:30,xpMid:100,xpFinal:150,xpFirst:30,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:40,pillN:1,coinRand:6,coinYogi:25,coinMid:15,priceM:30,priceR:90,priceU:220,sellPct:25,shopN:8,shopUni:20,midHeal:30,gearDrop:35,gearRare:3,gearRareY:2,gearUniY:2,gearMidR:35,gearBoxR:25,gearMidU:15,gearBoxU:5,boxN:2,bump:2,back:1,stun:1,trait:2,first:1,actMax:4};
 const TUNE=[['coinRand','엽전: 무리 처치 기본'],['coinMid','엽전: 중간보스'],['coinYogi','엽전: 요기 단계당 + (%)'],['priceM','상점: 일반 값'],['priceR','상점: 희귀 값'],['priceU','상점: 유니크 값'],['sellPct','상점: 팔 때 값 %'],['shopUni','상점: 유니크 확률 %'],['gearDrop','장비: 무리 처치 드롭 %'],['gearRare','장비: 무리 희귀 기본 %'],['gearRareY','장비: 무리 희귀 요기 단계당 %'],['gearMidR','장비: 중간보스 희귀 세트 %'],['gearBoxR','장비: 상자 희귀 세트 %'],['gearMidU','장비: 중간보스 유니크 %'],['gearBoxU','장비: 상자 유니크 %'],['yogiDist','요기: 시작방에서 몇 칸마다 한 단계'],['yogiEncN','요기: 그 방에서 숨은 요괴 몇 번마다 한 단계'],['fleeHp','도망: 체력 -'],
  ['encMin','숨은 요괴: 첫 번째가 나오는 가장 이른 걸음'],['encMore','숨은 요괴: 다음 간격을 몇 걸음 늘리나'],['encQuiet','숨은 요괴: 전투 뒤 조용한 걸음(방을 옮겨도)'],['encLater','숨은 요괴: 같은 방 두 번째부터 앞 것에서 최소 걸음'],['wellHeal','중간보스 굴: 샘물 우물 회복 %'],['encDead','숨은 요괴: 막다른 방의 첫 번째 (걸음 안에)'],['view','안개: 손오공 시야 (칸)'],['sight','서 있는 요괴 시야 (칸)'],['sideMin','곁가지 방 최소 (다음 런)'],['sideMax','곁가지 방 최대 (다음 런)'],['fakeBox','보물방: 둔갑 상자 %'],['bushFoe','수상한 풀숲: 요괴 %'],['herb','약초: 파티 전원 체력 +'],['boxCoin','일반 상자: 엽전 %'],['boxHerb','일반 상자: 약초 % (나머지는 부적)'],
  ['xpRandom','경험치: 랜덤 전투'],['xpMid','경험치: 중간보스'],['xpFirst','첫 레벨업 필요 경험치 (Lv1 → 2)'],['xpLevel','레벨업 필요 경험치 (Lv2 → 3은 이것 + 아래 값)'],['xpGrow','레벨마다 필요 경험치 +'],
- ['trait','특성 (0 없음 · 2 힘A · 3 힘B)'],['first','먼저 밀고 때리기 (1 켬, 0 끔)'],['actMax','액티브 칸 수 (고유 기술 빼고)'],['bump','충돌 피해'],['stun','기절 (1 켬, 0 끔)'],['xpYogi','경험치: 요기 단계당 + (%)'],['lvHp','레벨업: 최대 체력 +'],['lvAtk','레벨업: 공격 +'],['pill','내단: 회복 (최대 체력의 %)'],['pillN','내단: 중간보스마다 파티원당 개수']];
+ ['trait','특성 (0 없음 · 2 힘A · 3 힘B)'],['first','먼저 밀고 때리기 (1 켬, 0 끔)'],['actMax','액티브 칸 수 (고유 기술 빼고)'],['bump','충돌 피해'],['back','등 치기 피해 +'],['stun','기절 (1 켬, 0 끔)'],['xpYogi','경험치: 요기 단계당 + (%)'],['lvHp','레벨업: 최대 체력 +'],['lvAtk','레벨업: 공격 +'],['pill','내단: 회복 (최대 체력의 %)'],['pillN','내단: 중간보스마다 파티원당 개수']];
 let T={...BASE};try{Object.assign(T,JSON.parse(localStorage.getItem('m6-tune'))||{})}catch(e){}
 const saveT=()=>{try{localStorage.setItem('m6-tune',JSON.stringify(T))}catch(e){}};
 
@@ -1977,7 +1981,8 @@ function tileClass0(x,y){
  return (t===TREE?' tree':t===WATER&&!dry?' water':t===ROCK?' rock':((x+y)%2?' k':''))+(F.look?LKC[F.look[k]]:'');
 }
 const FXNAME={earth:'흙벽',pole:'꽂은 여의봉',icewall:'얼음 벽',water:'물',bridge:'뗏목',ice:'얼음',mud:'진흙',fire:'불',wet:'젖은 바닥'};
-function render(){
+function render(){if(S)faceAll();   // 방향이 없는 요괴(전투 시작, 새로 나온 요괴)는 가장 가까운 아군을 본다
+
  if(!F||QUIET)return;
  if(S)battleCam();
  const u=S?curU():null;
@@ -2469,6 +2474,7 @@ function push(t,dx,dy,n,src,o={}){if(fogT(t))return 0;
  for(let i=0;i<n&&r===1;i++)r=step();
  if(r===1&&moved&&gAt(t.x,t.y)==='ice'){const more=hasPas('sj_p0')?30:1;for(let i=0;i<more&&r===1;i++)r=step()}
  if(r!==2&&t.hp>0){chill(t);const f=fxOf(t.x,t.y);if(t.side==='enemy'&&f&&f.g==='mud'&&f.gt>0&&f.trap)bindU(t,1)}
+ if(t.side==='enemy'&&t.hp>0)t.face=o.pull?[dx,dy]:[-dx,-dy];   // 밀리면 민 쪽을, 끌려오면 끈 쪽을 본다
  return moved;
 }
 /* 충돌: 민 쪽이 아군이면 처치 공로는 그 아군. 언 유닛은 산산조각(2배). 얼음 벽은 깨지며 파편 */
@@ -2565,7 +2571,15 @@ function onDeath(t){
  if(t.boom){const b=t.boom;t.boom=0;log(`${t.name}이(가) 터진다! 주변에 ${b} 피해`);const o=t.owner&&t.owner.hp>0?t.owner:null;foes(A8(t.x,t.y)).forEach(e=>{if(o&&o.later)o.later.push([e,0,b]);else hit(e,b,o)})}
 }
 /* 아군이 줄 때의 추가 피해 (기절한 놈 패기, 얼음 깨기) */
+/* 바라보는 방향(face, [dx,dy]): 요괴는 마지막으로 걸은 쪽이나 친 쪽을 본다. 밀리면 민 쪽을 보고(등이 밀린 쪽으로), 끌려오면 끈 쪽을 본다. 기절해도 그대로.
+   등 치기: 치는 쪽이 요괴 등 뒤(바라보는 반대쪽 90도 부채꼴)에 있으면 직접 피해 +T.back. 행동이 시작될 때의 방향으로 본다(먼저 밀고 때리기에서 밀린 뒤 돌아서도 등 치기) */
+const sgnI=v=>v>0?1:v<0?-1:0;
+function faceTo(u,tx,ty){const dx=tx-u.x,dy=ty-u.y;if(!dx&&!dy)return;u.face=Math.abs(dx)>=Math.abs(dy)?[sgnI(dx),0]:[0,sgnI(dy)]}
+function backPos(t,x,y,f){f=f||t.face;if(!f)return false;const dx=x-t.x,dy=y-t.y,al=dx*f[0]+dy*f[1],pp=Math.abs(dx*f[1]-dy*f[0]);return al<0&&-al>=pp}
+function backOf(u,t){if(!u||!t||t.side!=='enemy')return false;const f=(u.face0&&u.face0.has(t))?u.face0.get(t):t.face;return backPos(t,u.x,u.y,f)}
+function faceAll(){if(!S)return;const hs=heroes();for(const e of alive('enemy'))if(!e.face&&hs.length){const h=hs.slice().sort((a,b)=>man(a.x,a.y,e.x,e.y)-man(b.x,b.y,e.x,e.y))[0];faceTo(e,h.x,h.y);if(!e.face)e.face=[0,1]}}
 function dmgTo(u,t,base){let d=base;if(t.side!=='enemy'||!u.pas)return d;
+ if(d>0&&T.back&&backOf(u,t)){d+=T.back;if(!(u.backFx&&u.backFx.has(t))){(u.backFx=u.backFx||new Set()).add(t);float(t,'등 치기','fx');log(`${t.name}의 등을 친다 +${T.back}`)}}
  if(u.gear&&u.gear.vs&&d>0&&u.stun0&&u.stun0.has(t))d+=u.gear.vs;
  if(u.gear&&u.gear.boss&&d>0&&t.boss)d+=u.gear.boss;
  if(u.pas.has('wk_p9')&&(stunnedE(t)||ST(t,'frozen')))d+=3;
@@ -2781,7 +2795,7 @@ function flyShow(from){
   setTimeout(()=>{at(e.x,e.y);g.classList&&g.classList.add('go')},30);setTimeout(()=>g.remove(),760)},0);
 }
 /* 한 번의 행동 전후를 비교해 맞힌 수·처치를 센다 (연타, 일망타진, 기세) */
-function actStart(u){S.actN=(S.actN||0)+1;for(const o of S.units)o.kn=null;if(u){u.struck=new Set();u.shoved=new Set();u.bumped=new Set();u.stun0=new Set(alive('enemy').filter(stunnedE));u.bleedG=new Set()}return new Map(alive('enemy').map(e=>[e,{hp:e.hp,stun:stunnedE(e)}]))}
+function actStart(u){S.actN=(S.actN||0)+1;for(const o of S.units)o.kn=null;faceAll();if(u){u.face0=new Map(alive('enemy').map(e=>[e,e.face]));u.backFx=new Set();u.struck=new Set();u.shoved=new Set();u.bumped=new Set();u.stun0=new Set(alive('enemy').filter(stunnedE));u.bleedG=new Set()}return new Map(alive('enemy').map(e=>[e,{hp:e.hp,stun:stunnedE(e)}]))}
 function actEnd(u,before,id){
  let n=0,kills=0;for(const [e,b] of before){if(e.hp<b.hp||(!b.stun&&ST(e,'stun')))n++;if(e.hp<=0)kills++}
  if(n>=2&&u.pas.has('ws_vigor')&&u.hp>0)heal(u,tAdd(u,n*(hasU(u,'u_glgs')?2:1)));
@@ -3075,6 +3089,7 @@ function enemyPre(e){
 function enemyArrive(e,steps){if(e.hp<=0)return;bleedMove(e,steps||0);if(e.hp<=0)return;soak(e);chill(e);const f=fxOf(e.x,e.y);if(f&&f.g==='mud'&&f.gt>0&&f.trap)bindU(e,1)}
 function enemyStrike(e,t){return withFog(e,()=>enemyStrike0(e,t))}
 function enemyStrike0(e,t){
+ faceTo(e,t.x,t.y);
  for(let h=0;h<(e.d.hits||1);h++){
   if(t.hp<=0||e.hp<=0||!canHit(e,e.x,e.y,t.x,t.y))break;
   const mel=rangedMelee(e,e.x,e.y,t),a0=eAtk(e),a=mel?meleeAtk(a0):a0,tn=t.name,tx=t.x,ty=t.y;
@@ -3125,7 +3140,7 @@ function roundEnd(){
  for(const u of alive())soak(u);   // 물에 서 있으면 젖음이 다시 2로
 }
 function newRound(){
- S.turn++;S.phase='player';
+ S.turn++;S.phase='player';faceAll();
  for(const u of S.units)if(u.hp>0&&u.summon==='hair'&&--u.life<=0){u.hp=0;log('털 분신이 사라졌다');onDeath(u)}
  if(S.eyes&&--S.eyes.t<=0)S.eyes=null;
  if(S.sutra){const z=S.sutra.u;if(z.hp>0)pals([[z.x,z.y],...A8(z.x,z.y)]).forEach(t=>heal(t,S.sutra.amt));if(--S.sutra.t<=0)S.sutra=null}
@@ -3168,7 +3183,7 @@ async function enemyPhase(){
   if(act==='skip'){render();await sleep(dl(200));if(g!==gen)return}
   else{
    const p=enemyPlan(e);
-   for(const [x,y] of p.path){if(backCut(e,x,y)){render();await sleep(dl(320));if(g!==gen)return;if(e.hp<=0)break}e.x=x;e.y=y;soakPath(e,[[x,y]]);render();await sleep(dl(120));if(g!==gen)return;if(chokeAt(x,y)){float(e,'숨이 막힌다','fx');log(`${e.name}: 가스에 숨이 막혀 멈춘다`);break}if(ST(e,'stun')||e.hp<=0)break}
+   for(const [x,y] of p.path){if(backCut(e,x,y)){render();await sleep(dl(320));if(g!==gen)return;if(e.hp<=0)break}faceTo(e,x,y);e.x=x;e.y=y;soakPath(e,[[x,y]]);render();await sleep(dl(120));if(g!==gen)return;if(chokeAt(x,y)){float(e,'숨이 막힌다','fx');log(`${e.name}: 가스에 숨이 막혀 멈춘다`);break}if(ST(e,'stun')||e.hp<=0)break}
    enemyArrive(e,p.path.length);
    if(act==='act'&&p.target&&e.hp>0&&p.target.hp>0&&canHit(e,e.x,e.y,p.target.x,p.target.y)){enemyStrike(e,p.target);render();await sleep(dl(420));if(g!==gen)return}
    if(act==='act')e.chase=p.target?0:Math.min(CHASE_MAX,e.chase+1);
@@ -3191,7 +3206,7 @@ function simEnemyPhase(){
  for(const e of S.units.slice()){
   if(e.side!=='enemy'||e.hp<=0)continue;if(!heroes().length)break;
   const act=enemyPre(e);if(act==='dead')continue;
-  if(act!=='skip'){const p=enemyPlan(e);p.path=chokeCut(p.path);if(p.path.length){let i=0;for(;i<p.path.length;i++){const [x,y]=p.path[i];if(backCut(e,x,y)&&e.hp<=0)break;e.x=x;e.y=y}if(e.hp>0)soakPath(e,p.path.slice(0,i))}enemyArrive(e,p.path.length);
+  if(act!=='skip'){const p=enemyPlan(e);p.path=chokeCut(p.path);if(p.path.length){let i=0;for(;i<p.path.length;i++){const [x,y]=p.path[i];if(backCut(e,x,y)&&e.hp<=0)break;faceTo(e,x,y);e.x=x;e.y=y}if(e.hp>0)soakPath(e,p.path.slice(0,i))}enemyArrive(e,p.path.length);
    if(act==='act'&&p.target&&e.hp>0&&p.target.hp>0&&canHit(e,e.x,e.y,p.target.x,p.target.y))enemyStrike(e,p.target)}
   enemyPost(e);
  }
@@ -3228,7 +3243,7 @@ function onCell(x,y,shift){
  if(o&&o.side==='enemy'){
   if(u&&!u.moveOnly&&(!u.ctrl||u.canPoke)){
    if(canHit(u,u.x,u.y,o.x,o.y)){attack(u,o);return}
-   const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){const wp=walkPath(u,opt.x,opt.y);u.x=opt.x;u.y=opt.y;soakPath(u,wp,true);attack(u,o);return}
+   const opt=reachFrom(u).filter(t=>canHit(u,t.x,t.y,o.x,o.y)).sort((a,b)=>(backPos(o,b.x,b.y)-backPos(o,a.x,a.y))||man(a.x,a.y,u.x,u.y)-man(b.x,b.y,u.x,u.y))[0];if(opt){const wp=walkPath(u,opt.x,opt.y);u.x=opt.x;u.y=opt.y;soakPath(u,wp,true);attack(u,o);return}
   }
   S.inspect=S.inspect===o?null:o;render();return;
  }
@@ -3279,7 +3294,7 @@ function unitHTML(o,pb){
  if(o.pop&&Date.now()<o.pop)cls.push('pop');
  const top=(o.elite?'★':'')+(o.chase?`<span class="cz">»${o.chase}</span>`:'')+chips(o);
  const col=o.side==='enemy'||o.summon?o.d.color:null;
- return `<span class="${cls.join(' ')}"${col?` style="--uc:${col}"`:''}>${top?`<s>${top}</s>`:''}<b>${o.short}</b><small>${o.hp}</small><i><em style="width:${o.hp/o.max*100}%"></em></i>${pb||''}</span>`;
+ return `<span class="${cls.join(' ')}"${col?` style="--uc:${col}"`:''}>${top?`<s>${top}</s>`:''}<b>${o.short}</b><small>${o.hp}</small><i><em style="width:${o.hp/o.max*100}%"></em></i>${o.side==='enemy'&&o.face?`<u class="fa ${o.face[0]>0?'fr':o.face[0]<0?'fl':o.face[1]>0?'fd':'fu'}"></u>`:''}${pb||''}</span>`;
 }
 const coolNote=(u,id)=>u.cool[id]?` (${u.cool[id]}턴 뒤)`:'';
 function cardHTML(c){
@@ -3351,7 +3366,7 @@ for(const s0 of Object.values(SK)){if(typeof s0.opts!=='function')continue;const
 window.M3=window.M2={MW,MH,CHAPTERS,nextChapter,ENEMIES,BOSSES,LEVELS,BOSS_MINIONS,get F(){return F},get S(){return S},get B(){return B},render:()=>renderAll(),get T(){return T},tryStep,newRun,startBattle,randomSpec,bossSpec,backToField,fieldPath,usePill,upIds,upOf,cdOf,flee,onCell,reach,reachFrom,walkPath,canHit,pinnedAt,wwAt,wwBlocks,gourdPick,sjLiveSkull,skullBite,liveSkulls,enemyPlan,enemyStrike,
  applyLevel,applyOpt,optCard,applyItem,applyLoot,applyScroll,applyMate,switchWeapon,showPick,levelOpts,mileOpts,gainXp,hit,ironBack,rockBack,enemyPost,st,makeGear,gearFx,gearOpts,giveGear,applyGear,equipFromBag,dropBag,unequip,rollRar,AFX,UNIQ,stunU,bleedU,shopStock,buyGear,sellGear,closeShop,priceOf,sellOf,genDungeon,genRoom,enterRoom,goRoom,sightTiles,standHit,roomTodo,takeFind,encPlan,exitDist,enterMini,exitMini,genMini,MINI,miniOf,useProp,PROPN,roomStage,stage,evPick,viewMap,dunSVG,doorIn,restPick,monSpec,grpSpec,MAIN,RT,EVENTS,FINDN,heroes,alive,unitAt,atkOf,
  slotIds,canCast,cast,useSkill,skTargets,lvOf,doAttack,simEnemyPhase,snapS,restoreS,pressSkill,toggleAlt,swapWithHero,gAt,push,dotTick,soakPath,cloudsFall,cloudCover,shockU,setG,simAct,useItem,dropItem,rollBox,itemCount,CONS,
- sjPoison,sjBleed,cutHit,sjBurst,newRound,pzAt,sjSkullTake,mistAt,mistOn,roundEnd,dryAt,boilPz,techOf,tAdd,cloudStrike,mvOf,quietEnd,bindU,shieldU,weakU,eAtk,sjGasTiles,chokeAt,backCut,backRisk,sjTurnStart,advPick,itemN,rotAt,springAt,
+ sjPoison,sjBleed,cutHit,sjBurst,newRound,pzAt,sjSkullTake,mistAt,mistOn,roundEnd,dryAt,boilPz,faceTo,backOf,backPos,faceAll,techOf,tAdd,cloudStrike,mvOf,quietEnd,bindU,shieldU,weakU,eAtk,sjGasTiles,chokeAt,backCut,backRisk,sjTurnStart,advPick,itemN,rotAt,springAt,
  wAt,setWater,setGas,igniteGas,zapWater,pickHero,heroPick,tileStay,poisonU,addBleed,cutHit,
  quiet:v=>{QUIET+=v?1:-1},CHARS,WEAPONS,SK,PAS,KIT,ITEMS,setSpeed:v=>{speed=v}};
 buildBoard();newRun();
