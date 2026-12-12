@@ -60,5 +60,31 @@ func _run() -> void:
 		var sp: Vector2 = scene.camera.unproject_position(Vector3(w.x + 0.5, scene.wh(w) * scene.LEVEL, w.y + 0.5))
 		picked.append(scene.pick(sp))
 	check("화면 좌표로 칸 고르기", picked, cells)
+	# ---------- 카메라 돌리기(Q·E) ----------
+	scene.turn(1)
+	await create_timer(0.6).timeout
+	check("Q로 90도", [scene.yaw_k, snappedf(scene.pivot.rotation.y, 0.001)], [1, snappedf(PI / 2.0, 0.001)])
+	check("돌린 뒤 ↑는 화면 위쪽(판의 ←)", scene.view_dir(Vector2i.UP), Vector2i(-1, 0))
+	check("돌린 뒤 →는 판의 ↑", scene.view_dir(Vector2i.RIGHT), Vector2i(0, -1))
+	var picked2 := []
+	for p in cells:
+		var w: Vector2i = p + scene.OFF
+		var sp: Vector2 = scene.camera.unproject_position(Vector3(w.x + 0.5, scene.wh(w) * scene.LEVEL, w.y + 0.5))
+		picked2.append(scene.pick(sp))
+	check("돌린 뒤에도 화면 좌표로 칸 고르기", picked2, cells)
+	scene.hover = Vector2i(5, 3)
+	scene.press_dir(Vector2i.UP)
+	check("돌린 뒤 커서 ↑", scene.hover, Vector2i(4, 3))
+	# 화면에서 위로 가는지: 투영한 y가 줄어야 한다
+	var y0: float = scene.camera.unproject_position(Vector3(5 + scene.OFF.x + 0.5, 0, 3 + scene.OFF.y + 0.5)).y
+	var y1: float = scene.camera.unproject_position(Vector3(4 + scene.OFF.x + 0.5, 0, 3 + scene.OFF.y + 0.5)).y
+	check("↑로 간 칸이 화면에서 위", y1 < y0, true)
+	scene.turn(-1)
+	scene.turn(-1)
+	await create_timer(0.8).timeout
+	check("E 두 번이면 반대로 90도", scene.yaw_k, 3)
+	var x0: float = scene.camera.unproject_position(Vector3(5 + scene.OFF.x + 0.5, 0, 3 + scene.OFF.y + 0.5)).x
+	var x1: float = scene.camera.unproject_position(Vector3(5 + scene.OFF.x + 0.5 + scene.view_dir(Vector2i.RIGHT).x, 0, 3 + scene.OFF.y + 0.5 + scene.view_dir(Vector2i.RIGHT).y)).x
+	check("→로 간 칸이 화면에서 오른쪽", x1 > x0, true)
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)

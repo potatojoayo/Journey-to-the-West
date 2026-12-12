@@ -3,13 +3,15 @@ extends Node3D
 ## 판 규칙(칸, 이동 범위, 길, 높이 한 층까지 오르내리기)은 2D와 같은 board.gd를 쓴다. 조작도 2D와 같다.
 ## 마우스: 아군을 누르면 고르고, 범위 안 칸을 누르면 걸어간다. 고른 아군을 다시 누르면 확정, 오른쪽 클릭은 취소.
 ## 키보드: 방향키로 커서(고르면 그 아군이 한 칸씩), Enter로 고르기·확정, Esc로 취소(처음 칸으로).
+## Q·E: 카메라가 판 둘레를 90도씩 돈다. 방향키는 늘 화면 기준(위 = 화면 위쪽)이다.
 
 const Board = preload("res://scripts/board.gd")
 const PX := 1.0 / 32.0            # 도트 1픽셀 = 1/32칸
 const LEVEL := 0.75               # 한 층 = 3/4칸(벼랑이 땅의 층으로 보이게)
 const SIDE_TEX_H := 0.5           # 벼랑 텍스처(16픽셀 높이)가 차지하는 높이: 도트 비율을 지킨다
-const WORLD := Vector2i(20, 13)   # 지형 전체(칸). 바닥 텍스처가 정확히 이 크기(640×416)
-const OFF := Vector2i(4, 3)       # 판(12×7)이 지형 안에서 시작하는 칸
+const WORLD := Vector2i(22, 17)   # 지형 전체(칸). 바닥 텍스처가 정확히 이 크기(704×544). 어느 쪽으로 돌려도 끝이 안 보이게 판 둘레 5칸
+const OFF := Vector2i(5, 5)       # 판(12×7)이 지형 안에서 시작하는 칸
+const TURN_TIME := 0.35
 const STEP_TIME := 0.09
 const KEY_STEP_TIME := 0.07
 const KEY_DIRS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
@@ -24,6 +26,9 @@ var reach_cells := {}
 var hover := Vector2i(3, 3)
 var busy := false
 var camera: Camera3D
+var pivot: Node3D                  # 카메라가 도는 축(판 가운데)
+var yaw_k := 0                     # 카메라 방향(0~3, 90도씩)
+var yaw_target := 0.0
 var marks: MeshInstance3D
 
 
@@ -57,14 +62,7 @@ func _ready() -> void:
 func _build_heights() -> void:
 	for z in WORLD.y:
 		for x in WORLD.x:
-			var hgt := 0
-			if z <= 1:
-				hgt = 3
-			elif z == 2:
-				hgt = 2
-			elif x <= 2 or x >= 17:
-				hgt = 1
-			world_h[Vector2i(x, z)] = hgt
+			world_h[Vector2i(x, z)] = clampi(ring(Vector2i(x, z)) - 1, 0, 3)   # 판 둘레 1칸은 평지, 멀수록 한 층씩
 	# 판 안: 뒤쪽 왼편은 두 층 언덕, 그 앞과 오른편 뒤는 한 층, 오른쪽 앞에 작은 둔덕
 	var inner := {}
 	for x in 5:
@@ -85,6 +83,13 @@ func _build_heights() -> void:
 			board.heights[p] = hgt
 	board.blocked[Vector2i(1, 5)] = true
 	board.blocked[Vector2i(7, 4)] = true
+
+
+## 판에서 몇 칸 떨어진 둘레인가(판 안은 0)
+func ring(p: Vector2i) -> int:
+	var dx := maxi(OFF.x - p.x, p.x - (OFF.x + board.cols - 1))
+	var dz := maxi(OFF.y - p.y, p.y - (OFF.y + board.rows - 1))
+	return maxi(0, maxi(dx, dz))
 
 
 func wh(p: Vector2i) -> int:
@@ -183,6 +188,16 @@ func _build_light_and_camera() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	pivot = Node3D.new()
+	pivot.position = board_center()
+	add_child(pivot)
+	camera = Camera3D.new()
+	camera.fov = 22.0
+	var pitch := deg_to_rad(CAM_PITCH)
+	camera.position = Vector3(0, CAM_DIST * sin(pitch), CAM_DIST * cos(pitch))
+	pivot.add_child(camera)
+	camera.look_at(pivot.global_position)
+	# 해는 카메라 축에 매달아 함께 돈다: 어느 쪽에서 봐도 왼쪽 위 앞에서 비춰 캐릭터가 어둡지 않고 그림자도 같은 쪽으로 진다
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -35, 0)   # 왼쪽 위 앞에서 비춘다
 	sun.light_color = Color(1.0, 0.92, 0.8)
@@ -190,14 +205,8 @@ func _build_light_and_camera() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.5
 	sun.directional_shadow_max_distance = 45.0
-	add_child(sun)
-	camera = Camera3D.new()
-	camera.fov = 22.0
-	var c := board_center()
-	var pitch := deg_to_rad(CAM_PITCH)
-	camera.position = c + Vector3(0, CAM_DIST * sin(pitch), CAM_DIST * cos(pitch))
-	add_child(camera)
-	camera.look_at(c)
+	pivot.add_child(sun)
+
 	# 심도: 판 가운데는 또렷하게, 화면 위(먼 곳)와 아래(가까운 곳)만 흐리게(미니어처처럼)
 	var ca := CameraAttributesPractical.new()
 	ca.dof_blur_far_enabled = true
@@ -234,11 +243,10 @@ func _build_props() -> void:
 	for z in WORLD.y:
 		for x in WORLD.x:
 			var p := Vector2i(x, z)
-			var on_board: bool = x >= OFF.x and z >= OFF.y and x < OFF.x + board.cols and z < OFF.y + board.rows
-			if on_board:
-				continue
-			var dense := z <= 2 or x <= 2 or x >= 17
-			if (dense and rnd.randf() < 0.75) or (not dense and rnd.randf() < 0.12):
+			var r := ring(p)
+			if r <= 1:
+				continue   # 판과 바로 붙은 둘레에는 나무를 두지 않는다(돌려 봐도 판을 가리지 않게)
+			if (r >= 3 and rnd.randf() < 0.7) or (r == 2 and rnd.randf() < 0.15):
 				var t := _billboard("res://art/tree.png")
 				t.position = foot(p) + Vector3(rnd.randf_range(-0.2, 0.2), 0, rnd.randf_range(-0.2, 0.2))
 				t.scale = Vector3.ONE * rnd.randf_range(1.1, 1.5)
@@ -256,10 +264,17 @@ func _spawn(path: String, at: Vector2i, team: String, hp: int, mv: int) -> void:
 	u.max_hp = hp
 	u.move = mv
 	u.cell = at
+	# 보이는 그림: 언덕·나무 뒤에 서도 늘 보이고, 바닥 표시(이동 범위)보다 나중에 그려 덮이지 않는다(반투명 단계, 우선순위 높게)
 	var spr := _billboard(path)
-	spr.no_depth_test = true   # 언덕·나무 뒤에 서도 캐릭터는 늘 보이게(칸 전술이라 가려지면 안 된다)
-	spr.render_priority = 2
+	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	spr.no_depth_test = true
+	spr.render_priority = 10
+	spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	u.add_child(spr)
+	# 그림자만 드리우는 같은 그림(보이지는 않는다)
+	var sh := _billboard(path)
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	u.add_child(sh)
 	u.position = foot(at + OFF)
 	add_child(u)
 	board.units[at] = u
@@ -366,6 +381,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_click(pick(event.position))
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			cancel()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_Q, KEY_E]:
+		turn(1 if event.physical_keycode == KEY_Q else -1)
 	elif event is InputEventKey or event is InputEventJoypadButton:
 		for a in KEY_DIRS:
 			if event.is_action_pressed(a, true):
@@ -378,9 +395,25 @@ func _unhandled_input(event: InputEvent) -> void:
 			cancel()
 
 
+## Q(+1)·E(-1): 카메라가 판 가운데를 축으로 90도 돈다
+func turn(step: int) -> void:
+	yaw_k = posmod(yaw_k + step, 4)
+	yaw_target += step * PI / 2.0
+	var t := create_tween()
+	t.tween_property(pivot, "rotation:y", yaw_target, TURN_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+## 화면 기준 방향(→·↑…)을 판 방향으로: 카메라가 돈 만큼 같이 돌린다
+func view_dir(d: Vector2i) -> Vector2i:
+	var th := yaw_k * PI / 2.0
+	var v := Vector2(cos(th), -sin(th)) * d.x + Vector2(sin(th), cos(th)) * d.y
+	return Vector2i(roundi(v.x), roundi(v.y))
+
+
 func press_dir(d: Vector2i) -> void:
 	if busy:
 		return
+	d = view_dir(d)
 	if selected:
 		var to: Vector2i = selected.cell + d
 		if move_area().has(to) and board.can_step(selected.cell, to) and not (board.units.has(to) and board.units[to] != selected):

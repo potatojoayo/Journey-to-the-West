@@ -13,6 +13,10 @@ func _run() -> void:
 	var scene = load("res://scenes/battle3d.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	var turns := int(OS.get_environment("TURNS")) if OS.get_environment("TURNS") != "" else 0
+	for i in absi(turns):
+		scene.turn(signi(turns))
+	await create_timer(0.6).timeout
 	scene.accept()
 	scene.hover = Vector2i(6, 1)
 	scene._redraw_marks()
