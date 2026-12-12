@@ -8,7 +8,6 @@ extends Node3D
 const Board = preload("res://scripts/board.gd")
 const PX := 1.0 / 32.0            # 도트 1픽셀 = 1/32칸
 const LEVEL := 0.75               # 한 층 = 3/4칸(벼랑이 땅의 층으로 보이게)
-const SIDE_TEX_H := 0.5           # 벼랑 텍스처(16픽셀 높이)가 차지하는 높이: 도트 비율을 지킨다
 const WORLD := Vector2i(22, 17)   # 지형 전체(칸). 바닥 텍스처가 정확히 이 크기(704×544). 어느 쪽으로 돌려도 끝이 안 보이게 판 둘레 5칸
 const OFF := Vector2i(5, 5)       # 판(12×7)이 지형 안에서 시작하는 칸
 const TURN_TIME := 0.35
@@ -99,8 +98,15 @@ func wh(p: Vector2i) -> int:
 func _build_terrain() -> void:
 	var top := SurfaceTool.new()
 	top.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var side := SurfaceTool.new()
+	var side := SurfaceTool.new()      # 벽: 층마다 한 토막, 변형 4가지, 위는 밝고 아래로 어둡게
 	side.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lip := SurfaceTool.new()       # 벽 위 처마: 윗면이 풀이면 풀, 흙이면 흙 턱
+	lip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ao := SurfaceTool.new()        # 벽 밑 바닥 그늘
+	ao.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ground: Image = (load("res://art/ground_world.png") as Texture2D).get_image()
+	var rnd := RandomNumberGenerator.new()
+	rnd.seed = 21
 	for z in WORLD.y:
 		for x in WORLD.x:
 			var p := Vector2i(x, z)
@@ -118,7 +124,6 @@ func _build_terrain() -> void:
 				var lo := (wh(n) * LEVEL) if inside else -LEVEL
 				if lo >= y:
 					continue
-				var levels := (y - lo) / SIDE_TEX_H
 				var a: Vector3
 				var b: Vector3
 				if d == Vector2i(0, 1):
@@ -129,21 +134,89 @@ func _build_terrain() -> void:
 					a = Vector3(x + 1, 0, z + 1); b = Vector3(x + 1, 0, z)
 				else:
 					a = Vector3(x, 0, z); b = Vector3(x, 0, z + 1)
-				_quad(side, [Vector3(a.x, y, a.z), Vector3(b.x, y, b.z), Vector3(b.x, lo, b.z), Vector3(a.x, lo, a.z)],
-					[Vector2(0, 0), Vector2(1, 0), Vector2(1, levels), Vector2(0, levels)], Vector3(d.x, 0, d.y))
+				var nrm := Vector3(d.x, 0, d.y)
+				# 1. 벽: 층마다 토막, 칸·층마다 변형을 섞고 위아래 빛깔을 준다
+				var segs := ceili((y - lo) / LEVEL - 0.001)
+				for k in segs:
+					var y1 := y - k * LEVEL
+					var y2 := maxf(lo, y - (k + 1) * LEVEL)
+					var var_i := absi(x * 73856093 ^ z * 19349663 ^ k * 83492791 ^ (d.x + 2) * 2654435 ^ (d.y + 2) * 97531) % 4
+					var ua := var_i / 4.0
+					var ub := ua + 0.25
+					var vb := (y1 - y2) / LEVEL
+					var c1 := _wall_shade(y - y1)
+					var c2 := _wall_shade(y - y2) * (0.82 if y2 <= lo + 0.001 else 1.0)
+					_quad(side, [Vector3(a.x, y1, a.z), Vector3(b.x, y1, b.z), Vector3(b.x, y2, b.z), Vector3(a.x, y2, a.z)],
+						[Vector2(ua, 0), Vector2(ub, 0), Vector2(ub, vb), Vector2(ua, vb)], nrm,
+						[Color(c1, c1, c1), Color(c1, c1, c1), Color(c2, c2, c2), Color(c2, c2, c2)])
+				# 2. 처마: 벽 위쪽 칸의 바닥빛을 보고 풀이면 풀, 아니면 흙 턱. 벽보다 살짝 바깥에
+				var sx := clampi(int((x + 0.5 + d.x * 0.42) * 32), 0, ground.get_width() - 1)
+				var sz := clampi(int((z + 0.5 + d.y * 0.42) * 32), 0, ground.get_height() - 1)
+				var gc := ground.get_pixel(sx, sz)
+				var grassy := gc.g > gc.r
+				var fv := 0.0 if grassy else 0.5
+				var fu := 0.5 * float((x * 31 + z * 17 + d.x * 7 + d.y * 3) & 1)
+				var out := nrm * 0.012
+				var lh := 8 * PX
+				_quad(lip, [Vector3(a.x, y, a.z) + out, Vector3(b.x, y, b.z) + out, Vector3(b.x, y - lh, b.z) + out, Vector3(a.x, y - lh, a.z) + out],
+					[Vector2(fu, fv), Vector2(fu + 0.5, fv), Vector2(fu + 0.5, fv + 0.5), Vector2(fu, fv + 0.5)], nrm)
+				if not inside:
+					continue
+				# 3. 벽 밑 그늘(아래 칸 바닥 위, 벽에서 멀어질수록 옅게)과 부스러기
+				var g0 := lo + 0.006
+				var deep := nrm * 0.45
+				var dark := Color(0.05, 0.04, 0.03, minf(0.45, 0.28 + 0.1 * (y - lo) / LEVEL))
+				var clear := Color(0.05, 0.04, 0.03, 0.0)
+				_quad(ao, [Vector3(a.x, g0, a.z), Vector3(b.x, g0, b.z), Vector3(b.x, g0, b.z) + deep, Vector3(a.x, g0, a.z) + deep],
+					[Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Vector3.UP, [dark, dark, clear, clear])
+				if rnd.randf() < 0.35:
+					for m in rnd.randi_range(1, 2):
+						var s := _billboard("res://art/cliff_debris.png")
+						s.region_enabled = true
+						s.region_rect = Rect2(rnd.randi_range(0, 3) * 8, 0, 8, 8)
+						s.offset = Vector2(0, 4)
+						s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						s.position = a.lerp(b, rnd.randf_range(0.15, 0.85)) + nrm * rnd.randf_range(0.08, 0.2)
+						s.position.y = lo
+						add_child(s)
 	var mesh := ArrayMesh.new()
 	top.commit(mesh)
 	side.commit(mesh)
+	lip.commit(mesh)
 	mesh.surface_set_material(0, _pixel_mat("res://art/ground_world.png", false))
-	mesh.surface_set_material(1, _pixel_mat("res://art/cliff_side.png", true))
+	var wall := _pixel_mat("res://art/cliff_atlas.png", false)
+	wall.vertex_color_use_as_albedo = true
+	mesh.surface_set_material(1, wall)
+	var fringe := _pixel_mat("res://art/cliff_fringe.png", false)
+	fringe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	fringe.alpha_scissor_threshold = 0.5
+	mesh.surface_set_material(2, fringe)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	add_child(mi)
+	var ao_mesh := ao.commit()
+	var shade := StandardMaterial3D.new()
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.vertex_color_use_as_albedo = true
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ao_mesh.surface_set_material(0, shade)
+	var ami := MeshInstance3D.new()
+	ami.mesh = ao_mesh
+	ami.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ami)
 
 
-func _quad(st: SurfaceTool, v: Array, uv: Array, n: Vector3) -> void:
+## 벽 빛깔: 윗날에서 몇 층 내려왔나에 따라 어둡게(위는 밝고 바닥 쪽은 축축하게)
+func _wall_shade(depth: float) -> float:
+	return clampf(1.0 - 0.16 * depth / LEVEL, 0.58, 1.0)
+
+
+func _quad(st: SurfaceTool, v: Array, uv: Array, n: Vector3, cols: Array = []) -> void:
 	for i in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(n)
+		if not cols.is_empty():
+			st.set_color(cols[i])
 		st.set_uv(uv[i])
 		st.add_vertex(v[i])
 

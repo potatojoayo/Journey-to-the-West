@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bhrllcudglp0n"
-path="res://.godot/imported/cliff_side.png-bf278bd4256162f042cbdb78eee96742.ctex"
+uid="uid://faq0exex2gpl"
+path="res://.godot/imported/cliff_atlas.png-1c1ffba1b08b438047861a792bdd7375.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/cliff_side.png"
-dest_files=["res://.godot/imported/cliff_side.png-bf278bd4256162f042cbdb78eee96742.ctex"]
+source_file="res://art/cliff_atlas.png"
+dest_files=["res://.godot/imported/cliff_atlas.png-1c1ffba1b08b438047861a792bdd7375.ctex"]
 
 [params]
 
