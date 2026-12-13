@@ -16,9 +16,10 @@ const KEY_STEP_TIME := 0.07
 const KEY_DIRS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
 const CAM_DIST := 22.0
 const CAM_PITCH := 40.0
-const BEVEL_IN := 4 * PX          # 높은 칸 윗날을 비스듬히 깎는 폭(칸 안쪽으로)
-const BEVEL_DOWN := 5 * PX        # 깎아 내려가는 깊이. 벽은 그 아래에서 시작한다
-const CORNER_CUT := 8 * PX        # 높은 땅 바깥 모서리를 위에서 볼 때 비스듬히 잘라 내는 길이(두 변에서 이만큼씩)
+const BEVEL_IN := 2 * PX          # 높은 칸 윗날을 비스듬히 깎는 폭(칸 안쪽으로)
+const BEVEL_DOWN := 2 * PX        # 깎아 내려가는 깊이. 벽은 그 아래에서 시작한다
+const OCCLUDED_ALPHA := 0.45      # 언덕·나무에 가린 캐릭터는 이만큼 흐리게 비친다
+const CORNER_CUT := 5 * PX        # 높은 땅 바깥 모서리를 위에서 볼 때 비스듬히 잘라 내는 길이(두 변에서 이만큼씩). BEVEL_IN보다 짧으면 안 된다
 
 var board = Board.new(12, 7)
 var world_h := {}                  # 지형 칸 → 층
@@ -367,7 +368,7 @@ func _top_tris(p: Vector2i) -> Array:
 		var pw := Vector2(q.x + (1 if c.x > 0 else 0), q.y + (1 if c.y > 0 else 0))
 		var h1 := _hy(q + Vector2i(c.x, 0))
 		var h2 := _hy(q + Vector2i(0, c.y))
-		const N := 4   # 칸 안 2픽셀 간격: 깎인 띠 경계(BEVEL_IN)가 격자선에 온다
+		var N := roundi(CORNER_CUT / PX)   # 1픽셀 간격: 깎인 띠 경계(BEVEL_IN)가 격자선에 온다
 		var pts := {}
 		for a in N + 1:
 			for b in N + 1 - a:
@@ -424,21 +425,6 @@ func _emit_tris(st: SurfaceTool, tris: Array, lift: float, col: Color, marks: bo
 				st.set_normal(n)
 				st.set_uv(Vector2(v.x / WORLD.x, v.z / WORLD.y))
 			st.add_vertex(v + Vector3(0, lift, 0))
-
-
-## 다각형(월드 좌표)을 반평면 nx·x + nz·z <= d 안쪽만 남기고 자른다
-func _clip_poly(poly: Array, n: Vector2, d: float) -> Array:
-	var out := []
-	for i in poly.size():
-		var a: Vector3 = poly[i]
-		var b: Vector3 = poly[(i + 1) % poly.size()]
-		var da := n.x * a.x + n.y * a.z - d
-		var db := n.x * b.x + n.y * b.z - d
-		if da <= 0:
-			out.append(a)
-		if (da < 0 and db > 0) or (da > 0 and db < 0):
-			out.append(a.lerp(b, da / (da - db)))
-	return out
 
 
 ## 처마 한 토막(a~b, 칸 길이의 ulen만큼): 위쪽 땅 빛을 보고 풀이면 풀, 아니면 흙 턱
@@ -678,11 +664,22 @@ func _spawn(path: String, at: Vector2i, team: String, hp: int, mv: int) -> void:
 	u.max_hp = hp
 	u.move = mv
 	u.cell = at
-	# 보이는 그림: 언덕·나무 뒤에 서도 늘 보이고, 바닥 표시(이동 범위)보다 나중에 그려 덮이지 않는다(반투명 단계, 우선순위 높게)
+	# 보이는 그림은 두 장. 둘 다 반투명 단계에서 우선순위를 높여 바닥 표시(이동 범위)보다 나중에 그린다(표시에 덮이지 않게)
+	# 1) 흐린 그림: 깊이를 보지 않아 언덕·나무 뒤에서도 보인다
+	var ghost := _billboard(path)
+	ghost.name = "Ghost"
+	ghost.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	ghost.no_depth_test = true
+	ghost.shaded = false
+	ghost.modulate = Color(1, 1, 1, OCCLUDED_ALPHA)
+	ghost.render_priority = 10
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	u.add_child(ghost)
+	# 2) 본 그림: 깊이를 보므로 언덕·나무에 가린 부분만 사라지고 그 자리에 흐린 그림이 드러난다
 	var spr := _billboard(path)
+	spr.name = "Body"
 	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-	spr.no_depth_test = true
-	spr.render_priority = 10
+	spr.render_priority = 11
 	spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	u.add_child(spr)
 	# 그림자만 드리우는 같은 그림(보이지는 않는다)
@@ -731,43 +728,76 @@ func _redraw_marks() -> void:
 	marks.mesh = mesh
 
 
-## 칸 칠하기: 깎인 윗날·잘린 모서리를 따라 윗면 그대로
+## 바닥 표시용 칸 윗면(월드 좌표 삼각형): 깎인 윗날은 따라 내려가 칸 전체를 칠하되, 잘린 모서리는 없는 셈 치고 네모난 칸으로 덮는다
+## (잘린 자리에서는 표시가 살짝 떠 있다). 그래서 테두리가 모서리에서 비스듬히 꺾이지 않는다
+func _mark_tris(w: Vector2i) -> Array:
+	if _mark_cache.has(w):
+		return _mark_cache[w]
+	var f := _bevel_flags(w)
+	var y := _hy(w)
+	var cuts := [0.0, 1.0] if f == 0 else [0.0, BEVEL_IN, 1.0 - BEVEL_IN, 1.0]
+	var out := []
+	for j in cuts.size() - 1:
+		for i in cuts.size() - 1:
+			var x0: float = cuts[i]
+			var x1: float = cuts[i + 1]
+			var z0: float = cuts[j]
+			var z1: float = cuts[j + 1]
+			var q := []
+			for l in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)]:
+				q.append(Vector3(w.x + l.x, y - BEVEL_DOWN * _top_drop(f, l.x, l.y), w.y + l.y))
+			if (x1 > 0.9999 and z0 < 0.0001) or (x0 < 0.0001 and z1 > 0.9999):
+				out.append([q[0], q[1], q[3]])
+				out.append([q[1], q[2], q[3]])
+			else:
+				out.append([q[0], q[1], q[2]])
+				out.append([q[0], q[2], q[3]])
+	_mark_cache[w] = out
+	return out
+
+
+var _mark_cache := {}
+
+
 func _cell_fill(st: SurfaceTool, p: Vector2i, col: Color) -> void:
-	_emit_tris(st, _top_tris(p + OFF), 0.02, col, true)
+	_emit_tris(st, _mark_tris(p + OFF), 0.02, col, true)
 
 
-## 칸 테두리 한 변(두께 t): 윗면 삼각형을 그 띠로 잘라 낸다. 그 변 끝이 잘린 모서리면 비스듬한 선도 함께
+## 칸 테두리 한 변(두께 t): 표시용 윗면을 칸 가장자리 띠로 잘라 낸다
 func _cell_edge(st: SurfaceTool, p: Vector2i, d: Vector2i, col: Color, t: float) -> void:
 	var w := p + OFF
 	var x0 := float(w.x)
 	var z0 := float(w.y)
-	var foot := [[Vector2(-1, 0), -x0], [Vector2(1, 0), x0 + 1], [Vector2(0, -1), -z0], [Vector2(0, 1), z0 + 1]]
-	var bands := []
+	var band: Array
 	if d == Vector2i.UP:
-		bands.append([Vector2(0, 1), z0 + t])
+		band = [Vector2(0, 1), z0 + t]
 	elif d == Vector2i.DOWN:
-		bands.append([Vector2(0, -1), -(z0 + 1 - t)])
+		band = [Vector2(0, -1), -(z0 + 1 - t)]
 	elif d == Vector2i.LEFT:
-		bands.append([Vector2(1, 0), x0 + t])
+		band = [Vector2(1, 0), x0 + t]
 	else:
-		bands.append([Vector2(-1, 0), -(x0 + 1 - t)])
-	for c in _cut_corners(w):
-		if (d.y != 0 and c.y == d.y) or (d.x != 0 and c.x == d.x):
-			var px := x0 + (1 if c.x > 0 else 0)
-			var pz := z0 + (1 if c.y > 0 else 0)
-			bands.append([Vector2(-c.x, -c.y), CORNER_CUT + t * sqrt(2.0) - c.x * px - c.y * pz])
+		band = [Vector2(-1, 0), -(x0 + 1 - t)]
 	var tris := []
-	for tri in _top_tris(w):
-		var base: Array = tri
-		for pl in foot:
-			base = _clip_poly(base, pl[0], pl[1])
-		if base.size() < 3:
-			continue
-		for bd in bands:
-			var poly := _clip_poly(base, bd[0], bd[1])
-			for k in range(1, poly.size() - 1):
-				tris.append([poly[0], poly[k], poly[k + 1]])
+	for tri in _mark_tris(w):
+		var poly := _clip_poly(tri, band[0], band[1])
+		for k in range(1, poly.size() - 1):
+			tris.append([poly[0], poly[k], poly[k + 1]])
 	_emit_tris(st, tris, 0.03, col, true)
+
+
+## 다각형(월드 좌표)을 반평면 nx·x + nz·z <= d 안쪽만 남기고 자른다
+func _clip_poly(poly: Array, n: Vector2, d: float) -> Array:
+	var out := []
+	for i in poly.size():
+		var a: Vector3 = poly[i]
+		var b: Vector3 = poly[(i + 1) % poly.size()]
+		var da := n.x * a.x + n.y * a.z - d
+		var db := n.x * b.x + n.y * b.z - d
+		if da <= 0:
+			out.append(a)
+		if (da < 0 and db > 0) or (da > 0 and db < 0):
+			out.append(a.lerp(b, da / (da - db)))
+	return out
 
 
 # ---------- 입력(2D 장면과 같은 조작) ----------

@@ -25,6 +25,21 @@ func _run() -> void:
 	check("유닛 넷", b.units.size(), 4)
 	check("곰은 한 층 위", b.h(Vector2i(6, 1)), 1)
 	check("곰 발 높이(한 층)", scene.board.units[Vector2i(6, 1)].position.y, scene.LEVEL)
+	# 가려지면 비치는 그림: 흐린 그림은 깊이를 보지 않고, 본 그림은 깊이를 봐서 가린 부분만 사라진다. 본 그림이 나중에 그려진다
+	var looks := []
+	for p in b.units:
+		var u = b.units[p]
+		var g: Sprite3D = u.get_node("Ghost")
+		var body: Sprite3D = u.get_node("Body")
+		looks.append([g.no_depth_test, g.modulate.a < 1.0, body.no_depth_test, body.render_priority > g.render_priority])
+	check("가려지면 흐리게 비침(유닛마다)", looks, [[true, true, false, true], [true, true, false, true], [true, true, false, true], [true, true, false, true]])
+	# 바닥 표시: 두 층 언덕 (2,1)은 잘린 모서리(오른쪽 아래)가 있어도 칸 네 귀퉁이까지 칠한다(깎인 변 쪽은 날 아래 높이로)
+	var o := Vector2(scene.OFF)
+	var xs := {}
+	for tri in scene._mark_tris(Vector2i(2, 1) + scene.OFF):
+		for v in tri:
+			xs[Vector2(v.x, v.z) - o] = true
+	check("잘린 모서리 칸도 표시는 네모(귀퉁이 넷)", [xs.has(Vector2(2, 1)), xs.has(Vector2(3, 1)), xs.has(Vector2(3, 2)), xs.has(Vector2(2, 2))], [true, true, true, true])
 	scene.accept()
 	var wk = b.units[Vector2i(3, 3)]
 	check("Enter로 손오공 고름", scene.selected, wk)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## HD-2D 시안 화면 한 장 찍기: 손오공을 고르고 커서를 곰 칸에 둔다.
-## SHOT=<경로>.png [SCENE=res://scenes/battle2h.tscn] [TURNS=n] godot --path . --script res://tests/capture3d.gd
+## SHOT=<경로>.png [SCENE=res://scenes/battle2h.tscn] [TURNS=n] [WK=x,y] godot --path . --script res://tests/capture3d.gd
 
 func _initialize() -> void:
 	_run()
@@ -19,6 +19,16 @@ func _run() -> void:
 	for i in absi(turns):
 		if scene.has_method("turn"):
 			scene.turn(signi(turns))
+	var wk := OS.get_environment("WK")   # 손오공을 다른 판 칸("x,y")에 두고 찍는다(HD-2D)
+	if wk != "" and scene.has_method("foot"):
+		var xy := wk.split(",")
+		var to := Vector2i(int(xy[0]), int(xy[1]))
+		var u = scene.board.units[Vector2i(3, 3)]
+		scene.board.units.erase(Vector2i(3, 3))
+		scene.board.units[to] = u
+		u.cell = to
+		u.position = scene.foot(to + scene.OFF)
+		scene.hover = to
 	await create_timer(0.6).timeout
 	scene.accept()
 	scene.hover = Vector2i(6, 1)
