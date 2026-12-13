@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cjipo47pvelch"
-path="res://.godot/imported/monk_walk.png-8ace90cda7880df6724300d893197a31.ctex"
+uid="uid://c2rde4swwibdc"
+path="res://.godot/imported/tiles.png-b345729bd2583c2e1e1c95168bb557e4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ninja/monk_walk.png"
-dest_files=["res://.godot/imported/monk_walk.png-8ace90cda7880df6724300d893197a31.ctex"]
+source_file="res://art/glyph/tiles.png"
+dest_files=["res://.godot/imported/tiles.png-b345729bd2583c2e1e1c95168bb557e4.ctex"]
 
 [params]
 

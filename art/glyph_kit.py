@@ -1,0 +1,164 @@
+# 시안: 검은 바탕에 띄우는 기호 타일과 캐릭터. 그림은 '인덱스 색'으로 칠한다.
+# 회색 8단계(0, 1/7 … 7/7)가 팔레트 번호다: 0 바탕 · 1 짙은 그늘 · 2 그늘 쪽 색 · 3 빛 받는 쪽 색 · 4 밝은 빛 · 5 땅·길 · 6 강조(요괴) · 7 강조2(금빛).
+# 게임이 장면마다 팔레트 8칸을 바꿔 칠한다(godot/art/glyph/palette.gdshader). 그래서 그릴 때는 색이 아니라 '몇 번'만 고른다.
+# 표현 규칙(레퍼런스에서 가져온 기법, 모양은 우리 것):
+#   - 빛 받는 왼쪽은 3번, 그늘진 오른쪽은 2번: 밝기만이 아니라 색 자체가 바뀐다(예: 연두 ↔ 청록)
+#   - 나무·바위·덤불·돌은 한 줄 건너 한 줄만 칠한 가로 줄무늬(옛 모니터 주사선 느낌)
+#   - 나무는 한 칸 폭, 두 칸 높이(위 칸으로 솟아 숲이 겹겹이 보인다), 층마다 톱니 끝
+#   tiles.png  16픽셀 칸 8×6: 0줄 풀포기, 1줄 디딤돌 길, 2줄 물결, 3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무), 5줄 바위·자갈·덤불·꽃·석등
+# python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph)
+import math, os, sys
+from PIL import Image
+
+DST = sys.argv[1]
+os.makedirs(DST, exist_ok=True)
+T = 16
+
+
+def ix(i):
+    v = round(i * 255 / 7)
+    return (v, v, v, 255)
+
+
+def put(p, ox, oy, pts, i, w=T, h=T):
+    for x, y in pts:
+        if 0 <= x < w and 0 <= y < h:
+            p[ox + x, oy + y] = ix(i)
+
+
+# ---------- 풀포기·디딤돌·물결 ----------
+def tuft(p, ox, oy, x, y):
+    put(p, ox, oy, [(x - 1, y), (x + 1, y)], 3)
+    put(p, ox, oy, [(x, y + 1)], 2)
+
+
+def grass(p, ox, oy, k):
+    if k == 1:
+        tuft(p, ox, oy, 5, 10)
+    elif k == 2:
+        tuft(p, ox, oy, 4, 4)
+        tuft(p, ox, oy, 11, 11)
+    elif k == 3:
+        put(p, ox, oy, [(11, 5)], 2)
+        tuft(p, ox, oy, 6, 12)
+
+
+def stone(p, ox, oy, x0, y0, w, h):
+    """디딤돌: 줄무늬(한 줄 5번, 한 줄 1번)"""
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w):
+            if (x == x0 or x == x0 + w - 1) and (y == y0 or y == y0 + h - 1):
+                continue
+            put(p, ox, oy, [(x, y)], 5 if (y - y0) % 2 == 0 else 1)
+
+
+def path(p, ox, oy, k):
+    spots = [[(2, 2, 5, 4), (9, 7, 5, 4), (3, 11, 4, 3)], [(1, 6, 5, 4), (8, 1, 5, 4), (9, 10, 5, 4)], [(4, 3, 6, 4), (1, 10, 4, 3), (9, 10, 5, 4)]][k]
+    for s in spots:
+        stone(p, ox, oy, *s)
+    put(p, ox, oy, [(13 - k * 4, 13 - k), (7 + k, 8 - k * 2)], 5)
+
+
+def water(p, ox, oy, k):
+    for x0, y in [(1 + k * 2, 4), (9 + k * 2, 4), (5 + k * 2, 11), (13 + k * 2, 11)]:
+        pts = [(x0 % 16, y), ((x0 + 1) % 16, y - 1), ((x0 + 2) % 16, y - 1), ((x0 + 3) % 16, y)]
+        put(p, ox, oy, pts, 2)
+    put(p, ox, oy, [((6 + k * 5) % 16, 7)], 4)
+
+
+# ---------- 나무(16×32) ----------
+def fir(p, ox, oy, cx, base, tiers, w=T, h=T * 2):
+    """층층 전나무. tiers: 층마다 (위 반폭, 가운데 반폭, 아래 반폭). 한 층은 세 줄(한 줄 건너 칠함 = 주사선 줄무늬),
+    층 아래 끝 두 점은 한 칸 처진다(톱니). 다음 층은 다시 좁게 시작해 층 사이가 파인다.
+    왼쪽(빛) 3번, 가운데·오른쪽(그늘) 2번, 꼭대기 4번, 줄기 1번"""
+    y = base - 1 - len(tiers) * 6
+    for t, widths in enumerate(tiers):
+        for r, hw in enumerate(widths):
+            for x in range(cx - hw, cx + hw + 1):
+                i = 3 if x < cx else 2
+                if t == 0 and r == 0:
+                    i = 4
+                put(p, ox, oy, [(x, y)], i, w, h)
+            if r == len(widths) - 1 and hw >= 2:       # 처진 끝
+                put(p, ox, oy, [(cx - hw, y + 1)], 3, w, h)
+                put(p, ox, oy, [(cx + hw, y + 1)], 2, w, h)
+            y += 2
+    put(p, ox, oy, [(cx, y), (cx, y + 1)], 1, w, h)   # 줄기
+
+
+def leafy(p, ox, oy, cx, cy, r, base, w=T, h=T * 2):
+    """잎나무: 둥근 잎 덩이(줄무늬, 왼쪽 위 3번·오른쪽 아래 2번) + 줄기"""
+    for y in range(h):
+        if y % 2 == 1:
+            continue
+        for x in range(w):
+            d = math.hypot(x - cx, (y - cy) * 0.9)
+            if d <= r:
+                i = 3 if (x - cx) + (y - cy) * 0.6 < 0 else 2
+                if d < r * 0.35 and x < cx:
+                    i = 4
+                put(p, ox, oy, [(x, y)], i, w, h)
+    put(p, ox, oy, [(cx, y) for y in range(int(cy + r * 0.8), base + 1)], 1, w, h)
+
+
+def tree(p, ox, oy, k):
+    if k == 0:     # 큰 전나무(다섯 층)
+        fir(p, ox, oy, 8, 31, [(0, 1, 2), (1, 2, 3), (1, 3, 4), (2, 4, 5), (3, 5, 7)])
+    elif k == 1:   # 중간(네 층)
+        fir(p, ox, oy, 8, 31, [(0, 1, 2), (1, 2, 3), (1, 3, 4), (2, 4, 6)])
+    elif k == 2:   # 작은 둘
+        fir(p, ox, oy, 4, 27, [(0, 1, 1), (0, 1, 2), (1, 2, 3)])
+        fir(p, ox, oy, 11, 31, [(0, 1, 2), (1, 2, 3), (1, 3, 4)])
+    else:
+        leafy(p, ox, oy, 8, 17, 6.5, 30)
+
+
+# ---------- 바위·자갈·덤불·꽃·석등 ----------
+def mound(p, ox, oy, cx, cy, rx, ry, lit=3, shade=2):
+    for y in range(T):
+        for x in range(T):
+            d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+            if d <= 1.0 and (y - round(cy - ry)) % 2 == 0:
+                i = lit if x < cx else shade
+                if d > 0.6 and y > cy:
+                    i = 1
+                put(p, ox, oy, [(x, y)], i)
+
+
+def props(p, ox, oy, k):
+    if k == 0:     # 바위: 납작, 밝은 윗면(4)·그늘 오른쪽(2)·밑단(1)
+        mound(p, ox, oy, 8, 10.5, 6.0, 3.6, 4, 2)
+    elif k == 1:   # 자갈 둘
+        mound(p, ox, oy, 5, 11, 3.0, 2.0, 4, 2)
+        mound(p, ox, oy, 11, 12, 2.4, 1.6, 4, 2)
+    elif k == 2:   # 덤불: 낮은 혹 셋
+        for cx, cy in ((5, 11), (8, 10), (11, 11)):
+            mound(p, ox, oy, cx, cy, 3.0, 2.6)
+    elif k == 3:   # 꽃
+        put(p, ox, oy, [(8, 9), (7, 10), (9, 10), (8, 11)], 4)
+        put(p, ox, oy, [(8, 10)], 7)
+        put(p, ox, oy, [(8, 12), (7, 13)], 2)
+    elif k == 4:   # 석등: 지붕(4)·불(7)·돌(2)·받침(1)
+        put(p, ox, oy, [(x, 3) for x in range(5, 11)] + [(x, 4) for x in range(4, 12)], 4)
+        put(p, ox, oy, [(5, 5), (10, 5), (5, 6), (10, 6), (5, 7), (10, 7)], 2)
+        put(p, ox, oy, [(x, y) for x in range(6, 10) for y in range(5, 8)], 7)
+        put(p, ox, oy, [(x, 8) for x in range(5, 11)], 2)
+        put(p, ox, oy, [(7, y) for y in range(9, 13)] + [(8, y) for y in range(9, 13)], 2)
+        put(p, ox, oy, [(x, 13) for x in range(5, 11)] + [(x, 14) for x in range(4, 12)], 1)
+
+
+atlas = Image.new('RGBA', (T * 8, T * 6), (0, 0, 0, 0))
+px = atlas.load()
+for k in range(4):
+    grass(px, k * T, 0, k)
+for k in range(3):
+    path(px, k * T, T, k)
+    water(px, k * T, T * 2, k)
+for k in range(4):
+    tree(px, k * T, T * 3, k)
+for k in range(5):
+    props(px, k * T, T * 5, k)
+atlas.save(os.path.join(DST, 'tiles.png'))
+
+
+print('ok')
