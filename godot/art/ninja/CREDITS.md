@@ -12,3 +12,12 @@
 | TilesetWater.png | Backgrounds/Tilesets/TilesetWater.png |
 | TilesetNature.png | Backgrounds/Tilesets/TilesetNature.png |
 | monkey_walk.png | Actor/Character/Monkey/SeparateAnim/Walk.png |
+| monkey_attack.png | Actor/Character/Monkey/SeparateAnim/Attack.png |
+| pig_walk.png, pig_attack.png | Actor/Character/Pig/SeparateAnim/Walk.png, Attack.png (저팔계) |
+| monk_walk.png, monk_attack.png | Actor/Character/Monk2/SeparateAnim/Walk.png, Attack.png (삼장법사) |
+| kappa_walk.png | Actor/Monster/KappaGreen/SpriteSheet.png (사오정) |
+| mushroom_walk.png | Actor/Monster/Mushroom/mushroom.png (졸개) |
+| snake_walk.png | Actor/Monster/Snake/Snake.png (활) |
+| racoon_walk.png | Actor/Monster/Racoon/SpriteSheet.png (여우) |
+| bear_walk.png | Actor/Monster/Bear/SpriteSheet.png (곰 졸개) |
+| fx_cut.png | FX/Attack/Cut/SpriteSheet.png |
