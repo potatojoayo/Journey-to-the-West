@@ -18,6 +18,7 @@ const CAM_DIST := 22.0
 const CAM_PITCH := 40.0
 const BEVEL_IN := 2 * PX          # 높은 칸 윗날을 비스듬히 깎는 폭(칸 안쪽으로)
 const BEVEL_DOWN := 2 * PX        # 깎아 내려가는 깊이. 벽은 그 아래에서 시작한다
+const PROP_LAYER := 2             # 캐릭터·나무·바위·그늘이 쓰는 그리기 층(바닥 표시 데칼은 1번 층 지형에만)
 const OCCLUDED_ALPHA := 0.45      # 언덕·나무에 가린 캐릭터는 이만큼 흐리게 비친다
 const CORNER_CUT := 5 * PX        # 높은 땅 바깥 모서리를 위에서 볼 때 비스듬히 잘라 내는 길이(두 변에서 이만큼씩). BEVEL_IN보다 짧으면 안 된다
 
@@ -32,7 +33,10 @@ var camera: Camera3D
 var pivot: Node3D                  # 카메라가 도는 축(판 가운데)
 var yaw_k := 0                     # 카메라 방향(0~3, 90도씩)
 var yaw_target := 0.0
-var marks: MeshInstance3D
+## 판 안 높낮이. 끄면 싸우는 판은 평평하고 높낮이는 판 둘레(층층 벼랑)에만 있다
+@export var board_heights := false
+var _mark_decal: Decal            # 바닥 표시: 판 전체를 덮는 데칼 하나
+var _mark_img: Image              # 그 그림(칸마다 32픽셀)
 
 
 class Unit3D extends Node3D:
@@ -51,9 +55,6 @@ func _ready() -> void:
 	_build_terrain()
 	_build_light_and_camera()
 	_build_props()
-	marks = MeshInstance3D.new()
-	marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(marks)
 	_spawn("res://art/wukong.png", Vector2i(3, 3), "ally", 30, 3)
 	_spawn("res://art/fox.png", Vector2i(8, 2), "enemy", 6, 3)
 	_spawn("res://art/fox.png", Vector2i(9, 4), "enemy", 6, 3)
@@ -66,7 +67,7 @@ func _build_heights() -> void:
 	for z in WORLD.y:
 		for x in WORLD.x:
 			world_h[Vector2i(x, z)] = clampi(ring(Vector2i(x, z)) - 1, 0, 3)   # 판 둘레 1칸은 평지, 멀수록 한 층씩
-	# 판 안: 뒤쪽 왼편은 두 층 언덕, 그 앞과 오른편 뒤는 한 층, 오른쪽 앞에 작은 둔덕
+	# 판 안(board_heights일 때만): 뒤쪽 왼편은 두 층 언덕, 그 앞과 오른편 뒤는 한 층, 오른쪽 앞에 작은 둔덕
 	var inner := {}
 	for x in 5:
 		inner[Vector2i(x, 0)] = 2
@@ -81,7 +82,7 @@ func _build_heights() -> void:
 	for z in board.rows:
 		for x in board.cols:
 			var p := Vector2i(x, z)
-			var hgt: int = inner.get(p, 0)
+			var hgt: int = inner.get(p, 0) if board_heights else 0
 			world_h[p + OFF] = hgt
 			board.heights[p] = hgt
 	board.blocked[Vector2i(1, 5)] = true
@@ -202,6 +203,7 @@ func _build_terrain() -> void:
 	var ami := MeshInstance3D.new()
 	ami.mesh = ao_mesh
 	ami.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ami.layers = PROP_LAYER   # 바닥 표시 데칼이 그늘 위에 덧칠하지 않게
 	add_child(ami)
 
 
@@ -630,6 +632,7 @@ func _billboard(path: String) -> Sprite3D:
 	s.shaded = true
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	s.offset = Vector2(0, s.texture.get_height() / 2.0 - 1)   # 그림 아래쪽(발)이 노드 위치에 오게
+	s.layers = PROP_LAYER   # 바닥 표시 데칼은 지형에만 칠한다
 	return s
 
 
@@ -699,105 +702,91 @@ func move_area() -> Dictionary:
 	return a
 
 
+## 바닥 표시(이동 범위·고른 아군·커서)는 판 전체를 위에서 아래로 비추는 데칼 하나다. 페인트처럼 지형 윗면에 칠해져
+## 깎인 윗날을 그대로 따라 내려가고, 잘린 모서리에는 칠할 땅이 없어 비어 보인다(떠 있는 판이 없다). 세로 면(벽)은 normal_fade로 거른다.
+## 그림은 칸마다 32픽셀(판 둘레 한 칸 여백 포함)이라 선이 도트로 또렷하고, 한 장이라 칸 사이 이음매가 없다.
+## 2D 장면과 같은 모양: 범위 바깥 테두리는 실선, 범위 안 칸 사이는 옅은 점선, 커서는 흰 끊은 선
+const MARK_CP := 32
+
+
 func _redraw_marks() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var img := Image.create((board.cols + 2) * MARK_CP, (board.rows + 2) * MARK_CP, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
 	var area: Dictionary = move_area() if selected else {}
-	var fill := Color(0.18, 0.5, 1.0, 0.4)
-	var edge := Color(0.7, 0.88, 1.0, 0.95)
+	var fill := Color(0.3, 0.6, 1.0, 0.5)
 	for p in area:
-		_cell_fill(st, p, fill)
-		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		img.fill_rect(Rect2i(_mark_px(p), Vector2i(MARK_CP, MARK_CP)), fill)
+	# 범위 안 칸 사이: 1픽셀 점(2픽셀마다), 칠한 파랑 위에 흰빛을 얹는다
+	var dot := Color(1, 1, 1, 0.45)
+	for p in area:
+		var o := _mark_px(p)
+		if area.has(p + Vector2i.RIGHT):
+			for k in range(1, MARK_CP, 2):
+				_mark_blend(img, Vector2i(o.x + MARK_CP, o.y + k), dot)
+		if area.has(p + Vector2i.DOWN):
+			for k in range(1, MARK_CP, 2):
+				_mark_blend(img, Vector2i(o.x + k, o.y + MARK_CP), dot)
+	var dirs := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	for p in area:
+		for d in dirs:
 			if not area.has(p + d):
-				_cell_edge(st, p, d, edge, 0.05)
+				_mark_edge(img, p, d, Color(0.82, 0.94, 1.0, 0.95), false)
 	if selected:
-		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			_cell_edge(st, selected.cell, d, Color(1.0, 0.84, 0.27, 1.0), 0.06)
+		for d in dirs:
+			_mark_edge(img, selected.cell, d, Color(1.0, 0.8, 0.2, 1.0), false)
 	if board.in_bounds(hover):
-		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			_cell_edge(st, hover, d, Color(1, 1, 1, 0.95), 0.04)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.render_priority = 1
-	var mesh := st.commit()
-	if mesh:
-		mesh.surface_set_material(0, m)
-	marks.mesh = mesh
+		for d in dirs:
+			_mark_edge(img, hover, d, Color(1, 1, 1, 0.95), true)   # 고른 칸과 겹치면 흰·노랑이 번갈아 보인다
+	_mark_img = img
+	if _mark_decal == null:
+		RenderingServer.decals_set_filter(RenderingServer.DECAL_FILTER_NEAREST)   # 도트 그대로(거르면 경계가 번진다)
+		_mark_decal = Decal.new()
+		_mark_decal.upper_fade = 0.0
+		_mark_decal.lower_fade = 0.0
+		_mark_decal.normal_fade = 0.52       # 세로 면(벽·처마)은 칠하지 않는다
+		_mark_decal.cull_mask = 1            # 지형만(캐릭터·나무·바위·그늘은 PROP_LAYER)
+		_mark_decal.albedo_mix = 1.0         # 섞는 정도는 그림의 알파로
+		_mark_decal.emission_energy = 0.3    # 그늘에서도 표시가 보이게 살짝 스스로 빛난다
+		var top := LEVEL * 3 + 0.1
+		var bot := -BEVEL_DOWN - 0.04
+		_mark_decal.size = Vector3(board.cols + 2, top - bot, board.rows + 2)
+		_mark_decal.position = Vector3(OFF.x + board.cols / 2.0, (top + bot) * 0.5, OFF.y + board.rows / 2.0)
+		add_child(_mark_decal)
+	var tex := ImageTexture.create_from_image(img)
+	_mark_decal.texture_albedo = tex
+	_mark_decal.texture_emission = tex
 
 
-## 바닥 표시용 칸 윗면(월드 좌표 삼각형): 깎인 윗날은 따라 내려가 칸 전체를 칠하되, 잘린 모서리는 없는 셈 치고 네모난 칸으로 덮는다
-## (잘린 자리에서는 표시가 살짝 떠 있다). 그래서 테두리가 모서리에서 비스듬히 꺾이지 않는다
-func _mark_tris(w: Vector2i) -> Array:
-	if _mark_cache.has(w):
-		return _mark_cache[w]
-	var f := _bevel_flags(w)
-	var y := _hy(w)
-	var cuts := [0.0, 1.0] if f == 0 else [0.0, BEVEL_IN, 1.0 - BEVEL_IN, 1.0]
-	var out := []
-	for j in cuts.size() - 1:
-		for i in cuts.size() - 1:
-			var x0: float = cuts[i]
-			var x1: float = cuts[i + 1]
-			var z0: float = cuts[j]
-			var z1: float = cuts[j + 1]
-			var q := []
-			for l in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)]:
-				q.append(Vector3(w.x + l.x, y - BEVEL_DOWN * _top_drop(f, l.x, l.y), w.y + l.y))
-			if (x1 > 0.9999 and z0 < 0.0001) or (x0 < 0.0001 and z1 > 0.9999):
-				out.append([q[0], q[1], q[3]])
-				out.append([q[1], q[2], q[3]])
-			else:
-				out.append([q[0], q[1], q[2]])
-				out.append([q[0], q[2], q[3]])
-	_mark_cache[w] = out
-	return out
+## 판 칸 p의 왼쪽 위 픽셀(그림 둘레 한 칸 여백만큼 밀린다)
+func _mark_px(p: Vector2i) -> Vector2i:
+	return (p + Vector2i.ONE) * MARK_CP
 
 
-var _mark_cache := {}
+func _mark_blend(img: Image, at: Vector2i, col: Color) -> void:
+	img.set_pixelv(at, img.get_pixelv(at).blend(col))
 
 
-func _cell_fill(st: SurfaceTool, p: Vector2i, col: Color) -> void:
-	_emit_tris(st, _mark_tris(p + OFF), 0.02, col, true)
-
-
-## 칸 테두리 한 변(두께 t): 표시용 윗면을 칸 가장자리 띠로 잘라 낸다
-func _cell_edge(st: SurfaceTool, p: Vector2i, d: Vector2i, col: Color, t: float) -> void:
-	var w := p + OFF
-	var x0 := float(w.x)
-	var z0 := float(w.y)
-	var band: Array
+## 칸 p의 d쪽 변 선: 칸 경계 한가운데 2픽셀 굵기, 양 끝을 1픽셀씩 늘려 꺾이는 곳(안쪽·바깥 모서리)이 빈틈없이 이어진다.
+## dashed면 2픽셀 칠하고 2픽셀 비운다(커서)
+func _mark_edge(img: Image, p: Vector2i, d: Vector2i, col: Color, dashed: bool) -> void:
+	var o := _mark_px(p)
+	var horiz := d.y != 0
+	var start: Vector2i
 	if d == Vector2i.UP:
-		band = [Vector2(0, 1), z0 + t]
+		start = Vector2i(o.x - 1, o.y - 1)
 	elif d == Vector2i.DOWN:
-		band = [Vector2(0, -1), -(z0 + 1 - t)]
+		start = Vector2i(o.x - 1, o.y + MARK_CP - 1)
 	elif d == Vector2i.LEFT:
-		band = [Vector2(1, 0), x0 + t]
+		start = Vector2i(o.x - 1, o.y - 1)
 	else:
-		band = [Vector2(-1, 0), -(x0 + 1 - t)]
-	var tris := []
-	for tri in _mark_tris(w):
-		var poly := _clip_poly(tri, band[0], band[1])
-		for k in range(1, poly.size() - 1):
-			tris.append([poly[0], poly[k], poly[k + 1]])
-	_emit_tris(st, tris, 0.03, col, true)
-
-
-## 다각형(월드 좌표)을 반평면 nx·x + nz·z <= d 안쪽만 남기고 자른다
-func _clip_poly(poly: Array, n: Vector2, d: float) -> Array:
-	var out := []
-	for i in poly.size():
-		var a: Vector3 = poly[i]
-		var b: Vector3 = poly[(i + 1) % poly.size()]
-		var da := n.x * a.x + n.y * a.z - d
-		var db := n.x * b.x + n.y * b.z - d
-		if da <= 0:
-			out.append(a)
-		if (da < 0 and db > 0) or (da > 0 and db < 0):
-			out.append(a.lerp(b, da / (da - db)))
-	return out
+		start = Vector2i(o.x + MARK_CP - 1, o.y - 1)
+	var n := MARK_CP + 2
+	var k := 0
+	while k < n:
+		var run := mini(2, n - k) if dashed else n
+		var r := Rect2i(start + (Vector2i(k, 0) if horiz else Vector2i(0, k)), Vector2i(run, 2) if horiz else Vector2i(2, run))
+		img.fill_rect(r, col)
+		k += run + (2 if dashed else 0)
 
 
 # ---------- 입력(2D 장면과 같은 조작) ----------

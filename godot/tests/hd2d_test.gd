@@ -18,7 +18,20 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# 기본은 평평한 판: 판 안은 모두 0층, 둘레는 층층 벼랑
+	var flat = load("res://scenes/battle3d.tscn").instantiate()
+	root.add_child(flat)
+	await process_frame
+	var hs := {}
+	for z in flat.board.rows:
+		for x in flat.board.cols:
+			hs[flat.wh(Vector2i(x, z) + flat.OFF)] = true
+	check("기본 판은 평평(판 둘레만 벼랑)", [hs.keys(), flat.board.heights.values().max(), flat.wh(flat.OFF + Vector2i(-2, 3))], [[0], 0, 1])
+	flat.queue_free()
+	await process_frame
+	# 아래는 판 안 높낮이를 켠 시안으로 높이 규칙을 본다
 	var scene = load("res://scenes/battle3d.tscn").instantiate()
+	scene.board_heights = true
 	root.add_child(scene)
 	await process_frame
 	var b = scene.board
@@ -33,16 +46,21 @@ func _run() -> void:
 		var body: Sprite3D = u.get_node("Body")
 		looks.append([g.no_depth_test, g.modulate.a < 1.0, body.no_depth_test, body.render_priority > g.render_priority])
 	check("가려지면 흐리게 비침(유닛마다)", looks, [[true, true, false, true], [true, true, false, true], [true, true, false, true], [true, true, false, true]])
-	# 바닥 표시: 두 층 언덕 (2,1)은 잘린 모서리(오른쪽 아래)가 있어도 칸 네 귀퉁이까지 칠한다(깎인 변 쪽은 날 아래 높이로)
-	var o := Vector2(scene.OFF)
-	var xs := {}
-	for tri in scene._mark_tris(Vector2i(2, 1) + scene.OFF):
-		for v in tri:
-			xs[Vector2(v.x, v.z) - o] = true
-	check("잘린 모서리 칸도 표시는 네모(귀퉁이 넷)", [xs.has(Vector2(2, 1)), xs.has(Vector2(3, 1)), xs.has(Vector2(3, 2)), xs.has(Vector2(2, 2))], [true, true, true, true])
 	scene.accept()
 	var wk = b.units[Vector2i(3, 3)]
 	check("Enter로 손오공 고름", scene.selected, wk)
+	# 바닥 표시는 판 전체를 덮는 데칼 하나(그림은 칸마다 32픽셀, 판 둘레 한 칸 여백): 캐릭터(PROP_LAYER)는 칠하지 않는다.
+	# 고른 칸 (3,3) 왼쪽 경계는 노랑(커서 끊은 선 사이), 칸 안은 파랑, 범위 안 (4,3)|(5,3) 사이는 점선, 범위 밖 칸은 비움
+	var dc: Decal = scene._mark_decal
+	var img: Image = scene._mark_img
+	var o3: Vector2i = scene._mark_px(Vector2i(3, 3))
+	var edge: Color = img.get_pixel(o3.x, o3.y + 18)
+	var inner: Color = img.get_pixel(o3.x + 16, o3.y + 16)
+	var o4: Vector2i = scene._mark_px(Vector2i(4, 3))
+	var dot: Color = img.get_pixel(o4.x + 32, o4.y + 9)
+	var gap: Color = img.get_pixel(o4.x + 32, o4.y + 10)
+	var outside: Vector2i = scene._mark_px(Vector2i(11, 6)) + Vector2i(16, 16)
+	check("바닥 표시는 지형에만 칠하는 데칼", [dc.cull_mask & wk.get_node("Body").layers, edge.r > 0.9 and edge.b < 0.5, inner.b > inner.r and inner.a < 1.0, dot.r > gap.r, img.get_pixelv(outside).a], [0, true, true, true, 0.0])
 	check("두 층 언덕(2,1)도 한 층씩 돌아가면 범위 안", scene.reach_cells.has(Vector2i(2, 1)), true)
 	check("한 층(3,1)은 범위 안", scene.reach_cells.has(Vector2i(3, 1)), true)
 	check("바위 칸은 범위 밖", scene.reach_cells.has(Vector2i(1, 5)), false)
