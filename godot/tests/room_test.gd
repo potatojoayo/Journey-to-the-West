@@ -54,5 +54,20 @@ func _run() -> void:
 	layer.data = {Vector2i(0, 0): true, Vector2i(1, 0): true, Vector2i(0, 1): true, Vector2i(1, 1): true}
 	check("자동 타일 모양(왼위 모서리·위 변·가운데·오른아래 모서리)", [layer.shape(-1, -1), layer.shape(0, -1), layer.shape(0, 0), layer.shape(1, 1)], [8, 12, 15, 1])
 	layer.free()
+	# 자유 걷기(싸움 밖): 격자 없이 대각선으로 부드럽게, 막히면 그 축만 멈추고 다른 축으로는 미끄러진다
+	check("자유 걷기가 기본", room.free_move, true)
+	var p0: Vector2 = room.player.position
+	room.walk(Vector2(1, 1).normalized(), 0.05)
+	var p1: Vector2 = room.player.position
+	check("대각선으로 칸 사이를 지난다", [p1.x > p0.x, p1.y > p0.y, (p1 - p0).length() < room.CS / 2.0], [true, true, true])
+	for i in 60:
+		room.walk(Vector2.LEFT, 1.0 / 60.0)
+	check("방 밖 앞에서 멈춘다(발 상자가 칸 경계에 닿기 직전)", [room.player_cell.x, room.player.position.x >= 7.0 and room.player.position.x <= 8.0], [0, true])
+	var y0: float = room.player.position.y
+	for i in 5:
+		room.walk(Vector2(-1, 1).normalized(), 1.0 / 60.0)
+	check("벽에 대고 대각선이면 벽 따라 미끄러진다", [room.player.position.x <= 8.0, room.player.position.y > y0], [true, true])
+	room.walk(Vector2.ZERO, 1.0 / 60.0)
+	check("손을 떼면 멈춘다", room.moving, false)
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)

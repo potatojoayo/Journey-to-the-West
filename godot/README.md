@@ -37,15 +37,25 @@ Godot 4(표준판, .NET 아님)를 설치하고 이 폴더의 `project.godot`를
 
 ## 2D 방(`scenes/room.tscn`) - 새 방향
 
-참고 화면처럼 위에서 비스듬히 내려다본 2D 도트 숲. 프로토타입(M6)의 '산기슭 숲' 방 하나를 짓는다. 편집기에서 이 장면을 열고 "현재 씬 실행"으로 본다. 방향키로 손오공이 한 칸씩 걷고 카메라가 따라간다.
+참고 화면처럼 위에서 비스듬히 내려다본 2D 도트 숲. 프로토타입(M6)의 '산기슭 숲' 방 하나를 짓는다. 편집기에서 이 장면을 열고 "현재 씬 실행"으로 본다. 싸움 밖이라 방향키로 손오공이 격자 없이 8방향(대각선 포함)으로 부드럽게 걷고 카메라가 따라간다.
 
 - 방은 32×20칸(칸 32픽셀), 칸은 빈 땅·나무·물·바위(프로토타입과 같은 방 짓기: 나무 무리, 연못, 바위, 바위 덩이, 문 안쪽 비우기). `room_seed`로 다른 방, `doors`로 문 방향(0 오른쪽, 1 왼쪽, 2 아래, 3 위)
 - 그림은 `art/map_kit.py`가 만든다(`godot/art/map/`): 밝은 풀밭(128픽셀 이어 붙는 무늬), 짙은 풀 덩이·물(16픽셀 듀얼 그리드 자동 타일 16모양, 자리마다 따로 그려 무늬가 16픽셀마다 되풀이되지 않는다), 나무 셋·덤불 둘·바위 셋·꽃과 풀포기
 - 듀얼 그리드: 데이터는 16픽셀 칸마다 켜짐/꺼짐, 그림 타일은 반 칸 어긋나 네 모서리를 보고 모양(왼위 1 + 오른위 2 + 왼아래 4 + 오른아래 8)을 고른다. 아틀라스는 모양마다 64×64 묶음
 - 짙은 풀은 나무 둘레와 방 밖 숲에 많고(잡음 + 나무 가까이), 물은 북쪽 물가에 흙 둑, 물가에 물거품
 - 방 둘레 6칸은 빽빽한 숲, 문 밖으로는 숲길. 나무·바위·손오공은 y로 앞뒤를 정하고 발밑에 납작한 그늘
+- 자유 걷기(`free_move`, 기본 켬): 초당 140픽셀. 발 상자(14×9)가 나무·바위·방 밖 칸에 닿으면 그 축만 멈춰 벽을 따라 미끄러지고, 미끄러질 때는 실제로 가는 쪽을 본다. 끄면 예전처럼 한 칸씩(`step`)
 
-화면 찍기: `SHOT=<경로>.png FULL=<경로>.png godot --path . --script res://tests/room_capture.gd`(게임 화면 한 장, 방 전체 한 장)
+화면 찍기: `SHOT=<경로>.png FULL=<경로>.png godot --path . --script res://tests/room_capture.gd`(게임 화면 한 장, 방 전체 한 장). `SCENE=res://scenes/room_na.tscn`을 붙이면 아래 방을 찍는다
+
+### Ninja Adventure 그림 방(`scenes/room_na.tscn`)
+
+같은 방을 [Ninja Adventure Asset Pack](https://pixel-boy.itch.io/ninja-adventure-asset-pack)(Pixel-boy·AAA, CC0) 그림으로 그린다. 방 짓기·걷기는 `room.gd`를 그대로 물려받고 그림만 바꾼다(`scripts/room_na.gd`). 쓰는 그림은 `art/ninja/`에 옮겨 두었다(`CREDITS.md`).
+
+- 팩은 16픽셀 타일·16픽셀 캐릭터라 두 배로 키운다: 칸 32 = 팩 타일 하나, 나무 32×32는 두 칸 폭(지금 나무와 같은 비율)
+- 팩의 물·흙 경계 타일은 타일 한가운데에서 갈리는 듀얼 그리드 꼴이라, 칸 데이터 네 모서리로 16모양을 고른다(`SHAPES`: 블록 안 타일 자리)
+- 흙길: 첫 문에서 다른 문들로 가는 가장 짧은 길과 문 밖 숲길을 잡음으로 넓힌다. 물 둘레 한 칸에는 깔지 않는다(흙·물 타일 바깥이 풀로 칠해져 있어 한 타일에서 겹치면 서로 덮는다)
+- 손오공은 팩의 원숭이 걷기 그림(아래·위·왼·오른 네 열 × 네 장)
 
 ## 2D 높이 시안(`scenes/battle2h.tscn`)
 
@@ -65,4 +75,5 @@ godot --headless --path godot --script res://tests/smoke_test.gd
 godot --headless --path godot --script res://tests/hd2d_test.gd
 godot --headless --path godot --script res://tests/h2d_test.gd
 godot --headless --path godot --script res://tests/room_test.gd
+godot --headless --path godot --script res://tests/room_na_test.gd
 ```

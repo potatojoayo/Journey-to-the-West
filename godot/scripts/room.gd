@@ -4,7 +4,9 @@ extends Node2D
 ## - 땅은 16픽셀 '듀얼 그리드' 자동 타일 세 겹: 밝은 풀밭(이어 붙는 무늬) → 짙은 풀 덩이 → 물(북쪽 물가 흙 둑, 물거품)
 ##   데이터는 16픽셀 칸마다 켜짐/꺼짐, 그림 타일은 반 칸 어긋나 네 모서리를 보고 16가지 모양 중 하나를 고른다
 ## - 방 둘레는 빽빽한 숲, 문(테두리 가운데)으로는 숲 사이 길이 난다
-## - 나무·바위·손오공은 y로 앞뒤를 정한다. 방향키로 손오공이 한 칸씩 걷고 카메라가 따라간다
+## - 나무·바위·손오공은 y로 앞뒤를 정한다. 카메라가 손오공을 따라간다
+## - 싸움 밖(free_move)에서는 격자 없이 방향키로 8방향으로 부드럽게 걷는다. 발 상자가 막힌 칸(나무·바위·방 밖)에 닿으면
+##   축마다 따로 막아 벽을 따라 미끄러진다. free_move를 끄면 예전처럼 한 칸씩(step) 걷는다
 ## 그림은 art/map_kit.py가 만든다(godot/art/map/)
 
 const MW := 32
@@ -16,9 +18,12 @@ enum { FLOOR, TREE, WATER, ROCK }
 const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]   # 프로토타입 순서: 0 오른쪽, 1 왼쪽, 2 아래, 3 위
 const KEY_DIRS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
 const STEP_TIME := 0.11
+const WALK_SPEED := 140.0                     # 자유 걷기 빠르기(화면 픽셀/초, 4칸쯤)
+const FEET := Rect2(-7, -7, 14, 9)            # 발 충돌 상자(발 자리 기준). 칸(32)보다 작아 한 칸 틈도 지나간다
 
 @export var room_seed := 7
 @export var doors: Array[int] = [0, 1, 2]   # 이 방의 문(프로토타입 순서)
+@export var free_move := true               # 싸움 밖: 격자 없이 8방향 자유 걷기
 
 var t := PackedByteArray()        # 칸 → FLOOR/TREE/WATER/ROCK
 var rng := RandomNumberGenerator.new()
@@ -30,6 +35,8 @@ var player_cell := Vector2i.ZERO
 var camera: Camera2D
 var busy := false
 var world: Node2D                 # y 정렬(나무·바위·손오공)
+var fpos := Vector2.ZERO          # 자유 걷기 위치(소수). 그림은 반올림한 자리에 둔다
+var moving := false
 
 
 func _ready() -> void:
@@ -261,7 +268,60 @@ func _spawn_player(at_cell: Vector2i) -> void:
 
 
 # ---------- 조작 ----------
+func _physics_process(delta: float) -> void:
+	if free_move and player != null and not busy:
+		walk(Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down"), delta)
+
+
+## 자유 걷기 한 번: v는 방향(길이 1 이하, 대각선 포함). x·y를 따로 옮겨 막힌 쪽만 멈추니 벽을 따라 미끄러진다
+func walk(v: Vector2, delta: float) -> void:
+	if v == Vector2.ZERO:
+		if moving:
+			moving = false
+			_walk_anim(Vector2.ZERO, delta)
+		return
+	if not moving:
+		fpos = player.position
+		moving = true
+	var d := v * WALK_SPEED * delta
+	var before := fpos
+	_slide(Vector2.RIGHT, d.x)
+	_slide(Vector2.DOWN, d.y)
+	player.position = fpos.round()
+	player_cell = Vector2i(floori(fpos.x / CS), floori(fpos.y / CS))
+	var moved := fpos - before    # 벽을 따라 미끄러지면 실제로 가는 쪽을 본다
+	_walk_anim(moved.normalized() if moved.length() > 0.01 else v, delta)
+
+
+## 한 축으로 amount만큼, 막히면 닿기 직전(1픽셀 안)까지 간다
+func _slide(axis: Vector2, amount: float) -> void:
+	var left := absf(amount)
+	while left > 0.0:
+		var m := minf(left, 1.0) * signf(amount)
+		if not _feet_free(fpos + axis * m):
+			return
+		fpos += axis * m
+		left -= 1.0
+
+
+## 발 상자가 걸을 수 있는 칸에만 걸치는가(상자가 칸보다 작아 네 모서리만 보면 된다)
+func _feet_free(p: Vector2) -> bool:
+	var r := Rect2(p + FEET.position, FEET.size)
+	for c in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
+		if not walkable(Vector2i(floori(c.x / CS), floori(c.y / CS))):
+			return false
+	return true
+
+
+## 걷는 그림(물려받는 장면이 바꾼다). v가 0이면 멈춤
+func _walk_anim(v: Vector2, _delta: float) -> void:
+	if v.x != 0.0:
+		(player.get_child(0) as Sprite2D).flip_h = v.x < 0
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if free_move:
+		return
 	for a in KEY_DIRS:
 		if event.is_action_pressed(a, true):
 			step(KEY_DIRS[a])
