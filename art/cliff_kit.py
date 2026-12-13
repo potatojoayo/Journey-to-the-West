@@ -1,6 +1,6 @@
 # HD-2D 벽 꾸러미: 벽 무늬 4가지(한 층 = 32×24), 풀·흙 처마, 벽 밑 부스러기(돌·풀포기)
-# - 벽: 둥근 바위 두 줄, 맨 아래 2줄은 지층 띠(층을 셀 수 있게), 칸 경계는 세로 틈(변형끼리 이어 붙어도 이음매가 바위 틈으로 보이게)
-#   0 그냥 / 1 금 / 2 이끼 / 3 박힌 회색 돌과 뿌리
+# - 벽: 세로 바위 기둥 다발(원통 명암, 층마다 둥근 머리), 맨 아래 2줄은 지층 띠(층을 셀 수 있게). 노멀맵도 함께 뽑는다
+#   0 그냥 / 1 깨진 금 / 2 이끼 / 3 늘어진 덩굴
 # - 처마(64×16): 위 8줄 풀 처마 두 가지, 아래 8줄 흙 턱 두 가지. 투명 바탕
 # - 부스러기(24×8): 돌 셋, 풀포기(8×6) 하나
 import random, sys
@@ -10,50 +10,72 @@ hx=lambda c:tuple(int(c.lstrip('#')[i:i+2],16) for i in (0,2,4))+(255,)
 C={'b':'#9a6c45','b2':'#7e5636','b3':'#5f3d24','bL':'#b98a5c','bH':'#cfa271','o':'#3d2716',
    'm':'#6f8a3c','mL':'#8aa64a','mD':'#55702e','k':'#2e1c10','s':'#9a988c','sL':'#c2c0b2','sD':'#64625a','r':'#6a4428'}
 VW,VH=32,24
+# Sea of Stars식 세로 바위 기둥: 기둥마다 원통처럼 왼쪽 위가 밝고 오른쪽이 어둡다. 층마다 둥근 머리가 있어 층이 쌓인 기둥으로 보인다.
+P={'H':'#e2bf93','L':'#cfa173','B':'#b5845a','S':'#946540','D':'#6f4a2d','O':'#4a2e1b'}
 def variant(seed,kind):
-    im=Image.new('RGBA',(VW,VH),hx(C['b3']));p=im.load();rnd=random.Random(seed)
-    def blob(cx,cy,rx,ry):
-        for y in range(VH-2):
-            for x in range(-6,VW+6):
-                dx=(x+.5-cx)/rx;dy=(y+.5-cy)/ry;d=dx*dx+dy*dy
-                if d>1 or not(0<=x<VW): continue
-                k='o' if d>0.78 else 'bH' if dx+dy<-0.8 else 'bL' if dx+dy<-0.35 else 'b2' if dx+dy>0.5 else 'b'
-                if k=='b' and (x*7+y*3+seed)%13==0: k='b2'
-                p[x,y]=hx(C[k])
-    for row,(cy,ry) in enumerate(((16.5,6),(6.5,6))):   # 아래 줄 먼저, 위 줄이 덮는다
-        x=rnd.randint(-3,2) if row==0 else rnd.randint(1,5)
-        while x<VW+4:
-            rx=rnd.uniform(4.5,7.5);blob(x+rx,cy+rnd.uniform(-1,1),rx,ry+rnd.uniform(-0.5,1));x+=int(2*rx)-2
-    for x in range(VW):   # 지층 띠: 층마다 하나
-        p[x,VH-2]=hx(C['b3']);p[x,VH-1]=hx(C['o'] if x%5 else C['b3'])
-    for y in range(VH):   # 칸 경계는 옅은 틈만(반듯한 줄이 타일처럼 보이지 않게): 바위 사이 짙은 갈색, 군데군데 끊긴다
-        if (y*5+seed)%7<4: p[0,y]=hx(C['b3'])
-    if kind==1:   # 금
-        x=rnd.randint(9,22)
-        for y in range(2,VH-3):
-            p[x,y]=hx(C['k']);p[min(VW-1,x+1),y]=hx(C['b3'])
-            x=max(3,min(VW-4,x+rnd.choice((-1,0,0,1))))
-    if kind==2:   # 이끼: 위쪽 바위 꼭대기에
-        for y in range(0,9):
-            for x in range(2,VW):
-                if p[x,y][:3] in (hx(C['bL'])[:3],hx(C['bH'])[:3]) and rnd.random()<0.75-y*0.07:
-                    p[x,y]=hx(C['mL'] if y<4 else C['m'])
-        for x in range(2,VW,3):
-            if rnd.random()<.6:
-                for y in range(rnd.randint(1,5)): p[x,y]=hx(C['mD'])
-    if kind==3:   # 박힌 회색 돌, 늘어진 뿌리
-        cx,cy=rnd.randint(10,22),rnd.randint(9,15)
-        for y in range(cy-3,cy+4):
-            for x in range(cx-4,cx+5):
-                dx=(x-cx)/4.2;dy=(y-cy)/3.2;d=dx*dx+dy*dy
-                if d<=1: p[x,y]=hx(C['sD'] if d>0.7 else C['sL'] if dx+dy<-0.3 else C['s'])
-        x=rnd.randint(4,8)
-        for y in range(0,rnd.randint(9,15)):
-            p[x,y]=hx(C['r']);x=max(2,min(VW-2,x+rnd.choice((0,0,1,-1))))
-    return im
-atlas=Image.new('RGBA',(VW*4,VH))
-for k in range(4): atlas.alpha_composite(variant(11+k*7,k),(VW*k,0))
-atlas.save(DST+'/cliff-atlas.png')
+    """한 층(32×24) 무늬와 높이 지도(0~1)를 함께 만든다. 높이 지도로 노멀맵을 뽑는다"""
+    im=Image.new('RGBA',(VW,VH),hx(P['O']));p=im.load();rnd=random.Random(seed)
+    hgt=[[0.0]*VW for _ in range(VH)]
+    x=0
+    while x<VW:   # 기둥: 폭 6~10, 위아래로 둥근 바위 덩이 1~3개를 쌓는다
+        w=rnd.randint(6,10) if VW-x>11 else VW-x
+        y=rnd.randint(0,2);bot=VH-2
+        while y<bot-2:
+            lh=min(bot-y,rnd.randint(6,12)) if bot-y>14 else bot-y
+            x0=x+rnd.randint(0,1);x1=x+w-1-rnd.randint(0,1);y0,y1=y,y+lh-1
+            for yy in range(y0,y1+1):
+                for xx in range(x0,x1+1):
+                    cx=min(xx-x0,x1-xx);cy=min(yy-y0,y1-yy)
+                    if cx<2 and cy<2 and (2-cx)**2+(2-cy)**2>5: continue   # 둥근 모서리
+                    t=(xx-x0+.5)/(x1-x0+1);sv=(yy-y0+.5)/(y1-y0+1)
+                    ph=max(0.0,1-(2*t-1)**2)**0.5;pv=max(0.0,1-(2*sv-1)**4)**0.5
+                    hgt[yy][xx]=ph*pv
+                    edge=(xx in (x0,x1)) or yy==y1 or (cx<2 and cy<2)
+                    if edge: k='O' if (yy==y1 or xx==x1) else 'D'
+                    elif sv<0.18: k='H' if t<0.7 else 'L'
+                    elif t<0.3: k='H' if sv<0.55 else 'L'
+                    elif t<0.42: k='L'
+                    elif t<0.7: k='B' if sv<0.82 else 'S'
+                    elif t<0.86: k='S'
+                    else: k='D'
+                    if k=='B' and (xx*7+yy*5+seed)%11==0: k='S'
+                    p[xx,yy]=hx(P[k])
+            y+=lh+rnd.randint(0,1)
+        x+=w
+    for xx in range(VW):   # 지층 띠: 층마다 하나
+        p[xx,VH-2]=hx(P['D']);p[xx,VH-1]=hx(P['O'] if xx%4 else P['D']);hgt[VH-2][xx]=0.15;hgt[VH-1][xx]=0.05
+    if kind==1:   # 기둥 하나가 가로로 깨진 금
+        y=rnd.randint(8,16)
+        for xx in range(rnd.randint(3,10),rnd.randint(16,28)):
+            p[xx,y]=hx(P['O']);hgt[y][xx]=0.1
+            if rnd.random()<.3: y=max(5,min(VH-4,y+rnd.choice((-1,1))))
+    if kind==2:   # 이끼: 기둥 머리 위에
+        for yy in range(0,7):
+            for xx in range(VW):
+                if hgt[yy][xx]>0.45 and rnd.random()<0.8-yy*0.11:
+                    p[xx,yy]=hx(C['mL'] if yy<3 else C['m'])
+    if kind==3:   # 늘어진 덩굴
+        for _ in range(2):
+            xx=rnd.randint(3,VW-4)
+            for yy in range(0,rnd.randint(10,20)):
+                if yy%2==0 or rnd.random()<.5: p[xx,yy]=hx(C['mD'] if yy%3 else C['m']);hgt[yy][xx]=max(hgt[yy][xx],0.8)
+                if rnd.random()<.25: xx=max(1,min(VW-2,xx+rnd.choice((-1,1))))
+    return im,hgt
+def normal_map(hgt,strength=2.2):
+    """높이 지도 → 노멀맵(OpenGL식: 초록이 위). 가로는 이 무늬 안에서 감싼다"""
+    nm=Image.new('RGBA',(VW,VH));q=nm.load()
+    for y in range(VH):
+        for x in range(VW):
+            gx=hgt[y][(x+1)%VW]-hgt[y][(x-1)%VW]
+            gy=hgt[min(VH-1,y+1)][x]-hgt[max(0,y-1)][x]
+            nx,ny,nz=-gx*strength,gy*strength,1.0
+            l=(nx*nx+ny*ny+nz*nz)**0.5
+            q[x,y]=(int((nx/l*0.5+0.5)*255),int((ny/l*0.5+0.5)*255),int((nz/l*0.5+0.5)*255),255)
+    return nm
+atlas=Image.new('RGBA',(VW*4,VH));natlas=Image.new('RGBA',(VW*4,VH))
+for k in range(4):
+    im,h=variant(11+k*7,k);atlas.alpha_composite(im,(VW*k,0));natlas.alpha_composite(normal_map(h),(VW*k,0))
+atlas.save(DST+'/cliff-atlas.png');natlas.save(DST+'/cliff-atlas-normal.png')
 # ---------- 처마 ----------
 G={'g':'#7a9446','g2':'#66803b','g3':'#4f6a2f','gL':'#92ac56','d':'#c3b48c','d2':'#a8996f','d3':'#8f8160'}
 fr=Image.new('RGBA',(64,16),(0,0,0,0));fp=fr.load()

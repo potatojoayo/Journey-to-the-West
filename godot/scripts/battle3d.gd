@@ -16,6 +16,9 @@ const KEY_STEP_TIME := 0.07
 const KEY_DIRS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
 const CAM_DIST := 22.0
 const CAM_PITCH := 40.0
+const BEVEL_IN := 4 * PX          # 높은 칸 윗날을 비스듬히 깎는 폭(칸 안쪽으로)
+const BEVEL_DOWN := 5 * PX        # 깎아 내려가는 깊이. 벽은 그 아래에서 시작한다
+const CORNER_CUT := 8 * PX        # 높은 땅 바깥 모서리를 위에서 볼 때 비스듬히 잘라 내는 길이(두 변에서 이만큼씩)
 
 var board = Board.new(12, 7)
 var world_h := {}                  # 지형 칸 → 층
@@ -96,6 +99,7 @@ func wh(p: Vector2i) -> int:
 
 
 func _build_terrain() -> void:
+	_build_floors()
 	var top := SurfaceTool.new()
 	top.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var side := SurfaceTool.new()      # 벽: 층마다 한 토막, 변형 4가지, 위는 밝고 아래로 어둡게
@@ -104,24 +108,21 @@ func _build_terrain() -> void:
 	lip.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ao := SurfaceTool.new()        # 벽 밑 바닥 그늘
 	ao.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ground: Image = (load("res://art/ground_world.png") as Texture2D).get_image()
+	_ground = (load("res://art/ground_world.png") as Texture2D).get_image()
 	var rnd := RandomNumberGenerator.new()
 	rnd.seed = 21
 	for z in WORLD.y:
 		for x in WORLD.x:
 			var p := Vector2i(x, z)
 			var y := wh(p) * LEVEL
-			var u0 := float(x) / WORLD.x
-			var v0 := float(z) / WORLD.y
-			var du := 1.0 / WORLD.x
-			var dv := 1.0 / WORLD.y
-			_quad(top, [Vector3(x, y, z), Vector3(x + 1, y, z), Vector3(x + 1, y, z + 1), Vector3(x, y, z + 1)],
-				[Vector2(u0, v0), Vector2(u0 + du, v0), Vector2(u0 + du, v0 + dv), Vector2(u0, v0 + dv)], Vector3.UP)
+			# 윗면: 낮은 이웃 쪽 윗날은 비스듬히 깎여 내려가고, 바깥 모서리는 위에서 볼 때 비스듬히 잘린다
+			_emit_tris(top, _top_tris(p), 0.0, Color.WHITE, false)
+			var cuts := _cut_corners(p)
 			# 옆면: 이웃이 낮으면 그 높이까지(지형 끝은 아래로 한 층 더)
 			for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
 				var n: Vector2i = p + d
-				var inside := n.x >= 0 and n.y >= 0 and n.x < WORLD.x and n.y < WORLD.y
-				var lo := (wh(n) * LEVEL) if inside else -LEVEL
+				var inside := _inside(n)
+				var lo := _hy(n)
 				if lo >= y:
 					continue
 				var a: Vector3
@@ -136,39 +137,27 @@ func _build_terrain() -> void:
 					a = Vector3(x, 0, z); b = Vector3(x, 0, z + 1)
 				var nrm := Vector3(d.x, 0, d.y)
 				# 1. 벽: 층마다 토막, 칸·층마다 변형을 섞고 위아래 빛깔을 준다
-				var segs := ceili((y - lo) / LEVEL - 0.001)
-				for k in segs:
-					var y1 := y - k * LEVEL
-					var y2 := maxf(lo, y - (k + 1) * LEVEL)
-					var var_i := absi(x * 73856093 ^ z * 19349663 ^ k * 83492791 ^ (d.x + 2) * 2654435 ^ (d.y + 2) * 97531) % 4
-					var ua := var_i / 4.0
-					var ub := ua + 0.25
-					var vb := (y1 - y2) / LEVEL
-					var c1 := _wall_shade(y - y1)
-					var c2 := _wall_shade(y - y2) * (0.82 if y2 <= lo + 0.001 else 1.0)
-					_quad(side, [Vector3(a.x, y1, a.z), Vector3(b.x, y1, b.z), Vector3(b.x, y2, b.z), Vector3(a.x, y2, a.z)],
-						[Vector2(ua, 0), Vector2(ub, 0), Vector2(ub, vb), Vector2(ua, vb)], nrm,
-						[Color(c1, c1, c1), Color(c1, c1, c1), Color(c2, c2, c2), Color(c2, c2, c2)])
+				# 4. 벽면을 잘게 나눠 바깥으로 울퉁불퉁 밀어낸다. 벽이 이어지는 쪽 끝은 그대로 이어지고, 모서리 쪽 끝은 0으로 모인다
+				var ta := Vector2i(roundi(a.x - b.x), roundi(a.z - b.z))
+				var cont_a := _wall_continues(p, d, ta)
+				var cont_b := _wall_continues(p, d, -ta)
+				# 잘린 모서리 쪽 끝은 그만큼 짧게(그 자리는 비스듬한 벽이 맡는다)
+				var ulen := 1.0
+				if cuts.has(_corner_at(p, a)):
+					a = a.move_toward(b, CORNER_CUT)
+					ulen -= CORNER_CUT
+					cont_a = false
+				if cuts.has(_corner_at(p, b)):
+					b = b.move_toward(a, CORNER_CUT)
+					ulen -= CORNER_CUT
+					cont_b = false
+				_wall_face(side, a, b, y, lo, nrm, cont_a, cont_b, Vector3i(x, z, (d.x + 2) * 5 + d.y + 2), ulen)
 				# 2. 처마: 벽 위쪽 칸의 바닥빛을 보고 풀이면 풀, 아니면 흙 턱. 벽보다 살짝 바깥에
-				var sx := clampi(int((x + 0.5 + d.x * 0.42) * 32), 0, ground.get_width() - 1)
-				var sz := clampi(int((z + 0.5 + d.y * 0.42) * 32), 0, ground.get_height() - 1)
-				var gc := ground.get_pixel(sx, sz)
-				var grassy := gc.g > gc.r
-				var fv := 0.0 if grassy else 0.5
-				var fu := 0.5 * float((x * 31 + z * 17 + d.x * 7 + d.y * 3) & 1)
-				var out := nrm * 0.012
-				var lh := 8 * PX
-				_quad(lip, [Vector3(a.x, y, a.z) + out, Vector3(b.x, y, b.z) + out, Vector3(b.x, y - lh, b.z) + out, Vector3(a.x, y - lh, a.z) + out],
-					[Vector2(fu, fv), Vector2(fu + 0.5, fv), Vector2(fu + 0.5, fv + 0.5), Vector2(fu, fv + 0.5)], nrm)
+				_lip(lip, a, b, y, nrm, Vector2(x + 0.5 + d.x * 0.42, z + 0.5 + d.y * 0.42), ulen, x * 31 + z * 17 + d.x * 7 + d.y * 3)
 				if not inside:
 					continue
 				# 3. 벽 밑 그늘(아래 칸 바닥 위, 벽에서 멀어질수록 옅게)과 부스러기
-				var g0 := lo + 0.006
-				var deep := nrm * 0.45
-				var dark := Color(0.05, 0.04, 0.03, minf(0.45, 0.28 + 0.1 * (y - lo) / LEVEL))
-				var clear := Color(0.05, 0.04, 0.03, 0.0)
-				_quad(ao, [Vector3(a.x, g0, a.z), Vector3(b.x, g0, b.z), Vector3(b.x, g0, b.z) + deep, Vector3(a.x, g0, a.z) + deep],
-					[Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Vector3.UP, [dark, dark, clear, clear])
+				_ao(ao, a, b, lo, y, nrm)
 				if rnd.randf() < 0.35:
 					for m in rnd.randi_range(1, 2):
 						var s := _billboard("res://art/cliff_debris.png")
@@ -179,6 +168,10 @@ func _build_terrain() -> void:
 						s.position = a.lerp(b, rnd.randf_range(0.15, 0.85)) + nrm * rnd.randf_range(0.08, 0.2)
 						s.position.y = lo
 						add_child(s)
+			# 6. 위에서 볼 때 잘라 낸 바깥 모서리: 비스듬한 벽(두 옆 높이가 다르면 낮은 쪽으로 떨어지는 작은 벽도)
+			for c in cuts:
+				_cut_corner_walls(side, lip, ao, p, c)
+	side.generate_tangents()   # 5. 노멀맵에 필요
 	var mesh := ArrayMesh.new()
 	top.commit(mesh)
 	side.commit(mesh)
@@ -186,6 +179,10 @@ func _build_terrain() -> void:
 	mesh.surface_set_material(0, _pixel_mat("res://art/ground_world.png", false))
 	var wall := _pixel_mat("res://art/cliff_atlas.png", false)
 	wall.vertex_color_use_as_albedo = true
+	# 5. 노멀맵: 기둥 덩이마다 원통 명암이 햇빛 방향을 따른다
+	wall.normal_enabled = true
+	wall.normal_texture = load("res://art/cliff_atlas_normal.png")
+	wall.normal_scale = 0.65
 	mesh.surface_set_material(1, wall)
 	var fringe := _pixel_mat("res://art/cliff_fringe.png", false)
 	fringe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -205,6 +202,350 @@ func _build_terrain() -> void:
 	ami.mesh = ao_mesh
 	ami.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ami)
+
+
+var _noise: FastNoiseLite
+
+
+## 이 칸(p)의 d쪽 벽이 ta 방향 이웃 칸에서도 같은 모양으로 이어지는가(그러면 끝을 모으지 않는다)
+func _wall_continues(p: Vector2i, d: Vector2i, ta: Vector2i) -> bool:
+	var q := p + ta
+	if q.x < 0 or q.y < 0 or q.x >= WORLD.x or q.y >= WORLD.y:
+		return true
+	return wh(q) == wh(p) and _low_of(q, d) == _low_of(p, d)
+
+
+## p의 d쪽 이웃 높이(지형 밖이면 한 층 아래)
+func _low_of(p: Vector2i, d: Vector2i) -> float:
+	return _hy(p + d)
+
+
+## 칸 높이(월드 단위). 지형 밖은 한 층 아래
+func _hy(p: Vector2i) -> float:
+	if p.x < 0 or p.y < 0 or p.x >= WORLD.x or p.y >= WORLD.y:
+		return -LEVEL
+	return wh(p) * LEVEL
+
+
+## 칸 p 윗날 깎기 비트: 낮은 이웃과 닿는 변(1 W, 2 E, 4 N, 8 S)과 꼭짓점(16 NW, 32 NE, 64 SW, 128 SE).
+## 꼭짓점은 그 점에 닿는 칸 가운데 하나라도 낮으면 깎는다. 그래서 같은 높이 이웃끼리는 맞닿는 선이 늘 맞물린다
+func _bevel_flags(p: Vector2i) -> int:
+	var y := _hy(p) - 0.001
+	var lw := _hy(p + Vector2i(-1, 0)) < y
+	var le := _hy(p + Vector2i(1, 0)) < y
+	var ln := _hy(p + Vector2i(0, -1)) < y
+	var ls := _hy(p + Vector2i(0, 1)) < y
+	var f := 0
+	if lw: f |= 1
+	if le: f |= 2
+	if ln: f |= 4
+	if ls: f |= 8
+	if lw or ln or _hy(p + Vector2i(-1, -1)) < y: f |= 16
+	if le or ln or _hy(p + Vector2i(1, -1)) < y: f |= 32
+	if lw or ls or _hy(p + Vector2i(-1, 1)) < y: f |= 64
+	if le or ls or _hy(p + Vector2i(1, 1)) < y: f |= 128
+	return f
+
+
+## 칸 안 좌표(0~1)에서 윗면이 깎여 내려간 정도(0~1, 1이면 BEVEL_DOWN만큼).
+## 변은 띠로, 바깥 모서리는 두 띠 중 큰 쪽(빗각 주름), 안쪽 모서리는 작은 쪽으로 깎는다
+func _top_drop(f: int, lx: float, lz: float) -> float:
+	if f == 0:
+		return 0.0
+	var sw := clampf((BEVEL_IN - lx) / BEVEL_IN, 0.0, 1.0)
+	var se := clampf((lx - 1.0 + BEVEL_IN) / BEVEL_IN, 0.0, 1.0)
+	var sn := clampf((BEVEL_IN - lz) / BEVEL_IN, 0.0, 1.0)
+	var ss := clampf((lz - 1.0 + BEVEL_IN) / BEVEL_IN, 0.0, 1.0)
+	var d := 0.0
+	if f & 1: d = maxf(d, sw)
+	if f & 2: d = maxf(d, se)
+	if f & 4: d = maxf(d, sn)
+	if f & 8: d = maxf(d, ss)
+	if f & 16: d = maxf(d, minf(sw, sn))
+	if f & 32: d = maxf(d, minf(se, sn))
+	if f & 64: d = maxf(d, minf(sw, ss))
+	if f & 128: d = maxf(d, minf(se, ss))
+	return d
+
+
+func _inside(p: Vector2i) -> bool:
+	return p.x >= 0 and p.y >= 0 and p.x < WORLD.x and p.y < WORLD.y
+
+
+## 칸 q에서 위에서 볼 때 비스듬히 잘라 낼 바깥 모서리들(Vector2i(±1, ±1)): 두 옆 이웃이 모두 낮고 지형 안일 때
+func _cut_corners(q: Vector2i) -> Array:
+	var out := []
+	var y := _hy(q) - 0.001
+	for c in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+		var n1: Vector2i = q + Vector2i(c.x, 0)
+		var n2: Vector2i = q + Vector2i(0, c.y)
+		if _inside(n1) and _inside(n2) and _hy(n1) < y and _hy(n2) < y:
+			out.append(c)
+	return out
+
+
+## 칸 p의 꼭짓점 위치 a가 어느 모서리인가(Vector2i(±1, ±1))
+func _corner_at(p: Vector2i, a: Vector3) -> Vector2i:
+	return Vector2i(1 if a.x > p.x + 0.5 else -1, 1 if a.z > p.y + 0.5 else -1)
+
+
+var _floors := {}       # 잘린 모서리 밑 바닥의 주인 칸 → [[잘린 칸, 모서리], ...]
+var _tris_cache := {}   # 칸 → 윗면 삼각형(월드 좌표)
+var _ground: Image
+
+
+## 잘린 모서리 자리는 두 옆 이웃 가운데 높은 쪽 땅이 이어져 들어온다(그 칸 윗면의 일부로 친다)
+func _build_floors() -> void:
+	_floors.clear()
+	_tris_cache.clear()
+	for z in WORLD.y:
+		for x in WORLD.x:
+			var q := Vector2i(x, z)
+			for c in _cut_corners(q):
+				var n1: Vector2i = q + Vector2i(c.x, 0)
+				var n2: Vector2i = q + Vector2i(0, c.y)
+				var owner: Vector2i = n1 if _hy(n1) >= _hy(n2) else n2
+				if not _floors.has(owner):
+					_floors[owner] = []
+				_floors[owner].append([q, c])
+
+
+## 칸 p 윗면 삼각형들(월드 좌표). 깎인 윗날, 잘린 바깥 모서리, 그리고 이웃의 잘린 모서리 밑 바닥(이 칸이 주인일 때)까지.
+## 깎인 정도(_top_drop)는 조각마다 평면이라 높이를 꼭짓점에서만 재도 정확하다
+func _top_tris(p: Vector2i) -> Array:
+	if _tris_cache.has(p):
+		return _tris_cache[p]
+	var f := _bevel_flags(p)
+	var cuts := _cut_corners(p)
+	var tris := []   # 칸 안 좌표: Vector3(lx, 깎인 정도, lz) 셋
+	var xs := [0.0, 1.0]
+	var zs := [0.0, 1.0]
+	if f != 0:
+		xs += [BEVEL_IN, 1.0 - BEVEL_IN]
+		zs += [BEVEL_IN, 1.0 - BEVEL_IN]
+	for c in cuts:
+		xs.append(CORNER_CUT if c.x < 0 else 1.0 - CORNER_CUT)
+		zs.append(CORNER_CUT if c.y < 0 else 1.0 - CORNER_CUT)
+	xs.sort()
+	zs.sort()
+	for j in zs.size() - 1:
+		for i in xs.size() - 1:
+			var x0: float = xs[i]
+			var x1: float = xs[i + 1]
+			var z0: float = zs[j]
+			var z1: float = zs[j + 1]
+			if x1 - x0 < 0.0001 or z1 - z0 < 0.0001:
+				continue
+			var mid := Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5)
+			var in_cut := false
+			for c in cuts:
+				var ci := (1.0 if c.x > 0 else 0.0) - mid.x
+				var cj := (1.0 if c.y > 0 else 0.0) - mid.y
+				if ci * c.x < CORNER_CUT and cj * c.y < CORNER_CUT:
+					in_cut = true
+			if in_cut:
+				continue
+			var q := [Vector3(x0, _top_drop(f, x0, z0), z0), Vector3(x1, _top_drop(f, x1, z0), z0), Vector3(x1, _top_drop(f, x1, z1), z1), Vector3(x0, _top_drop(f, x0, z1), z1)]
+			# 칸 꼭짓점에 닿는 조각은 그 꼭짓점을 지나는 대각선으로 나눠 모서리 주름과 맞춘다
+			if (x1 > 0.9999 and z0 < 0.0001) or (x0 < 0.0001 and z1 > 0.9999):
+				tris.append([q[0], q[1], q[3]])
+				tris.append([q[1], q[2], q[3]])
+			else:
+				tris.append([q[0], q[1], q[2]])
+				tris.append([q[0], q[2], q[3]])
+	# 잘린 모서리 자리(모서리에서 안쪽으로 i, j): 비스듬한 띠는 잘린 선에서 깎여 내려가고, 그 안쪽 세모는 판판하다
+	for c in cuts:
+		var k := CORNER_CUT
+		var e := BEVEL_IN
+		tris.append([_cl(c, k, 0, 1.0), _cl(c, k, e, 0.0), _cl(c, e, k, 0.0)])
+		tris.append([_cl(c, k, 0, 1.0), _cl(c, e, k, 0.0), _cl(c, 0, k, 1.0)])
+		tris.append([_cl(c, k, e, 0.0), _cl(c, k, k, 0.0), _cl(c, e, k, 0.0)])
+	# 이웃의 잘린 모서리 밑 바닥: 이 칸 윗면이 이어진 것. 낮은 쪽으로 떨어지는 변은 깎는다
+	for fc in _floors.get(p, []):
+		var q: Vector2i = fc[0]
+		var c: Vector2i = fc[1]
+		var pw := Vector2(q.x + (1 if c.x > 0 else 0), q.y + (1 if c.y > 0 else 0))
+		var h1 := _hy(q + Vector2i(c.x, 0))
+		var h2 := _hy(q + Vector2i(0, c.y))
+		const N := 4   # 칸 안 2픽셀 간격: 깎인 띠 경계(BEVEL_IN)가 격자선에 온다
+		var pts := {}
+		for a in N + 1:
+			for b in N + 1 - a:
+				var ii := CORNER_CUT * a / N
+				var jj := CORNER_CUT * b / N
+				var lx := pw.x - c.x * ii - p.x
+				var lz := pw.y - c.y * jj - p.y
+				var dr := _top_drop(f, lx, lz)
+				if h2 < h1 - 0.001:
+					dr = maxf(dr, clampf(1.0 - jj / BEVEL_IN, 0.0, 1.0))
+				elif h1 < h2 - 0.001:
+					dr = maxf(dr, clampf(1.0 - ii / BEVEL_IN, 0.0, 1.0))
+				pts[Vector2i(a, b)] = Vector3(lx, dr, lz)
+		for a in N:
+			for b in N - a:
+				tris.append([pts[Vector2i(a, b)], pts[Vector2i(a + 1, b)], pts[Vector2i(a, b + 1)]])
+				if a + b <= N - 2:
+					tris.append([pts[Vector2i(a + 1, b)], pts[Vector2i(a + 1, b + 1)], pts[Vector2i(a, b + 1)]])
+	var y := _hy(p)
+	var out := []
+	for t in tris:
+		var wt := []
+		for v in t:
+			wt.append(Vector3(p.x + v.x, y - BEVEL_DOWN * v.y, p.y + v.z))
+		out.append(wt)
+	_tris_cache[p] = out
+	return out
+
+
+## 잘린 모서리 c의 안쪽 좌표(i, j)를 칸 안 좌표로: Vector3(lx, 깎인 정도, lz)
+func _cl(c: Vector2i, i: float, j: float, drop: float) -> Vector3:
+	return Vector3((1.0 if c.x > 0 else 0.0) - c.x * i, drop, (1.0 if c.y > 0 else 0.0) - c.y * j)
+
+
+## 삼각형들을 낸다. 위에서 볼 때 앞면이 되게 돌려 세우고, marks가 참이면 색만(바닥 표시), 아니면 법선과 바닥 텍스처 좌표
+func _emit_tris(st: SurfaceTool, tris: Array, lift: float, col: Color, marks: bool) -> void:
+	for t in tris:
+		var v0: Vector3 = t[0]
+		var v1: Vector3 = t[1]
+		var v2: Vector3 = t[2]
+		var cr := (v1 - v0).cross(v2 - v0)
+		if cr.length_squared() < 1e-12:
+			continue
+		if cr.y > 0:
+			var tmp := v1
+			v1 = v2
+			v2 = tmp
+			cr = -cr
+		var n := -cr.normalized()
+		for v in [v0, v1, v2]:
+			if marks:
+				st.set_color(col)
+			else:
+				st.set_normal(n)
+				st.set_uv(Vector2(v.x / WORLD.x, v.z / WORLD.y))
+			st.add_vertex(v + Vector3(0, lift, 0))
+
+
+## 다각형(월드 좌표)을 반평면 nx·x + nz·z <= d 안쪽만 남기고 자른다
+func _clip_poly(poly: Array, n: Vector2, d: float) -> Array:
+	var out := []
+	for i in poly.size():
+		var a: Vector3 = poly[i]
+		var b: Vector3 = poly[(i + 1) % poly.size()]
+		var da := n.x * a.x + n.y * a.z - d
+		var db := n.x * b.x + n.y * b.z - d
+		if da <= 0:
+			out.append(a)
+		if (da < 0 and db > 0) or (da > 0 and db < 0):
+			out.append(a.lerp(b, da / (da - db)))
+	return out
+
+
+## 처마 한 토막(a~b, 칸 길이의 ulen만큼): 위쪽 땅 빛을 보고 풀이면 풀, 아니면 흙 턱
+func _lip(st: SurfaceTool, a: Vector3, b: Vector3, y: float, nrm: Vector3, at: Vector2, ulen: float, h: int) -> void:
+	var gc := _ground.get_pixel(clampi(int(at.x * 32), 0, _ground.get_width() - 1), clampi(int(at.y * 32), 0, _ground.get_height() - 1))
+	var fv := 0.0 if gc.g > gc.r else 0.5
+	var fu := 0.5 * float(h & 1)
+	var out := nrm * 0.012
+	var lh := 8 * PX
+	var ly := y - BEVEL_DOWN   # 깎인 윗날 아래 끝(벽 머리)에서 늘어진다
+	_quad(st, [Vector3(a.x, ly, a.z) + out, Vector3(b.x, ly, b.z) + out, Vector3(b.x, ly - lh, b.z) + out, Vector3(a.x, ly - lh, a.z) + out],
+		[Vector2(fu, fv), Vector2(fu + 0.5 * ulen, fv), Vector2(fu + 0.5 * ulen, fv + 0.5), Vector2(fu, fv + 0.5)], nrm)
+
+
+## 벽 밑 바닥 그늘: 벽에서 멀어질수록 옅게
+func _ao(st: SurfaceTool, a: Vector3, b: Vector3, lo: float, y: float, nrm: Vector3) -> void:
+	var g0 := lo + 0.006
+	var deep := nrm * 0.45
+	var dark := Color(0.05, 0.04, 0.03, minf(0.45, 0.28 + 0.1 * (y - lo) / LEVEL))
+	var clear := Color(0.05, 0.04, 0.03, 0.0)
+	_quad(st, [Vector3(a.x, g0, a.z), Vector3(b.x, g0, b.z), Vector3(b.x, g0, b.z) + deep, Vector3(a.x, g0, a.z) + deep],
+		[Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Vector3.UP, [dark, dark, clear, clear])
+
+
+## 위에서 볼 때 잘라 낸 바깥 모서리 c의 벽: 비스듬한 벽 한 토막. 두 옆 높이가 다르면 잘린 자리 바닥이 낮은 쪽으로 떨어지는 작은 벽도
+func _cut_corner_walls(side: SurfaceTool, lip: SurfaceTool, ao: SurfaceTool, q: Vector2i, c: Vector2i) -> void:
+	var y := _hy(q)
+	var pc := Vector3(q.x + (1 if c.x > 0 else 0), 0, q.y + (1 if c.y > 0 else 0))
+	var a := pc - Vector3(c.x * CORNER_CUT, 0, 0)   # 앞뒤(0, c.y)쪽 변 위
+	var b := pc - Vector3(0, 0, c.y * CORNER_CUT)   # 옆(c.x, 0)쪽 변 위
+	var h1 := _hy(q + Vector2i(c.x, 0))
+	var h2 := _hy(q + Vector2i(0, c.y))
+	var floor_h := maxf(h1, h2)
+	var nrm := Vector3(c.x, 0, c.y).normalized()
+	var key := Vector3i(q.x, q.y, 30 + (c.x + 1) * 3 + (c.y + 1))
+	var ulen := CORNER_CUT * sqrt(2.0)
+	_wall_face(side, a, b, y, floor_h, nrm, false, false, key, ulen)
+	_lip(lip, a, b, y, nrm, Vector2(pc.x - c.x * 0.3, pc.z - c.y * 0.3), ulen, q.x + q.y)
+	_ao(ao, a, b, floor_h, y, nrm)
+	if absf(h1 - h2) > 0.001:
+		var lo := minf(h1, h2)
+		var e: Vector3 = a if h2 < h1 else b
+		var en := Vector3(0, 0, c.y) if h2 < h1 else Vector3(c.x, 0, 0)
+		_wall_face(side, e, pc, floor_h, lo, en, false, false, key + Vector3i(0, 0, 20), CORNER_CUT)
+		_lip(lip, e, pc, floor_h, en, Vector2(pc.x - c.x * 0.06, pc.z - c.y * 0.06), CORNER_CUT, q.x)
+		_ao(ao, e, pc, lo, floor_h, en)
+
+
+## 울퉁불퉁 밀어내는 양(0~1): 월드 위치로 정해 이웃 면과 꼭짓점이 맞는다
+func _bump(pos: Vector3) -> float:
+	if _noise == null:
+		_noise = FastNoiseLite.new()
+		_noise.seed = 3
+		_noise.frequency = 1.7
+	return clampf(_noise.get_noise_3d(pos.x, pos.y * 1.4, pos.z) * 0.6 + 0.55, 0.0, 1.0)
+
+
+const BUMP := 0.075    # 벽이 바깥으로 나오는 최대 양(아래 칸을 너무 가리지 않게)
+const COLS_PER_CELL := 4
+const ROWS_PER_LEVEL := 3
+
+
+## ulen: 칸 길이에 견준 이 토막 길이(짧으면 무늬를 그만큼만 쓴다)
+func _wall_face(st: SurfaceTool, a: Vector3, b: Vector3, y: float, lo: float, nrm: Vector3, cont_a: bool, cont_b: bool, key: Vector3i, ulen: float = 1.0) -> void:
+	var top_y := y - BEVEL_DOWN    # 윗날이 깎인 만큼 벽은 그 아래에서 시작한다
+	var bot_y := lo - BEVEL_DOWN   # 아래 칸 땅 밑으로 조금 더 내려 아래 칸 모서리가 깎여도 틈이 없게
+	var segs := ceili((y - bot_y) / LEVEL - 0.001)
+	for k in segs:
+		var y1 := y - k * LEVEL                  # 무늬 기준(층 머리). 맨 위 토막은 깎인 만큼 무늬 위쪽이 잘린다(처마가 덮는다)
+		var y2 := maxf(bot_y, y - (k + 1) * LEVEL)
+		var ys := minf(y1, top_y)
+		var var_i := absi(key.x * 73856093 ^ key.y * 19349663 ^ k * 83492791 ^ key.z * 2654435) % 4
+		var ua := var_i / 4.0
+		var rows := maxi(1, roundi(ROWS_PER_LEVEL * (ys - y2) / LEVEL))
+		var grid := []
+		for j in rows + 1:
+			var row := []
+			var yy := lerpf(ys, y2, float(j) / rows)
+			for i in COLS_PER_CELL + 1:
+				var s := float(i) / COLS_PER_CELL
+				var base := a.lerp(b, s)
+				base.y = yy
+				var taper := 1.0
+				if not cont_a:
+					taper = minf(taper, smoothstep(0.0, 0.3, s))
+				if not cont_b:
+					taper = minf(taper, smoothstep(0.0, 0.3, 1.0 - s))
+				var topfade := smoothstep(0.0, 0.22, top_y - yy)
+				row.append(base + nrm * BUMP * _bump(base) * taper * topfade)
+			grid.append(row)
+		for j in rows:
+			for i in COLS_PER_CELL:
+				var v := [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]
+				var su := [float(i) / COLS_PER_CELL, float(i + 1) / COLS_PER_CELL]
+				var sv := [(y1 - v[0].y) / LEVEL, (y1 - v[2].y) / LEVEL]
+				var uw := 0.25 * ulen
+				var uv := [Vector2(ua + su[0] * uw, sv[0]), Vector2(ua + su[1] * uw, sv[0]), Vector2(ua + su[1] * uw, sv[1]), Vector2(ua + su[0] * uw, sv[1])]
+				var cols := []
+				for q in v:
+					var c := _wall_shade(y - q.y) * (0.82 if q.y <= lo + 0.001 else 1.0)
+					cols.append(Color(c, c, c))
+				var e1: Vector3 = v[1] - v[0]
+				var e2: Vector3 = v[3] - v[0]
+				var fn: Vector3 = e1.cross(e2).normalized()
+				if fn.dot(nrm) < 0:
+					fn = -fn
+				_quad(st, v, uv, fn, cols)
 
 
 ## 벽 빛깔: 윗날에서 몇 층 내려왔나에 따라 어둡게(위는 밝고 바닥 쪽은 축축하게)
@@ -390,33 +731,43 @@ func _redraw_marks() -> void:
 	marks.mesh = mesh
 
 
+## 칸 칠하기: 깎인 윗날·잘린 모서리를 따라 윗면 그대로
 func _cell_fill(st: SurfaceTool, p: Vector2i, col: Color) -> void:
-	var w := p + OFF
-	var y := wh(w) * LEVEL + 0.02
-	for v in [Vector3(w.x, y, w.y), Vector3(w.x + 1, y, w.y), Vector3(w.x + 1, y, w.y + 1), Vector3(w.x, y, w.y), Vector3(w.x + 1, y, w.y + 1), Vector3(w.x, y, w.y + 1)]:
-		st.set_color(col)
-		st.add_vertex(v)
+	_emit_tris(st, _top_tris(p + OFF), 0.02, col, true)
 
 
+## 칸 테두리 한 변(두께 t): 윗면 삼각형을 그 띠로 잘라 낸다. 그 변 끝이 잘린 모서리면 비스듬한 선도 함께
 func _cell_edge(st: SurfaceTool, p: Vector2i, d: Vector2i, col: Color, t: float) -> void:
 	var w := p + OFF
-	var y := wh(w) * LEVEL + 0.03
 	var x0 := float(w.x)
 	var z0 := float(w.y)
-	var r: Rect2
+	var foot := [[Vector2(-1, 0), -x0], [Vector2(1, 0), x0 + 1], [Vector2(0, -1), -z0], [Vector2(0, 1), z0 + 1]]
+	var bands := []
 	if d == Vector2i.UP:
-		r = Rect2(x0, z0, 1, t)
+		bands.append([Vector2(0, 1), z0 + t])
 	elif d == Vector2i.DOWN:
-		r = Rect2(x0, z0 + 1 - t, 1, t)
+		bands.append([Vector2(0, -1), -(z0 + 1 - t)])
 	elif d == Vector2i.LEFT:
-		r = Rect2(x0, z0, t, 1)
+		bands.append([Vector2(1, 0), x0 + t])
 	else:
-		r = Rect2(x0 + 1 - t, z0, t, 1)
-	var a := r.position
-	var b := r.end
-	for v in [Vector3(a.x, y, a.y), Vector3(b.x, y, a.y), Vector3(b.x, y, b.y), Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(a.x, y, b.y)]:
-		st.set_color(col)
-		st.add_vertex(v)
+		bands.append([Vector2(-1, 0), -(x0 + 1 - t)])
+	for c in _cut_corners(w):
+		if (d.y != 0 and c.y == d.y) or (d.x != 0 and c.x == d.x):
+			var px := x0 + (1 if c.x > 0 else 0)
+			var pz := z0 + (1 if c.y > 0 else 0)
+			bands.append([Vector2(-c.x, -c.y), CORNER_CUT + t * sqrt(2.0) - c.x * px - c.y * pz])
+	var tris := []
+	for tri in _top_tris(w):
+		var base: Array = tri
+		for pl in foot:
+			base = _clip_poly(base, pl[0], pl[1])
+		if base.size() < 3:
+			continue
+		for bd in bands:
+			var poly := _clip_poly(base, bd[0], bd[1])
+			for k in range(1, poly.size() - 1):
+				tris.append([poly[0], poly[k], poly[k + 1]])
+	_emit_tris(st, tris, 0.03, col, true)
 
 
 # ---------- 입력(2D 장면과 같은 조작) ----------
