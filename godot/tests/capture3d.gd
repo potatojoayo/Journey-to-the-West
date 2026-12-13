@@ -1,21 +1,24 @@
 extends SceneTree
 ## HD-2D 시안 화면 한 장 찍기: 손오공을 고르고 커서를 곰 칸에 둔다.
-## SHOT=<경로>.png godot --path . --script res://tests/capture3d.gd
+## SHOT=<경로>.png [SCENE=res://scenes/battle2h.tscn] [TURNS=n] godot --path . --script res://tests/capture3d.gd
 
 func _initialize() -> void:
 	_run()
 
 
 func _run() -> void:
-	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-	root.size = Vector2i(1920, 1080)   # 실제 창처럼 1080p로 그린다
+	var path := OS.get_environment("SCENE") if OS.get_environment("SCENE") != "" else "res://scenes/battle3d.tscn"
+	if path.ends_with("battle3d.tscn"):
+		root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		root.size = Vector2i(1920, 1080)   # HD-2D는 실제 창처럼 1080p로 그린다(2D는 640×360 그대로)
 	await process_frame
-	var scene = load("res://scenes/battle3d.tscn").instantiate()
+	var scene = load(path).instantiate()
 	root.add_child(scene)
 	await process_frame
 	var turns := int(OS.get_environment("TURNS")) if OS.get_environment("TURNS") != "" else 0
 	for i in absi(turns):
-		scene.turn(signi(turns))
+		if scene.has_method("turn"):
+			scene.turn(signi(turns))
 	await create_timer(0.6).timeout
 	scene.accept()
 	scene.hover = Vector2i(6, 1)
