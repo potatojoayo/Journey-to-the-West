@@ -11,7 +11,7 @@
 #   path.png  흙길 16×16: 열 0~4 자동 타일 다섯 장(외딴·세로·가로·안쪽 모서리·가득), 줄 = 닳은 정도(짙음·보통·옅음), 0줄 5~7은 길 위 돌
 #   tall_grass.png  긴풀 16×16: 줄 = 모양 둘, 열 = 왼쪽으로 2·1도트 누움 · 선 것 · 오른쪽으로 1·2도트 누움 · 갈라짐 1·2도트
 #   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장 + 서 있기 두 장(원본 그림 art/sprites/wukong.png를 도트 편집기로 고친다)
-# python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph)
+# python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph. 끝에 Godot 다시 가져오기까지 한다)
 import math, os, sys
 from PIL import Image
 
@@ -455,5 +455,20 @@ for col, frames in enumerate(wk_cols):
                 if ch != '.':
                     wp[col * T + x, row * T + y] = ix(WK_SLOT[ch])
 wk.save(os.path.join(DST, 'wukong_walk.png'))
+
+
+# ---------- Godot 다시 가져오기 ----------
+# Godot는 그림 파일이 바뀌어도 게임을 바로 켜면 예전에 가져온 사본(.godot/imported)을 쓴다.
+# 내보낸 폴더가 Godot 프로젝트 안이고 godot 명령이 있으면 여기서 다시 가져온다(에디터를 열어도 다시 가져온다)
+proj = os.path.abspath(DST)
+while proj != os.path.dirname(proj) and not os.path.exists(os.path.join(proj, 'project.godot')):
+    proj = os.path.dirname(proj)
+if os.path.exists(os.path.join(proj, 'project.godot')):
+    import shutil, subprocess
+    if shutil.which('godot'):
+        subprocess.run(['godot', '--headless', '--path', proj, '--import'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print('Godot 다시 가져옴')
+    else:
+        print('godot 명령이 없어 다시 가져오지 못했다: Godot 에디터로 프로젝트를 한 번 열면 바뀐 그림이 들어간다')
 
 print('ok')
