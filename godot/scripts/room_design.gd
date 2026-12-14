@@ -85,6 +85,8 @@ var queued := Vector2i.ZERO      # 뛰는 동안 새로 누른 방향: 짧게 �
 var yogi := 0                 # 요기 단계(0 ~ YOGI_MAX)
 var lamps: Array[Glow] = []   # 석등 빛무리(불꽃 자리)
 var lantern_cells := {}       # 석등 칸(못 지나간다)
+var tall := {}                # 긴풀 칸 → 모양(0·1). 지나갈 수 있다
+var tall_sprites := {}        # 긴풀 칸 → 그림(TallGrass)
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
 var info: Label
 var zoom_i := 1
@@ -216,6 +218,7 @@ func regenerate(seed_: int) -> void:
 	pond.clear()
 	lamps.clear()
 	lantern_cells.clear()
+	tall_sprites.clear()
 	rng.seed = room_seed
 	_gen_room()
 	_build_visual_data()
@@ -424,7 +427,23 @@ func _build_visual_data() -> void:
 	for c in dirt.keys():
 		if not _dirt_ok(c):
 			dirt.erase(c)
+	_place_tall_grass()
 	_build_depth()
+
+
+## 긴풀 덩이: 노이즈가 높은 빈 땅을 덩이째(빈 땅의 열에 한두 칸쯤). 흙길·물가 한 칸(갈대 자리)·문 세 칸 안은 뺀다
+func _place_tall_grass() -> void:
+	tall.clear()
+	var nz := FastNoiseLite.new()
+	nz.seed = room_seed + 77
+	nz.frequency = 0.14
+	for y in MH:
+		for x in MW:
+			var c := Vector2i(x, y)
+			if at(c) != FLOOR or dirt.has(c) or near_water(c) or doors.any(func(d): return Vector2(door_in(d)).distance_to(Vector2(c)) < 3.0):
+				continue
+			if nz.get_noise_2d(x, y) > 0.28:
+				tall[c] = cell_hash(x, y, room_seed + 31) % 2
 
 
 func is_tree(p: Vector2i) -> bool:
@@ -694,6 +713,19 @@ func _build_props() -> void:
 		var h := cell_hash(p.x, p.y, room_seed + 5) % 20
 		var v := 0 if h < 12 else (1 if h < 16 else (3 if h < 19 else 2))
 		_glyph(Rect2(Vector2(v * 16, 48), Vector2(16, 32)), p, Vector2(-8, -31))
+	for c in tall:
+		var g := TallGrass.new()
+		g.texture = load(GL + "tall_grass.png")
+		g.centered = false
+		g.region_enabled = true
+		g.scale = Vector2(K, K)
+		g.offset = Vector2(-8, -15.5)
+		g.position = foot(c) + Vector2(0, 1)   # 같은 칸에 선 손오공보다 한 줄 앞: 다리·허리를 풀잎이 가린다
+		g.variant = tall[c]
+		g.cell = c
+		world.add_child(g)
+		tall_sprites[c] = g
+		extras += 1
 	_place_reeds()
 	_build_fog()
 
@@ -826,6 +858,7 @@ func tick(d: Vector2i, delta: float) -> void:
 			left -= need
 			hop_t = -1.0          # 내려앉음
 			land_t = LAND_T
+			_rustle_land(player_cell, DIRS[facing])
 		elif land_t > 0.0:
 			var u := minf(left, land_t)
 			land_t -= u
@@ -863,10 +896,28 @@ func _start_hop(d: Vector2i) -> bool:
 	if not walkable(to):
 		return false
 	hop_from = foot(player_cell)
+	_rustle_leave(player_cell, d)
 	player_cell = to
 	hop_t = 0.0
 	hop_n += 1
 	return true
+
+
+## 긴풀에 내려앉음: 들어온 쪽(d)으로 세게 밀고 풀 조각이 튄다. 서 있는 동안은 살짝 갈라진 채
+func _rustle_land(c: Vector2i, d: Vector2i) -> void:
+	if tall_sprites.has(c):
+		var g: TallGrass = tall_sprites[c]
+		g.push(d, TallGrass.LAND_PUSH)
+		g.part_rest = 1.0
+		g.splash()
+
+
+## 긴풀을 떠남: 가는 쪽(d)으로 조금 끌려갔다가 닫힌다
+func _rustle_leave(c: Vector2i, d: Vector2i) -> void:
+	if tall_sprites.has(c):
+		var g: TallGrass = tall_sprites[c]
+		g.push(d, TallGrass.LEAVE_PUSH)
+		g.part_rest = 0.0
 
 
 ## 얕은 물: 지금 그림이 있는 칸(뛰는 중이면 지나는 칸)으로 정한다
@@ -903,7 +954,7 @@ func _place_lanterns() -> void:
 			continue
 		for d in D4:
 			var n: Vector2i = c + d
-			if in_map(n) and at(n) == FLOOR and not dirt.has(n) and not spots.has(n):
+			if in_map(n) and at(n) == FLOOR and not dirt.has(n) and not tall.has(n) and not spots.has(n):
 				spots.append(n)
 	var taken: Array = []
 	for i in range(0, spots.size(), maxi(1, spots.size() / 4)):
@@ -995,6 +1046,8 @@ class GlyphGround extends Node2D:
 					pass   # 깊은 물 안은 비워 둔다(물가 선과 잔물결이 따로 그린다)
 				elif room.dirt.has(p):
 					src = Vector2i(h % 3, 1)
+				elif room.tall.has(p):
+					pass   # 긴풀이 덮는다
 				elif (room.in_map(p) and room.at(p) == room.FLOOR) or (not room.in_map(p) and not room.border_trees.has(p)):
 					var k := h % 20
 					src = Vector2i(k % 4, 0) if k >= 2 else Vector2i(-1, -1)   # 열에 아홉은 풀포기
@@ -1002,8 +1055,84 @@ class GlyphGround extends Node2D:
 					src = Vector2i(3, 0)
 				if src.x >= 0:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)))
-				if room.in_map(p) and room.at(p) == room.FLOOR and not room.dirt.has(p) and h % 23 == 0:
+				if room.in_map(p) and room.at(p) == room.FLOOR and not room.dirt.has(p) and not room.tall.has(p) and h % 23 == 0:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 5) * 16, Vector2(16, 16)))   # 꽃
+
+
+## 긴풀 한 칸(tall_grass.png: 줄 = 모양, 열 = 왼쪽 2·1 · 선 것 · 오른쪽 1·2 · 갈라짐 1·2). 풀잎 끝을 용수철 둘로 움직인다:
+## - 눕기(lean, -2~2도트): 옆으로 지나가면 가는 쪽으로 밀렸다가 되튕겨 한 번 살짝 반대로 넘어간 뒤 선다(덜 감쇠한 용수철)
+## - 갈라짐(part, 0~2도트): 위아래로 들어오면 잎이 양옆으로 갈라지고, 손오공이 서 있는 동안은 살짝 갈라진 채로 있다가 떠나면 닫힌다
+## - 바람: 몇 초에 한 번 바람 앞머리가 왼쪽에서 오른쪽으로 방을 훑고, 지나가는 칸마다 오른쪽으로 살짝 민다
+## 내려앉을 때는 풀 조각 둘이 도트 하나 크기로 튀었다 떨어진다
+class TallGrass extends Sprite2D:
+	const STIFF := 180.0         # 용수철 세기
+	const DAMP := 7.0            # 감쇠: 2도트 눕고 → 1도트 되넘어가고 → 선다(0.4초쯤)
+	const LAND_PUSH := 38.0      # 내려앉을 때 미는 세기(끝이 2도트까지)
+	const LEAVE_PUSH := 21.0     # 떠날 때(1도트)
+	const GUST_PUSH := 22.0      # 바람(1도트)
+	const GUST_EVERY := 7.0      # 바람 주기(초)
+	const GUST_SPEED := 9.0      # 바람이 지나가는 빠르기(칸/초)
+	var variant := 0
+	var cell := Vector2i.ZERO
+	var lean := 0.0
+	var lean_v := 0.0
+	var part := 0.0
+	var part_v := 0.0
+	var part_rest := 0.0         # 손오공이 서 있으면 1(살짝 갈라짐)
+	var gust_d := -99.0          # 지난 프레임 바람 앞머리와의 거리
+	var bits: Array = []         # 튀는 풀 조각 [자리, 속도, 남은 시간](도트 단위)
+	var shown := -1              # 지금 그림 열
+
+	func _ready() -> void:
+		show_col(2)
+
+	func show_col(c: int) -> void:
+		shown = c
+		region_rect = Rect2(c * 16, variant * 16, 16, 16)
+
+	## 손오공이 d쪽으로 지나가며 민다. 옆이면 눕고, 위아래면 갈라진다
+	func push(d: Vector2i, strength: float) -> void:
+		if d.x != 0:
+			lean_v += d.x * strength
+		else:
+			part_v += strength
+
+	func splash() -> void:
+		var h := RoomDesign.cell_hash(cell.x, cell.y, int(Time.get_ticks_msec()))
+		bits = []
+		for k in 2:
+			var vx := float((h >> (k * 4)) % 9 - 4) * 4.0
+			bits.append([Vector2(float((h >> (k * 3 + 1)) % 9) - 4.0, -6.0), Vector2(vx, -30.0 - float(k) * 8.0), 0.4])
+
+	func _process(delta: float) -> void:
+		var dt := minf(delta, 1.0 / 30.0)
+		var front := fmod(Time.get_ticks_msec() / 1000.0, GUST_EVERY) * GUST_SPEED - 4.0   # 바람 앞머리(칸 x)
+		var gd := front - float(cell.x) - float(cell.y) * 0.3
+		if gust_d < 0.0 and gd >= 0.0 and gd < 2.0:
+			lean_v += GUST_PUSH
+		gust_d = gd
+		lean_v += (-STIFF * lean - DAMP * lean_v) * dt
+		lean += lean_v * dt
+		part_v += (-STIFF * (part - part_rest) - DAMP * part_v) * dt
+		part += part_v * dt
+		var lp := clampi(roundi(lean), -2, 2)
+		var pp := clampi(roundi(part), 0, 2)
+		var c := 2 + lp   # 옆으로 눕는 움직임이 먼저, 멈춰 있으면 갈라짐
+		if absf(lean) < 0.5 and pp > 0:
+			c = 5 + pp - 1
+		if c != shown:
+			show_col(c)
+		if not bits.is_empty():
+			for b in bits:
+				b[1].y += 120.0 * delta
+				b[0] += b[1] * delta
+				b[2] -= delta
+			bits = bits.filter(func(b): return b[2] > 0.0)
+			queue_redraw()
+
+	func _draw() -> void:
+		for b in bits:
+			draw_rect(Rect2((b[0] as Vector2).floor(), Vector2(1, 1)), RoomDesign.ix(3))
 
 
 ## 빛무리(HD-2D 느낌): 더하기로 겹쳐 그려 검은 땅 위에도 빛이 번진다(팔레트 셰이더를 타지 않는 매끈한 빛).

@@ -126,6 +126,46 @@ func _run() -> void:
 	var reach_without: int = room._reach_count()
 	room.lantern_cells = lc
 	check("석등은 막고, 갇힌 빈 땅 없음", [lc.size() > 0, lc.keys().all(func(c): return not room.walkable(c)), reach_without - reach_with], [true, true, lc.size()])
+	# 긴풀: 빈 땅에만(흙길·물가 한 칸·문 세 칸 안·석등 칸 제외), 지나갈 수 있고, 칸마다 그림 하나가 손오공보다 한 줄 앞(발을 가린다)
+	var tall_bad := 0
+	for c in room.tall:
+		var bad: bool = room.at(c) != room.FLOOR or room.dirt.has(c) or room.near_water(c) or room.lantern_cells.has(c) or not room.walkable(c)
+		bad = bad or room.doors.any(func(d): return Vector2(room.door_in(d)).distance_to(Vector2(c)) < 3.0)
+		tall_bad += 1 if bad else 0
+	var tc: Vector2i = room.tall.keys()[0]
+	check("긴풀은 빈 땅 덩이, 지나간다, 발을 가린다", [room.tall.size() >= 6, tall_bad, room.tall_sprites.size(), room.tall_sprites[tc].position.y > room.foot(tc).y], [true, 0, room.tall.size(), true])
+	# 사라락: 긴풀 옆 빈 칸에서 옆으로(가로) 긴풀로 뛰면, 내려앉을 때 가는 쪽으로 밀려 눕고(1·2도트) 되튕겨 한 번 반대로 살짝
+	# 넘어간 뒤 선다. 서 있는 동안은 살짝 갈라진 채(갈라짐 1), 떠나면 닫혀 선 그림으로 돌아온다
+	var from := Vector2i(-1, -1)
+	var into := Vector2i.ZERO
+	for c in room.tall:
+		for v in [Vector2i.LEFT, Vector2i.RIGHT]:
+			if from.x < 0 and room.walkable(c - v) and not room.tall.has(c - v):
+				from = c - v
+				into = v
+	room.place_player(from)
+	var g = room.tall_sprites[from + into]
+	g.lean = 0.0
+	g.lean_v = 0.0
+	g.part = 0.0
+	g.part_v = 0.0
+	g.gust_d = 99.0
+	room.tick(into, room.HOP_T + 0.001)
+	var splashed: bool = g.bits.size() > 0
+	var cols := []
+	for i in 60:
+		g.gust_d = 99.0   # 시험 중에는 바람을 막는다
+		g._process(1.0 / 60.0)
+		cols.append(g.shown)
+	var pushed: bool = cols.has(2 + 2 * into.x) or cols.has(2 + into.x)
+	var back: bool = cols.has(2 - into.x)
+	check("긴풀에 옆으로 내려앉으면 풀 조각이 튀고, 밀려 눕고 되튕긴 뒤 살짝 갈라진 채로 선다", [splashed, pushed, back, g.shown], [true, true, true, 5])
+	room.tick(-into, room.LAND_T + room.HOP_T * 0.3)
+	for i in 90:
+		g.gust_d = 99.0
+		g._process(1.0 / 60.0)
+	check("긴풀을 떠나면 닫혀 선다", [g.part_rest, g.shown], [0.0, 2])
+	room.tick(Vector2i.ZERO, room.HOP_T + room.LAND_T)
 	# 못 지나가는 칸(나무)에 낮은 덤불 그림은 없다
 	var bushes: int = room.world.get_children().filter(func(n): return n is Sprite2D and n.region_rect.position == Vector2(2, 5) * 16).size()
 	check("낮은 덤불 그림 없음", bushes, 0)

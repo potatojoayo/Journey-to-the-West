@@ -5,8 +5,9 @@
 #   - 빛 받는 왼쪽은 3번, 그늘진 오른쪽은 2번: 밝기만이 아니라 색 자체가 바뀐다(예: 연두 ↔ 청록)
 #   - 나무·바위·덤불·돌은 한 줄 건너 한 줄만 칠한 가로 줄무늬(옛 모니터 주사선 느낌)
 #   - 나무는 한 칸 폭, 두 칸 높이(위 칸으로 솟아 숲이 겹겹이 보인다), 층마다 톱니 끝
-#   tiles.png  16픽셀 칸 8×6: 0줄 풀포기(빈 땅을 고르게 채운다), 1줄 디딤돌 길, 2줄 비움(물은 게임이 물가 선·잔물결로 그린다),
+#   tiles.png  16픽셀 칸 8×6: 0줄 풀포기(빈 땅을 고르게 채운다), 1줄 디딤돌 길, 2줄 비움,
 #              3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무)와 큰 바위(16×32: 큰 바위 하나·바위 둘 무더기), 5줄 작은 돌·자갈·덤불·꽃·석등·갈대
+#   tall_grass.png  긴풀 16×16: 줄 = 모양 둘, 열 = 왼쪽으로 2·1도트 누움 · 선 것 · 오른쪽으로 1·2도트 누움 · 갈라짐 1·2도트
 #   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장(시안용 임시 그림)
 # python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph)
 import math, os, sys
@@ -73,6 +74,32 @@ def path(p, ox, oy, k):
     for st in spots:
         stone(p, ox, oy, *st)
     put(p, ox, oy, [(13 - k * 4, 13 - k), (7 + k, 1 + k * 2)], 5)
+
+
+# ---------- 긴풀(지나갈 수 있다) ----------
+# 가는 풀잎 아홉(키 5~9도트: 손오공 다리·허리까지만 가린다), 빛 쪽 3번·그늘 쪽 2번이 섞이고 큰 잎 끝 몇은 밝은 4번.
+# 눕는 장: 잎마다 위로 갈수록 옆으로 밀린다(끝이 1도트·2도트). 갈라진 장은 가운데 왼쪽 잎은 왼쪽, 오른쪽 잎은 오른쪽으로 눕는다.
+# 게임이 용수철처럼 밀렸다 되튕기는 값을 이 장들로 보여 준다(TallGrass)
+TALL = [
+    # (밑동 x, 키, 번호, 끝 휨, 끝 밝음)
+    [(1, 5, 2, 0, 0), (3, 7, 3, -1, 0), (5, 9, 3, 1, 1), (6, 5, 2, 0, 0), (8, 9, 3, -1, 1), (10, 6, 2, 1, 0), (11, 8, 3, 1, 0), (13, 5, 2, -1, 0), (14, 7, 3, 0, 0)],
+    [(0, 6, 3, 1, 0), (2, 8, 3, 1, 1), (4, 5, 2, 0, 0), (6, 7, 2, -1, 0), (7, 9, 3, 1, 1), (9, 6, 3, 0, 0), (11, 8, 2, -1, 0), (12, 6, 3, 1, 0), (14, 8, 3, -1, 1)],
+]
+
+
+def tall_grass(p, ox, oy, spec, lean, part=False):
+    """lean: 끝이 옆으로 밀리는 도트 수(-2~2). part면 가운데 왼쪽 잎은 왼쪽, 오른쪽 잎은 오른쪽으로"""
+    for x0, h, i, bend, tip in spec:
+        top = T - h
+        side = (-1 if x0 < 7.5 else 1) if part else 1
+        for y in range(top, T):
+            v = lean * side * (((T - 1 - y) / 8.0) ** 1.4)
+            s = int(math.copysign(math.floor(abs(v) + 0.5), v))
+            x = x0 + s + (bend if y == top else 0)
+            put(p, ox, oy, [(x, y)], 4 if tip and y == top else i)
+
+
+TALL_FRAMES = [(-2, False), (-1, False), (0, False), (1, False), (2, False), (1, True), (2, True)]
 
 
 # ---------- 나무(16×32) ----------
@@ -227,6 +254,13 @@ for k, parts in enumerate(BOULDERS):
 for k in range(6):
     props(px, k * T, T * 5, k)
 atlas.save(os.path.join(DST, 'tiles.png'))
+
+tg = Image.new('RGBA', (T * len(TALL_FRAMES), T * len(TALL)), (0, 0, 0, 0))
+tgp = tg.load()
+for k, spec in enumerate(TALL):
+    for f, (lean, part) in enumerate(TALL_FRAMES):
+        tall_grass(tgp, f * T, k * T, spec, lean, part)
+tg.save(os.path.join(DST, 'tall_grass.png'))
 
 
 # ---------- 손오공(16×16, 4방향 × 걷기 4장) ----------
