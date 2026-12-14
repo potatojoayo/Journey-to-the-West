@@ -1666,7 +1666,8 @@ func _update_info() -> void:
 ##  - 얼굴: 아래가 마스크 밖인 점부터 위로 CLIFF_FACE칸(48도트)까지 마스크 안을 따라 솟는다. 윗선은 들쭉날쭉(노이즈로 0~5도트 깎임).
 ##    대각선 경계에서는 열마다 밑선이 한 도트씩 달라 비스듬한 평행사변형 면이 된다.
 ##    면은 세로로 길쭉한 셀 노이즈 조각(바위 기둥·판): 조각마다 빛 쪽 2번 또는 그늘 1번, 조각 사이 금은 비우고(검은 틈),
-##    윗선 아래 네 줄은 빛 맺힌 턱(빛 조각 4번·그늘 조각 2번), 맨 아래 세 줄은 발치 그늘 1번. 세계 도트 짝수 줄만 칠한다(주사선)
+##    윗선 아래 네 줄은 빛 맺힌 턱(빛 조각 4번·그늘 조각 2번), 맨 아래 세 줄은 발치 그늘 1번. 면은 세계 도트 ROW(3)줄에 한 줄만
+##    칠하고(나무보다 듬성한 줄무늬), 턱만 두 줄에 한 줄로 또렷하게. 금(CRACK)이 넓어 줄이 군데군데 끊긴다
 ##  - 벼랑: 위가 마스크 밖(열린 땅, 방 땅 끝 = 내려다보는 쪽)인 점부터 아래로 CLIFF_DROP칸(32도트) 내려가다 아랫선이 성기게
 ##    끊겨 어둠으로 사라진다(남쪽을 보는 면이라 보인다. 아래 방에서 보면 같은 변이 솟은 절벽이라 높이가 맞는다)
 ##  - 옆벽: 옆이 마스크 밖(열린 땅)이고 위아래는 마스크 안인 점(경계가 곧게 서는 곳)부터 안쪽 8도트에 세로 바위 벽(바깥 두 도트는 곧은 모서리: 서쪽을 보면 빛 4·2번,
@@ -1677,6 +1678,8 @@ func _update_info() -> void:
 class CliffArt extends Node2D:
 	const CHAMFER := 11           # 튀어나온 모서리를 깎는 크기(도트, 칸 16)
 	const FILL := 9               # 꺾여 들어간 모서리를 채우는 크기(도트)
+	const ROW := 3                # 바위 면은 세계 도트 ROW줄에 한 줄만 칠한다(턱·모서리는 두 줄에 한 줄로 또렷하게)
+	const CRACK := -0.8           # 조각 사이 금 문턱(클수록 금이 넓어 줄이 군데군데 끊긴다)
 	var room
 	var rock := FastNoiseLite.new()
 	var crack := FastNoiseLite.new()
@@ -1743,7 +1746,7 @@ class CliffArt extends Node2D:
 
 	## 바위 면 한 점의 번호: 세로로 길쭉한 조각(가로 1 : 세로 0.4)마다 빛·그늘, 조각 사이 금이면 -1(비움)
 	func _rock(X: int, Y: int) -> int:
-		if crack.get_noise_2d(X, Y * 0.4) < -0.86:
+		if crack.get_noise_2d(X, Y * 0.4) < CRACK:
 			return -1
 		return 2 if rock.get_noise_2d(X, Y * 0.4) > -0.15 else 1
 
@@ -1807,12 +1810,13 @@ class CliffArt extends Node2D:
 				break
 		for k in k_end + 1:
 			var Y := Yb - k
-			if Y % 2 != 0:
+			var lip := k >= k_end - 4
+			if Y % (2 if lip else ROW) != 0:
 				continue
 			var i := _rock(X, Y)
 			if i < 0:
 				continue
-			if k >= k_end - 4:
+			if lip:
 				i = 4 if i == 2 else 2          # 윗선 턱
 			elif k <= 3:
 				i = 1                           # 발치 그늘
@@ -1830,7 +1834,7 @@ class CliffArt extends Node2D:
 					continue
 				_dot(x, Y, (4 if w == 0 else 2) if lit else (2 if w == 0 else 1))
 				continue
-			if Y % 2 != 0:
+			if Y % ROW != 0:
 				continue
 			var i := _rock(x, Y)
 			if i < 0 or (w >= 6 and (x + Y) % 3 == 0):
@@ -1844,7 +1848,7 @@ class CliffArt extends Node2D:
 			var Y := Yt + k
 			if not _in(X, Y):
 				break
-			if Y % 2 != 0:
+			if Y % (2 if k <= 3 else ROW) != 0:
 				continue
 			var i := _rock(X, Y)
 			if i < 0:
