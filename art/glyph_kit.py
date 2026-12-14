@@ -5,7 +5,8 @@
 #   - 빛 받는 왼쪽은 3번, 그늘진 오른쪽은 2번: 밝기만이 아니라 색 자체가 바뀐다(예: 연두 ↔ 청록)
 #   - 나무·바위·덤불·돌은 한 줄 건너 한 줄만 칠한 가로 줄무늬(옛 모니터 주사선 느낌)
 #   - 나무는 한 칸 폭, 두 칸 높이(위 칸으로 솟아 숲이 겹겹이 보인다), 층마다 톱니 끝
-#   tiles.png  16픽셀 칸 8×6: 0줄 풀포기(빈 땅을 고르게 채운다), 1줄 디딤돌 길, 2줄 비움(물은 게임이 물가 선·잔물결로 그린다), 3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무), 5줄 바위·자갈·덤불·꽃·석등·갈대
+#   tiles.png  16픽셀 칸 8×6: 0줄 풀포기(빈 땅을 고르게 채운다), 1줄 디딤돌 길, 2줄 비움(물은 게임이 물가 선·잔물결로 그린다),
+#              3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무)와 큰 바위(16×32: 큰 바위 하나·바위 둘 무더기), 5줄 작은 돌·자갈·덤불·꽃·석등·갈대
 #   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장(시안용 임시 그림)
 # python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph)
 import math, os, sys
@@ -121,7 +122,59 @@ def tree(p, ox, oy, k):
         leafy(p, ox, oy, 8, 17, 6.5, 30)
 
 
-# ---------- 바위·자갈·덤불·꽃·석등 ----------
+# ---------- 큰 바위(16×32, 길을 막는다) ----------
+# 한 칸 폭 꽉 차게, 손오공(16)보다 높게(19도트) 솟아 위 칸으로 조금 넘어온다: 못 지나갈 것처럼 묵직하게.
+# 숲과 어울리게 나무 그늘 쪽 색으로 칠한다: 몸은 빛 쪽 2번·그늘 쪽 1번, 윗면(위 테두리에서 몇 줄)만 빛 쪽이 밝은 4번(돌 윗면에 빛이
+# 맺힌 테두리. 이게 있어 덤불이 아니라 돌로 읽힌다), 금은 1번. 연두(3번)는 쓰지 않는다. 모두 한 줄 건너 칠한 줄무늬(나무와 같은 주사선)
+def _inside(poly, x, y):
+    c = False
+    for i in range(len(poly)):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % len(poly)]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            c = not c
+    return c
+
+
+def boulder(p, ox, oy, parts):
+    """parts: [(테두리 꼭짓점, 빛·그늘 경계 x(y), 금 자리, 윗면 줄 수)]를 뒤에서 앞 순서로 겹친다"""
+    W, H = T, T * 2
+    for poly, ridge, cracks, face_rows in parts:
+        cells = [(x, y) for y in range(H) for x in range(W) if _inside(poly, x + 0.5, y + 0.5)]
+        top = {}
+        for x, y in cells:
+            top[x] = min(top.get(x, H), y)
+            p[ox + x, oy + y] = (0, 0, 0, 0)    # 앞 바위가 뒤 바위를 가린다
+        bottom = max(y for _, y in cells)
+        for x, y in cells:
+            face = y - top[x] < face_rows
+            lit = x < ridge(y)
+            if (bottom - y) % 2 == 1:
+                continue
+            if face:
+                i = 4 if lit else 2
+            else:
+                i = 2 if lit else 1
+            if y >= bottom - 1 and not lit:
+                i = 1
+            put(p, ox, oy, [(x, y)], i, W, H)
+        for x, y in cracks:
+            if (x, y) in cells and p[ox + x, oy + y][3] > 0:
+                put(p, ox, oy, [(x, y)], 1, W, H)
+
+
+BOULDERS = [
+    # 큰 바위 하나: 어깨가 깨진 둥근 덩이, 가운데로 금 하나
+    [([(0.5, 31.5), (0, 26), (1, 21), (3, 18), (5, 14), (8, 12.5), (11, 13), (12, 14.5), (14, 15), (15.5, 19), (16, 25), (15.5, 31.5)],
+      lambda y: 9 - (y - 12) * 0.1, [(9, 16), (9, 17), (10, 18), (10, 19), (11, 20), (3, 25), (4, 26)], 3)],
+    # 바위 둘 무더기: 뒤에 큰 것, 앞 오른쪽에 작은 것
+    [([(1, 30), (0, 24), (2, 19), (5, 15), (8, 14), (11, 15), (13, 18), (13.5, 24), (12, 30)],
+      lambda y: 7 - (y - 14) * 0.05, [(8, 18), (8, 19), (9, 20)], 3),
+     ([(8, 31.5), (8.5, 28), (10, 25), (13, 24), (15.5, 26), (16, 31.5)], lambda y: 12.5, [], 2)],
+]
+
+
+# ---------- 작은 돌·자갈·덤불·꽃·석등 ----------
 def mound(p, ox, oy, cx, cy, rx, ry, lit=3, shade=2):
     for y in range(T):
         for x in range(T):
@@ -169,6 +222,8 @@ for k in range(3):
     path(px, k * T, T, k)
 for k in range(4):
     tree(px, k * T, T * 3, k)
+for k, parts in enumerate(BOULDERS):
+    boulder(px, (4 + k) * T, T * 3, parts)
 for k in range(6):
     props(px, k * T, T * 5, k)
 atlas.save(os.path.join(DST, 'tiles.png'))

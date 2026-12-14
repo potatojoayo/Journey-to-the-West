@@ -41,15 +41,54 @@ func _run() -> void:
 	root.add_child(room)
 	await process_frame
 	check("손오공 하나, 카메라가 따라간다", [room.player != null, room.camera.get_parent() == room.player, room.player_cell], [true, true, room.door_in(1)])
-	# 걷기: 오른쪽으로 걸으면 오른쪽(3열)을 보고 걷기 그림이 넘어간다, 멈추면 선 그림
-	var x0: float = room.player.position.x
-	room.walk(Vector2.RIGHT, 0.1)
-	check("오른쪽으로 걷기", [room.player.position.x > x0, room.facing, room.wk_sprite.region_rect.position.x], [true, 3, 48.0])
-	room.walk(Vector2.ZERO, 0.1)
-	check("멈추면 선 그림", room.wk_sprite.region_rect.position.y, 0.0)
+	# 칸칸이 뛰기: 누르면 다음 칸을 바로 잡고, 포물선으로 떠서(반쯤에서 LIFT도트) 그쪽을 보며 간다. 발을 든 그림
+	var c0: Vector2i = room.player_cell
+	var d: Vector2i = room.DIRS.filter(func(v): return room.walkable(c0 + v))[0]
+	var face: int = room.DIRS.find(d)
+	room.tick(d, room.HOP_T * 0.5)
+	var mid: Vector2 = room.player.position
+	check("한 칸 뛰기: 다음 칸을 잡고 반쯤 가는 중", [room.player_cell, mid != room.foot(c0) and mid != room.foot(c0 + d), room.facing, room.wk_sprite.region_rect.position.x], [c0 + d, true, face, face * 16.0])
+	check("뛰는 동안 떠 있고 발을 든 그림, 그림자는 땅에", [room.wk_sprite.offset.y, room.wk_sprite.region_rect.position.y != 0.0, room.wk_shadow.visible, room.wk_shadow.position.y], [-15.0 - room.LIFT, true, true, 0.0])
+	# 놓으면 그 칸에 닿아 내려앉는다(선 그림)
+	room.tick(Vector2i.ZERO, room.HOP_T * 0.6)
+	check("놓으면 다음 칸에 내려앉는다", [room.player.position, room.hop_t < 0.0, room.wk_sprite.offset.y, room.wk_sprite.region_rect.position.y], [room.foot(c0 + d), true, -15.0, 0.0])
+	# 꾹 누르고 있어도 칸마다 내려앉는다: 뛰기(HOP_T) → 디딤(LAND_T) → 뛰기 … 빈 땅이 한 줄로 넷 이어진 곳에서
+	# 2.5번 뛸 시간 동안 누르면 세 번째 칸으로 뛰는 중이고, 그 사이 땅에 두 번 닿았다(뜬 높이 0). 칸마다 드는 발이 바뀐다
+	var run := Vector2i(-1, -1)
+	for y in room.MH:
+		for x in room.MW - 3:
+			if run.x < 0 and range(4).all(func(i): return room.at(Vector2i(x + i, y)) == room.FLOOR):
+				run = Vector2i(x, y)
+	room.place_player(run)
+	var landings := 0
+	var was_up := false
+	var feet := {}
+	var peak := 0.0
+	for i in roundi((2.0 * (room.HOP_T + room.LAND_T) + room.HOP_T * 0.5) / 0.01):
+		room.tick(Vector2i.RIGHT, 0.01)
+		peak = maxf(peak, room.lift)
+		if room.lift > 0.0:
+			was_up = true
+			feet[room.step_row] = true
+		elif was_up:
+			landings += 1
+			was_up = false
+	check("꾹 눌러도 칸마다 뛰었다 내려앉고, 칸마다 발을 바꾼다", [room.player_cell, room.hop_t >= 0.0, landings, feet.size(), roundi(peak)], [run + Vector2i(3, 0), true, 2, 2, room.LIFT])
+	room.tick(Vector2i.ZERO, room.HOP_T)
+	check("놓으면 그 칸에 선다", [room.player.position, room.hop_t < 0.0, room.lift], [room.foot(run + Vector2i(3, 0)), true, 0.0])
+	# 막힌 쪽(나무·바위·깊은 물)을 누르면 서서 그쪽만 본다
+	var wall := Vector2i(-1, -1)
+	for y in room.MH:
+		for x in room.MW - 1:
+			if wall.x < 0 and room.at(Vector2i(x, y)) == room.FLOOR and not room.walkable(Vector2i(x + 1, y)):
+				wall = Vector2i(x, y)
+	room.place_player(wall)
+	room.facing = 0
+	room.tick(Vector2i.RIGHT, room.HOP_T * 0.5)
+	check("막힌 쪽은 보기만 한다", [room.player_cell, room.hop_t < 0.0, room.facing], [wall, true, 3])
 	# 기호는 바위마다, 시야 안 나무마다 하나(숲 깊이 4부터는 어둠이라 안 그린다) + 꾸밈(물가 갈대·석등)
 	check("바위·보이는 나무마다 기호 하나(+갈대·석등)", _sprites(room) - _expected(room), room.extras)
-	# 숲은 매끈한 덩이: 혼자 떨어진 나무(이웃 8칸에 나무 없음)가 없다
+	# 숲은 매끈한 덩이: 혼자 떨어진 나무(이웃 8칸에 나무도 바위도 없음)가 없다(섬의 나무는 바위 곁에 붙는다)
 	var lonely := 0
 	for y in room.MH:
 		for x in room.MW:
@@ -59,10 +98,61 @@ func _run() -> void:
 			var nb := 0
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
-					if (dx != 0 or dy != 0) and room.is_tree(c + Vector2i(dx, dy)):
+					if (dx != 0 or dy != 0) and (room.is_tree(c + Vector2i(dx, dy)) or room.at(c + Vector2i(dx, dy)) == room.ROCK):
 						nb += 1
 			lonely += 1 if nb == 0 else 0
 	check("혼자 떨어진 나무 없음", lonely, 0)
+	# 바위는 숲 가장자리 무리나 섬에만: 바위 칸마다 이웃 4칸에 나무나 다른 바위가 있고, 이웃 8칸에 나무가 있다. 문 다섯 칸 안에는 없다
+	var rocks := 0
+	var loose := 0
+	for y in room.MH:
+		for x in room.MW:
+			var c := Vector2i(x, y)
+			if room.at(c) != room.ROCK:
+				continue
+			rocks += 1
+			var near_tree := false
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					near_tree = near_tree or room.is_tree(c + Vector2i(dx, dy))
+			var held: bool = room.D4.any(func(d): return room.is_tree(c + d) or room.at(c + d) == room.ROCK)
+			var by_door: bool = room.doors.any(func(d): return Vector2(room.door_in(d)).distance_to(Vector2(c)) < 5.0)
+			loose += 0 if near_tree and held and not by_door else 1
+	check("바위는 숲 가장자리 무리나 섬에만(외톨이·문 앞 없음)", [rocks >= 2, loose], [true, 0])
+	# 빈 땅 가운데 섬: 다섯 방 모두 숲과 떨어진 장애물 덩이(둘레 한 칸이 빈 땅인 나무·바위 묶음)가 둘 이상
+	var island_rooms := 0
+	for seed_ in [7, 8, 9, 10, 11]:
+		room.regenerate(seed_)
+		await process_frame
+		var seen := {}
+		var n_isl := 0
+		for y in room.MH:
+			for x in room.MW:
+				var c := Vector2i(x, y)
+				if seen.has(c) or (room.at(c) != room.TREE and room.at(c) != room.ROCK):
+					continue
+				# 이웃 8칸으로 이어진 막힌 칸 덩이를 모아, 방 끝(테두리)에 닿지 않고 9칸 이하면 섬
+				var blob: Array[Vector2i] = [c]
+				seen[c] = true
+				var i := 0
+				var touches_edge := false
+				while i < blob.size():
+					var b: Vector2i = blob[i]
+					i += 1
+					if b.x == 0 or b.y == 0 or b.x == room.MW - 1 or b.y == room.MH - 1:
+						touches_edge = true
+					for dy in range(-1, 2):
+						for dx in range(-1, 2):
+							var n := b + Vector2i(dx, dy)
+							if room.in_map(n) and not seen.has(n) and (room.at(n) == room.TREE or room.at(n) == room.ROCK):
+								seen[n] = true
+								blob.append(n)
+				if not touches_edge and blob.size() <= 9:
+					n_isl += 1
+		island_rooms += 1 if n_isl >= 2 else 0
+	check("빈 땅 가운데 섬이 방마다 둘 이상(방 다섯 개)", island_rooms, 5)
+	room.regenerate(7)
+	await process_frame
 	# 시야: 빈 땅에 맞닿은 나무는 깊이 1(보임), 깊이 3 넘는 숲은 어둠 막이 덮는다
 	var edge_ok := true
 	for y in room.MH:
@@ -107,16 +197,24 @@ func _run() -> void:
 	var some_shallow: Vector2i = room.pond.keys().filter(func(c): return room.at(c) == room.WATER)[0]
 	check("깊은 물(가운데)·얕은 물(둘레)", [n_deep > 0, n_shallow > 0, deep_ok, room.walkable(some_deep), room.walkable(some_shallow)], [true, true, true, false, true])
 	# 얕은 물에 들어가면 발이 잠긴다(그림 아래 4줄을 자른다)
-	room.player_cell = some_shallow
-	room._update_wading()
-	check("얕은 물: 발이 잠기고 물결 고리", [room.wading, room.wk_sprite.region_rect.size.y, room.wk_wade.visible], [true, 12.0, true])
+	room.place_player(some_shallow)
+	check("얕은 물: 발이 잠기고 물결 고리, 그림자 없음", [room.wading, room.wk_sprite.region_rect.size.y, room.wk_wade.visible, room.wk_shadow.visible], [true, 12.0, true, false])
 	var refl = room.get_node_or_null("Reflections")
 	check("물가 소품 반사, 물가 선·반짝임·잔물결", [refl != null and refl.get_child_count() > 0, room.get_node_or_null("Shore") != null, room.get_node_or_null("Shimmer") != null, room.get_node_or_null("Ripples") != null], [true, true, true, true])
 	room.regenerate(7)
 	await process_frame
-	# 팔레트: 셰이더 8칸이 장면 색으로
+	# 팔레트: 셰이더 8칸이 장면 색으로(요기 맑음이면 그대로). 맑으면 석등·손오공 빛은 꺼짐
 	room.cycle_palette()
-	check("P: 달밤 팔레트", [room.pal_i, room.mat.get_shader_parameter("c3")], [1, Color("8fb3ff")])
+	check("P: 달밤 팔레트, 요기 맑음", [room.pal_i, room.yogi, room.mat.get_shader_parameter("c3"), room.lamps.size() > 0, room.lamps.any(func(l): return l.visible), room.wk_light.visible], [1, 0, Color("8fb3ff"), true, false, false])
+	# 요기: 한 단계씩 짙어질수록 색이 어두워진다(밝기가 계속 줄어든다). 가득이면 밝기 40% 아래, 강조(7번 금빛)는 덜 어둡다. 빛이 켜진다
+	var vs := []
+	for n in room.YOGI_MAX + 1:
+		room.set_yogi(n)
+		vs.append((room.mat.get_shader_parameter("c3") as Color).v)
+	var dim3: float = (room.mat.get_shader_parameter("c3") as Color).v / room.pcol(3).v
+	var dim7: float = (room.mat.get_shader_parameter("c7") as Color).v / room.pcol(7).v
+	var falling := range(room.YOGI_MAX).all(func(i): return vs[i + 1] < vs[i])
+	check("요기가 셀수록 어둡고, 강조는 덜 어둡고, 빛이 켜진다", [falling, dim3 < 0.4, dim7 > dim3, room.mat.get_shader_parameter("c0") == room.pcol(0), room.lamps.all(func(l): return l.visible), room.wk_light.visible, room.refl_mat.get_shader_parameter("c3") == room.mat.get_shader_parameter("c3")], [true, true, true, true, true, true, true])
 	# 인덱스 색: 번호 i의 회색
 	check("번호 → 회색(번호 × 1/7)", [room.ix(0), room.ix(7), roundi(room.ix(2).r * 7.0)], [Color(0, 0, 0), Color(1, 1, 1), 2])
 	# 다시 짓기: 다른 방, 같은 규칙
@@ -124,6 +222,6 @@ func _run() -> void:
 	room.regenerate(room.room_seed + 1)
 	await process_frame
 	check("R: 다른 방으로 다시 짓기", [room.room_seed, room.t != before, room._doors_connected(), _sprites(room) - _expected(room) == room.extras], [8, true, true, true])
-	check("다시 지어도 팔레트는 그대로", room.pal_i, 1)
+	check("다시 지어도 팔레트·요기는 그대로(새 석등도 빛)", [room.pal_i, room.yogi, room.lamps.size() > 0 and room.lamps.all(func(l): return l.visible)], [1, room.YOGI_MAX, true])
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
