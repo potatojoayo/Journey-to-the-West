@@ -89,6 +89,7 @@ var lamps: Array[Glow] = []   # 석등 빛무리(불꽃 자리)
 var lantern_cells := {}       # 석등 칸(못 지나간다)
 var lantern_sprites: Array[Sprite2D] = []   # 석등 그림(불 켜짐·꺼짐을 바꾼다)
 var tall := {}                # 긴풀 칸 → 모양(0·1). 지나갈 수 있다
+var sun: Node2D               # 낮 햇빛(빛줄기·먼지·눈부심). 요기가 짙어지면 사라진다
 var tall_sprites := {}        # 긴풀 칸 → 그림(TallGrass)
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
 var info: Label
@@ -169,6 +170,10 @@ func _apply_palette() -> void:
 	for l in lamps:
 		l.visible = a > 0.0
 		l.strength = 0.6 + 0.4 * a
+	if sun != null:   # 햇빛: 맑으면 가득, 요기 1이면 반, 2부터는 없다
+		var st := clampf(1.0 - a * 2.0, 0.0, 1.0)
+		sun.visible = st > 0.0
+		(sun.material as ShaderMaterial).set_shader_parameter("strength", st)
 	for s in lantern_sprites:   # 요기가 있으면 불을 켠다(불창 금빛), 맑으면 꺼진 석등(불창 어둠)
 		s.region_rect = LAMP_LIT if a > 0.0 else LAMP_UNLIT
 		if s.has_meta("refl"):
@@ -737,6 +742,19 @@ func _build_props() -> void:
 		extras += 1
 	_place_reeds()
 	_build_fog()
+	_build_sun()
+
+
+## 낮 햇빛: 방과 둘레 숲을 덮는 사각형 하나에 sunlight.gdshader(더하기). 숲 어둠 막(z 5) 아래, 나무·손오공 위(z 4)
+func _build_sun() -> void:
+	var m := ShaderMaterial.new()
+	m.shader = load(GL + "sunlight.gdshader")
+	m.set_shader_parameter("px", float(K))
+	sun = SunRect.new()
+	sun.material = m   # 붙이기 전에 정해 두면 팔레트 셰이더를 물려받지 않는다
+	sun.rect = Rect2(Vector2(-BORDER, -BORDER) * CS, Vector2(MW + BORDER * 2, MH + BORDER * 2) * CS)
+	sun.z_index = 4
+	add_child(sun)
 
 
 ## 물가 갈대: 물과 맞닿은 빈 땅(흙길 아님)의 절반쯤. 걸음은 막지 않는 꾸밈이고, 물 위로 반사가 진다
@@ -1143,6 +1161,14 @@ class TallGrass extends Sprite2D:
 	func _draw() -> void:
 		for b in bits:
 			draw_rect(Rect2((b[0] as Vector2).floor(), Vector2(1, 1)), RoomDesign.ix(3))
+
+
+## 햇빛 사각형(그림은 셰이더가 다 한다)
+class SunRect extends Node2D:
+	var rect := Rect2()
+
+	func _draw() -> void:
+		draw_rect(rect, Color.WHITE)
 
 
 ## 빛무리(HD-2D 느낌): 더하기로 겹쳐 그려 검은 땅 위에도 빛이 번진다(팔레트 셰이더를 타지 않는 매끈한 빛).

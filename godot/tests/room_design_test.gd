@@ -256,6 +256,13 @@ func _run() -> void:
 	# 팔레트: 셰이더 8칸이 장면 색으로(요기 맑음이면 그대로). 맑으면 석등·손오공 빛은 꺼짐
 	room.cycle_palette()
 	check("P: 달밤 팔레트, 요기 맑음", [room.pal_i, room.yogi, room.mat.get_shader_parameter("c3"), room.lamps.size() > 0, room.lamps.any(func(l): return l.visible), room.wk_light.visible], [1, 0, Color("8fb3ff"), true, false, false])
+	# 낮 햇빛: 맑으면 가득, 요기 1이면 반, 2부터 없다. 더하기 셰이더(팔레트를 타지 않는다), 숲 어둠 막 아래
+	var sun_st := []
+	for n in [0, 1, 2]:
+		room.set_yogi(n)
+		sun_st.append([room.sun.visible, (room.sun.material as ShaderMaterial).get_shader_parameter("strength")])
+	room.set_yogi(0)
+	check("낮 햇빛: 맑으면 가득, 요기 1 반, 2부터 없음", [sun_st, room.sun.use_parent_material, room.sun.z_index < room.get_node("Fog").z_index], [[[true, 1.0], [true, 0.5], [false, 0.0]], false, true])
 	check("요기 맑음: 빛 반경 없음, 석등은 꺼진 그림", [room.mat.get_shader_parameter("light_count"), room.lantern_sprites.size() > 0, room.lantern_sprites.all(func(l): return l.region_rect == room.LAMP_UNLIT)], [0, true, true])
 	# 요기: 한 단계씩 짙어질수록 요기 색(d)이 어두워진다(밝기가 계속 줄어든다). 가득이면 밝기 40% 아래, 강조(7번 금빛)는 덜 어둡다.
 	# 맑은 날 색(c)은 그대로(빛 반경 안에서 쓴다). 석등 빛무리·손오공 빛무리가 켜진다
