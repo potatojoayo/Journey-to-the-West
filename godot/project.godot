@@ -1,5 +1,6 @@
 ; Engine configuration file.
-; 서유기 로그라이크 Godot 프로젝트. 640×360 화면을 정수 배율로 키운다(16픽셀 타일, 전투 칸 32픽셀).
+; 서유기 로그라이크 Godot 프로젝트. 800×450 화면을 정수 배율로 키운다(16픽셀 타일, 전투 칸 32픽셀).
+; 창은 최대화로 시작한다(mode=2, 최대화를 풀면 1920×1080). 화면은 창을 꽉 채우게 넓어진다(aspect=expand: 배율로 나눈 만큼 더 보인다)
 
 config_version=5
 
@@ -11,11 +12,13 @@ config/features=PackedStringArray("4.7")
 
 [display]
 
-window/size/viewport_width=640
-window/size/viewport_height=360
+window/size/viewport_width=800
+window/size/viewport_height=450
 window/size/window_width_override=1920
 window/size/window_height_override=1080
+window/size/mode=2
 window/stretch/mode="viewport"
+window/stretch/aspect="expand"
 window/stretch/scale_mode="integer"
 
 [rendering]

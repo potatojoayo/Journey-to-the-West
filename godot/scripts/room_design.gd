@@ -19,7 +19,7 @@ extends "res://scripts/room.gd"
 ##   HOP_T초 동안 포물선으로 뛰어(가장 높을 때 LIFT도트) 칸에 내려앉는다. 꾹 누르고 있어도 칸마다 내려앉아 LAND_T초 디딘 뒤
 ##   다음 칸으로 뛴다. 뛰는 동안은 칸마다 발을 바꿔 든 그림, 발밑 그림자는 땅에 남아 뜬 게 보인다. 막힌 쪽을 누르면 그쪽만 본다
 ##   카메라가 늦게 따라간다. 얕은 물에서는 발(아래 도트 4줄)이 잠기고 발밑에 물결 고리가 퍼진다. 물가에서는 물에 비친다
-## 조작: 방향키·WASD 이동(나중에 누른 쪽), 마우스 휠·Z 확대/넓게(넓게는 도트 하나가 화면 한 점), R 다음 방, Shift+R 이전 방,
+## 조작: 방향키·WASD 이동(나중에 누른 쪽), 마우스 휠·Z 가까이(처음)/넓게(넓게는 도트 하나가 화면 한 점), F11 전체 화면, R 다음 방, Shift+R 이전 방,
 ##   P 팔레트(산기슭 숲·달밤·요괴 굴), Y 요기 한 단계 짙게(Shift+Y 옅게)
 ## - 요기(0 맑음 ~ 4 가득): 셀수록 팔레트 8색이 모두 어두워지고(밝기↓) 빛이 바래며(채도↓) 보랏빛으로 기운다. 요괴 빨강·금빛(6·7번)은
 ##   바래지 않고 덜 어두워져 어둠 속에서 돋보이고, 바탕(0번)은 그대로
@@ -93,7 +93,7 @@ var sun: Node2D               # 낮 햇빛(빛줄기·먼지·눈부심). 요기
 var tall_sprites := {}        # 긴풀 칸 → 그림(TallGrass)
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
 var info: Label
-var zoom_i := 1
+var zoom_i := 0
 
 
 static func cell_hash(x: int, y: int, salt: int) -> int:
@@ -131,7 +131,7 @@ func _ready() -> void:
 	super()               # room.gd: 방 짓기 → 그림 데이터 → 땅 → 나무·바위 → (손오공 대신) 카메라
 	_place_lanterns()
 	_apply_palette()
-	set_zoom(1)
+	set_zoom(0)   # 가까이 보기로 시작(Z로 넓게)
 
 
 ## 방 아래 그림은 모두 방의 팔레트 셰이더를 물려받는다(화면 위 글은 CanvasLayer라 빠진다)
@@ -1010,6 +1010,12 @@ func _place_lanterns() -> void:
 
 
 # ---------- 조작 ----------
+## 전체 화면 ↔ 최대화 창
+func toggle_fullscreen() -> void:
+	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
 func set_zoom(i: int) -> void:
 	zoom_i = clampi(i, 0, ZOOMS.size() - 1)
 	camera.zoom = Vector2.ONE * ZOOMS[zoom_i]
@@ -1030,6 +1036,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				regenerate(room_seed + (-1 if event.shift_pressed else 1))
 			KEY_Z:
 				set_zoom((zoom_i + 1) % ZOOMS.size())
+			KEY_F11:
+				toggle_fullscreen()
 			KEY_Y:
 				set_yogi(posmod(yogi + (-1 if event.shift_pressed else 1), YOGI_MAX + 1))
 
@@ -1050,7 +1058,7 @@ func _build_hud() -> void:
 func _update_info() -> void:
 	if info == null:
 		return
-	info.text = "방 %d · %s · 요기 %d %s   방향키 이동 · R 다음 방 · P 색 · Y 요기 · Z 넓게" % [room_seed, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi]]
+	info.text = "방 %d · %s · 요기 %d %s   방향키 이동 · R 다음 방 · P 색 · Y 요기 · Z 넓게 · F11 전체 화면" % [room_seed, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi]]
 	info.add_theme_color_override("font_color", pcol(4))
 
 

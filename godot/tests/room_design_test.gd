@@ -40,7 +40,7 @@ func _run() -> void:
 	var room = load("res://scenes/room_design.tscn").instantiate()
 	root.add_child(room)
 	await process_frame
-	check("손오공 하나, 카메라가 따라간다", [room.player != null, room.camera.get_parent() == room.player, room.player_cell], [true, true, room.door_in(1)])
+	check("손오공 하나, 카메라가 따라간다, 가까이 보기로 시작", [room.player != null, room.camera.get_parent() == room.player, room.player_cell, room.camera.zoom], [true, true, room.door_in(1), Vector2.ONE])
 	# 칸칸이 뛰기: 누르면 다음 칸을 바로 잡고, 포물선으로 떠서(반쯤에서 LIFT도트) 그쪽을 보며 간다. 발을 든 그림
 	var c0: Vector2i = room.player_cell
 	var d: Vector2i = room.DIRS.filter(func(v): return room.walkable(c0 + v))[0]
