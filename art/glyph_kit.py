@@ -6,7 +6,8 @@
 #   - 나무·바위·덤불·돌은 한 줄 건너 한 줄만 칠한 가로 줄무늬(옛 모니터 주사선 느낌)
 #   - 나무는 한 칸 폭, 두 칸 높이(위 칸으로 솟아 숲이 겹겹이 보인다), 층마다 톱니 끝
 #   tiles.png  16픽셀 칸 8×6: 0줄 풀포기(빈 땅을 고르게 채운다), 1줄 디딤돌 길, 2줄 비움,
-#              3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무)와 큰 바위(16×32: 큰 바위 하나·바위 둘 무더기), 5줄 작은 돌·자갈·덤불·꽃·석등·갈대
+#              3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무)와 큰 바위(16×32: 큰 바위 하나·바위 둘 무더기),
+#              5줄 작은 돌·자갈·덤불·꽃·석등(불 켜짐)·갈대·석등(불 꺼짐)
 #   tall_grass.png  긴풀 16×16: 줄 = 모양 둘, 열 = 왼쪽으로 2·1도트 누움 · 선 것 · 오른쪽으로 1·2도트 누움 · 갈라짐 1·2도트
 #   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장(시안용 임시 그림)
 # python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph)
@@ -232,10 +233,10 @@ def props(p, ox, oy, k):
         put(p, ox, oy, [(7, 1), (7, 2), (10, 2), (10, 3)], 5)
         put(p, ox, oy, [(4, 4), (12, 6)], 4)
         put(p, ox, oy, [(5, 10), (6, 9), (11, 11), (12, 10)], 3)
-    elif k == 4:   # 석등: 지붕(4)·불(7)·돌(2)·받침(1)
+    elif k in (4, 6):   # 석등: 지붕(4)·불창(켜짐 7 금빛 / 꺼짐 1 어둠)·돌(2)·받침(1)
         put(p, ox, oy, [(x, 3) for x in range(5, 11)] + [(x, 4) for x in range(4, 12)], 4)
         put(p, ox, oy, [(5, 5), (10, 5), (5, 6), (10, 6), (5, 7), (10, 7)], 2)
-        put(p, ox, oy, [(x, y) for x in range(6, 10) for y in range(5, 8)], 7)
+        put(p, ox, oy, [(x, y) for x in range(6, 10) for y in range(5, 8)], 7 if k == 4 else 1)
         put(p, ox, oy, [(x, 8) for x in range(5, 11)], 2)
         put(p, ox, oy, [(7, y) for y in range(9, 13)] + [(8, y) for y in range(9, 13)], 2)
         put(p, ox, oy, [(x, 13) for x in range(5, 11)] + [(x, 14) for x in range(4, 12)], 1)
@@ -251,7 +252,7 @@ for k in range(4):
     tree(px, k * T, T * 3, k)
 for k, parts in enumerate(BOULDERS):
     boulder(px, (4 + k) * T, T * 3, parts)
-for k in range(6):
+for k in range(7):
     props(px, k * T, T * 5, k)
 atlas.save(os.path.join(DST, 'tiles.png'))
 

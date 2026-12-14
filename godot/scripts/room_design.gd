@@ -48,6 +48,8 @@ const YOGI_NAMES := ["맑음", "옅음", "짙어짐", "짙음", "가득"]
 const HERO_LIGHT_R := 3.5 * 32.0   # 요기 어둠 속 손오공 둘레 밝은 반경(픽셀). 반경의 45% 안은 맑은 날 색
 const LAMP_LIGHT_R := 3.2 * 32.0   # 석등 둘레 밝은 반경
 const LAMP_FLAME := Vector2(0, -17)   # 석등 그림에서 불꽃 자리(발 자리 기준)
+const LAMP_LIT := Rect2(Vector2(4, 5) * 16, Vector2(16, 16))     # 석등 불 켜짐(불창 금빛)
+const LAMP_UNLIT := Rect2(Vector2(6, 5) * 16, Vector2(16, 16))   # 석등 불 꺼짐(불창 어둠)
 const YOGI_TINT := Color(0.72, 0.66, 1.0)   # 요기 빛깔: 곱하면 빨강·초록이 줄고 파랑이 남아 보랏빛 어둠이 된다
 const ZOOMS := [1.0, 0.5]     # 0.5면 방 전체가 거의 다 보이고 도트 하나가 화면 한 점
 const DEEP := 4               # 깊은 물(못 들어간다). room.gd의 FLOOR·TREE·WATER·ROCK 다음 값
@@ -85,6 +87,7 @@ var queued := Vector2i.ZERO      # 뛰는 동안 새로 누른 방향: 짧게 �
 var yogi := 0                 # 요기 단계(0 ~ YOGI_MAX)
 var lamps: Array[Glow] = []   # 석등 빛무리(불꽃 자리)
 var lantern_cells := {}       # 석등 칸(못 지나간다)
+var lantern_sprites: Array[Sprite2D] = []   # 석등 그림(불 켜짐·꺼짐을 바꾼다)
 var tall := {}                # 긴풀 칸 → 모양(0·1). 지나갈 수 있다
 var tall_sprites := {}        # 긴풀 칸 → 그림(TallGrass)
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
@@ -166,6 +169,10 @@ func _apply_palette() -> void:
 	for l in lamps:
 		l.visible = a > 0.0
 		l.strength = 0.6 + 0.4 * a
+	for s in lantern_sprites:   # 요기가 있으면 불을 켠다(불창 금빛), 맑으면 꺼진 석등(불창 어둠)
+		s.region_rect = LAMP_LIT if a > 0.0 else LAMP_UNLIT
+		if s.has_meta("refl"):
+			(s.get_meta("refl") as Sprite2D).region_rect = s.region_rect
 	if wk_light != null:
 		wk_light.visible = a > 0.0
 		wk_light.strength = 0.5 * a
@@ -218,6 +225,7 @@ func regenerate(seed_: int) -> void:
 	pond.clear()
 	lamps.clear()
 	lantern_cells.clear()
+	lantern_sprites.clear()
 	tall_sprites.clear()
 	rng.seed = room_seed
 	_gen_room()
@@ -676,6 +684,7 @@ func _reflect(s: Sprite2D, at_cell: Vector2i) -> void:
 	r.offset = Vector2(s.offset.x, -(s.offset.y + s.region_rect.size.y))   # 발 줄을 축으로 아래로 뒤집힌다
 	r.position = s.position
 	refl_root.add_child(r)
+	s.set_meta("refl", r)   # 그림을 바꾸면(석등 불) 반사도 같이 바꾼다
 
 
 func _build_props() -> void:
@@ -946,7 +955,7 @@ func _reach_count(block := Vector2i(-99, -99)) -> int:
 	return seen.size()
 
 
-## 흙길 옆 빈 땅에 석등 셋(요기가 있으면 불이 켜진다: 둘레가 맑은 날 색으로 밝고, 빛무리·불티)
+## 흙길 옆 빈 땅에 석등 셋(맑으면 꺼진 석등, 요기가 있으면 불이 켜진다: 둘레가 맑은 날 색으로 밝고, 빛무리·불티)
 func _place_lanterns() -> void:
 	var spots: Array = []
 	for c in dirt:
@@ -965,7 +974,8 @@ func _place_lanterns() -> void:
 			continue   # 석등이 좁은 목을 막아 빈 땅 한쪽이 갇히면 놓지 않는다
 		taken.append(n)
 		lantern_cells[n] = true
-		var s := _glyph(Rect2(Vector2(4, 5) * 16, Vector2(16, 16)), n)
+		var s := _glyph(LAMP_UNLIT, n)
+		lantern_sprites.append(s)
 		extras += 1
 		var l := Glow.new(light_tex)   # 따뜻한 빛무리 + 짙은 불꽃 + 일렁임 + 불티
 		l.radius = 104.0
