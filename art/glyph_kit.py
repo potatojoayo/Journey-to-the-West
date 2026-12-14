@@ -5,7 +5,7 @@
 #   - 빛 받는 왼쪽은 3번, 그늘진 오른쪽은 2번: 밝기만이 아니라 색 자체가 바뀐다(예: 연두 ↔ 청록)
 #   - 나무·바위·덤불·돌은 한 줄 건너 한 줄만 칠한 가로 줄무늬(옛 모니터 주사선 느낌)
 #   - 나무는 한 칸 폭, 두 칸 높이(위 칸으로 솟아 숲이 겹겹이 보인다), 층마다 톱니 끝
-#   tiles.png  16픽셀 칸 8×6: 0줄 풀포기(빈 땅을 고르게 채운다), 1~2줄 비움,
+#   tiles.png  16픽셀 칸 8×6: 0줄 풀포기(빈 땅을 고르게 채운다), 1~2줄 대나무(16×32 네 가지),
 #              3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무)와 큰 바위(16×32: 큰 바위 하나·바위 둘 무더기),
 #              5줄 작은 돌·자갈·덤불·꽃·석등(불 켜짐)·갈대·석등(불 꺼짐)
 #   path.png  흙길 16×16: 열 0~4 자동 타일 다섯 장(외딴·세로·가로·안쪽 모서리·가득), 줄 = 닳은 정도(짙음·보통·옅음), 0줄 5~7은 길 위 돌
@@ -290,6 +290,36 @@ def props(p, ox, oy, k):
         put(p, ox, oy, [(x, 13) for x in range(5, 11)] + [(x, 14) for x in range(4, 12)], 1)
 
 
+# ---------- 대나무(16×32, 흑풍산 대나무숲) ----------
+# 가는 대 두셋이 위 칸까지 곧게 솟는다. 앞 대는 빛 쪽 3번, 뒤 대는 그늘 2번. 마디마다 한 점 짙은 1번(대가 마디로 끊겨 보인다).
+# 잎은 대 꼭대기와 윗마디에서 바깥쪽 아래로 처진 가는 줄(왼쪽으로 처지면 3번, 오른쪽이면 2번), 나무처럼 한 줄 건너 칠한다
+BAMBOO = [
+    # (x, 꼭대기 y, 앞 대인가, 잎 달린 마디 수)
+    [(3, 4, True, 2), (8, 1, False, 2), (12, 6, True, 2)],
+    [(2, 6, False, 2), (6, 2, True, 3), (11, 4, True, 2)],
+    [(4, 3, True, 2), (9, 7, False, 1), (13, 2, True, 2)],
+    [(5, 4, True, 3), (10, 1, False, 3)],
+]
+
+
+def bamboo(p, ox, oy, k):
+    W, H = T, T * 2
+    for x, top, front, leafy in BAMBOO[k]:
+        col = 3 if front else 2
+        for y in range(top, H):
+            node = (y - top) % 6 == 5
+            put(p, ox, oy, [(x, y)], 1 if node else col, W, H)
+        # 잎: 꼭대기와 그 아래 마디 몇 개에서 양옆으로 처진 줄(마디마다 왼쪽·오른쪽 번갈아 길게)
+        for n in range(leafy):
+            ly = top + n * 6 - (0 if n == 0 else 1)
+            for side in (-1, 1):
+                ln = 4 if (n + (side > 0)) % 2 == 0 else 3
+                for i in range(1, ln + 1):
+                    yy = ly + i // 2 * 2       # 한 줄 건너(주사선)
+                    put(p, ox, oy, [(x + side * i, yy)], 3 if side < 0 else 2, W, H)
+        put(p, ox, oy, [(x - 1, H - 1), (x + 1, H - 1)], 1, W, H)   # 밑동
+
+
 atlas = Image.new('RGBA', (T * 8, T * 6), (0, 0, 0, 0))
 px = atlas.load()
 for k in range(4):
@@ -300,7 +330,10 @@ for k, parts in enumerate(BOULDERS):
     boulder(px, (4 + k) * T, T * 3, parts)
 for k in range(7):
     props(px, k * T, T * 5, k)
+for k in range(len(BAMBOO)):
+    bamboo(px, k * T, T * 1, k)
 atlas.save(os.path.join(DST, 'tiles.png'))
+
 
 pa = Image.new('RGBA', (T * 8, T * 3), (0, 0, 0, 0))
 pap = pa.load()

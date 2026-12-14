@@ -408,6 +408,50 @@ func _run() -> void:
 				if room.edge_open(Vector2i(x, y), e) != room.edge_open(Vector2i(x, y) + room.D4[e], room.OPP[e]):
 					mism += 1
 	check("이웃한 방은 같은 문, 첫 방은 처음 문", [mism, room.doors_at(Vector2i.ZERO)], [0, [0, 1, 2]])
+	# 절벽: 이웃한 두 방은 같은 변에 같은 구간 절벽, 숲 자리만 바뀌어 걸을 땅·문 숲길은 그대로, 얼굴은 다 보인다
+	var cmis := 0
+	for y in range(-4, 5):
+		for x in range(-4, 5):
+			for e in 4:
+				if room.edge_cliff(Vector2i(x, y), e) != room.edge_cliff(Vector2i(x, y) + room.D4[e], room.OPP[e]):
+					cmis += 1
+	var with_cliff := 0
+	var bad_walk := 0
+	var bad_part := 0
+	var face_dark := 0.0
+	var bamboo_n := 0
+	var keep_pos: Vector2i = room.room_pos
+	var keep_doors: Array[int] = room.doors.duplicate()
+	room._save_fow()   # 다른 방을 지었다 돌아와도 이 방에서 밝힌 곳은 그대로
+	for pos in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(2, 0), Vector2i(1, 1)]:
+		room.room_pos = pos
+		room.doors = room.doors_at(pos)
+		room.regenerate(room.seed_at(pos))
+		with_cliff += 1 if room.cliff.size() > 0 else 0
+		var fimg2: Image = (room.get_node("Fog") as Sprite2D).texture.get_image()
+		for c in room.cliff:
+			if room.walkable(c):
+				bad_walk += 1
+			var k: int = room.cliff_k(c)
+			if room.blocks_view(c) != (k >= room.CLIFF_FACE and room.cliff_k_up(c) >= room.CLIFF_DROP) or (k == 0) == (room.cliff.has(c + Vector2i.DOWN) or c.y + 1 >= room.MH + room.BORDER):
+				bad_part += 1
+			if k == 0 and room.walkable(c + Vector2i.DOWN):
+				face_dark = maxf(face_dark, fimg2.get_pixel((c.x + room.BORDER) * room.FOG_SUB + 2, (c.y + room.BORDER) * room.FOG_SUB + 2).a)
+		for door_d in room.doors:
+			for i in room.BORDER + 1:
+				if not room.walkable(room.door_at(door_d) + room.D4[door_d] * i):
+					bad_walk += 1
+		bad_walk += 0 if room._doors_connected() else 1
+		for n in room.world.get_children():
+			if n is Sprite2D and n != room.player and (n as Sprite2D).region_rect.position.y == 16:
+				bamboo_n += 1
+	check("절벽: 이웃한 방과 같은 변·같은 구간", cmis, 0)
+	check("절벽: 여러 방에 서고, 걸을 땅·문 숲길·문 잇기는 그대로", [with_cliff >= 3, bad_walk], [true, 0])
+	check("절벽: 솟은 얼굴은 아래가 열린 칸부터 CLIFF_FACE칸, 벼랑은 위가 열린 칸부터 CLIFF_DROP칸(그 밖 꼭대기만 시야를 가림), 걸을 땅과 맞닿은 얼굴은 어둠 막 없이 보인다", [bad_part, face_dark < 0.15], [0, true])
+	check("대나무숲: 숲 칸 일부가 대나무로", bamboo_n > 20, true)
+	room.room_pos = keep_pos
+	room.doors = keep_doors
+	room.regenerate(room.seed_at(keep_pos))
 	# 문 밖 숲길은 걸을 수 있고(다섯 칸 너비, 둘레 두께까지), 그 너머는 못 간다
 	var dr: Vector2i = room.door_at(0)
 	check("문 밖 숲길을 걷는다", [room.walkable(dr + Vector2i(1, 0)), room.walkable(dr + Vector2i(room.BORDER, 2)), room.walkable(dr + Vector2i(room.BORDER + 1, 0)), room.walkable(dr + Vector2i(3, 3))], [true, true, false, false])
