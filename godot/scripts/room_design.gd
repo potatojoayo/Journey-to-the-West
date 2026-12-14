@@ -21,8 +21,10 @@ extends "res://scripts/room.gd"
 ##   다음 칸으로 뛴다. 뛰는 동안은 칸마다 발을 바꿔 든 그림, 발밑 그림자는 땅에 남아 뜬 게 보인다. 막힌 쪽을 누르면 그쪽만 본다
 ##   카메라가 늦게 따라간다. 얕은 물에서는 발(아래 도트 4줄)이 잠기고 발밑에 물결 고리가 퍼진다. 물가에서는 물에 비친다
 ## - 옆 방: 문 밖 숲길 끝에서 바깥으로 누르면 화면을 밀며(젤다식) 옆 방으로. 방 자리 격자에서 이웃한 방은 같은 문을 갖고, 가 본 방은 같은 방
+## - 탐색 어둠: 아직 안 가 본 곳은 숲 너머처럼 까맣고, 손오공 둘레(SEE_R칸, 가장자리 SEE_SOFT칸은 부드럽게)가 SEE_T초에 걸쳐 서서히 밝혀진다.
+##   한 번 밝힌 곳은 그대로 밝고, 방마다 기억한다(가 본 방으로 돌아오면 밝힌 그대로. R로 다시 지은 방은 처음부터)
 ## 조작: 방향키·WASD 이동(나중에 누른 쪽), 마우스 휠·Z 가까이(처음)/넓게(넓게는 도트 하나가 화면 한 점), F11 전체 화면, R 이 자리 방 다시 짓기, Shift+R 이전 seed,
-##   P 팔레트(산기슭 숲·달밤·요괴 굴), Y 요기 한 단계 짙게(Shift+Y 옅게)
+##   P 팔레트(산기슭 숲·달밤·요괴 굴), Y 요기 한 단계 짙게(Shift+Y 옅게), V 탐색 어둠 끄기/켜기(방을 다 보며 디자인할 때)
 ## - 요기(0 맑음 ~ 4 가득): 셀수록 팔레트 8색이 모두 어두워지고(밝기↓) 빛이 바래며(채도↓) 보랏빛으로 기운다. 요괴 빨강·금빛(6·7번)은
 ##   바래지 않고 덜 어두워져 어둠 속에서 돋보이고, 바탕(0번)은 그대로
 ## - 빛(요기가 있을 때): 손오공과 석등 둘레는 맑은 날 색이고 바깥으로 갈수록 요기 색. 어둠을 네 단계로 끊고 경계는 도트마다 디더로
@@ -75,7 +77,10 @@ const DOOR_OPEN := 72         # 이웃한 두 방 사이에 문이 날 몫(%)
 const VIS_ROOM := 1           # 그림 층(visibility_layer): 방 그림. 넘어갈 때 찍는 화면은 이것만 담는다
 const VIS_HERO := 2           # 손오공(화면에서 감추지 않고 찍은 화면에서만 뺀다)
 const VIS_SUN := 4            # 햇빛(넘어갈 때 찍는 화면에 방 그림과 함께 담는다)
-const VIS_FOG := 8            # 숲 안쪽 어둠 막(넘어가는 동안 옛 방 것을 따로 남긴다)
+const VIS_FOG := 8            # 숲 안쪽 어둠 막·탐색 어둠(넘어가는 동안 옛 방 것을 따로 남긴다)
+const SEE_R := 4.0            # 탐색 어둠: 손오공 둘레 이 반경(칸) 안은 다 밝힌다
+const SEE_SOFT := 1.5         # 그 바깥 이만큼(칸)은 점점 옅게 밝힌다(부드러운 가장자리)
+const SEE_T := 0.6            # 까만 곳이 다 밝혀지는 데 걸리는 시간(초)
 
 var pal_i := 0
 var mat: ShaderMaterial
@@ -125,6 +130,16 @@ var slide_skip := 0
 var slide_dir := Vector2i.ZERO
 var shot: TextureRect           # 넘어가기 직전 화면(방 아래 층에 깔고 나가는 쪽으로 밀어낸다)
 var slide_fog: Node2D           # 넘어가는 동안 남겨 둔 옛 방 어둠 막
+var unseen: Sprite2D            # 탐색 어둠(어둠 막의 자식, 반 칸마다 한 점)
+var fow_w := 0                  # 탐색 어둠 그림 크기(반 칸 단위: 방 + 둘레 숲)
+var fow_h := 0
+var fow_goal := PackedFloat32Array()   # 반 칸마다 가야 할 어둠(1 까망 ~ 0 밝힘). 줄기만 한다
+var fow_now := PackedFloat32Array()    # 지금 어둠(goal로 SEE_T초에 걸쳐 내려간다)
+var fow_img: Image
+var fow_tex: ImageTexture
+var fading := {}                # 아직 밝혀지는 중인 반 칸 번호
+var explored := {}              # Vector3i(방 자리 x, y, seed) → 그 방에서 밝힌 것(fow_goal)
+var fow_on := true              # V로 끄면 탐색 어둠을 감춘다(밝힌 기록은 계속)
 var zoom_i := 0
 
 
@@ -237,6 +252,7 @@ func _update_lights() -> void:
 func _process(delta: float) -> void:
 	if slide_cam != null:
 		_slide_step(delta)
+	_reveal(delta)
 	if yogi > 0:
 		_update_lights()
 
@@ -855,6 +871,79 @@ func _build_fog() -> void:
 	fog.z_index = 5
 	fog.visibility_layer = VIS_FOG
 	add_child(fog)
+	_build_unseen(fog)
+
+
+## 탐색 어둠: 반 칸마다 한 점인 까만 그림을 어둠 막의 자식으로 얹는다(넘어갈 때 어둠 막과 함께 옛 자리에 남는다).
+## 이 방(자리·seed)에서 밝혀 둔 게 있으면 그대로, 처음이면 다 까맣게
+func _build_unseen(fog: Sprite2D) -> void:
+	fow_w = (MW + BORDER * 2) * 2
+	fow_h = (MH + BORDER * 2) * 2
+	var kept = explored.get(_fow_key())
+	if kept == null:
+		fow_goal = PackedFloat32Array()
+		fow_goal.resize(fow_w * fow_h)
+		fow_goal.fill(1.0)
+	else:
+		fow_goal = (kept as PackedFloat32Array).duplicate()
+	fow_now = fow_goal.duplicate()
+	fading.clear()
+	fow_img = Image.create(fow_w, fow_h, false, Image.FORMAT_RGBA8)
+	for i in fow_now.size():
+		fow_img.set_pixel(i % fow_w, i / fow_w, Color(0, 0, 0, fow_now[i]))
+	fow_tex = ImageTexture.create_from_image(fow_img)
+	unseen = Sprite2D.new()
+	unseen.name = "Unseen"
+	unseen.texture = fow_tex
+	unseen.centered = false
+	unseen.scale = Vector2(0.5, 0.5)   # 어둠 막은 칸마다 한 점(×CS), 탐색 어둠은 반 칸마다 한 점
+	unseen.visibility_layer = VIS_FOG
+	unseen.visible = fow_on
+	fog.add_child(unseen)
+
+
+func _fow_key() -> Vector3i:
+	return Vector3i(room_pos.x, room_pos.y, room_seed)
+
+
+## 이 방에서 밝힌 것을 기억해 둔다(방을 떠나거나 다시 짓기 전에)
+func _save_fow() -> void:
+	if not fow_goal.is_empty():
+		explored[_fow_key()] = fow_goal.duplicate()
+
+
+## 손오공 둘레를 밝힌다: 반 칸마다 손오공 가운데까지 거리로 가야 할 어둠을 정하고(SEE_R 안 0, 그 바깥 SEE_SOFT에 걸쳐 1로),
+## 더 밝아지는 쪽으로만 바꾼다. 밝혀지는 중인 반 칸은 SEE_T초에 걸쳐 서서히 밝아진다
+func _reveal(delta: float) -> void:
+	if unseen == null or player == null or not is_instance_valid(unseen):
+		return
+	var c := (player.position + Vector2(0, 3 - CS / 2.0) + Vector2(BORDER, BORDER) * CS) / (CS / 2.0)   # 반 칸 단위
+	var reach := (SEE_R + SEE_SOFT) * 2.0
+	for y in range(maxi(0, floori(c.y - reach)), mini(fow_h - 1, ceili(c.y + reach)) + 1):
+		for x in range(maxi(0, floori(c.x - reach)), mini(fow_w - 1, ceili(c.x + reach)) + 1):
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) / 2.0
+			var g := clampf((d - SEE_R) / SEE_SOFT, 0.0, 1.0)
+			var i := y * fow_w + x
+			if g < fow_goal[i]:
+				fow_goal[i] = g
+				fading[i] = true
+	if fading.is_empty():
+		return
+	var step := delta / SEE_T
+	for i in fading.keys():
+		var v := maxf(fow_goal[i], fow_now[i] - step)
+		fow_now[i] = v
+		fow_img.set_pixel(i % fow_w, i / fow_w, Color(0, 0, 0, v))
+		if v <= fow_goal[i]:
+			fading.erase(i)
+	fow_tex.update(fow_img)
+
+
+func set_fow(on: bool) -> void:
+	fow_on = on
+	if unseen != null and is_instance_valid(unseen):
+		unseen.visible = on
+	_update_info()
 
 
 ## 손오공: 그림(칸 그림 region), 물에 비친 그림, 발밑 물결 고리, 어둠 속 빛, 따라가는 카메라
@@ -1137,6 +1226,7 @@ func go_room(x: int, hop := true) -> void:
 	var e: int = OPP[x]
 	var k := player_cell - door_at(x)
 	var side := Vector2i(k.x * absi(D4[x].y), k.y * absi(D4[x].x))   # 숲길 가운데 줄에서 옆으로 어긋난 만큼
+	_save_fow()
 	room_pos += D4[x]
 	doors = doors_at(room_pos)
 	regenerate(seed_at(room_pos))
@@ -1270,7 +1360,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_P:
 				cycle_palette()
 			KEY_R:
+				_save_fow()
 				regenerate(room_seed + (-1 if event.shift_pressed else 1))
+			KEY_V:
+				set_fow(not fow_on)
 			KEY_Z:
 				set_zoom((zoom_i + 1) % ZOOMS.size())
 			KEY_F11:
@@ -1303,7 +1396,7 @@ func _build_hud() -> void:
 func _update_info() -> void:
 	if info == null:
 		return
-	info.text = "방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · P 색 · Y 요기 · Z 넓게 · F11 전체 화면" % [room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi]]
+	info.text = "방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · P 색 · Y 요기 · V 탐색 어둠 %s · Z 넓게 · F11 전체 화면" % [room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi], "켬" if fow_on else "끔"]
 	info.add_theme_color_override("font_color", pcol(4))
 
 

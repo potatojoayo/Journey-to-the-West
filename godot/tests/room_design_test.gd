@@ -36,6 +36,10 @@ func _expected(room) -> int:
 	return n
 
 
+func _fi(room, c: Vector2i) -> int:   # 탐색 어둠: 칸 가운데 반 칸 번호
+	return ((c.y + room.BORDER) * 2 + 1) * room.fow_w + (c.x + room.BORDER) * 2 + 1
+
+
 func _run() -> void:
 	var room = load("res://scenes/room_design.tscn").instantiate()
 	root.add_child(room)
@@ -354,6 +358,29 @@ func _run() -> void:
 	await process_frame
 	check("R: 다른 방으로 다시 짓기", [room.room_seed, room.t != before, room._doors_connected(), _sprites(room) - _expected(room) == room.extras], [8, true, true, true])
 	check("다시 지어도 팔레트·요기는 그대로(새 석등도 빛)", [room.pal_i, room.yogi, room.lamps.size() > 0 and room.lamps.all(func(l): return l.visible)], [1, room.YOGI_MAX, true])
+	# 탐색 어둠: 안 가 본 곳은 까맣고, 손오공 둘레가 서서히 밝혀지며, 밝힌 곳은 그대로
+	room.explored.clear()
+	room.regenerate(room.room_seed)
+	var here: Vector2i = room.player_cell
+	var far := here
+	for y in room.MH:
+		for x in room.MW:
+			var p := Vector2i(x, y)
+			if room.walkable(p) and Vector2(p).distance_to(Vector2(here)) > Vector2(far).distance_to(Vector2(here)):
+				far = p
+	await process_frame
+	var ih := _fi(room, here)
+	var ifar := _fi(room, far)
+	check("탐색 어둠: 어둠 막 위에 얹고, 안 가 본 곳은 까맣고 손오공 둘레는 밝힌다", [room.unseen.get_parent() == room.get_node("Fog"), room.fow_goal[ifar], room.fow_goal[ih], room.fow_goal[_fi(room, here + Vector2i(3, 0))]], [true, 1.0, 0.0, 0.0])
+	check("탐색 어둠: 막 밝힌 곳은 서서히 밝아진다", room.fow_now[ih] > 0.0 and room.fow_now[ih] < 1.0, true)
+	await create_timer(room.SEE_T + 0.2).timeout
+	check("탐색 어둠: SEE_T초면 다 밝아진다", [room.fow_now[ih], room.fading.is_empty(), room.fow_img.get_pixelv(Vector2i(ih % room.fow_w, ih / room.fow_w)).a], [0.0, true, 0.0])
+	room.place_player(far)
+	await create_timer(room.SEE_T + 0.2).timeout
+	check("탐색 어둠: 걸어간 곳이 밝혀지고 밝힌 곳은 그대로", [room.fow_now[ifar], room.fow_now[ih]], [0.0, 0.0])
+	room.set_fow(false)
+	check("V: 탐색 어둠 끄기(글에도)", [room.unseen.visible, room.info.text.contains("탐색 어둠 끔")], [false, true])
+	room.set_fow(true)
 	# 옆 방으로 넘어가기: 이웃한 두 방은 같은 문을 갖는다(첫 방은 처음 문 그대로)
 	room.set_yogi(0)
 	var mism := 0
@@ -383,6 +410,7 @@ func _run() -> void:
 	check("미는 동안 손오공은 뛰지 않고 선 그림으로 미끄러진다", [room.hop_t < 0.0, room.lift, room.wk_sprite.region_rect.position.y, mid_x > room.foot(room.player_cell).x and mid_x < room.foot(room.player_cell).x + room.CS], [true, 0.0, 0.0, true])
 	await create_timer(room.SLIDE_T + 0.6).timeout
 	check("밀기가 끝나면 옛 어둠 막은 사라진다", room.get_node_or_null("OldFog") == null, true)
+	check("옆 방은 처음이라 까맣고 들어온 자리는 밝힌다", [room.fow_goal[_fi(room, Vector2i(room.MW / 2, room.MH / 2))], room.fow_goal[_fi(room, room.player_cell)]], [1.0, 0.0])
 	var ce: Vector2i = room.door_at(1) + Vector2i(-room.BORDER, 1)
 	check("옆 방에 들어옴: 자리·문·손오공(나간 줄 그대로)", [room.room_pos, room.doors.has(1), room.player_cell, room.hop_t < 0.0], [Vector2i(1, 0), true, ce, true])
 	check("밀기가 끝나면 손오공 카메라·글이 돌아온다", [room.sliding, room.slide_cam == null, room.camera.is_current(), room.info.visible, room.shot.visible], [false, true, true, true, false])
@@ -393,5 +421,6 @@ func _run() -> void:
 	room.place_player(ce)
 	room.go_room(1)
 	check("돌아가면 처음 방 그대로", [room.room_pos, room.room_seed, room.t == t0, room.doors], [Vector2i.ZERO, seed0, true, [0, 1, 2]])
+	check("돌아가면 밝혀 둔 곳도 그대로(바로 밝게)", [room.fow_goal[ifar], room.fow_now[ifar], room.fow_goal[ih]], [0.0, 0.0, 0.0])
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
