@@ -418,6 +418,7 @@ func _run() -> void:
 	var with_cliff := 0
 	var bad_walk := 0
 	var bad_part := 0
+	var thin := 0
 	var face_dark := 0.0
 	var bamboo_n := 0
 	var dark_front := 0
@@ -436,6 +437,14 @@ func _run() -> void:
 			var k: int = room.cliff_k(c)
 			if room.blocks_view(c) != (k >= room.CLIFF_FACE and room.cliff_k_up(c) >= room.CLIFF_DROP) or (k == 0) == (room.cliff.has(c + Vector2i.DOWN) or c.y + 1 >= room.MH + room.BORDER):
 				bad_part += 1
+			if k == 0 and c.y + 1 < room.MH + room.BORDER:   # 솟은 얼굴 뒤(위로 얼굴 + 꼭대기 두 칸)에 숲 나무가 바로 서지 않는다
+				for kk in range(1, room.CLIFF_FACE + 2):
+					var q: Vector2i = c + Vector2i.UP * kk
+					if room.cliff.has(q):
+						continue
+					if room._tree_cell(q):
+						thin += 1
+					break
 			if k == 0 and room.walkable(c + Vector2i.DOWN):
 				face_dark = maxf(face_dark, fimg2.get_pixel((c.x + room.BORDER) * room.FOG_SUB + 2, (c.y + room.BORDER) * room.FOG_SUB + 2).a)
 		for door_d in room.doors:
@@ -453,6 +462,7 @@ func _run() -> void:
 	check("절벽: 이웃한 방과 같은 변·같은 구간", cmis, 0)
 	check("절벽: 여러 방에 서고, 걸을 땅·문 숲길·문 잇기는 그대로", [with_cliff >= 3, bad_walk], [true, 0])
 	check("절벽: 솟은 얼굴은 아래가 열린 칸부터 CLIFF_FACE칸, 벼랑은 위가 열린 칸부터 CLIFF_DROP칸(그 밖 꼭대기만 시야를 가림), 걸을 땅과 맞닿은 얼굴은 어둠 막 없이 보인다", [bad_part, face_dark < 0.15], [0, true])
+	check("절벽: 솟은 얼굴 바로 뒤에 숲 나무가 서지 않는다(높은 땅 꼭대기가 먼저)", thin, 0)
 	check("대나무숲: 숲 칸 일부가 대나무로, 빛 받는 맨 앞에는 어두운 색뿐인 대가 없다", [bamboo_n > 20, dark_front], [true, 0])
 	room.room_pos = keep_pos
 	room.doors = keep_doors

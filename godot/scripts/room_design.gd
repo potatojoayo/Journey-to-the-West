@@ -113,7 +113,7 @@ var dirt := {}                # 칸 → 흙길
 var wear_nz := FastNoiseLite.new()   # 흙길 닳은 정도(path_wear)
 var depth := {}               # 숲 칸 → 열린 땅에서 몇 칸 안쪽인가(1 = 가장자리)
 var pond := {}                # 칸 → 물(얕은 물과 깊은 물 모두)
-var cliff := {}               # 칸 → 절벽(방 안·둘레 모두). 둘레 절벽 칸은 border_trees에서 뺀다
+var cliff := {}               # 칸 → 절벽이 선 변(D4 번호). 아래 변(2)은 방보다 낮은 낭떠러지, 나머지는 방보다 높은 땅. 둘레 절벽 칸은 border_trees에서 뺀다
 var bamboo_nz := FastNoiseLite.new()   # 대나무숲 덩이
 var refl_mat: ShaderMaterial  # 반사 셰이더(팔레트는 방과 같이 바꾼다)
 var refl_root: Node2D         # 반사 그림(땅 위, 물가 선 아래)
@@ -581,12 +581,50 @@ func _place_cliffs() -> void:
 				var t := clampf(((y if d <= 1 else x) + 0.5) / float(MH if d <= 1 else MW), 0.0, 1.0)
 				if t < seg.x or t > seg.y:
 					continue
-				if in_map(p) and at(p) == TREE:
+				if cliff.has(p):
+					cliff[p] = d   # 두 변이 겹치는 모서리: 나중 변(아래 2 · 위 3)이 정한다
+				elif in_map(p) and at(p) == TREE:
 					_put(p, CLIFF)
-					cliff[p] = true
+					cliff[p] = d
 				elif not in_map(p) and border_trees.has(p):
 					border_trees.erase(p)
-					cliff[p] = true
+					cliff[p] = d
+	_thicken_cliffs()
+
+
+## 절벽을 두껍게: 띠가 얇으면 얼굴이 낮게 서고 바로 뒤에 숲 나무가 같은 높이로 서서, 높은 땅이 아니라 평지에 벽만 세운 듯 보인다.
+## 솟은 얼굴 밑단(남쪽이 열린 절벽 칸)부터 위로 얼굴 CLIFF_FACE칸 + 꼭대기 두 칸, 벼랑 맨 위(북쪽이 열린 절벽 칸)부터 아래로
+## CLIFF_DROP칸 + 세 칸 안의 나무를 절벽으로 바꾼다(열린 땅을 만나면 멈춘다. 나무 자리만 바뀌니 걸을 땅은 그대로).
+## 꼭대기 윗면과 낭떠러지 아래는 그리지 않고(검정) 어둠 막이 덮으니, 그 너머 숲은 어둠 속에 묻혀 보이지 않는다
+func _thicken_cliffs() -> void:
+	var grow := {}
+	for c in cliff:
+		var reach := []
+		if not cliff.has(c + Vector2i.DOWN) and c.y + 1 < MH + BORDER:
+			reach.append([Vector2i.UP, CLIFF_FACE + 2])
+		if not cliff.has(c + Vector2i.UP) and c.y - 1 >= -BORDER and not _tree_cell(c + Vector2i.UP):
+			reach.append([Vector2i.DOWN, CLIFF_DROP + 4])
+		for r in reach:
+			for k in range(1, r[1]):
+				var q: Vector2i = c + r[0] * k
+				if cliff.has(q) or grow.has(q):
+					continue
+				if not _tree_cell(q):
+					break
+				grow[q] = cliff[c]
+	for q in grow:
+		if in_map(q):
+			_put(q, CLIFF)
+		else:
+			border_trees.erase(q)
+		cliff[q] = grow[q]
+
+
+## 숲 나무 칸인가(방 안 나무 또는 둘레 숲, 판 안만)
+func _tree_cell(q: Vector2i) -> bool:
+	if q.x < -BORDER or q.y < -BORDER or q.x >= MW + BORDER or q.y >= MH + BORDER:
+		return false
+	return at(q) == TREE if in_map(q) else border_trees.has(q)
 
 
 ## 방 자리 a의 d쪽 변에 절벽이 서는가: 서면 변을 따라 (시작, 끝) 몫(0~1), 아니면 (-1, -1). 문처럼 변 하나로 정해 이웃 방과 같다
@@ -627,6 +665,11 @@ func blocks_view(p: Vector2i) -> bool:
 	if cliff.has(p):
 		return not cliff_face(p)
 	return is_tree(p)
+
+
+## 방보다 높은 절벽 땅인가(위·옆 변). 아래 변 절벽은 방보다 낮은 낭떠러지
+func cliff_high(p: Vector2i) -> bool:
+	return cliff.has(p) and cliff[p] != 2
 
 
 ## 대나무숲 덩이인가(그 칸의 나무를 대나무로 그린다)
@@ -1672,7 +1715,8 @@ func _update_info() -> void:
 ##    끊겨 어둠으로 사라진다(남쪽을 보는 면이라 보인다. 아래 방에서 보면 같은 변이 솟은 절벽이라 높이가 맞는다)
 ##  - 옆벽: 옆이 마스크 밖(열린 땅)이고 위아래는 마스크 안인 점(경계가 곧게 서는 곳)부터 안쪽 8도트에 세로 바위 벽(바깥 두 도트는 곧은 모서리: 서쪽을 보면 빛 4·2번,
 ##    동쪽을 보면 2·1번, 안쪽은 바위 면). 숲길이 절벽을 지나면 양옆에 벽이 서서 골짜기로 보인다
-##  - 꼭대기 안쪽은 비워 둔다(검정): 숲 너머처럼 단단한 덩어리로 보이고 어둠 막이 덮는다
+##  - 꼭대기 윗면과 낭떠러지 아래는 그리지 않는다(검정, 어둠 막이 덮는다): 보이지 않는 게 낫다.
+##    벼랑 얼굴은 아래로 갈수록 짙은 1번으로 어두워지고 땅 끝 턱에 풀이 걸친다. 솟은 절벽 바로 앞 땅은 땅 층이 그늘로 어둡게 그린다
 ##  - 판(방 + 둘레) 밖은 가장자리 칸을 이어 본다: 옆 방으로 절벽이 이어지면 거기서 얼굴·벽을 그리지 않는다
 ## 그리는 순서: 옆벽 → 벼랑 → 얼굴(얼굴이 맨 위)
 class CliffArt extends Node2D:
@@ -1855,8 +1899,12 @@ class CliffArt extends Node2D:
 				continue
 			if k <= 3:
 				i = 4 if i == 2 else 2          # 땅 끝 턱
-			elif k > end_k - 6 and (X * 7 + k) % 3 == 0:
-				continue                        # 아랫선은 성기게 끊겨 어둠으로
+				if (X * 13 + Yt) % 7 == 0:
+					i = 3                       # 땅 끝에 걸친 풀
+			elif k > end_k * 0.45:
+				i = 1                           # 아래로 갈수록 어둡다(낭떠러지 속으로)
+				if k > end_k - 8 and (X * 7 + k) % 3 == 0:
+					continue                    # 아랫선은 성기게 끊겨 어둠으로
 			_dot(X, Y, i)
 
 
@@ -1874,7 +1922,7 @@ class GlyphGround extends Node2D:
 				var h: int = RoomDesign.cell_hash(x, y, room.room_seed)
 				var src := Vector2i(-1, -1)
 				if room.cliff.has(p):
-					pass   # 절벽은 CliffArt가 그린다(꼭대기는 검게 둔다)
+					pass   # 절벽은 CliffArt가 그린다. 꼭대기 윗면·낭떠러지 아래는 보이지 않게 검게 둔다
 				elif room.in_map(p) and room.at(p) == room.WATER:
 					# 얕은 물: 잠긴 풀포기가 비친다(밝기 2/3 = 번호 한 단계 아래: 빛 쪽 3번 → 그늘 쪽 2번)
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(h % 4, 0) * 16, Vector2(16, 16)), Color(0.667, 0.667, 0.667))
@@ -1890,7 +1938,9 @@ class GlyphGround extends Node2D:
 				elif room.in_map(p) and room.at(p) == room.ROCK:
 					src = Vector2i(3, 0)
 				if src.x >= 0:
-					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)))
+					# 솟은 절벽 바로 앞(바로 위 칸이 얼굴 밑단) 땅은 절벽 그늘: 풀포기를 한 단계 어둡게(밝기 2/3 = 번호 한 단계 아래)
+					var shade: bool = not room.cliff.has(p) and room.cliff.has(p + Vector2i.UP) and room.cliff_high(p + Vector2i.UP)
+					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)), Color(0.667, 0.667, 0.667) if shade else Color.WHITE)
 				if room.in_map(p) and room.at(p) == room.FLOOR and not room.dirt.has(p) and not room.tall.has(p) and h % 23 == 0:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 5) * 16, Vector2(16, 16)))   # 꽃
 
