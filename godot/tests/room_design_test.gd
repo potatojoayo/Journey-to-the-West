@@ -373,7 +373,7 @@ func _run() -> void:
 	var exit_x: int = room.exit_door(room.player_cell, Vector2i.RIGHT)
 	room.tick(Vector2i.RIGHT, 0.016)
 	check("숲길 끝에서 바깥으로: 넘어가기 시작(조작 멈춤), 손오공은 감추지 않는다", [room.sliding, exit_x, room.player.visible], [true, 0, true])
-	check("찍는 화면은 방 그림만(손오공·햇빛·어둠 막은 다른 층)", [room.player.visibility_layer, room.sun.visibility_layer, room.get_node("Fog").visibility_layer], [room.VIS_HERO, room.VIS_SUN, room.VIS_FOG])
+	check("찍는 화면은 방 그림·햇빛만(손오공·어둠 막은 다른 층)", [room.player.visibility_layer, room.sun.visibility_layer, room.get_node("Fog").visibility_layer], [room.VIS_HERO, room.VIS_SUN, room.VIS_FOG])
 	await process_frame
 	await process_frame
 	await process_frame
@@ -387,6 +387,8 @@ func _run() -> void:
 	check("옆 방에 들어옴: 자리·문·손오공(나간 줄 그대로)", [room.room_pos, room.doors.has(1), room.player_cell, room.hop_t < 0.0], [Vector2i(1, 0), true, ce, true])
 	check("밀기가 끝나면 손오공 카메라·글이 돌아온다", [room.sliding, room.slide_cam == null, room.camera.is_current(), room.info.visible, room.shot.visible], [false, true, true, true, false])
 	check("밀기 끝 화면 = 손오공 카메라 화면", room.slide_to.distance_to(room.camera.get_screen_center_position()) < 1.0, true)
+	var span: Vector2 = Vector2(room.MW + room.BORDER * 2, room.MH + room.BORDER * 2) * room.CS
+	check("햇빛 무늬는 세계 자리(옆 방은 방 사이만큼 옮겨 이어진다)", (room.sun.material as ShaderMaterial).get_shader_parameter("origin"), Vector2(1, 0) * span)
 	# 돌아가면 같은 방
 	room.place_player(ce)
 	room.go_room(1)

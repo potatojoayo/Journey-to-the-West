@@ -74,7 +74,7 @@ const OPP := [1, 0, 3, 2]     # 마주 보는 문(D4 순서: 오른쪽 ↔ 왼�
 const DOOR_OPEN := 72         # 이웃한 두 방 사이에 문이 날 몫(%)
 const VIS_ROOM := 1           # 그림 층(visibility_layer): 방 그림. 넘어갈 때 찍는 화면은 이것만 담는다
 const VIS_HERO := 2           # 손오공(화면에서 감추지 않고 찍은 화면에서만 뺀다)
-const VIS_SUN := 4            # 햇빛(화면에 붙어 있다)
+const VIS_SUN := 4            # 햇빛(넘어갈 때 찍는 화면에 방 그림과 함께 담는다)
 const VIS_FOG := 8            # 숲 안쪽 어둠 막(넘어가는 동안 옛 방 것을 따로 남긴다)
 
 var pal_i := 0
@@ -813,11 +813,12 @@ func _build_props() -> void:
 func _build_sun() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load(GL + "sunlight.gdshader")
-	m.set_shader_parameter("px", K * ZOOMS[zoom_i])
+	var span := Vector2(MW + BORDER * 2, MH + BORDER * 2) * CS
+	m.set_shader_parameter("px", float(K))
+	m.set_shader_parameter("origin", Vector2(room_pos) * span)   # 빛줄기 무늬를 세계 자리로: 옆 방과 이음매 없이 이어진다
 	sun = SunRect.new()
 	sun.material = m   # 붙이기 전에 정해 두면 팔레트 셰이더를 물려받지 않는다
-	var span := Vector2(MW + BORDER * 2, MH + BORDER * 2) * CS   # 빛은 화면에 붙어 있으니 넘어갈 때 옛 방 자리까지 덮게 둘레로 한 방씩 더
-	sun.rect = Rect2(Vector2(-BORDER, -BORDER) * CS - span, span * 3.0)
+	sun.rect = Rect2(Vector2(-BORDER, -BORDER) * CS, span)
 	sun.z_index = 4
 	sun.visibility_layer = VIS_SUN
 	add_child(sun)
@@ -1146,11 +1147,12 @@ func go_room(x: int, hop := true) -> void:
 		_start_hop(D4[x])
 
 
-## 옆 방으로 넘어가기(화면 밀기): 지금 화면을 손오공·햇빛·어둠 막만 빼고 따로 찍어(같은 세계를 보는 보이지 않는 화면, VIS_ROOM만)
+## 옆 방으로 넘어가기(화면 밀기): 지금 화면을 손오공·어둠 막만 빼고 따로 찍어(같은 세계를 보는 보이지 않는 화면, VIS_ROOM·VIS_SUN만)
 ## 방 아래 층에 깔고 → 옆 방을 지은 뒤 → 카메라를 옛 화면 가운데(새 방 좌표로 옮긴 자리)에서 새 방 화면 가운데로 SLIDE_T초 동안 옮기며
 ## 찍은 화면도 같은 만큼 밀어낸다. 두 방은 둘레 숲끼리 맞닿아 있다고 본다(방 사이 = 방 + 둘레 두 겹)라 이음매 없이 붙어 움직인다.
 ## 손오공은 화면에서 감추지 않는다: 옛 자리와 같은 화면 자리(새 방 숲길 끝 바로 바깥)에서 미는 동안 한 칸 스르륵 미끄러져 들어온다.
-## 햇빛은 화면에 붙어 있어 그대로 두고, 옛 방 어둠 막은 옛 자리로 옮겨 밀기가 끝날 때까지 남긴다(찍은 화면 위, 햇빛 위)
+## 햇빛은 방에 붙어 있어 옛 방 것은 찍은 화면에 담겨 함께 밀려 나가고, 새 방 것은 새 방과 함께 들어온다(세계 자리 무늬라 이음매 없이).
+## 옛 방 어둠 막은 옛 자리로 옮겨 밀기가 끝날 때까지 남긴다(찍은 화면 위)
 func _leave(x: int) -> void:
 	sliding = true
 	var from := camera.get_screen_center_position()
@@ -1160,7 +1162,7 @@ func _leave(x: int) -> void:
 		var sub := SubViewport.new()
 		sub.world_2d = vp.world_2d
 		sub.size = Vector2i(vp.get_visible_rect().size)
-		sub.canvas_cull_mask = VIS_ROOM
+		sub.canvas_cull_mask = VIS_ROOM | VIS_SUN
 		sub.canvas_item_default_texture_filter = vp.canvas_item_default_texture_filter
 		sub.snap_2d_transforms_to_pixel = vp.snap_2d_transforms_to_pixel
 		sub.snap_2d_vertices_to_pixel = vp.snap_2d_vertices_to_pixel
@@ -1254,8 +1256,6 @@ func toggle_fullscreen() -> void:
 func set_zoom(i: int) -> void:
 	zoom_i = clampi(i, 0, ZOOMS.size() - 1)
 	camera.zoom = Vector2.ONE * ZOOMS[zoom_i]
-	if sun != null:
-		(sun.material as ShaderMaterial).set_shader_parameter("px", K * ZOOMS[zoom_i])   # 햇빛 도트 = 화면 픽셀로 도트 하나
 	_update_info()
 
 
