@@ -370,9 +370,19 @@ func _run() -> void:
 	var seed0: int = room.room_seed
 	var t0: PackedByteArray = room.t.duplicate()
 	room.place_player(dr + Vector2i(room.BORDER, 1))
+	var exit_x: int = room.exit_door(room.player_cell, Vector2i.RIGHT)
 	room.tick(Vector2i.RIGHT, 0.016)
-	check("숲길 끝에서 바깥으로: 넘어가기 시작(조작 멈춤)", [room.sliding, room.exit_door(room.player_cell, Vector2i.RIGHT)], [true, 0])
+	check("숲길 끝에서 바깥으로: 넘어가기 시작(조작 멈춤), 손오공은 감추지 않는다", [room.sliding, exit_x, room.player.visible], [true, 0, true])
+	check("찍는 화면은 방 그림만(손오공·햇빛·어둠 막은 다른 층)", [room.player.visibility_layer, room.sun.visibility_layer, room.get_node("Fog").visibility_layer], [room.VIS_HERO, room.VIS_SUN, room.VIS_FOG])
+	await process_frame
+	await process_frame
+	await process_frame
+	check("미는 동안 옛 방 어둠 막이 옛 자리에 남고 손오공도 보인다", [room.get_node_or_null("OldFog") != null, room.get_node_or_null("Fog") != null, room.player.visible], [true, true, true])
+	await create_timer(room.SLIDE_T * 0.5).timeout
+	var mid_x: float = room.player.position.x
+	check("미는 동안 손오공은 뛰지 않고 선 그림으로 미끄러진다", [room.hop_t < 0.0, room.lift, room.wk_sprite.region_rect.position.y, mid_x > room.foot(room.player_cell).x and mid_x < room.foot(room.player_cell).x + room.CS], [true, 0.0, 0.0, true])
 	await create_timer(room.SLIDE_T + 0.6).timeout
+	check("밀기가 끝나면 옛 어둠 막은 사라진다", room.get_node_or_null("OldFog") == null, true)
 	var ce: Vector2i = room.door_at(1) + Vector2i(-room.BORDER, 1)
 	check("옆 방에 들어옴: 자리·문·손오공(나간 줄 그대로)", [room.room_pos, room.doors.has(1), room.player_cell, room.hop_t < 0.0], [Vector2i(1, 0), true, ce, true])
 	check("밀기가 끝나면 손오공 카메라·글이 돌아온다", [room.sliding, room.slide_cam == null, room.camera.is_current(), room.info.visible, room.shot.visible], [false, true, true, true, false])

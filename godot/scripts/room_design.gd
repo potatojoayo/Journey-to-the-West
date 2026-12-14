@@ -72,6 +72,10 @@ const DIR_KEYS := [KEY_S, KEY_W, KEY_A, KEY_D]
 const SLIDE_T := 0.6          # 옆 방으로 넘어갈 때 화면을 미는 시간(초)
 const OPP := [1, 0, 3, 2]     # 마주 보는 문(D4 순서: 오른쪽 ↔ 왼쪽, 아래 ↔ 위)
 const DOOR_OPEN := 72         # 이웃한 두 방 사이에 문이 날 몫(%)
+const VIS_ROOM := 1           # 그림 층(visibility_layer): 방 그림. 넘어갈 때 찍는 화면은 이것만 담는다
+const VIS_HERO := 2           # 손오공(화면에서 감추지 않고 찍은 화면에서만 뺀다)
+const VIS_SUN := 4            # 햇빛(화면에 붙어 있다)
+const VIS_FOG := 8            # 숲 안쪽 어둠 막(넘어가는 동안 옛 방 것을 따로 남긴다)
 
 var pal_i := 0
 var mat: ShaderMaterial
@@ -120,6 +124,7 @@ var slide_t := 0.0
 var slide_skip := 0
 var slide_dir := Vector2i.ZERO
 var shot: TextureRect           # 넘어가기 직전 화면(방 아래 층에 깔고 나가는 쪽으로 밀어낸다)
+var slide_fog: Node2D           # 넘어가는 동안 남겨 둔 옛 방 어둠 막
 var zoom_i := 0
 
 
@@ -252,7 +257,7 @@ func regenerate(seed_: int) -> void:
 	room_seed = seed_
 	room_seeds[room_pos] = seed_
 	for c in get_children():
-		if not (c is CanvasLayer):
+		if not (c is CanvasLayer) and c != slide_cam:
 			remove_child(c)
 			c.queue_free()
 	t = PackedByteArray()
@@ -808,11 +813,13 @@ func _build_props() -> void:
 func _build_sun() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load(GL + "sunlight.gdshader")
-	m.set_shader_parameter("px", float(K))
+	m.set_shader_parameter("px", K * ZOOMS[zoom_i])
 	sun = SunRect.new()
 	sun.material = m   # 붙이기 전에 정해 두면 팔레트 셰이더를 물려받지 않는다
-	sun.rect = Rect2(Vector2(-BORDER, -BORDER) * CS, Vector2(MW + BORDER * 2, MH + BORDER * 2) * CS)
+	var span := Vector2(MW + BORDER * 2, MH + BORDER * 2) * CS   # 빛은 화면에 붙어 있으니 넘어갈 때 옛 방 자리까지 덮게 둘레로 한 방씩 더
+	sun.rect = Rect2(Vector2(-BORDER, -BORDER) * CS - span, span * 3.0)
 	sun.z_index = 4
+	sun.visibility_layer = VIS_SUN
 	add_child(sun)
 
 
@@ -845,6 +852,7 @@ func _build_fog() -> void:
 	fog.scale = Vector2(CS, CS)
 	fog.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	fog.z_index = 5
+	fog.visibility_layer = VIS_FOG
 	add_child(fog)
 
 
@@ -852,6 +860,7 @@ func _build_fog() -> void:
 func _spawn_player(at_cell: Vector2i) -> void:
 	var tex: Texture2D = load(GL + "wukong_walk.png")
 	player = Node2D.new()
+	player.visibility_layer = VIS_HERO
 	player_cell = at_cell
 	player.position = foot(at_cell)
 	hop_t = -1.0
@@ -1131,49 +1140,78 @@ func go_room(x: int, hop := true) -> void:
 	doors = doors_at(room_pos)
 	regenerate(seed_at(room_pos))
 	place_player(door_at(e) + D4[e] * (BORDER + 1) + side)
+	facing = DIRS.find(D4[x])   # 가던 쪽을 보고 선다
+	_show_frame()
 	if hop:
 		_start_hop(D4[x])
 
 
-## 옆 방으로 넘어가기(화면 밀기): 손오공·글을 감춘 지금 화면을 찍어 방 아래 층에 깔고 → 옆 방을 짓고 →
-## 카메라를 옛 화면 가운데(새 방 좌표로 옮긴 자리)에서 새 방 화면 가운데로 SLIDE_T초 동안 옮기며, 찍은 화면도 같은 만큼 밀어낸다.
-## 두 방은 둘레 숲끼리 맞닿아 있다고 본다(방 사이 = 방 + 둘레 두 겹). 그래서 찍은 화면과 새 방이 이음매 없이 붙어 움직인다.
-## 손오공은 옛 자리와 같은 화면 자리(새 방 숲길 끝 바로 바깥)에서 미는 동안 한 칸 뛰어 들어온다
+## 옆 방으로 넘어가기(화면 밀기): 지금 화면을 손오공·햇빛·어둠 막만 빼고 따로 찍어(같은 세계를 보는 보이지 않는 화면, VIS_ROOM만)
+## 방 아래 층에 깔고 → 옆 방을 지은 뒤 → 카메라를 옛 화면 가운데(새 방 좌표로 옮긴 자리)에서 새 방 화면 가운데로 SLIDE_T초 동안 옮기며
+## 찍은 화면도 같은 만큼 밀어낸다. 두 방은 둘레 숲끼리 맞닿아 있다고 본다(방 사이 = 방 + 둘레 두 겹)라 이음매 없이 붙어 움직인다.
+## 손오공은 화면에서 감추지 않는다: 옛 자리와 같은 화면 자리(새 방 숲길 끝 바로 바깥)에서 미는 동안 한 칸 스르륵 미끄러져 들어온다.
+## 햇빛은 화면에 붙어 있어 그대로 두고, 옛 방 어둠 막은 옛 자리로 옮겨 밀기가 끝날 때까지 남긴다(찍은 화면 위, 햇빛 위)
 func _leave(x: int) -> void:
 	sliding = true
 	var from := camera.get_screen_center_position()
-	player.visible = false
-	info.visible = false
-	await get_tree().process_frame   # 이 프레임이 손오공 없이 그려지고, 다음 프레임 처음에 그 그림을 읽는다
-	await get_tree().process_frame
-	var img: Image = null if DisplayServer.get_name() == "headless" else get_viewport().get_texture().get_image()
+	var img: Image = null
+	if DisplayServer.get_name() != "headless":
+		var vp := get_viewport()
+		var sub := SubViewport.new()
+		sub.world_2d = vp.world_2d
+		sub.size = Vector2i(vp.get_visible_rect().size)
+		sub.canvas_cull_mask = VIS_ROOM
+		sub.canvas_item_default_texture_filter = vp.canvas_item_default_texture_filter
+		sub.snap_2d_transforms_to_pixel = vp.snap_2d_transforms_to_pixel
+		sub.snap_2d_vertices_to_pixel = vp.snap_2d_vertices_to_pixel
+		sub.render_target_update_mode = SubViewport.UPDATE_ONCE
+		add_child(sub)
+		sub.canvas_transform = vp.canvas_transform   # 붙인 뒤에 정한다(세계 그림판이 이어져야 받는다)
+		await get_tree().process_frame   # 이 프레임에 그려지고, 다음 프레임 처음에 읽는다
+		await get_tree().process_frame
+		img = sub.get_texture().get_image()
 	if img != null and not img.is_empty():
 		shot.texture = ImageTexture.create_from_image(img)
 		shot.size = get_viewport().get_visible_rect().size
 		shot.position = Vector2.ZERO
 		shot.visible = true
-	go_room(x, false)
-	slide_dir = D4[x]
-	slide_from = from - Vector2(D4[x]) * Vector2(MW + BORDER * 2, MH + BORDER * 2) * CS
-	slide_to = view_center(foot(player_cell + D4[x]))
+	var shift := Vector2(D4[x]) * Vector2(MW + BORDER * 2, MH + BORDER * 2) * CS   # 옛 방 → 새 방 좌표
+	# 밀기 카메라를 방을 짓기 전에 먼저 쓴다: 쓰던 카메라를 지우면 Godot가 다음 프레임에 새 손오공 카메라를 대신 쓰게 해서
+	# 한 프레임 새 방이 보이고 손오공이 사라진다. 밀기 카메라는 다시 짓기에서도 지우지 않는다
 	slide_cam = Camera2D.new()
 	slide_cam.zoom = camera.zoom
-	slide_cam.position = slide_from
+	slide_cam.position = from
 	add_child(slide_cam)
+	slide_cam.make_current()
+	var old_fog := get_node_or_null("Fog")
+	if old_fog != null:
+		remove_child(old_fog)
+	go_room(x, false)
+	if old_fog != null:
+		old_fog.name = "OldFog"
+		old_fog.position -= shift
+		add_child(old_fog)
+		slide_fog = old_fog
+	slide_dir = D4[x]
+	slide_from = from - shift
+	slide_to = view_center(foot(player_cell + D4[x]))
+	slide_cam.position = slide_from
 	slide_cam.make_current()
 	slide_t = 0.0
 	slide_skip = 1
 
 
-## 화면 밀기 한 프레임. 방을 지은 프레임은 시간이 길게 잡히니 건너뛰고, 다음 프레임부터 밀며 손오공도 그때 뛰어 들어온다
+## 화면 밀기 한 프레임. 방을 지은 프레임은 시간이 길게 잡히니 건너뛰고(프레임마다 1/30초까지만 센다).
+## 손오공은 뛰지 않고 선 그림 그대로 화면과 같은 빠르기로 한 칸 스르륵 미끄러져 들어온다(옮긴 티가 안 나게)
 func _slide_step(delta: float) -> void:
 	if slide_skip > 0:
 		slide_skip -= 1
-		if slide_skip == 0:
-			_start_hop(slide_dir)
 		return
 	slide_t = minf(1.0, slide_t + minf(delta, 1.0 / 30.0) / SLIDE_T)
 	var e := 0.5 - 0.5 * cos(slide_t * PI)
+	var a := foot(player_cell)
+	player.position = a.lerp(a + Vector2(slide_dir) * CS, e).round()
+	idle_t = 0.0   # 미는 동안은 숨쉬기도 멈춘 선 그림
 	slide_cam.position = slide_from.lerp(slide_to, e).round()
 	shot.position = -(slide_cam.position - slide_from) * slide_cam.zoom
 	if slide_t >= 1.0:
@@ -1183,7 +1221,10 @@ func _slide_step(delta: float) -> void:
 		camera.reset_smoothing()
 		slide_cam.queue_free()
 		slide_cam = null
-		info.visible = true
+		if slide_fog != null:
+			slide_fog.queue_free()
+			slide_fog = null
+		place_player(player_cell + slide_dir)
 		sliding = false
 
 
@@ -1213,6 +1254,8 @@ func toggle_fullscreen() -> void:
 func set_zoom(i: int) -> void:
 	zoom_i = clampi(i, 0, ZOOMS.size() - 1)
 	camera.zoom = Vector2.ONE * ZOOMS[zoom_i]
+	if sun != null:
+		(sun.material as ShaderMaterial).set_shader_parameter("px", K * ZOOMS[zoom_i])   # 햇빛 도트 = 화면 픽셀로 도트 하나
 	_update_info()
 
 
