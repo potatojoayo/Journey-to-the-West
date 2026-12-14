@@ -19,7 +19,7 @@ extends "res://scripts/room.gd"
 ##   서 있으면 숨쉬고(머리가 1도트 오르내림) 가끔 눈을 깜빡인다(뒷모습은 꼬리 끝을 튕긴다). 방향을 누르면 다음 칸으로
 ##   HOP_T초 동안 포물선으로 뛰어(가장 높을 때 LIFT도트) 칸에 내려앉는다. 꾹 누르고 있어도 칸마다 내려앉아 LAND_T초 디딘 뒤
 ##   다음 칸으로 뛴다. 뛰는 동안은 칸마다 발을 바꿔 든 그림, 발밑 그림자는 땅에 남아 뜬 게 보인다. 막힌 쪽을 누르면 그쪽만 본다
-##   카메라가 늦게 따라간다. 얕은 물에서는 발(아래 도트 4줄)이 잠기고 발밑에 물결 고리가 퍼진다. 물가에서는 물에 비친다
+##   카메라가 늦게 따라간다(직접 따라가며 그림판을 늘 정수 픽셀에 세워 떨리지 않게, _follow_camera). 얕은 물에서는 발(아래 도트 4줄)이 잠기고 발밑에 물결 고리가 퍼진다. 물가에서는 물에 비친다
 ## - 옆 방: 문 밖 숲길 끝에서 바깥으로 누르면 화면을 밀며(젤다식) 옆 방으로. 방 자리 격자에서 이웃한 방은 같은 문을 갖고, 가 본 방은 같은 방
 ## - 탐색 어둠: 아직 안 가 본 곳은 숲 너머처럼 까맣고, 손오공 둘레(SEE_R칸, 가장자리 SEE_SOFT칸은 부드럽게)가 SEE_T초에 걸쳐 서서히 밝혀진다.
 ##   한 번 밝힌 곳은 그대로 밝고, 방마다 기억한다(가 본 방으로 돌아오면 밝힌 그대로. R로 다시 지은 방은 처음부터)
@@ -71,6 +71,7 @@ const ROW_BLINK := 5          # 눈 깜빡임(뒷모습은 꼬리 튕김)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # facing 번호 순서(그림 열)
 const DIR_ACTIONS := ["ui_down", "ui_up", "ui_left", "ui_right"]
 const DIR_KEYS := [KEY_S, KEY_W, KEY_A, KEY_D]
+const CAM_SPEED := 8.0        # 손오공 카메라가 따라가는 빠르기(Camera2D 부드럽게 따라가기와 같은 식: 남은 거리 × 빠르기 × delta)
 const SLIDE_T := 0.6          # 옆 방으로 넘어갈 때 화면을 미는 시간(초)
 const OPP := [1, 0, 3, 2]     # 마주 보는 문(D4 순서: 오른쪽 ↔ 왼쪽, 아래 ↔ 위)
 const DOOR_OPEN := 72         # 이웃한 두 방 사이에 문이 날 몫(%)
@@ -150,6 +151,7 @@ var fading := {}                # 아직 밝혀지는 중인 반 칸 번호
 var explored := {}              # Vector3i(방 자리 x, y, seed) → 그 방에서 밝힌 것(fow_goal)
 var fow_on := true              # V로 끄면 탐색 어둠을 감춘다(밝힌 기록은 계속)
 var zoom_i := 0
+var cam_pos := Vector2.ZERO     # 손오공 카메라가 부드럽게 따라가는 자리(소수). 실제 카메라는 이걸 한계로 자르고 그림판이 정수 픽셀에 서게 맞춘 자리
 
 
 static func cell_hash(x: int, y: int, salt: int) -> int:
@@ -261,6 +263,8 @@ func _update_lights() -> void:
 func _process(delta: float) -> void:
 	if slide_cam != null:
 		_slide_step(delta)
+	else:
+		_follow_camera(delta)
 	_reveal(delta)
 	if yogi > 0:
 		_update_lights()
@@ -1119,11 +1123,12 @@ func _spawn_player(at_cell: Vector2i) -> void:
 	camera.limit_top = -BORDER * CS
 	camera.limit_right = (MW + BORDER) * CS
 	camera.limit_bottom = (MH + BORDER) * CS
-	camera.position_smoothing_enabled = true
-	camera.position_smoothing_speed = 8.0
+	camera.position_smoothing_enabled = false   # 부드럽게 따라가기는 직접 한다(_follow_camera): 그림판이 늘 정수 픽셀에 서게
+	camera.top_level = true                    # 손오공 자식이지만 자리는 직접 정한다
 	player.add_child(camera)
 	world.add_child(player)
 	camera.make_current()
+	snap_camera()
 	facing = 0
 	step_row = 0
 	_update_wading()
@@ -1438,7 +1443,7 @@ func _slide_step(delta: float) -> void:
 		shot.visible = false
 		shot.texture = null
 		camera.make_current()
-		camera.reset_smoothing()
+		snap_camera()
 		slide_cam.queue_free()
 		slide_cam = null
 		if slide_fog != null:
@@ -1446,6 +1451,31 @@ func _slide_step(delta: float) -> void:
 			slide_fog = null
 		place_player(player_cell + slide_dir)
 		sliding = false
+
+
+## 손오공 카메라: cam_pos가 손오공을 부드럽게 따라가고(CAM_SPEED), 실제 카메라는 그 자리를 한계로 자른 뒤
+## 그림판 원점(화면 가운데 - 카메라 × 확대)이 정수 픽셀이 되게 맞춘 자리에 둔다. 화면 크기가 홀수면 가운데가 반 픽셀이라
+## 그대로 두면 그림판이 반 픽셀에 서고, 그림마다 반올림이 위아래로 갈려 1픽셀씩 따로 떨린다(움직이다 한 번씩 화면이 떨리던 까닭)
+func _follow_camera(delta: float) -> void:
+	if camera == null or not is_instance_valid(camera) or player == null:
+		return
+	cam_pos += (player.global_position - cam_pos) * minf(1.0, CAM_SPEED * delta)
+	_place_camera()
+
+
+## 따라가기를 건너뛰고 손오공 자리로 바로(방을 지을 때·넘어가기를 마칠 때)
+func snap_camera() -> void:
+	if camera == null or player == null:
+		return
+	cam_pos = player.global_position
+	_place_camera()
+
+
+func _place_camera() -> void:
+	var vis := get_viewport().get_visible_rect().size
+	var z := camera.zoom
+	var o := (vis / 2.0 - view_center(cam_pos) * z).round()   # 그림판 원점을 정수 픽셀로
+	camera.global_position = (vis / 2.0 - o) / z
 
 
 ## 손오공 카메라가 p를 따라갈 때의 화면 가운데(Camera2D처럼 왼쪽·위 한계 먼저, 그다음 오른쪽·아래 한계로 자른다)
@@ -1474,6 +1504,7 @@ func toggle_fullscreen() -> void:
 func set_zoom(i: int) -> void:
 	zoom_i = clampi(i, 0, ZOOMS.size() - 1)
 	camera.zoom = Vector2.ONE * ZOOMS[zoom_i]
+	_place_camera()
 	_update_info()
 
 
