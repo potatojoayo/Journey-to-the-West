@@ -163,7 +163,9 @@ var boss_seen := false
 var room_map: Control           # 화면 오른쪽 위 작은 지도(RoomMap, 두 배 도트, 지금 방 둘레 5×3칸)
 var full_map: Control           # M으로 펴는 전체 지도(가 본 방 모두, 화면 가운데, 두 배 도트)
 const MAP_SCALE := 2            # 지도 도트 하나 = 화면 픽셀 둘(기호가 또렷하게)
-const FULL_MAP_MAX := 3         # 전체 지도는 화면(가로 80%·세로 75%)에 들어가는 가장 큰 정수 배, 많아야 세 배
+const FULL_MAP_SCALE := 4       # 전체 지도 도트 하나 = 화면 픽셀 넷
+const FULL_MAP_FILL := Vector2(0.9, 0.85)   # 전체 지도 판이 덮는 화면 몫
+const MAP_SCROLL := 6.0         # 전체 지도를 방향키로 미는 빠르기(방/초)
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 문·seed를 정하는 세계 seed(첫 방 seed)
 var start_doors: Array[int] = []   # 첫 방(0, 0)의 문
@@ -309,6 +311,12 @@ func _process(delta: float) -> void:
 	else:
 		_follow_camera(delta)
 	_update_xray()
+	if full_map != null and full_map.visible:   # 전체 지도: 방향키(WASD)로 민다, 두 키면 대각선
+		var v := Vector2.ZERO
+		for i in 4:
+			if Input.is_action_pressed(DIR_ACTIONS[i]) or Input.is_key_pressed(DIR_KEYS[i]):
+				v += Vector2(DIRS[i])
+		scroll_full_map(v, delta)
 	_reveal(delta)
 	if yogi > 0:
 		_update_lights()
@@ -1341,33 +1349,33 @@ func _reveal(delta: float) -> void:
 	fow_tex.update(fow_img)
 
 
-## M: 전체 지도를 펴고 접는다. 펴 있는 동안 작은 지도는 숨긴다
+## M: 전체 지도를 펴고 접는다(Esc로도 접는다). 펴면 지금 방이 가운데, 펴 있는 동안 작은 지도는 숨고 방향키는 손오공 대신 지도를 민다
 func set_full_map(on: bool) -> void:
 	full_map.visible = on
 	room_map.visible = not on
 	if on:
+		full_map.view = Vector2(room_pos)
 		_fit_full_map()
 	_update_info()
 
 
-## 전체 지도 크기와 자리: 가 본 방·'?'·뜬 보스방을 모두 담는 범위의 가운데를 지도 가운데로, 화면 가운데에 둔다
+## 전체 지도 판: 화면의 FULL_MAP_FILL 몫을 덮는 판을 FULL_MAP_SCALE 배로 화면 가운데에
 func _fit_full_map() -> void:
-	var cells: Array = visited.keys() + full_map.unknown()
-	if boss_seen:
-		cells.append(boss_pos)
-	var lo: Vector2i = cells[0]
-	var hi: Vector2i = cells[0]
-	for c in cells:
-		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
-		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
-	full_map.focus = (lo + hi) / 2
-	full_map.span = Vector2i(maxi(hi.x - full_map.focus.x, full_map.focus.x - lo.x), maxi(hi.y - full_map.focus.y, full_map.focus.y - lo.y))
 	var vis := get_viewport().get_visible_rect().size
-	var k := clampi(mini(int(vis.x * 0.8 / full_map.width()), int(vis.y * 0.75 / full_map.height())), MAP_SCALE, FULL_MAP_MAX)   # 화면에 들어가는 가장 큰 정수 배
+	var k := FULL_MAP_SCALE
+	full_map.panel = Vector2i((vis * FULL_MAP_FILL / k).floor())
 	full_map.scale = Vector2.ONE * k
-	var size := Vector2(full_map.width(), full_map.height()) * k
-	full_map.position = ((vis - size) / 2.0).floor()
-	full_map.size = Vector2(full_map.width(), full_map.height())
+	full_map.size = Vector2(full_map.panel)
+	full_map.position = ((vis - Vector2(full_map.panel) * k) / 2.0).floor()
+	full_map.queue_redraw()
+
+
+## 전체 지도 밀기: v 쪽(대각선이면 두 축 다)으로 MAP_SCROLL 방/초. 가 본 방·'?'·뜬 보스방 범위 밖으로는 가운데가 나가지 않는다
+func scroll_full_map(v: Vector2, delta: float) -> void:
+	if v == Vector2.ZERO:
+		return
+	var b: Rect2 = full_map.known_bounds()
+	full_map.view = (full_map.view + v.normalized() * MAP_SCROLL * delta).clamp(b.position, b.end)
 	full_map.queue_redraw()
 
 
@@ -1451,6 +1459,10 @@ func _show_frame() -> void:
 ## 방향키·WASD: 누르고 있는 방향 중 나중에 누른 쪽으로 뛴다
 func _physics_process(delta: float) -> void:
 	if player == null:
+		return
+	if full_map != null and full_map.visible:   # 전체 지도가 펴 있으면 방향키는 지도를 민다: 손오공은 뛰던 칸에 내려앉고 선다
+		queued = Vector2i.ZERO
+		tick(Vector2i.ZERO, delta)
 		return
 	for i in 4:
 		var d: Vector2i = DIRS[i]
@@ -1854,6 +1866,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_fow(not fow_on)
 			KEY_M:
 				set_full_map(not full_map.visible)
+			KEY_ESCAPE:
+				if full_map.visible:
+					set_full_map(false)
 			KEY_Z:
 				set_zoom((zoom_i + 1) % ZOOMS.size())
 			KEY_F11:
@@ -1904,6 +1919,8 @@ func _update_info() -> void:
 	if info == null:
 		return
 	info.text = "방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · P 색 · Y 요기 · V 탐색 어둠 %s · M 지도 · Z 넓게 · F11 전체 화면" % [room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi], "켬" if fow_on else "끔"]
+	if full_map != null and full_map.visible:
+		info.text = "방 %d (%d, %d) · 전체 지도   방향키 지도 밀기(두 키면 대각선) · M/Esc 접기" % [room_seed, room_pos.x, room_pos.y]
 	info.add_theme_color_override("font_color", pcol(4))
 	if room_map != null:
 		room_map.queue_redraw()
@@ -2291,7 +2308,7 @@ class TallGrass extends Sprite2D:
 
 
 ## 방 지도(아이작식, 도트 기호 칸, 기획: 걸어서 알아내는 방 지도). 작은 지도는 화면 오른쪽 위에 지금 방을 가운데 두고 좌우 span.x칸·위아래 span.y칸(2·1),
-## 전체 지도(full, M)는 가 본 방·'?'·뜬 보스방을 모두 담는 범위의 가운데(focus)를 화면 가운데에. 둘 다 두 배 도트(MAP_SCALE)로 그린다.
+## 두 배 도트(MAP_SCALE). 전체 지도(full, M)는 화면 대부분을 덮는 판(panel)에 네 배 도트로, 가운데(view)를 방향키로 민다(판 가장자리는 잘라 그린다).
 ##  - 처음엔 시작방만, 가 본 방에서 문으로 이어진 안 가 본 방은 짙은 1번 '?'
 ##  - 방을 나오는 순간 그 방 종류 기호(7×7 ICON)가 붙는다: 시작방(절)·보물(상자)·상인(엽전)·쉼터(모닥불)·사건(두루마리)·정예(칼)·보스(요괴 탈).
 ##    들판은 기호 없는 빈칸, 정예방은 정예와 싸우기 전에는 들판처럼 보인다
@@ -2306,6 +2323,8 @@ class RoomMap extends Control:
 	const CH := 11
 	const GAP := 3                # 칸 사이(문 이음선이 지나간다)
 	const EDGE := 1               # 바깥 점선 테두리
+	const BG_ALPHA := 0.6           # 작은 지도 바탕 불투명도(방 칸 안은 다 까맣게)
+	const FULL_BG_ALPHA := 0.8      # 전체 지도는 화면 대부분을 덮으니 더 진하게
 	const ICON := {   # 7×7. 숫자는 팔레트 번호
 		"start": ["...7...", ".66666.", "6666666", ".1.1.1.", ".1.1.1.", ".1.5.1.", "1111111"],
 		"treasure": [".......", ".55555.", "5777775", "5557555", "5555555", "5555555", "......."],
@@ -2320,24 +2339,39 @@ class RoomMap extends Control:
 	const LAIR := ["555", "5.5"]
 	var room
 	var span := Vector2i(3, 2)    # 가운데에서 좌우·위아래로 보이는 방 수
-	var full := false             # 전체 지도: 가운데가 지금 방이 아니라 focus
-	var focus := Vector2i.ZERO
+	var full := false             # 전체 지도: 판 크기(panel)가 정해져 있고, 가운데(view, 방 단위 소수)를 방향키로 민다
+	var panel := Vector2i.ZERO
+	var view := Vector2.ZERO
 
 	func width() -> int:
-		return (span.x * 2 + 1) * (CW + GAP) + GAP + EDGE * 2
+		return panel.x if full else (span.x * 2 + 1) * (CW + GAP) + GAP + EDGE * 2
 
 	func height() -> int:
-		return (span.y * 2 + 1) * (CH + GAP) + GAP + EDGE * 2
+		return panel.y if full else (span.y * 2 + 1) * (CH + GAP) + GAP + EDGE * 2
 
-	func center() -> Vector2i:
-		return focus if full else room.room_pos
+	func inner() -> Rect2:
+		return Rect2(EDGE, EDGE, width() - EDGE * 2, height() - EDGE * 2)
 
-	## 지도 위 방 자리 p의 칸(지도 밖이면 크기 0)
+	## 지도 위 방 자리 p의 칸(지도 밖이면 크기 0). 전체 지도는 판 가장자리에 걸친 칸도 돌려준다(그릴 때 판 안만 칠한다)
 	func cell_rect(p: Vector2i) -> Rect2:
-		var d: Vector2i = p - center()
+		if full:
+			var at := (Vector2(width(), height()) / 2.0 + (Vector2(p) - view) * (CW + GAP) - Vector2(CW, CH) / 2.0).floor()
+			var r := Rect2(at, Vector2(CW, CH))
+			return r if r.intersects(inner()) else Rect2()
+		var d: Vector2i = p - room.room_pos
 		if absi(d.x) > span.x or absi(d.y) > span.y:
 			return Rect2()
 		return Rect2(EDGE + GAP + (d.x + span.x) * (CW + GAP), EDGE + GAP + (d.y + span.y) * (CH + GAP), CW, CH)
+
+	## 지도에 뜬 방(가 본 방·'?'·뜬 보스방)을 모두 담는 범위(방 단위)
+	func known_bounds() -> Rect2:
+		var cells: Array = room.visited.keys() + unknown()
+		if room.boss_seen:
+			cells.append(room.boss_pos)
+		var r := Rect2(Vector2(cells[0]), Vector2.ZERO)
+		for c in cells:
+			r = r.expand(Vector2(c))
+		return r
 
 	## 안 가 본 옆 방: 가 본 방에서 문으로 이어진 칸(지도에 뜬 보스방은 빼고)
 	func unknown() -> Array:
@@ -2364,25 +2398,30 @@ class RoomMap extends Control:
 		return {"icon": icon, "frame": frame, "dim": dim and icon != "face", "lair": room.room_lair.has(p) and room.icon_known.has(p), "q": false}
 
 	func _pattern(at: Vector2, rows: Array, dim := false) -> void:
+		var clip := inner()
 		for y in rows.size():
 			var row: String = rows[y]
 			for x in row.length():
 				var ch := row[x]
-				if ch != ".":
+				if ch != "." and clip.has_point(at + Vector2(x, y)):
 					var i := 0 if ch == "e" else int(ch)
 					draw_rect(Rect2(at + Vector2(x, y), Vector2.ONE), room.pcol(1 if dim and i != 0 else i))
 
 	func _frame(r: Rect2, c: Color) -> void:
-		draw_rect(Rect2(r.position, Vector2(CW, 1)), c)
-		draw_rect(Rect2(r.position + Vector2(0, CH - 1), Vector2(CW, 1)), c)
-		draw_rect(Rect2(r.position, Vector2(1, CH)), c)
-		draw_rect(Rect2(r.position + Vector2(CW - 1, 0), Vector2(1, CH)), c)
+		var clip := inner()
+		for line in [Rect2(r.position, Vector2(CW, 1)), Rect2(r.position + Vector2(0, CH - 1), Vector2(CW, 1)),
+				Rect2(r.position, Vector2(1, CH)), Rect2(r.position + Vector2(CW - 1, 0), Vector2(1, CH))]:
+			var l: Rect2 = line.intersection(clip)
+			if l.has_area():
+				draw_rect(l, c)
 
 	func _draw() -> void:
 		var W := width()
 		var Hh := height()
-		var inner := Rect2(EDGE, EDGE, W - EDGE * 2, Hh - EDGE * 2)
-		draw_rect(Rect2(0, 0, W, Hh), room.pcol(0))
+		var clip := inner()
+		var bg: Color = room.pcol(0)
+		bg.a = FULL_BG_ALPHA if full else BG_ALPHA
+		draw_rect(Rect2(0, 0, W, Hh), bg)   # 바탕은 반투명(뒤 방이 비친다)
 		for x in range(0, W, 2):   # 바깥 점선
 			draw_rect(Rect2(x, 0, 1, 1), room.pcol(1))
 			draw_rect(Rect2(x, Hh - 1, 1, 1), room.pcol(1))
@@ -2401,9 +2440,12 @@ class RoomMap extends Control:
 					else (Rect2(r.end.x, c.y, GAP, 1) if dv == Vector2i.RIGHT else Rect2(r.position.x - GAP, c.y, GAP, 1)))
 				if seal:
 					link = link.grow_individual(0, 0, 1 if dv.y != 0 else 0, 1 if dv.x != 0 else 0)
-				draw_rect(link.intersection(inner), room.pcol(6 if seal else 5))
-				if seal:
-					draw_rect(Rect2(link.get_center().floor(), Vector2.ONE).intersection(inner), room.pcol(7))
+				var lc: Rect2 = link.intersection(clip)
+				if lc.has_area():
+					draw_rect(lc, room.pcol(6 if seal else 5))
+				var dot: Rect2 = Rect2(link.get_center().floor(), Vector2.ONE).intersection(clip)
+				if seal and dot.has_area():
+					draw_rect(dot, room.pcol(7))
 		var cells: Array = unknown()
 		if room.boss_seen:
 			cells.append(room.boss_pos)
@@ -2413,6 +2455,9 @@ class RoomMap extends Control:
 			if r.size == Vector2.ZERO:
 				continue
 			var lk := look(p)
+			var fill: Rect2 = r.intersection(clip)   # 방 칸('?' 칸도) 안은 까맣게 채워 기호가 뒤 방에 묻히지 않게
+			if fill.has_area():
+				draw_rect(fill, room.pcol(0))
 			if lk["q"]:
 				_pattern(r.position + Vector2(3, 2), QUESTION)
 				continue

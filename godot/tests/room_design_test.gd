@@ -615,10 +615,22 @@ func _run() -> void:
 	room.set_full_map(true)
 	var fm = room.full_map
 	var all_in: bool = room.visited.keys().all(func(v): return fm.cell_rect(v).size != Vector2.ZERO) and fm.unknown().all(func(u): return fm.cell_rect(u).size != Vector2.ZERO)
-	var fm_state := [fm.visible, room.room_map.visible, all_in, room.info.text.contains("M 지도")]
+	var fm_state := [fm.visible, room.room_map.visible, all_in, room.info.text.contains("지도 밀기"), fm.view == Vector2(room.room_pos), fm.scale]
+	var hero_at: Vector2i = room.player_cell
+	Input.action_press("ui_right")
+	Input.action_press("ui_down")
+	for i in 20:
+		await physics_frame
+	Input.action_release("ui_right")
+	Input.action_release("ui_down")
+	var scrolled: Vector2 = fm.view - Vector2(room.room_pos)
+	room.scroll_full_map(Vector2(-1, 0), 100.0)   # 아주 멀리 밀어도 지도에 뜬 범위 안
+	var b: Rect2 = fm.known_bounds()
+	var clamped: bool = fm.view.x >= b.position.x - 0.001
 	room.set_full_map(false)
-	check("M: 전체 지도는 가 본 방과 '?'를 모두 담고, 펴 있는 동안 작은 지도는 숨는다 · 작은 지도는 두 배 도트에 둘레 5×3칸",
-		[fm_state, [fm.visible, room.room_map.visible], room.room_map.span, room.room_map.scale], [[true, false, true, true], [false, true], Vector2i(2, 1), Vector2(2, 2)])
+	check("M: 전체 지도(네 배)는 지금 방이 가운데, 방향키로 밀린다(대각선), 그동안 손오공은 서 있고 범위 밖으로 안 나간다 · 작은 지도는 두 배 도트에 둘레 5×3칸",
+		[fm_state, scrolled.x > 0.0 and scrolled.y > 0.0, room.player_cell == hero_at, clamped, [fm.visible, room.room_map.visible], room.room_map.span, room.room_map.scale],
+		[[true, false, true, true, true, Vector2(4, 4)], true, true, true, [false, true], Vector2i(2, 1), Vector2(2, 2)])
 	check("방 지도: 가 본 방(처음·오른쪽 옆 방)과 문으로 이어진 안 가 본 방, 지금 방은 가운데", [room.visited.has(Vector2i.ZERO), room.visited.has(Vector2i(1, 0)), um.has(Vector2i(-1, 0)), um.has(Vector2i(0, 1)), um.has(Vector2i(1, 0)), room.room_map.cell_rect(room.room_pos).get_center().round() == (Vector2(room.room_map.width(), room.room_map.height()) / 2.0).round(), room.room_map.cell_rect(Vector2i(9, 9)).size], [true, true, true, true, false, true, Vector2.ZERO])
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
