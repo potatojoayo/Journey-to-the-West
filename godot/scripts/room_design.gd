@@ -22,7 +22,10 @@ extends "res://scripts/room.gd"
 ## 조작: 방향키·WASD 이동(나중에 누른 쪽), 마우스 휠·Z 확대/넓게(넓게는 도트 하나가 화면 한 점), R 다음 방, Shift+R 이전 방,
 ##   P 팔레트(산기슭 숲·달밤·요괴 굴), Y 요기 한 단계 짙게(Shift+Y 옅게)
 ## - 요기(0 맑음 ~ 4 가득): 셀수록 팔레트 8색이 모두 어두워지고(밝기↓) 빛이 바래며(채도↓) 보랏빛으로 기운다. 요괴 빨강·금빛(6·7번)은
-##   바래지 않고 덜 어두워져 어둠 속에서 돋보이고, 바탕(0번)은 그대로. 석등과 손오공 둘레 빛은 요기가 있을 때만 켜지고 요기만큼 세진다
+##   바래지 않고 덜 어두워져 어둠 속에서 돋보이고, 바탕(0번)은 그대로
+## - 빛(요기가 있을 때): 손오공과 석등 둘레는 맑은 날 색이고 바깥으로 갈수록 요기 색. 어둠을 네 단계로 끊고 경계는 도트마다 디더로
+##   섞어 옛 게임식 빛 고리가 된다(art/glyph/palette_light.gdshaderinc). 석등은 불이 켜져 따뜻한 빛무리·짙은 불꽃·일렁임·
+##   날아오르는 불티(HD-2D 느낌, Glow: 더하기로 겹쳐 검은 땅에도 빛이 번진다), 손오공 둘레에는 옅고 차가운 빛무리
 
 const GL := "res://art/glyph/"
 ## 팔레트 8칸: 바탕 · 짙은 그늘 · 그늘 쪽 · 빛 쪽 · 밝은 빛 · 땅·길 · 강조 · 강조2(금빛)
@@ -42,6 +45,9 @@ const ISLANDS := [
 	[[Vector2i(-1, -1), TREE], [Vector2i(0, -1), TREE], [Vector2i(1, -1), TREE], [Vector2i(0, 0), ROCK]],   # 나무 줄 앞 바위
 ]
 const YOGI_NAMES := ["맑음", "옅음", "짙어짐", "짙음", "가득"]
+const HERO_LIGHT_R := 3.5 * 32.0   # 요기 어둠 속 손오공 둘레 밝은 반경(픽셀). 반경의 45% 안은 맑은 날 색
+const LAMP_LIGHT_R := 3.2 * 32.0   # 석등 둘레 밝은 반경
+const LAMP_FLAME := Vector2(0, -17)   # 석등 그림에서 불꽃 자리(발 자리 기준)
 const YOGI_TINT := Color(0.72, 0.66, 1.0)   # 요기 빛깔: 곱하면 빨강·초록이 줄고 파랑이 남아 보랏빛 어둠이 된다
 const ZOOMS := [1.0, 0.5]     # 0.5면 방 전체가 거의 다 보이고 도트 하나가 화면 한 점
 const DEEP := 4               # 깊은 물(못 들어간다). room.gd의 FLOOR·TREE·WATER·ROCK 다음 값
@@ -64,7 +70,7 @@ var extras := 0               # 나무·바위 말고 놓은 소품 수(갈대·
 var wk_sprite: Sprite2D       # 손오공 그림(칸 그림을 region으로 고른다)
 var wk_refl: Sprite2D         # 물에 비친 손오공
 var wk_wade: Node2D           # 얕은 물 발밑 물결 고리
-var wk_light: PointLight2D
+var wk_light: Glow            # 손오공 둘레 옅은 빛무리(요기가 있을 때)
 var wk_shadow: Node2D         # 발밑 그림자(뛰어도 땅에 남는다)
 var facing := 0               # 0 아래 · 1 위 · 2 왼 · 3 오른(그림 열)
 var step_row := 0             # 걷기 그림 행
@@ -77,8 +83,8 @@ var lift := 0.0               # 지금 뜬 높이(도트)
 var held: Array[Vector2i] = []   # 누르고 있는 방향(나중에 누른 것이 끝)
 var queued := Vector2i.ZERO      # 뛰는 동안 새로 누른 방향: 짧게 눌렀다 놓아도 다음 칸으로 간다
 var yogi := 0                 # 요기 단계(0 ~ YOGI_MAX)
-var lamps: Array[PointLight2D] = []   # 석등 빛
-var light_tex: GradientTexture2D
+var lamps: Array[Glow] = []   # 석등 빛무리(불꽃 자리)
+var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
 var info: Label
 var zoom_i := 1
 
@@ -108,10 +114,11 @@ func _ready() -> void:
 	light_tex.fill = GradientTexture2D.FILL_RADIAL
 	light_tex.fill_from = Vector2(0.5, 0.5)
 	light_tex.fill_to = Vector2(1.0, 0.5)
-	var g := Gradient.new()
+	var g := Gradient.new()   # 빛이 가운데서 빠르게 줄고 가장자리로 길게 번진다
 	g.set_color(0, Color(1, 1, 1, 1))
 	g.set_color(1, Color(1, 1, 1, 0))
-	g.add_point(0.55, Color(1, 1, 1, 0.75))
+	for st in [[0.15, 0.62], [0.35, 0.3], [0.6, 0.1], [0.8, 0.03]]:
+		g.add_point(st[0], Color(1, 1, 1, st[1]))
 	light_tex.gradient = g
 	_build_hud()
 	super()               # room.gd: 방 짓기 → 그림 데이터 → 땅 → 나무·바위 → (손오공 대신) 카메라
@@ -145,20 +152,41 @@ func ycol(i: int) -> Color:
 	return Color(d.r * k, d.g * k, d.b * k)
 
 
-## 팔레트(장면 색 + 요기)를 셰이더에 넣고, 빛 세기를 요기에 맞춘다(맑으면 꺼짐)
+## 팔레트를 셰이더에 넣는다: c = 맑은 날 색, d = 요기 색(빛 반경 밖). 빛무리는 요기가 있을 때만(석등에 불이 켜진다)
 func _apply_palette() -> void:
 	for i in 8:
-		mat.set_shader_parameter("c%d" % i, ycol(i))
-		refl_mat.set_shader_parameter("c%d" % i, ycol(i))
+		for m in [mat, refl_mat]:
+			m.set_shader_parameter("c%d" % i, pcol(i))
+			m.set_shader_parameter("d%d" % i, ycol(i))
 	RenderingServer.set_default_clear_color(ycol(0))
 	var a := float(yogi) / YOGI_MAX
 	for l in lamps:
 		l.visible = a > 0.0
-		l.energy = 1.2 * a
+		l.strength = 0.6 + 0.4 * a
 	if wk_light != null:
 		wk_light.visible = a > 0.0
-		wk_light.energy = 0.6 * a
+		wk_light.strength = 0.5 * a
+	_update_lights()
 	_update_info()
+
+
+## 빛 반경(손오공·석등)을 셰이더에 넣는다. 요기가 없으면 빛도 없다(어둠이 없으니). 손오공이 움직이니 매 프레임
+func _update_lights() -> void:
+	var ls := PackedVector4Array()
+	if yogi > 0 and player != null:
+		ls.append(Vector4(player.global_position.x, player.global_position.y - 14.0, HERO_LIGHT_R, 1.0))
+		for l in lamps:
+			ls.append(Vector4(l.global_position.x, l.global_position.y, LAMP_LIGHT_R, 1.0))
+	var n := mini(ls.size(), 8)
+	ls.resize(8)
+	for m in [mat, refl_mat]:
+		m.set_shader_parameter("lights", ls)
+		m.set_shader_parameter("light_count", n)
+
+
+func _process(_delta: float) -> void:
+	if yogi > 0:
+		_update_lights()
 
 
 func set_yogi(n: int) -> void:
@@ -735,11 +763,11 @@ func _spawn_player(at_cell: Vector2i) -> void:
 	wk_sprite.scale = Vector2(K, K)
 	wk_sprite.offset = Vector2(-8, -15)
 	player.add_child(wk_sprite)
-	wk_light = PointLight2D.new()
-	wk_light.texture = light_tex
-	wk_light.texture_scale = 4.5 * CS * 2.0 / 256.0
-	wk_light.position = Vector2(0, -12)
-	wk_light.visible = false   # 요기에 따라 _apply_palette가 켠다
+	wk_light = Glow.new(light_tex)   # 옅고 차가운 빛무리(요기에 따라 _apply_palette가 켠다)
+	wk_light.color = Color(0.7, 0.78, 1.0)
+	wk_light.radius = 80.0
+	wk_light.position = Vector2(0, -14)
+	wk_light.visible = false
 	player.add_child(wk_light)
 	camera = Camera2D.new()
 	camera.limit_left = -BORDER * CS
@@ -848,7 +876,7 @@ func _update_wading() -> void:
 	wading = in_map(c) and at(c) == WATER
 
 
-## 흙길 옆 빈 땅에 석등 셋(요기가 있으면 따뜻한 빛)
+## 흙길 옆 빈 땅에 석등 셋(요기가 있으면 불이 켜진다: 둘레가 맑은 날 색으로 밝고, 빛무리·불티)
 func _place_lanterns() -> void:
 	var spots: Array = []
 	for c in dirt:
@@ -866,13 +894,15 @@ func _place_lanterns() -> void:
 		taken.append(n)
 		var s := _glyph(Rect2(Vector2(4, 5) * 16, Vector2(16, 16)), n)
 		extras += 1
-		var l := PointLight2D.new()
-		l.texture = light_tex
-		l.texture_scale = 2.8 * CS * 2.0 / 256.0
-		l.color = Color(1.0, 0.85, 0.55)
-		l.position = Vector2(0, -10)
+		var l := Glow.new(light_tex)   # 따뜻한 빛무리 + 짙은 불꽃 + 일렁임 + 불티
+		l.radius = 104.0
+		l.core = 7.0
+		l.sparks = 4
+		l.flicker = 0.08
+		l.seed_ = float(n.x * 7 + n.y * 13)
+		l.position = s.position + LAMP_FLAME   # 석등 그림(2배로 키운 스프라이트)의 자식으로 두면 같이 커지니 방에 바로 붙인다
 		l.visible = false
-		s.add_child(l)
+		add_child(l)
 		lamps.append(l)
 		if taken.size() >= 3:
 			break
@@ -952,6 +982,51 @@ class GlyphGround extends Node2D:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)))
 				if room.in_map(p) and room.at(p) == room.FLOOR and not room.dirt.has(p) and h % 23 == 0:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 5) * 16, Vector2(16, 16)))   # 꽃
+
+
+## 빛무리(HD-2D 느낌): 더하기로 겹쳐 그려 검은 땅 위에도 빛이 번진다(팔레트 셰이더를 타지 않는 매끈한 빛).
+## 넓고 옅은 빛무리 + 안쪽 빛무리 + (core) 불꽃 자리 짙은 빛, (flicker) 불꽃처럼 세기가 빠르게 조금씩 흔들리고,
+## (sparks) 불티가 도트 하나 크기로 흔들리며 날아올라 사라진다. 다른 그림보다 앞(z 6)에 그린다
+class Glow extends Node2D:
+	var tex: Texture2D
+	var color := Color(1.0, 0.62, 0.3)   # 주황 쪽: 청록 돌·풀에 더해져도 민트빛이 되지 않게
+	var radius := 96.0
+	var core := 0.0
+	var sparks := 0
+	var flicker := 0.0
+	var strength := 1.0
+	var seed_ := 0.0
+	var time := 0.0
+
+	func _init(t: Texture2D) -> void:
+		tex = t
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = m   # 붙이기 전에 정해 두면 팔레트 셰이더를 물려받지 않는다
+		z_index = 6
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+	func _process(delta: float) -> void:
+		time += delta
+		if visible:
+			queue_redraw()
+
+	func _draw() -> void:
+		var f := 1.0 + flicker * (0.6 * sin(time * 13.0 + seed_) + 0.4 * sin(time * 7.3 + seed_ * 2.1))
+		var s := strength * f
+		_blob(radius, 0.2 * s, color)
+		_blob(radius * 0.4, 0.24 * s, color)
+		if core > 0.0:
+			_blob(core * (0.95 + 0.1 * f), 0.8 * s, Color(1.0, 0.8, 0.5))
+		for k in sparks:
+			var period := 1.6 + fmod(k * 0.37, 0.7)
+			var u := fmod(time / period + k * 0.618 + seed_ * 0.1, 1.0)
+			var p := Vector2(sin(u * 5.0 + k * 2.3) * 3.0 + (k - (sparks - 1) / 2.0) * 3.0, -2.0 - u * 36.0)
+			p = (p / 2.0).floor() * 2.0   # 도트(2픽셀) 칸에 맞춘다
+			draw_rect(Rect2(p, Vector2(2, 2)), Color(1.0, 0.85, 0.5, sin(u * PI) * s))
+
+	func _blob(r: float, a: float, c: Color) -> void:
+		draw_texture_rect(tex, Rect2(-r, -r, r * 2.0, r * 2.0), false, Color(c.r, c.g, c.b, a))
 
 
 ## 발밑 그림자: 발 자리 한 줄(도트 8칸, 1번 짙은 그늘). 뛰어서 떠도 땅에 남아 떠 있는 게 보인다

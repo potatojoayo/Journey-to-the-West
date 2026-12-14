@@ -206,15 +206,31 @@ func _run() -> void:
 	# 팔레트: 셰이더 8칸이 장면 색으로(요기 맑음이면 그대로). 맑으면 석등·손오공 빛은 꺼짐
 	room.cycle_palette()
 	check("P: 달밤 팔레트, 요기 맑음", [room.pal_i, room.yogi, room.mat.get_shader_parameter("c3"), room.lamps.size() > 0, room.lamps.any(func(l): return l.visible), room.wk_light.visible], [1, 0, Color("8fb3ff"), true, false, false])
-	# 요기: 한 단계씩 짙어질수록 색이 어두워진다(밝기가 계속 줄어든다). 가득이면 밝기 40% 아래, 강조(7번 금빛)는 덜 어둡다. 빛이 켜진다
+	check("요기 맑음: 빛 반경 없음", room.mat.get_shader_parameter("light_count"), 0)
+	# 요기: 한 단계씩 짙어질수록 요기 색(d)이 어두워진다(밝기가 계속 줄어든다). 가득이면 밝기 40% 아래, 강조(7번 금빛)는 덜 어둡다.
+	# 맑은 날 색(c)은 그대로(빛 반경 안에서 쓴다). 석등 빛무리·손오공 빛무리가 켜진다
 	var vs := []
 	for n in room.YOGI_MAX + 1:
 		room.set_yogi(n)
-		vs.append((room.mat.get_shader_parameter("c3") as Color).v)
-	var dim3: float = (room.mat.get_shader_parameter("c3") as Color).v / room.pcol(3).v
-	var dim7: float = (room.mat.get_shader_parameter("c7") as Color).v / room.pcol(7).v
+		vs.append((room.mat.get_shader_parameter("d3") as Color).v)
+	var dim3: float = (room.mat.get_shader_parameter("d3") as Color).v / room.pcol(3).v
+	var dim7: float = (room.mat.get_shader_parameter("d7") as Color).v / room.pcol(7).v
 	var falling := range(room.YOGI_MAX).all(func(i): return vs[i + 1] < vs[i])
-	check("요기가 셀수록 어둡고, 강조는 덜 어둡고, 빛이 켜진다", [falling, dim3 < 0.4, dim7 > dim3, room.mat.get_shader_parameter("c0") == room.pcol(0), room.lamps.all(func(l): return l.visible), room.wk_light.visible, room.refl_mat.get_shader_parameter("c3") == room.mat.get_shader_parameter("c3")], [true, true, true, true, true, true, true])
+	check("요기가 셀수록 어둡고, 강조는 덜 어둡고, 빛무리가 켜진다", [falling, dim3 < 0.4, dim7 > dim3, room.mat.get_shader_parameter("d0") == room.pcol(0), room.mat.get_shader_parameter("c3") == room.pcol(3), room.lamps.all(func(l): return l.visible), room.wk_light.visible, room.refl_mat.get_shader_parameter("d3") == room.mat.get_shader_parameter("d3")], [true, true, true, true, true, true, true, true])
+	# 빛 반경: 손오공(첫째, 몸 가운데) + 석등마다(불꽃 자리). 반사 셰이더도 같은 빛. 빛무리는 더하기로 그린다(팔레트를 타지 않는다)
+	var ls: PackedVector4Array = room.mat.get_shader_parameter("lights")
+	var hero_l := Vector2(ls[0].x, ls[0].y)
+	var lamp_l := Vector2(ls[1].x, ls[1].y)
+	check("빛 반경: 손오공 + 석등마다, 반사도 같은 빛", [room.mat.get_shader_parameter("light_count"), hero_l.distance_to(room.player.global_position + Vector2(0, -14)) < 0.5, lamp_l.distance_to(room.lamps[0].global_position) < 0.5, room.refl_mat.get_shader_parameter("light_count")], [1 + room.lamps.size(), true, true, 1 + room.lamps.size()])
+	check("빛무리는 더하기, 석등은 불티", [(room.lamps[0].material as CanvasItemMaterial).blend_mode, room.lamps[0].sparks > 0, room.lamps[0].use_parent_material], [CanvasItemMaterial.BLEND_MODE_ADD, true, false])
+	# 손오공이 움직이면 빛도 따라간다
+	room.place_player(room.player_cell)
+	var before_l: Vector4 = (room.mat.get_shader_parameter("lights") as PackedVector4Array)[0]
+	var dd: Vector2i = room.DIRS.filter(func(v): return room.walkable(room.player_cell + v))[0]
+	room.tick(dd, room.HOP_T + room.LAND_T)
+	await process_frame
+	var after_l: Vector4 = (room.mat.get_shader_parameter("lights") as PackedVector4Array)[0]
+	check("손오공 빛은 따라간다", before_l != after_l, true)
 	# 인덱스 색: 번호 i의 회색
 	check("번호 → 회색(번호 × 1/7)", [room.ix(0), room.ix(7), roundi(room.ix(2).r * 7.0)], [Color(0, 0, 0), Color(1, 1, 1), 2])
 	# 다시 짓기: 다른 방, 같은 규칙
