@@ -354,5 +354,32 @@ func _run() -> void:
 	await process_frame
 	check("R: 다른 방으로 다시 짓기", [room.room_seed, room.t != before, room._doors_connected(), _sprites(room) - _expected(room) == room.extras], [8, true, true, true])
 	check("다시 지어도 팔레트·요기는 그대로(새 석등도 빛)", [room.pal_i, room.yogi, room.lamps.size() > 0 and room.lamps.all(func(l): return l.visible)], [1, room.YOGI_MAX, true])
+	# 옆 방으로 넘어가기: 이웃한 두 방은 같은 문을 갖는다(첫 방은 처음 문 그대로)
+	room.set_yogi(0)
+	var mism := 0
+	for y in range(-4, 5):
+		for x in range(-4, 5):
+			for e in 4:
+				if room.edge_open(Vector2i(x, y), e) != room.edge_open(Vector2i(x, y) + room.D4[e], room.OPP[e]):
+					mism += 1
+	check("이웃한 방은 같은 문, 첫 방은 처음 문", [mism, room.doors_at(Vector2i.ZERO)], [0, [0, 1, 2]])
+	# 문 밖 숲길은 걸을 수 있고(다섯 칸 너비, 둘레 두께까지), 그 너머는 못 간다
+	var dr: Vector2i = room.door_at(0)
+	check("문 밖 숲길을 걷는다", [room.walkable(dr + Vector2i(1, 0)), room.walkable(dr + Vector2i(room.BORDER, 2)), room.walkable(dr + Vector2i(room.BORDER + 1, 0)), room.walkable(dr + Vector2i(3, 3))], [true, true, false, false])
+	# 숲길 끝에서 바깥으로 누르면 화면을 밀며 옆 방(1, 0)으로: 들어오는 문 숲길 끝 칸으로 한 칸 뛰어 들어온다
+	var seed0: int = room.room_seed
+	var t0: PackedByteArray = room.t.duplicate()
+	room.place_player(dr + Vector2i(room.BORDER, 1))
+	room.tick(Vector2i.RIGHT, 0.016)
+	check("숲길 끝에서 바깥으로: 넘어가기 시작(조작 멈춤)", [room.sliding, room.exit_door(room.player_cell, Vector2i.RIGHT)], [true, 0])
+	await create_timer(room.SLIDE_T + 0.6).timeout
+	var ce: Vector2i = room.door_at(1) + Vector2i(-room.BORDER, 1)
+	check("옆 방에 들어옴: 자리·문·손오공(나간 줄 그대로)", [room.room_pos, room.doors.has(1), room.player_cell, room.hop_t < 0.0], [Vector2i(1, 0), true, ce, true])
+	check("밀기가 끝나면 손오공 카메라·글이 돌아온다", [room.sliding, room.slide_cam == null, room.camera.is_current(), room.info.visible, room.shot.visible], [false, true, true, true, false])
+	check("밀기 끝 화면 = 손오공 카메라 화면", room.slide_to.distance_to(room.camera.get_screen_center_position()) < 1.0, true)
+	# 돌아가면 같은 방
+	room.place_player(ce)
+	room.go_room(1)
+	check("돌아가면 처음 방 그대로", [room.room_pos, room.room_seed, room.t == t0, room.doors], [Vector2i.ZERO, seed0, true, [0, 1, 2]])
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)

@@ -20,7 +20,8 @@ extends "res://scripts/room.gd"
 ##   HOP_T초 동안 포물선으로 뛰어(가장 높을 때 LIFT도트) 칸에 내려앉는다. 꾹 누르고 있어도 칸마다 내려앉아 LAND_T초 디딘 뒤
 ##   다음 칸으로 뛴다. 뛰는 동안은 칸마다 발을 바꿔 든 그림, 발밑 그림자는 땅에 남아 뜬 게 보인다. 막힌 쪽을 누르면 그쪽만 본다
 ##   카메라가 늦게 따라간다. 얕은 물에서는 발(아래 도트 4줄)이 잠기고 발밑에 물결 고리가 퍼진다. 물가에서는 물에 비친다
-## 조작: 방향키·WASD 이동(나중에 누른 쪽), 마우스 휠·Z 가까이(처음)/넓게(넓게는 도트 하나가 화면 한 점), F11 전체 화면, R 다음 방, Shift+R 이전 방,
+## - 옆 방: 문 밖 숲길 끝에서 바깥으로 누르면 화면을 밀며(젤다식) 옆 방으로. 방 자리 격자에서 이웃한 방은 같은 문을 갖고, 가 본 방은 같은 방
+## 조작: 방향키·WASD 이동(나중에 누른 쪽), 마우스 휠·Z 가까이(처음)/넓게(넓게는 도트 하나가 화면 한 점), F11 전체 화면, R 이 자리 방 다시 짓기, Shift+R 이전 seed,
 ##   P 팔레트(산기슭 숲·달밤·요괴 굴), Y 요기 한 단계 짙게(Shift+Y 옅게)
 ## - 요기(0 맑음 ~ 4 가득): 셀수록 팔레트 8색이 모두 어두워지고(밝기↓) 빛이 바래며(채도↓) 보랏빛으로 기운다. 요괴 빨강·금빛(6·7번)은
 ##   바래지 않고 덜 어두워져 어둠 속에서 돋보이고, 바탕(0번)은 그대로
@@ -68,6 +69,9 @@ const ROW_BLINK := 5          # 눈 깜빡임(뒷모습은 꼬리 튕김)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # facing 번호 순서(그림 열)
 const DIR_ACTIONS := ["ui_down", "ui_up", "ui_left", "ui_right"]
 const DIR_KEYS := [KEY_S, KEY_W, KEY_A, KEY_D]
+const SLIDE_T := 0.6          # 옆 방으로 넘어갈 때 화면을 미는 시간(초)
+const OPP := [1, 0, 3, 2]     # 마주 보는 문(D4 순서: 오른쪽 ↔ 왼쪽, 아래 ↔ 위)
+const DOOR_OPEN := 72         # 이웃한 두 방 사이에 문이 날 몫(%)
 
 var pal_i := 0
 var mat: ShaderMaterial
@@ -104,6 +108,18 @@ var sun: Node2D               # 낮 햇빛(빛줄기·먼지·눈부심). 요기
 var tall_sprites := {}        # 긴풀 칸 → 그림(TallGrass)
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
 var info: Label
+var room_pos := Vector2i.ZERO   # 세계 격자에서 이 방 자리(옆 방은 문 쪽으로 한 칸)
+var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
+var world_seed := 0             # 문·seed를 정하는 세계 seed(첫 방 seed)
+var start_doors: Array[int] = []   # 첫 방(0, 0)의 문
+var sliding := false            # 옆 방으로 넘어가는 중(조작을 받지 않는다)
+var slide_cam: Camera2D         # 넘어가는 동안 쓰는 카메라(한계 없이 옛 화면 자리 → 새 방 화면 자리)
+var slide_from := Vector2.ZERO
+var slide_to := Vector2.ZERO
+var slide_t := 0.0
+var slide_skip := 0
+var slide_dir := Vector2i.ZERO
+var shot: TextureRect           # 넘어가기 직전 화면(방 아래 층에 깔고 나가는 쪽으로 밀어낸다)
 var zoom_i := 0
 
 
@@ -139,6 +155,9 @@ func _ready() -> void:
 		g.add_point(st[0], Color(1, 1, 1, st[1]))
 	light_tex.gradient = g
 	_build_hud()
+	world_seed = room_seed
+	start_doors = doors.duplicate()
+	room_seeds[room_pos] = room_seed
 	super()               # room.gd: 방 짓기 → 그림 데이터 → 땅 → 나무·바위 → (손오공 대신) 카메라
 	_place_lanterns()
 	_apply_palette()
@@ -210,7 +229,9 @@ func _update_lights() -> void:
 		m.set_shader_parameter("light_count", n)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if slide_cam != null:
+		_slide_step(delta)
 	if yogi > 0:
 		_update_lights()
 
@@ -229,6 +250,7 @@ func cycle_palette() -> void:
 ## 같은 자리에서 다른 방(seed)으로 다시 짓는다
 func regenerate(seed_: int) -> void:
 	room_seed = seed_
+	room_seeds[room_pos] = seed_
 	for c in get_children():
 		if not (c is CanvasLayer):
 			remove_child(c)
@@ -907,7 +929,7 @@ func _physics_process(delta: float) -> void:
 				queued = d
 		elif not on and held.has(d):
 			held.erase(d)
-	tick(held.back() if held.size() > 0 else Vector2i.ZERO, delta)
+	tick(held.back() if held.size() > 0 and not sliding else Vector2i.ZERO, delta)
 
 
 ## 칸칸이 뛰기 한 번(d: 누르고 있는 방향, 없으면 0). 서 있으면 바로 뛰고, 뛰면 칸에 내려앉아 LAND_T초 디딘 뒤
@@ -969,6 +991,9 @@ func _start_hop(d: Vector2i) -> bool:
 	facing = DIRS.find(d)
 	var to := player_cell + d
 	if not walkable(to):
+		var x := exit_door(player_cell, d)
+		if x >= 0 and not sliding:
+			_leave(x)
 		return false
 	hop_from = foot(player_cell)
 	_rustle_leave(player_cell, d)
@@ -1001,8 +1026,10 @@ func _update_wading() -> void:
 	wading = in_map(c) and at(c) == WATER
 
 
-## 걸을 수 있는 칸: room.gd(빈 땅·얕은 물)에서 석등 자리는 뺀다(돌 석등이라 막힌다)
+## 걸을 수 있는 칸: room.gd(빈 땅·얕은 물)에서 석등 자리는 뺀다(돌 석등이라 막힌다). 방 밖은 문 밖 숲길(다섯 칸 너비, 둘레 두께만큼)
 func walkable(p: Vector2i) -> bool:
+	if not in_map(p):
+		return _corridor(p)
 	return super(p) and not lantern_cells.has(p)
 
 
@@ -1057,6 +1084,125 @@ func _place_lanterns() -> void:
 			break
 
 
+# ---------- 옆 방으로 넘어가기 ----------
+## 세계는 방 자리(room_pos) 격자. 이웃한 두 방 사이 변마다 문이 날지를 그 변 하나로 정해(DOOR_OPEN %) 양쪽 방이 같은 문을 갖는다.
+## 첫 방(0, 0)의 변은 처음 문(start_doors) 그대로
+func edge_open(a: Vector2i, d: int) -> bool:
+	var b: Vector2i = a + D4[d]
+	if a == Vector2i.ZERO:
+		return start_doors.has(d)
+	if b == Vector2i.ZERO:
+		return start_doors.has(OPP[d])
+	var lo: Vector2i = a if d == 0 or d == 2 else b   # 변은 왼쪽(위쪽) 방 자리 + 가로·세로로 부른다
+	return cell_hash(lo.x, lo.y, world_seed * 2 + (0 if d <= 1 else 1)) % 100 < DOOR_OPEN
+
+
+func doors_at(pos: Vector2i) -> Array[int]:
+	var out: Array[int] = []
+	for d in 4:
+		if edge_open(pos, d):
+			out.append(d)
+	return out
+
+
+## 방 자리의 seed: 처음 가는 자리는 자리로 정하고 기억한다
+func seed_at(pos: Vector2i) -> int:
+	if not room_seeds.has(pos):
+		room_seeds[pos] = cell_hash(pos.x, pos.y, world_seed + 101) % 100000
+	return room_seeds[pos]
+
+
+## 숲길 끝 줄(문에서 바깥으로 둘레 두께만큼)에 서서 바깥쪽(d)으로 누르면 그 문 번호, 아니면 -1
+func exit_door(c: Vector2i, d: Vector2i) -> int:
+	for x in doors:
+		var k := c - door_at(x)
+		if D4[x] == d and _corridor(c) and k.x * d.x + k.y * d.y == BORDER:
+			return x
+	return -1
+
+
+## 문 x로 나가 옆 방으로(화면 밀기 없이 바로). 그 방을 짓고(처음이면 자리로 seed를 정하고, 가 본 방은 같은 방),
+## 손오공은 들어오는 문 숲길 끝 바로 바깥 칸(나간 자리와 같은 줄)에 세운다. hop이면 바로 한 칸 뛰어 들어오기 시작
+func go_room(x: int, hop := true) -> void:
+	var e: int = OPP[x]
+	var k := player_cell - door_at(x)
+	var side := Vector2i(k.x * absi(D4[x].y), k.y * absi(D4[x].x))   # 숲길 가운데 줄에서 옆으로 어긋난 만큼
+	room_pos += D4[x]
+	doors = doors_at(room_pos)
+	regenerate(seed_at(room_pos))
+	place_player(door_at(e) + D4[e] * (BORDER + 1) + side)
+	if hop:
+		_start_hop(D4[x])
+
+
+## 옆 방으로 넘어가기(화면 밀기): 손오공·글을 감춘 지금 화면을 찍어 방 아래 층에 깔고 → 옆 방을 짓고 →
+## 카메라를 옛 화면 가운데(새 방 좌표로 옮긴 자리)에서 새 방 화면 가운데로 SLIDE_T초 동안 옮기며, 찍은 화면도 같은 만큼 밀어낸다.
+## 두 방은 둘레 숲끼리 맞닿아 있다고 본다(방 사이 = 방 + 둘레 두 겹). 그래서 찍은 화면과 새 방이 이음매 없이 붙어 움직인다.
+## 손오공은 옛 자리와 같은 화면 자리(새 방 숲길 끝 바로 바깥)에서 미는 동안 한 칸 뛰어 들어온다
+func _leave(x: int) -> void:
+	sliding = true
+	var from := camera.get_screen_center_position()
+	player.visible = false
+	info.visible = false
+	await get_tree().process_frame   # 이 프레임이 손오공 없이 그려지고, 다음 프레임 처음에 그 그림을 읽는다
+	await get_tree().process_frame
+	var img: Image = null if DisplayServer.get_name() == "headless" else get_viewport().get_texture().get_image()
+	if img != null and not img.is_empty():
+		shot.texture = ImageTexture.create_from_image(img)
+		shot.size = get_viewport().get_visible_rect().size
+		shot.position = Vector2.ZERO
+		shot.visible = true
+	go_room(x, false)
+	slide_dir = D4[x]
+	slide_from = from - Vector2(D4[x]) * Vector2(MW + BORDER * 2, MH + BORDER * 2) * CS
+	slide_to = view_center(foot(player_cell + D4[x]))
+	slide_cam = Camera2D.new()
+	slide_cam.zoom = camera.zoom
+	slide_cam.position = slide_from
+	add_child(slide_cam)
+	slide_cam.make_current()
+	slide_t = 0.0
+	slide_skip = 1
+
+
+## 화면 밀기 한 프레임. 방을 지은 프레임은 시간이 길게 잡히니 건너뛰고, 다음 프레임부터 밀며 손오공도 그때 뛰어 들어온다
+func _slide_step(delta: float) -> void:
+	if slide_skip > 0:
+		slide_skip -= 1
+		if slide_skip == 0:
+			_start_hop(slide_dir)
+		return
+	slide_t = minf(1.0, slide_t + minf(delta, 1.0 / 30.0) / SLIDE_T)
+	var e := 0.5 - 0.5 * cos(slide_t * PI)
+	slide_cam.position = slide_from.lerp(slide_to, e).round()
+	shot.position = -(slide_cam.position - slide_from) * slide_cam.zoom
+	if slide_t >= 1.0:
+		shot.visible = false
+		shot.texture = null
+		camera.make_current()
+		camera.reset_smoothing()
+		slide_cam.queue_free()
+		slide_cam = null
+		info.visible = true
+		sliding = false
+
+
+## 손오공 카메라가 p를 따라갈 때의 화면 가운데(Camera2D처럼 왼쪽·위 한계 먼저, 그다음 오른쪽·아래 한계로 자른다)
+func view_center(p: Vector2) -> Vector2:
+	var half := get_viewport().get_visible_rect().size / camera.zoom / 2.0
+	var lo := Vector2(camera.limit_left, camera.limit_top)
+	var hi := Vector2(camera.limit_right, camera.limit_bottom)
+	var c := p
+	for i in 2:
+		var a := c[i] - half[i]
+		if a < lo[i]:
+			a = lo[i]
+		if a + half[i] * 2.0 > hi[i]:
+			a = hi[i] - half[i] * 2.0
+		c[i] = a + half[i]
+	return c
+
+
 # ---------- 조작 ----------
 ## 전체 화면 ↔ 최대화 창
 func toggle_fullscreen() -> void:
@@ -1076,7 +1222,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_zoom(zoom_i - 1)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			set_zoom(zoom_i + 1)
-	elif event is InputEventKey and event.pressed and not event.echo:
+	elif event is InputEventKey and event.pressed and not event.echo and not sliding:
 		match event.keycode:
 			KEY_P:
 				cycle_palette()
@@ -1092,7 +1238,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------- 화면 위 글 ----------
 func _build_hud() -> void:
+	var under := CanvasLayer.new()   # 방(층 0) 아래: 넘어가기 직전 화면. 새 방은 그 위에 그려지고 손오공도 가려지지 않는다
+	under.layer = -1
+	add_child(under)
+	shot = TextureRect.new()
+	shot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shot.visible = false
+	under.add_child(shot)
 	var layer := CanvasLayer.new()
+	layer.layer = 2
 	add_child(layer)
 	info = Label.new()
 	info.position = Vector2(6, 4)
@@ -1106,7 +1260,7 @@ func _build_hud() -> void:
 func _update_info() -> void:
 	if info == null:
 		return
-	info.text = "방 %d · %s · 요기 %d %s   방향키 이동 · R 다음 방 · P 색 · Y 요기 · Z 넓게 · F11 전체 화면" % [room_seed, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi]]
+	info.text = "방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · P 색 · Y 요기 · Z 넓게 · F11 전체 화면" % [room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi]]
 	info.add_theme_color_override("font_color", pcol(4))
 
 
