@@ -42,6 +42,7 @@ func _fi(room, c: Vector2i) -> int:   # 탐색 어둠: 칸 가운데 반 칸 번
 
 func _run() -> void:
 	var room = load("res://scenes/room_design.tscn").instantiate()
+	room.dungeon_seed = 85   # 시험용 던전: 첫 방 문이 오른쪽·왼쪽·아래(첫 방은 room_seed 7 그대로)
 	root.add_child(room)
 	await process_frame
 	check("손오공 하나, 카메라가 따라간다, 가까이 보기로 시작", [room.player != null, room.camera.get_parent() == room.player, room.player_cell, room.camera.zoom], [true, true, room.door_in(1), Vector2.ONE])
@@ -124,7 +125,7 @@ func _run() -> void:
 						nb += 1
 			lonely += 1 if nb == 0 else 0
 	check("혼자 떨어진 나무 없음", lonely, 0)
-	# 바위는 숲 가장자리 무리나 섬에만: 바위 칸마다 이웃 4칸에 나무나 다른 바위가 있고, 이웃 8칸에 나무가 있다. 문 다섯 칸 안에는 없다
+	# 바위는 숲 가장자리 무리나 섬에만: 바위 칸마다 이웃 4칸에 나무나 다른 바위가 있고, 이웃 8칸에 나무가 있다(절벽 발치도 숲 가장자리로 친다). 문 다섯 칸 안에는 없다
 	var rocks := 0
 	var loose := 0
 	for y in room.MH:
@@ -136,8 +137,8 @@ func _run() -> void:
 			var near_tree := false
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
-					near_tree = near_tree or room.is_tree(c + Vector2i(dx, dy))
-			var held: bool = room.D4.any(func(d): return room.is_tree(c + d) or room.at(c + d) == room.ROCK)
+					near_tree = near_tree or room.is_tree(c + Vector2i(dx, dy)) or room.cliff.has(c + Vector2i(dx, dy))
+			var held: bool = room.D4.any(func(d): return room.is_tree(c + d) or room.cliff.has(c + d) or room.at(c + d) == room.ROCK)
 			var by_door: bool = room.doors.any(func(d): return Vector2(room.door_in(d)).distance_to(Vector2(c)) < 5.0)
 			loose += 0 if near_tree and held and not by_door else 1
 	check("바위는 숲 가장자리 무리나 섬에만(외톨이·문 앞 없음)", [rocks >= 2, loose], [true, 0])
@@ -414,7 +415,7 @@ func _run() -> void:
 			for e in 4:
 				if room.edge_open(Vector2i(x, y), e) != room.edge_open(Vector2i(x, y) + room.D4[e], room.OPP[e]):
 					mism += 1
-	check("이웃한 방은 같은 문, 첫 방은 처음 문", [mism, room.doors_at(Vector2i.ZERO)], [0, [0, 1, 2]])
+	check("이웃한 방은 같은 문, 첫 방 문은 던전대로(시험 던전 85: 오른쪽·왼쪽·아래)", [mism, room.doors_at(Vector2i.ZERO)], [0, [0, 1, 2]])
 	# 절벽: 이웃한 두 방은 같은 변에 같은 구간 절벽, 숲 자리만 바뀌어 걸을 땅·문 숲길은 그대로, 얼굴은 다 보인다
 	var cmis := 0
 	for y in range(-4, 5):
@@ -434,7 +435,9 @@ func _run() -> void:
 	var keep_pos: Vector2i = room.room_pos
 	var keep_doors: Array[int] = room.doors.duplicate()
 	room._save_fow()   # 다른 방을 지었다 돌아와도 이 방에서 밝힌 곳은 그대로
-	for pos in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(2, 0), Vector2i(1, 1)]:
+	var near_rooms: Array = room.room_dist.keys().filter(func(p): return p != Vector2i.ZERO)
+	near_rooms.sort_custom(func(a, b): return room.room_dist[a] < room.room_dist[b] or (room.room_dist[a] == room.room_dist[b] and (a.y < b.y or (a.y == b.y and a.x < b.x))))
+	for pos in near_rooms.slice(0, 5):   # 시작방에서 가까운 던전 방 다섯
 		room.room_pos = pos
 		room.doors = room.doors_at(pos)
 		room.regenerate(room.seed_at(pos))
@@ -541,7 +544,9 @@ func _run() -> void:
 	await process_frame
 	check("가린 손오공: 아래 칸 기호가 가리면 손오공 둘레만 반투명, 떠나면 되돌림", [xr_on, gs.material == null, gs.use_parent_material, room.xray_mat.get_shader_parameter("xray")], [[true, false], true, true, true])
 	var gz := []
-	for gp in [Vector2i(0, 1), Vector2i(0, 0), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(2, 0), Vector2i(0, 2)]:
+	for gp in near_rooms:   # 던전 방을 돌며 계단 골짜기를 찾는다
+		if gz.size() >= 2:
+			break
 		room.room_pos = gp
 		room.doors = room.doors_at(gp)
 		room.regenerate(room.seed_at(gp))
@@ -602,12 +607,13 @@ func _run() -> void:
 	room.room_lair[Vector2i(1, 0)] = true
 	var lk_field: Dictionary = mp.look(Vector2i(1, 0))    # 들판(굴 있음): 빈칸 + '중'
 	room.room_lair.erase(Vector2i(1, 0))
+	var boss_keep: Vector2i = room.boss_pos
 	var bdoor: int = room.doors_at(room.room_pos).filter(func(d): return not room.visited.has(room.room_pos + room.D4[d]))[0]
 	room.boss_pos = room.room_pos + room.D4[bdoor]
 	room._check_boss()
 	var lk_boss: Dictionary = mp.look(room.boss_pos)
 	var boss_in_unknown: bool = mp.unknown().has(room.boss_pos)
-	room.boss_pos = Vector2i(1 << 20, 0)
+	room.boss_pos = boss_keep
 	room.boss_seen = false
 	check("방 지도 기호: 돌아온 시작방(흰 테두리 + 흐린 기호) · 할 일 남은 보물방(밝게) · 싸우기 전 정예는 들판 · 굴 표시 · 보스방 옆이면 보스방이 붉게 뜬다",
 		[[lk_start["icon"], lk_start["frame"], lk_start["dim"]], [lk_tr["icon"], lk_tr["frame"], lk_tr["dim"]], lk_el["icon"], lk_el2["icon"], [lk_field["icon"], lk_field["lair"]], [lk_boss["icon"], lk_boss["frame"], boss_in_unknown]],
@@ -632,5 +638,77 @@ func _run() -> void:
 		[fm_state, scrolled.x > 0.0 and scrolled.y > 0.0, room.player_cell == hero_at, clamped, [fm.visible, room.room_map.visible], room.room_map.span, room.room_map.scale],
 		[[true, false, true, true, true, Vector2(4, 4)], true, true, true, [false, true], Vector2i(2, 1), Vector2(2, 2)])
 	check("방 지도: 가 본 방(처음·오른쪽 옆 방)과 문으로 이어진 안 가 본 방, 지금 방은 가운데", [room.visited.has(Vector2i.ZERO), room.visited.has(Vector2i(1, 0)), um.has(Vector2i(-1, 0)), um.has(Vector2i(0, 1)), um.has(Vector2i(1, 0)), room.room_map.cell_rect(room.room_pos).get_center().round() == (Vector2(room.room_map.width(), room.room_map.height()) / 2.0).round(), room.room_map.cell_rect(Vector2i(9, 9)).size], [true, true, true, true, false, true, Vector2.ZERO])
+	# 던전(기획: 방 20~24개, 보스방까지 가장 짧게 가도 방 12개를 지난다, 지름길 없는 나무, 방 종류 자리)
+	var dg = RoomDesign.new()
+	var dbad := {}
+	for ds in 100:
+		dg.gen_dungeon(ds)
+		for why in _dungeon_bad(dg):
+			dbad[why] = dbad.get(why, 0) + 1
+	dg.gen_dungeon(85)
+	var same_d: bool = dg.links == room.links and dg.room_dist == room.room_dist and dg.boss_pos == room.boss_pos
+	dg.gen_dungeon(86)
+	var other_d: bool = dg.links != room.links
+	dg.free()
+	check("던전 100개: 방 20~24·보스방 거리 13·나무 모양(지름길 없음)·격자 안·방 종류(상인·쉼터 하나, 보물·사건·정예 둘, 굴 셋은 거리 2~5·6~9·10~ 들판에)", dbad, {})
+	check("같은 seed면 같은 던전, 다른 seed면 다른 던전, 던전 밖 자리엔 문이 없다", [same_d, other_d, room.doors_at(Vector2i(room.DG / 2 + 1, 0)), room.doors_at(Vector2i(40, 40))], [true, true, [], []])
+	var old_links: Dictionary = room.links.duplicate()
+	room.new_dungeon(1234)
+	await process_frame
+	check("N: 새 던전에서 시작방부터(가 본 방·기호·보스 봉인 지움, 첫 방 seed = 던전 seed, 문은 던전대로)",
+		[room.world_seed, room.room_pos, room.visited.keys(), room.boss_seen, room.icon_known.size(), room.room_seed, room.doors == room.doors_at(Vector2i.ZERO), room.links != old_links, room.info.text.contains("던전 1234")],
+		[1234, Vector2i.ZERO, [Vector2i.ZERO], false, 0, 1234, true, true, true])
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
+
+
+## 던전 하나에서 기획과 어긋난 것들(없으면 빈 배열)
+func _dungeon_bad(r) -> Array:
+	var out := []
+	var rooms: Array = r.room_dist.keys()
+	if rooms.size() < 20 or rooms.size() > 24:
+		out.append("방 수")
+	if r.links.size() != rooms.size() - 1:
+		out.append("나무 아님")
+	var dist := {Vector2i.ZERO: 0}
+	var q: Array = [Vector2i.ZERO]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_front()
+		for d in r.doors_at(c):
+			var n: Vector2i = c + r.D4[d]
+			if not r.room_dist.has(n):
+				out.append("던전 밖으로 문")
+			elif not dist.has(n):
+				dist[n] = dist[c] + 1
+				q.append(n)
+	if dist.size() != rooms.size():
+		out.append("안 이어짐")
+	if dist.get(r.boss_pos, -1) != r.MAIN + 1:
+		out.append("보스방 거리")
+	var cnt := {}
+	var lairs := []
+	for c in rooms:
+		if absi(c.x) > r.DG / 2 or absi(c.y) > r.DG / 2:
+			out.append("격자 밖")
+		if dist.get(c, -1) != r.room_dist[c]:
+			out.append("거리")
+		for d in 4:
+			if r.room_dist.has(c + r.D4[d]) and not r.edge_open(c, d):
+				out.append("문 없이 맞닿음(지름길)")
+		var ty: String = r.room_type.get(c, "field")
+		cnt[ty] = cnt.get(ty, 0) + 1
+		if r.room_lair.has(c):
+			lairs.append(r.room_dist[c])
+			if ty != "field":
+				out.append("굴이 들판 아닌 방에")
+		if (ty in ["merchant", "rest", "treasure", "event", "elite"] or r.room_lair.has(c)) != r.room_todo.has(c):
+			out.append("할 일 남은 방")
+	if r.room_type.get(Vector2i.ZERO) != "start" or r.room_type.get(r.boss_pos) != "boss":
+		out.append("시작방·보스방")
+	for ty in [["merchant", 1], ["rest", 1], ["treasure", 2], ["event", 2], ["elite", 2]]:
+		if cnt.get(ty[0], 0) != ty[1]:
+			out.append("%s 수" % ty[0])
+	lairs.sort()
+	if lairs.size() != 3 or lairs[0] < 2 or lairs[0] > 5 or lairs[1] < 6 or lairs[1] > 9 or lairs[2] < 10:
+		out.append("굴 자리")
+	return out

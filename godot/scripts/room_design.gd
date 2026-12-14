@@ -94,7 +94,10 @@ const DIR_KEYS := [KEY_S, KEY_W, KEY_A, KEY_D]
 const CAM_SPEED := 8.0        # 손오공 카메라가 따라가는 빠르기(Camera2D 부드럽게 따라가기와 같은 식: 남은 거리 × 빠르기 × delta)
 const SLIDE_T := 0.6          # 옆 방으로 넘어갈 때 화면을 미는 시간(초)
 const OPP := [1, 0, 3, 2]     # 마주 보는 문(D4 순서: 오른쪽 ↔ 왼쪽, 아래 ↔ 위)
-const DOOR_OPEN := 72         # 이웃한 두 방 사이에 문이 날 몫(%)
+const DG := 15                # 던전 격자(DG×DG, 시작방 (0, 0)이 가운데)
+const MAIN := 12              # 시작방에서 보스방까지 가장 짧게 가도 지나는 방 수(줄기)
+const SIDE_MIN := 6           # 곁가지 방 수
+const SIDE_MAX := 10
 const VIS_ROOM := 1           # 그림 층(visibility_layer): 방 그림. 넘어갈 때 찍는 화면은 이것만 담는다
 const VIS_HERO := 2           # 손오공(화면에서 감추지 않고 찍은 화면에서만 뺀다)
 const VIS_SUN := 4            # 햇빛(넘어갈 때 찍는 화면에 방 그림과 함께 담는다)
@@ -158,7 +161,9 @@ var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다�
 var room_lair := {}             # 중간보스 굴이 있는 들판 방(나오면 '중' 표시)
 var room_met := {}              # 정예와 한 번이라도 싸운 방(그 전에는 들판처럼 보인다)
 var icon_known := {}            # 나와 본 방: 방을 나오는 순간 그 방 기호가 지도에 붙는다
-var boss_pos := Vector2i(1 << 20, 0)   # 보스방 자리(아직 방 배치가 없어 멀리). 바로 옆 방에 들어서면 지도에 뜬다
+var boss_pos := Vector2i.ZERO   # 보스방 자리(줄기 끝). 바로 옆 방에 들어서면 지도에 뜬다
+var links := {}                 # 문이 난 변(_edge_key). 던전 밖이나 이어지지 않은 변에는 문이 없다
+var room_dist := {}             # 던전 방 자리 → 시작방에서 문을 따라 몇 방
 var boss_seen := false
 var room_map: Control           # 화면 오른쪽 위 작은 지도(RoomMap, 두 배 도트, 지금 방 둘레 5×3칸)
 var full_map: Control           # M으로 펴는 전체 지도(가 본 방 모두, 화면 가운데, 두 배 도트)
@@ -167,8 +172,8 @@ const FULL_MAP_SCALE := 4       # 전체 지도 도트 하나 = 화면 픽셀 �
 const FULL_MAP_FILL := Vector2(0.9, 0.85)   # 전체 지도 판이 덮는 화면 몫
 const MAP_SCROLL := 6.0         # 전체 지도를 방향키로 미는 빠르기(방/초)
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
-var world_seed := 0             # 문·seed를 정하는 세계 seed(첫 방 seed)
-var start_doors: Array[int] = []   # 첫 방(0, 0)의 문
+var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
+@export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
 var sliding := false            # 옆 방으로 넘어가는 중(조작을 받지 않는다)
 var slide_cam: Camera2D         # 넘어가는 동안 쓰는 카메라(한계 없이 옛 화면 자리 → 새 방 화면 자리)
 var slide_from := Vector2.ZERO
@@ -229,11 +234,15 @@ func _ready() -> void:
 		g.add_point(st[0], Color(1, 1, 1, st[1]))
 	light_tex.gradient = g
 	_build_hud()
-	world_seed = room_seed
-	start_doors = doors.duplicate()
+	if dungeon_seed < 0:
+		room_seed = randi() % 100000
+		world_seed = room_seed
+	else:
+		world_seed = dungeon_seed
+	gen_dungeon(world_seed)
+	doors = doors_at(room_pos)
 	room_seeds[room_pos] = room_seed
 	visited[room_pos] = true
-	room_type[room_pos] = "start"
 	super()               # room.gd: 방 짓기 → 그림 데이터 → 땅 → 나무·바위 → (손오공 대신) 카메라
 	_place_lanterns()
 	_apply_palette()
@@ -1629,17 +1638,139 @@ func _place_lanterns() -> void:
 			break
 
 
+# ---------- 던전(방 배치·방 종류) ----------
+## 기획(걸어서 알아내는 방 지도)과 M6 프로토타입 genDungeon 그대로. DG×DG 격자 가운데 (0, 0)이 시작방:
+## - 줄기: 한 칸씩 MAIN+1번 뻗고 끝이 보스방(가장 짧게 가도 방 MAIN개를 지난다)
+## - 곁가지: 보스방 말고 아무 방에서 1~2칸씩, 모두 SIDE_MIN~SIDE_MAX방. 방은 모두 20~24개
+## - 새 방은 붙일 방 말고는 어느 방과도 닿지 않게 놓는다(지름길 없는 나무 모양)
+## - 방 종류: 상인(거리 4~)·쉼터(6~)·보물 둘·사건 둘(2~)을 막다른 방에 먼저, 중간보스 굴 셋은 거리 2~5·6~9·10~의 들판 방 안에 하나씩,
+##   정예 둘(3~), 나머지 들판. 할 일이 있는 방(보물·상인·쉼터·사건·정예·굴)은 처음엔 할 일이 남은 방(지도에서 밝게)
+## 같은 seed면 같은 던전. 500번 해서 안 되면(갇히면) 다시 뽑는다
+func gen_dungeon(seed_: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	for tries in 500:
+		if _try_dungeon(r):
+			return
+	push_error("던전을 만들지 못했다")
+
+
+func _try_dungeon(r: RandomNumberGenerator) -> bool:
+	links.clear()
+	room_dist.clear()
+	room_type.clear()
+	room_todo.clear()
+	room_lair.clear()
+	room_dist[Vector2i.ZERO] = 0
+	var cur := Vector2i.ZERO
+	for i in MAIN + 1:   # 줄기
+		var p: Variant = _grow(cur, r)
+		if p == null:
+			return false
+		_add_room(p, cur)
+		cur = p
+	boss_pos = cur
+	var want := r.randi_range(SIDE_MIN, SIDE_MAX)   # 곁가지
+	var side := 0
+	for g in 300:
+		if side >= want:
+			break
+		var pool: Array = room_dist.keys().filter(func(c): return c != boss_pos)
+		var at: Vector2i = pool[r.randi_range(0, pool.size() - 1)]
+		for k in r.randi_range(1, 2):
+			var p: Variant = _grow(at, r) if side < want else null
+			if p == null:
+				break
+			_add_room(p, at)
+			at = p
+			side += 1
+	if side < want:
+		return false
+	room_type[Vector2i.ZERO] = "start"
+	room_type[boss_pos] = "boss"
+	for spec in [["merchant", 4], ["rest", 6], ["treasure", 2], ["treasure", 2], ["event", 2], ["event", 2]]:
+		var c: Variant = _pick_room(r, spec[1], 999, true)
+		if c == null:
+			c = _pick_room(r, 1, 999, true)
+		if c == null:
+			return false
+		room_type[c] = spec[0]
+		room_todo[c] = true
+	for band in [[2, 5], [6, 9], [10, 999]]:   # 중간보스 굴(들판 방 안의 작은 방)
+		var c: Variant = _pick_room(r, band[0], band[1], false)
+		if c == null:
+			return false
+		room_lair[c] = true
+		room_todo[c] = true
+	for i in 2:
+		var c: Variant = _pick_room(r, 3, 999, false)
+		if c != null:
+			room_type[c] = "elite"
+			room_todo[c] = true
+	return true
+
+
+## c에서 뻗을 수 있는 이웃 자리(무작위 차례로 처음 맞는 것), 없으면 null
+func _grow(c: Vector2i, r: RandomNumberGenerator) -> Variant:
+	var o := [0, 1, 2, 3]
+	for i in range(3, 0, -1):
+		var j := r.randi_range(0, i)
+		var tmp: int = o[i]
+		o[i] = o[j]
+		o[j] = tmp
+	for d in o:
+		var p: Vector2i = c + D4[d]
+		if absi(p.x) <= DG / 2 and absi(p.y) <= DG / 2 and not room_dist.has(p) \
+				and D4.all(func(dd): return not room_dist.has(p + dd) or p + dd == c):
+			return p
+	return null
+
+
+func _add_room(p: Vector2i, from: Vector2i) -> void:
+	room_dist[p] = room_dist[from] + 1
+	links[_edge_key(from, D4.find(p - from))] = true
+
+
+## 아직 들판(굴도 없는)이고 거리가 lo~hi인 방 하나(leaf면 막다른 방을 먼저), 없으면 null
+func _pick_room(r: RandomNumberGenerator, lo: int, hi: int, leaf: bool) -> Variant:
+	var o: Array = room_dist.keys().filter(func(c): return room_type.get(c, "field") == "field" and not room_lair.has(c) \
+		and room_dist[c] >= lo and room_dist[c] <= hi)
+	if leaf:
+		var l: Array = o.filter(func(c): return doors_at(c).size() == 1)
+		if not l.is_empty():
+			o = l
+	return null if o.is_empty() else o[r.randi_range(0, o.size() - 1)]
+
+
+## 변 하나의 이름: 왼쪽(위쪽) 방 자리 + 가로(0)·세로(1). 양쪽 방이 같은 이름으로 부른다
+func _edge_key(a: Vector2i, d: int) -> Vector3i:
+	var lo: Vector2i = a if d == 0 or d == 2 else a + D4[d]
+	return Vector3i(lo.x, lo.y, 0 if d <= 1 else 1)
+
+
+## N: 새 던전(seed_)을 뽑아 시작방부터 다시(가 본 방·밝힌 곳·지도 모두 지운다). 첫 방 seed = 던전 seed
+func new_dungeon(seed_: int) -> void:
+	world_seed = seed_
+	gen_dungeon(world_seed)
+	room_pos = Vector2i.ZERO
+	visited.clear()
+	visited[room_pos] = true
+	room_met.clear()
+	icon_known.clear()
+	boss_seen = false
+	room_seeds.clear()
+	explored.clear()
+	doors = doors_at(room_pos)
+	if full_map.visible:
+		set_full_map(false)
+	regenerate(world_seed)
+	_update_info()
+
+
 # ---------- 옆 방으로 넘어가기 ----------
-## 세계는 방 자리(room_pos) 격자. 이웃한 두 방 사이 변마다 문이 날지를 그 변 하나로 정해(DOOR_OPEN %) 양쪽 방이 같은 문을 갖는다.
-## 첫 방(0, 0)의 변은 처음 문(start_doors) 그대로
+## 이웃한 두 방 사이 변에 문이 있는가(던전에서 이어진 변만). 양쪽 방이 같은 변 이름(_edge_key)으로 묻는다
 func edge_open(a: Vector2i, d: int) -> bool:
-	var b: Vector2i = a + D4[d]
-	if a == Vector2i.ZERO:
-		return start_doors.has(d)
-	if b == Vector2i.ZERO:
-		return start_doors.has(OPP[d])
-	var lo: Vector2i = a if d == 0 or d == 2 else b   # 변은 왼쪽(위쪽) 방 자리 + 가로·세로로 부른다
-	return cell_hash(lo.x, lo.y, world_seed * 2 + (0 if d <= 1 else 1)) % 100 < DOOR_OPEN
+	return links.has(_edge_key(a, d))
 
 
 func doors_at(pos: Vector2i) -> Array[int]:
@@ -1862,6 +1993,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R:
 				_save_fow()
 				regenerate(room_seed + (-1 if event.shift_pressed else 1))
+			KEY_N:
+				new_dungeon(randi() % 100000)
 			KEY_V:
 				set_fow(not fow_on)
 			KEY_M:
@@ -1918,7 +2051,7 @@ func _build_hud() -> void:
 func _update_info() -> void:
 	if info == null:
 		return
-	info.text = "방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · P 색 · Y 요기 · V 탐색 어둠 %s · M 지도 · Z 넓게 · F11 전체 화면" % [room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi], "켬" if fow_on else "끔"]
+	info.text = "던전 %d · 방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · N 새 던전 · P 색 · Y 요기 · V 탐색 어둠 %s · M 지도 · Z 넓게 · F11 전체 화면" % [world_seed, room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi], "켬" if fow_on else "끔"]
 	if full_map != null and full_map.visible:
 		info.text = "방 %d (%d, %d) · 전체 지도   방향키 지도 밀기(두 키면 대각선) · M/Esc 접기" % [room_seed, room_pos.x, room_pos.y]
 	info.add_theme_color_override("font_color", pcol(4))
