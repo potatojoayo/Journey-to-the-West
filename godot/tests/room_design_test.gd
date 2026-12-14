@@ -119,6 +119,16 @@ func _run() -> void:
 			var by_door: bool = room.doors.any(func(d): return Vector2(room.door_in(d)).distance_to(Vector2(c)) < 5.0)
 			loose += 0 if near_tree and held and not by_door else 1
 	check("바위는 숲 가장자리 무리나 섬에만(외톨이·문 앞 없음)", [rocks >= 2, loose], [true, 0])
+	# 석등은 못 지나가고, 석등 때문에 갇힌 빈 땅은 없다(석등을 치우면 닿는 칸이 석등 수만큼만 는다)
+	var lc: Dictionary = room.lantern_cells.duplicate()
+	var reach_with: int = room._reach_count()
+	room.lantern_cells.clear()
+	var reach_without: int = room._reach_count()
+	room.lantern_cells = lc
+	check("석등은 막고, 갇힌 빈 땅 없음", [lc.size() > 0, lc.keys().all(func(c): return not room.walkable(c)), reach_without - reach_with], [true, true, lc.size()])
+	# 못 지나가는 칸(나무)에 낮은 덤불 그림은 없다
+	var bushes: int = room.world.get_children().filter(func(n): return n is Sprite2D and n.region_rect.position == Vector2(2, 5) * 16).size()
+	check("낮은 덤불 그림 없음", bushes, 0)
 	# 빈 땅 가운데 섬: 다섯 방 모두 숲과 떨어진 장애물 덩이(둘레 한 칸이 빈 땅인 나무·바위 묶음)가 둘 이상
 	var island_rooms := 0
 	for seed_ in [7, 8, 9, 10, 11]:

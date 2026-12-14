@@ -84,6 +84,7 @@ var held: Array[Vector2i] = []   # 누르고 있는 방향(나중에 누른 것�
 var queued := Vector2i.ZERO      # 뛰는 동안 새로 누른 방향: 짧게 눌렀다 놓아도 다음 칸으로 간다
 var yogi := 0                 # 요기 단계(0 ~ YOGI_MAX)
 var lamps: Array[Glow] = []   # 석등 빛무리(불꽃 자리)
+var lantern_cells := {}       # 석등 칸(못 지나간다)
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
 var info: Label
 var zoom_i := 1
@@ -214,6 +215,7 @@ func regenerate(seed_: int) -> void:
 	dirt.clear()
 	pond.clear()
 	lamps.clear()
+	lantern_cells.clear()
 	rng.seed = room_seed
 	_gen_room()
 	_build_visual_data()
@@ -688,11 +690,8 @@ func _build_props() -> void:
 		if dep >= 4:
 			continue   # 시야 밖(어둠 막이 덮는다)
 		# 나무(16×32, 위 칸으로 솟는다)는 칸에 맞춰 줄 세운다: 큰 전나무가 대부분, 중간·잎나무·작은 둘이 가끔.
-		# 숲 가장자리 몇 그루는 덤불. 빛이 늘 왼쪽에서 오므로 좌우는 뒤집지 않는다
+		# 빛이 늘 왼쪽에서 오므로 좌우는 뒤집지 않는다. 낮은 덤불 그림은 쓰지 않는다(못 지나가는 칸인데 넘어갈 수 있어 보여서)
 		var h := cell_hash(p.x, p.y, room_seed + 5) % 20
-		if in_map(p) and dep == 1 and h == 0:
-			_glyph(Rect2(Vector2(2, 5) * 16, Vector2(16, 16)), p)
-			continue
 		var v := 0 if h < 12 else (1 if h < 16 else (3 if h < 19 else 2))
 		_glyph(Rect2(Vector2(v * 16, 48), Vector2(16, 32)), p, Vector2(-8, -31))
 	_place_reeds()
@@ -876,6 +875,26 @@ func _update_wading() -> void:
 	wading = in_map(c) and at(c) == WATER
 
 
+## 걸을 수 있는 칸: room.gd(빈 땅·얕은 물)에서 석등 자리는 뺀다(돌 석등이라 막힌다)
+func walkable(p: Vector2i) -> bool:
+	return super(p) and not lantern_cells.has(p)
+
+
+## 첫 문에서 걸어서 닿는 칸 수(block 칸은 막힌 셈 친다)
+func _reach_count(block := Vector2i(-99, -99)) -> int:
+	var start := door_in(doors[0])
+	var seen := {start: true}
+	var q: Array[Vector2i] = [start]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		for d in D4:
+			var n: Vector2i = c + d
+			if not seen.has(n) and n != block and walkable(n):
+				seen[n] = true
+				q.append(n)
+	return seen.size()
+
+
 ## 흙길 옆 빈 땅에 석등 셋(요기가 있으면 불이 켜진다: 둘레가 맑은 날 색으로 밝고, 빛무리·불티)
 func _place_lanterns() -> void:
 	var spots: Array = []
@@ -889,9 +908,12 @@ func _place_lanterns() -> void:
 	var taken: Array = []
 	for i in range(0, spots.size(), maxi(1, spots.size() / 4)):
 		var n: Vector2i = spots[i]
-		if taken.any(func(o): return absi(o.x - n.x) + absi(o.y - n.y) < 8):
+		if taken.any(func(o): return absi(o.x - n.x) + absi(o.y - n.y) < 8) or n == player_cell:
 			continue
+		if _reach_count(n) < _reach_count() - 1:
+			continue   # 석등이 좁은 목을 막아 빈 땅 한쪽이 갇히면 놓지 않는다
 		taken.append(n)
+		lantern_cells[n] = true
 		var s := _glyph(Rect2(Vector2(4, 5) * 16, Vector2(16, 16)), n)
 		extras += 1
 		var l := Glow.new(light_tex)   # 따뜻한 빛무리 + 짙은 불꽃 + 일렁임 + 불티
