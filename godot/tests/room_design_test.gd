@@ -426,6 +426,8 @@ func _run() -> void:
 	var bad_walk := 0
 	var bad_part := 0
 	var thin := 0
+	var stair_n := 0
+	var stair_bad := 0
 	var face_dark := 0.0
 	var bamboo_n := 0
 	var dark_front := 0
@@ -459,6 +461,10 @@ func _run() -> void:
 				if not room.walkable(room.door_at(door_d) + room.D4[door_d] * i):
 					bad_walk += 1
 		bad_walk += 0 if room._doors_connected() else 1
+		for c in room.stairs:   # 계단은 양옆이 절벽인 골짜기의 흙길 위, 걸을 수 있다
+			stair_n += 1
+			if not room.walkable(c) or not room._cliff_side(c, -1) or not room._cliff_side(c, 1):
+				stair_bad += 1
 		for n in room.world.get_children():
 			if n is Sprite2D and n != room.player and (n as Sprite2D).region_rect.position.y == 16:
 				bamboo_n += 1
@@ -470,6 +476,7 @@ func _run() -> void:
 	check("절벽: 여러 방에 서고, 걸을 땅·문 숲길·문 잇기는 그대로", [with_cliff >= 3, bad_walk], [true, 0])
 	check("절벽: 솟은 얼굴은 아래가 열린 칸부터 CLIFF_FACE칸, 벼랑은 위가 열린 칸부터 CLIFF_DROP칸(그 밖 꼭대기만 시야를 가림), 걸을 땅과 맞닿은 얼굴은 어둠 막 없이 보인다", [bad_part, face_dark < 0.15], [0, true])
 	check("절벽: 솟은 얼굴 바로 뒤에 숲 나무가 서지 않는다(높은 땅 꼭대기가 먼저)", thin, 0)
+	check("돌계단: 절벽 골짜기(세 칸) 바닥에 깔리고(오르내림 표시), 걸을 수 있다", [stair_n > 0, stair_bad], [true, 0])
 	check("대나무숲: 숲 칸 일부가 대나무로, 빛 받는 맨 앞에는 어두운 색뿐인 대가 없다", [bamboo_n > 20, dark_front], [true, 0])
 	# 물가 갈대: 평소에도 살랑이고(그림이 바뀐다), 들어가면 밀려 눕고 서 있는 동안 갈라지며, 물에 비친 그림도 같이 바뀐다
 	var reed: Sprite2D = null
@@ -533,6 +540,16 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check("가린 손오공: 아래 칸 기호가 가리면 손오공 둘레만 반투명, 떠나면 되돌림", [xr_on, gs.material == null, gs.use_parent_material, room.xray_mat.get_shader_parameter("xray")], [[true, false], true, true, true])
+	var gz := []
+	for gp in [Vector2i(0, 1), Vector2i(0, 0), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(2, 0), Vector2i(0, 2)]:
+		room.room_pos = gp
+		room.doors = room.doors_at(gp)
+		room.regenerate(room.seed_at(gp))
+		for gd in [2, 3]:
+			if room.doors.has(gd) and room.gorge_door(gd):
+				var gmid: Vector2i = room.door_at(gd) + room.D4[gd] * 3
+				gz.append([room.walkable(gmid + Vector2i(-1, 0)), room.walkable(gmid + Vector2i(1, 0)), room.walkable(gmid + Vector2i(-2, 0)), room.walkable(gmid + Vector2i(2, 0)), room.stairs.has(gmid)])
+	check("계단 골짜기는 세 칸(양 끝 한 칸씩 절벽, 못 걷는다)", [gz.size() > 0, gz.all(func(g): return g == [true, true, false, false, true])], [true, true])
 	room.room_pos = keep_pos
 	room.doors = keep_doors
 	room.regenerate(room.seed_at(keep_pos))

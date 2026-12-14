@@ -7,7 +7,7 @@ extends "res://scripts/room.gd"
 ## - 숲 안쪽은 시야 밖: 열린 땅에서 한 칸 안쪽(가장자리) 나무까지만 보이고 두 칸째는 반쯤, 그 안은 어둠(꺾인 모서리도 둥글게 이어지는 어둠 막)
 ## - 흑풍산: 숲은 덩이째 대나무숲(대나무 네 가지)이 섞이고, 방 변 곳곳은 숲 대신 검은 바위 절벽이 막는다(이웃 방과 같은 변·같은 구간).
 ##   절벽(CliffArt, 모서리는 45도로 깎거나 채운 도트 윤곽): 남쪽이 열린 쪽은 세 칸 높이 솟은 바위 얼굴, 북쪽이 열린 쪽(방 땅 끝)은 아래로 내려가는 벼랑, 서·동쪽은 옆벽,
-##   꼭대기는 검게 두고 어둠 막이 덮는다. 숲길이 절벽을 지나면 양옆 벽 사이 골짜기
+##   꼭대기는 검게 두고 어둠 막이 덮는다. 숲길이 절벽을 지나면 양옆 벽 사이 골짜기, 그 흙길에는 돌계단(위 방이 한 단 높다)
 ## - 빈 땅은 풀포기로 고르게 채우고, 흙길(첫 문에서 다른 문으로 가는 가장 짧은 길 + 문 밖 숲길. 이어진 흙 띠, 넓히는 칸은 물 둘레 한 칸 제외)과 석등
 ## - 물은 둘: 연못 가운데는 깊은 물(DEEP, 못 들어간다), 둘레 한 칸은 얕은 물(WATER, 걸어 들어가고 젖는다)
 ##   깊은 물: 안을 비워 두고(검은 물) 둥글게 이어진 두 줄(바깥 3번·안쪽 2번)로 경계를 긋고, 잔물결이 점 둘 → 짧은 줄 둘 →
@@ -116,6 +116,7 @@ var dirt := {}                # 칸 → 흙길
 var wear_nz := FastNoiseLite.new()   # 흙길 닳은 정도(path_wear)
 var depth := {}               # 숲 칸 → 열린 땅에서 몇 칸 안쪽인가(1 = 가장자리)
 var pond := {}                # 칸 → 물(얕은 물과 깊은 물 모두)
+var stairs := {}              # 칸 → 돌계단(양옆이 절벽인 골짜기 숲길: 아래 방과 위 방의 높이 차를 잇는다)
 var cliff := {}               # 칸 → 절벽이 선 변(D4 번호). 아래 변(2)은 방보다 낮은 낭떠러지, 나머지는 방보다 높은 땅. 둘레 절벽 칸은 border_trees에서 뺀다
 var bamboo_nz := FastNoiseLite.new()   # 대나무숲 덩이
 var refl_mat: ShaderMaterial  # 반사 셰이더(팔레트는 방과 같이 바꾼다)
@@ -336,6 +337,7 @@ func regenerate(seed_: int) -> void:
 	dirt.clear()
 	pond.clear()
 	cliff.clear()
+	stairs.clear()
 	lamps.clear()
 	lantern_cells.clear()
 	lantern_sprites.clear()
@@ -569,6 +571,7 @@ func _build_visual_data() -> void:
 				changed = true
 	for c in wide:
 		dirt[c] = true
+	_place_stairs()
 	_place_tall_grass()
 	_build_depth()
 
@@ -582,7 +585,7 @@ func _place_tall_grass() -> void:
 	for y in MH:
 		for x in MW:
 			var c := Vector2i(x, y)
-			if at(c) != FLOOR or dirt.has(c) or near_water(c) or doors.any(func(d): return Vector2(door_in(d)).distance_to(Vector2(c)) < 3.0):
+			if at(c) != FLOOR or dirt.has(c) or stairs.has(c) or near_water(c) or doors.any(func(d): return Vector2(door_in(d)).distance_to(Vector2(c)) < 3.0):
 				continue
 			if nz.get_noise_2d(x, y) > 0.28:
 				tall[c] = cell_hash(x, y, room_seed + 31) % 2
@@ -612,7 +615,27 @@ func _place_cliffs() -> void:
 				elif not in_map(p) and border_trees.has(p):
 					border_trees.erase(p)
 					cliff[p] = d
+	_narrow_gorges()
 	_thicken_cliffs()
+
+
+## 계단 골짜기는 좁게: 위·아래 변 절벽이 문 자리까지 덮으면 그 문 숲길(다섯 칸)의 양 끝 한 칸씩을 절벽으로(세 칸 골짜기).
+## 걸을 수도 없다(walkable). 이웃 방은 같은 변·같은 구간이라 같이 좁아져 넘어갈 때 어긋나지 않는다
+func _narrow_gorges() -> void:
+	for d in [2, 3]:
+		if not doors.has(d) or not gorge_door(d):
+			continue
+		for i in range(1, BORDER + 1):
+			var c: Vector2i = door_at(d) + D4[d] * i
+			for sx in [-2, 2]:
+				cliff[c + Vector2i(sx, 0)] = d
+
+
+## 위·아래 문 d의 숲길이 절벽 사이 골짜기인가(그 변 절벽 구간이 문 자리를 덮는다)
+func gorge_door(d: int) -> bool:
+	var seg := edge_cliff(room_pos, d)
+	var t := (door_at(d).x + 0.5) / float(MW)
+	return seg.x >= 0.0 and t >= seg.x and t <= seg.y
 
 
 ## 절벽을 두껍게: 띠가 얇으면 얼굴이 낮게 서고 바로 뒤에 숲 나무가 같은 높이로 서서, 높은 땅이 아니라 평지에 벽만 세운 듯 보인다.
@@ -660,6 +683,34 @@ func edge_cliff(a: Vector2i, d: int) -> Vector2:
 	var start := 0.0 if (h / 100) % 3 == 0 else ((h / 300) % 40) / 100.0   # 셋에 하나는 변 처음부터
 	var end := 1.0 if (h / 7) % 3 == 0 else minf(1.0, start + 0.45 + ((h / 13000) % 50) / 100.0)
 	return Vector2(start, end)
+
+
+## 돌계단: 양옆(서·동)이 절벽인 골짜기의 열린 칸. 위·아래 변 절벽은 아래 방에서는 솟은 벽, 위 방에서는 내려다보는 벼랑이라
+## 두 방 사이에 높이 차가 있다. 그 사이를 지나는 골짜기 숲길에 계단을 그려 '여기서 오르내린다'가 보이게 한다.
+## 골짜기(_narrow_gorges로 세 칸) 바닥 전체에 깐다: 위·아래 문 숲길이나 그 문 앞 방 가장자리(CLIFF_IN칸 안, 문 두 칸 옆까지)의 열린 칸 가운데,
+## 옆으로 다섯 칸 안에서 처음 만나는 막힌 칸이 양쪽 모두 절벽인 것(숲·물 등이면 아니다). 방 안 절벽 틈에는 깔지 않는다
+func _place_stairs() -> void:
+	for d in [2, 3]:
+		if not doors.has(d) or not gorge_door(d):
+			continue
+		var a := door_at(d)
+		for i in range(-CLIFF_IN, BORDER + 1):
+			for sx in range(-2, 3):
+				var p: Vector2i = a + D4[d] * i + Vector2i(sx, 0)
+				if cliff.has(p) or is_tree(p) or (in_map(p) and at(p) != FLOOR) or (not in_map(p) and not walkable(p)):
+					continue
+				if _cliff_side(p, -1) and _cliff_side(p, 1):
+					stairs[p] = true
+
+
+func _cliff_side(p: Vector2i, dx: int) -> bool:
+	for k in range(1, 6):
+		var q := p + Vector2i(dx * k, 0)
+		if cliff.has(q):
+			return true
+		if is_tree(q) or (in_map(q) and at(q) != FLOOR):
+			return false
+	return false
 
 
 ## 절벽 칸이 얼굴 맨 아래에서 몇 칸 위인가: 바로 아래(남쪽)가 절벽이 아니면 0. CLIFF_FACE 칸까지만 센다
@@ -1062,7 +1113,7 @@ func _place_flowers() -> void:
 	for y in MH:
 		for x in MW:
 			var p := Vector2i(x, y)
-			if at(p) != FLOOR or dirt.has(p) or tall.has(p) or tall_sprites.has(p) or cell_hash(x, y, room_seed) % 23 != 0:
+			if at(p) != FLOOR or dirt.has(p) or stairs.has(p) or tall.has(p) or tall_sprites.has(p) or cell_hash(x, y, room_seed) % 23 != 0:
 				continue
 			var g := TallGrass.new()
 			g.texture = load(GL + "flowers.png")
@@ -1478,7 +1529,7 @@ func _update_wading() -> void:
 ## 걸을 수 있는 칸: room.gd(빈 땅·얕은 물)에서 석등 자리는 뺀다(돌 석등이라 막힌다). 방 밖은 문 밖 숲길(다섯 칸 너비, 둘레 두께만큼)
 func walkable(p: Vector2i) -> bool:
 	if not in_map(p):
-		return _corridor(p)
+		return _corridor(p) and not cliff.has(p)
 	return super(p) and not lantern_cells.has(p)
 
 
@@ -2037,6 +2088,8 @@ class GlyphGround extends Node2D:
 				var src := Vector2i(-1, -1)
 				if room.cliff.has(p):
 					pass   # 절벽은 CliffArt가 그린다. 꼭대기 윗면·낭떠러지 아래는 보이지 않게 검게 둔다
+				elif room.stairs.has(p):
+					_stair_cell(p)
 				elif room.in_map(p) and room.at(p) == room.WATER:
 					# 얕은 물: 잠긴 풀포기가 비친다(밝기 2/3 = 번호 한 단계 아래: 빛 쪽 3번 → 그늘 쪽 2번)
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(h % 4, 0) * 16, Vector2(16, 16)), Color(0.667, 0.667, 0.667))
@@ -2055,6 +2108,26 @@ class GlyphGround extends Node2D:
 					# 솟은 절벽 바로 앞(바로 위 칸이 얼굴 밑단) 땅은 절벽 그늘: 풀포기를 한 단계 어둡게(밝기 2/3 = 번호 한 단계 아래)
 					var shade: bool = not room.cliff.has(p) and room.cliff.has(p + Vector2i.UP) and room.cliff_high(p + Vector2i.UP)
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)), Color(0.667, 0.667, 0.667) if shade else Color.WHITE)
+
+	## 돌계단 한 칸(골짜기 바닥 전체): 세계 도트 네 줄마다 계단 한 단(맨 윗줄 디딤판 끝은 빛 맺힌 4번, 군데군데 2번 · 그 아래 챌판 2번(한 칸 건너) ·
+	## 그늘 1번 · 빈 줄). 남쪽을 보는 챌판이 보여 골짜기를 오르는 쪽(북쪽)으로 단이 이어진다. 옆 칸과 단이 이어진다(세계 도트 줄로 센다)
+	func _stair_cell(p: Vector2i) -> void:
+		for dy in 16:
+			var Y := p.y * 16 + dy
+			var ph := posmod(Y, 4)
+			if ph == 3:
+				continue
+			for dx in 16:
+				var X := p.x * 16 + dx
+				var i := -1
+				if ph == 0:
+					i = 4 if posmod(X * 7 + p.y * 3, 11) > 2 else 2
+				elif ph == 1:
+					i = 2 if X % 2 == 0 else -1
+				else:
+					i = 1
+				if i >= 0:
+					draw_rect(Rect2(X * 2, Y * 2, 2, 2), RoomDesign.ix(i))
 
 	## 흙길 한 칸: 이어진 띠로 보이게 네 귀퉁이(8×8 도트)를 따로 고른다. 귀퉁이 쪽 가로·세로·대각 이웃이 흙길인지로
 	## path.png의 0 외딴 · 1 세로로 이어짐 · 2 가로로 이어짐 · 3 안쪽 모서리 · 4 가득 중 같은 귀퉁이를, 닳은 정도(room.path_wear) 줄에서 붙인다.
