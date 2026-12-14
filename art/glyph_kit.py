@@ -9,6 +9,7 @@
 #              3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무)와 큰 바위(16×32: 큰 바위 하나·바위 둘 무더기),
 #              5줄 작은 돌·자갈·덤불·꽃·석등(불 켜짐)·갈대·석등(불 꺼짐)
 #   path.png  흙길 16×16: 열 0~4 자동 타일 다섯 장(외딴·세로·가로·안쪽 모서리·가득), 줄 = 닳은 정도(짙음·보통·옅음), 0줄 5~7은 길 위 돌
+#   reeds.png  물가 갈대 16×16: 긴풀과 같은 일곱 장(왼쪽으로 2·1도트 누움 · 선 것 · 오른쪽 1·2 · 갈라짐 1·2)
 #   tall_grass.png  긴풀 16×16: 줄 = 모양 둘, 열 = 왼쪽으로 2·1도트 누움 · 선 것 · 오른쪽으로 1·2도트 누움 · 갈라짐 1·2도트
 #   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장 + 서 있기 두 장(원본 그림 art/sprites/wukong.png를 도트 편집기로 고친다)
 # python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph. 끝에 Godot 다시 가져오기까지 한다)
@@ -149,6 +150,28 @@ def tall_grass(p, ox, oy, spec, lean, part=False):
 
 
 TALL_FRAMES = [(-2, False), (-1, False), (0, False), (1, False), (2, False), (1, True), (2, True)]
+
+
+# ---------- 물가 갈대(reeds.png, 16×16, 긴풀과 같은 일곱 장) ----------
+# 줄기 넷(빛 쪽 3·그늘 쪽 2), 둘은 부들 이삭(5), 둘은 흰 끝(4), 잎 두 장. 밑동(14줄)은 그대로, 위로 갈수록 크게 밀린다
+# (끝이 lean도트, 이삭은 조금 더). part면 가운데 왼쪽 줄기는 왼쪽, 오른쪽 줄기는 오른쪽으로(손오공이 서 있을 때 갈라짐)
+REED_STEMS = [(4, 5, 3), (7, 3, 3), (10, 4, 2), (12, 7, 2)]   # (x, 꼭대기 y, 번호)
+
+
+def reed(p, ox, oy, lean, part=False):
+    def dx(x0, y):
+        side = (-1 if x0 < 8 else 1) if part else 1
+        v = lean * side * (((14 - y) / 10.0) ** 1.4)
+        return int(math.copysign(math.floor(abs(v) + 0.5), v))
+    for x0, top, i in REED_STEMS:
+        for y in range(top, 15):
+            put(p, ox, oy, [(x0 + dx(x0, y), y)], i)
+    for x0, y in [(7, 1), (7, 2), (10, 2), (10, 3)]:     # 부들 이삭
+        put(p, ox, oy, [(x0 + dx(x0, y), y)], 5)
+    for x0, y in [(4, 4), (12, 6)]:                       # 흰 끝
+        put(p, ox, oy, [(x0 + dx(x0, y), y)], 4)
+    for x0, (x, y) in [(4, (5, 10)), (4, (6, 9)), (12, (11, 11)), (12, (12, 10))]:   # 잎(붙은 줄기를 따라 밀린다)
+        put(p, ox, oy, [(x + dx(x0, y), y)], 3)
 
 
 # ---------- 나무(16×32) ----------
@@ -376,6 +399,12 @@ for k, spec in enumerate(TALL):
     for f, (lean, part) in enumerate(TALL_FRAMES):
         tall_grass(tgp, f * T, k * T, spec, lean, part)
 tg.save(os.path.join(DST, 'tall_grass.png'))
+
+rd = Image.new('RGBA', (T * len(TALL_FRAMES), T), (0, 0, 0, 0))
+rdp = rd.load()
+for f, (lean, part) in enumerate(TALL_FRAMES):
+    reed(rdp, f * T, 0, lean, part)
+rd.save(os.path.join(DST, 'reeds.png'))
 
 
 # ---------- 손오공(16×16, 4방향 × 걷기 4장 + 서 있기 2장) ----------

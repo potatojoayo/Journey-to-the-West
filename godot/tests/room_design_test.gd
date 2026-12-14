@@ -148,7 +148,7 @@ func _run() -> void:
 		bad = bad or room.doors.any(func(d): return Vector2(room.door_in(d)).distance_to(Vector2(c)) < 3.0)
 		tall_bad += 1 if bad else 0
 	var tc: Vector2i = room.tall.keys()[0]
-	check("긴풀은 빈 땅 덩이, 지나간다, 발을 가린다", [room.tall.size() >= 6, tall_bad, room.tall_sprites.size(), room.tall_sprites[tc].position.y > room.foot(tc).y], [true, 0, room.tall.size(), true])
+	check("긴풀은 빈 땅 덩이, 지나간다, 발을 가린다", [room.tall.size() >= 6, tall_bad, room.tall_sprites.keys().filter(func(c): return room.tall.has(c)).size(), room.tall_sprites[tc].position.y > room.foot(tc).y], [true, 0, room.tall.size(), true])
 	# 사라락: 긴풀 옆 빈 칸에서 옆으로(가로) 긴풀로 뛰면, 내려앉을 때 가는 쪽으로 밀려 눕고(1·2도트) 되튕겨 한 번 반대로 살짝
 	# 넘어간 뒤 선다. 서 있는 동안은 살짝 갈라진 채(갈라짐 1), 떠나면 닫혀 선 그림으로 돌아온다
 	var from := Vector2i(-1, -1)
@@ -464,6 +464,49 @@ func _run() -> void:
 	check("절벽: 솟은 얼굴은 아래가 열린 칸부터 CLIFF_FACE칸, 벼랑은 위가 열린 칸부터 CLIFF_DROP칸(그 밖 꼭대기만 시야를 가림), 걸을 땅과 맞닿은 얼굴은 어둠 막 없이 보인다", [bad_part, face_dark < 0.15], [0, true])
 	check("절벽: 솟은 얼굴 바로 뒤에 숲 나무가 서지 않는다(높은 땅 꼭대기가 먼저)", thin, 0)
 	check("대나무숲: 숲 칸 일부가 대나무로, 빛 받는 맨 앞에는 어두운 색뿐인 대가 없다", [bamboo_n > 20, dark_front], [true, 0])
+	# 물가 갈대: 평소에도 살랑이고(그림이 바뀐다), 들어가면 밀려 눕고 서 있는 동안 갈라지며, 물에 비친 그림도 같이 바뀐다
+	var reed: Sprite2D = null
+	for sd in range(7, 40):
+		room.regenerate(sd)
+		for c in room.tall_sprites:
+			if not room.tall.has(c) and reed == null:
+				reed = room.tall_sprites[c]
+		if reed != null:
+			break
+	var idle_seen := {}
+	for i in 60:   # 3초쯤(살랑임은 실제 시각으로 움직인다)
+		await create_timer(0.05).timeout
+		idle_seen[reed.shown] = true
+	room._rustle_land(reed.cell, Vector2i.RIGHT)
+	var leaned := false
+	var parted := false
+	for i in 150:
+		await process_frame
+		leaned = leaned or reed.shown == 3 or reed.shown == 4
+		parted = parted or reed.shown >= 5
+	var refl_ok: bool = not reed.has_meta("refl") or (reed.get_meta("refl") as Sprite2D).region_rect == reed.region_rect
+	room._rustle_leave(reed.cell, Vector2i.RIGHT)
+	check("물가 갈대: 평소 살랑이고, 들어가면 밀려 눕고 서 있는 동안 갈라지며, 물에 비친 그림도 같이", [reed.texture.resource_path.ends_with("reeds.png"), idle_seen.size() >= 2, leaned, parted, refl_ok, reed.splashy], [true, true, true, true, true, false])
+	# 가린 손오공 비치기: 손오공 바로 아래 칸 솟은 기호(나무·바위)가 손오공을 가리면 반투명 재질, 떠나면 되돌린다. 서 있는 칸 긴풀·갈대는 그대로
+	var cover := Vector2i(-99, -99)
+	for t in room.glyph_at:
+		if room.in_map(t) and room.walkable(t + Vector2i.UP) and cover.x == -99:
+			cover = t
+	room.place_player(cover + Vector2i.UP)
+	await process_frame
+	await process_frame
+	var gs: Sprite2D = room.glyph_at[cover]
+	var xr_on := [gs.material == room.xray_mat, gs.use_parent_material]
+	var far_cell := cover + Vector2i.UP
+	for y in room.MH:
+		for x in room.MW:
+			var q := Vector2i(x, y)
+			if room.walkable(q) and Vector2(q).distance_to(Vector2(cover)) > 5.0:
+				far_cell = q
+	room.place_player(far_cell)
+	await process_frame
+	await process_frame
+	check("가린 손오공: 아래 칸 기호가 가리면 손오공 둘레만 반투명, 떠나면 되돌림", [xr_on, gs.material == null, gs.use_parent_material, room.xray_mat.get_shader_parameter("xray")], [[true, false], true, true, true])
 	room.room_pos = keep_pos
 	room.doors = keep_doors
 	room.regenerate(room.seed_at(keep_pos))

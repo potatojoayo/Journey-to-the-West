@@ -65,6 +65,7 @@ const DEEP := 4               # 깊은 물(못 들어간다). room.gd의 FLOOR·
 const CLIFF := 5              # 절벽(못 지나간다). 숲 띠 일부를 바꾼 것
 const CLIFF_EDGE := 45        # 이웃한 두 방 사이 변 가운데 절벽이 설 몫(%). 변 하나로 정해 양쪽 방이 같은 절벽을 갖는다
 const CLIFF_IN := 3           # 절벽이 방 안으로 들어오는 깊이(칸, 방 가장자리에서). 이 안의 숲만 절벽으로 바뀐다
+const REED_SWAY := 0.75      # 물가 갈대가 평소 살랑이는 크기(누움 도트. 반올림해 그림을 고르니 가끔 한 도트씩 눕는다)
 const BAMBOO_FREQ := 0.08     # 대나무숲 덩이 노이즈
 const BAMBOO_CUT := -0.05     # 노이즈가 이보다 크면 그 숲 칸은 대나무(숲의 절반쯤)
 ## 대나무 여덟 가지를 고르는 비율(칸 해시 0~19 → 그림 번호). 숲 깊이로 나눈다:
@@ -116,6 +117,9 @@ var pond := {}                # 칸 → 물(얕은 물과 깊은 물 모두)
 var cliff := {}               # 칸 → 절벽이 선 변(D4 번호). 아래 변(2)은 방보다 낮은 낭떠러지, 나머지는 방보다 높은 땅. 둘레 절벽 칸은 border_trees에서 뺀다
 var bamboo_nz := FastNoiseLite.new()   # 대나무숲 덩이
 var refl_mat: ShaderMaterial  # 반사 셰이더(팔레트는 방과 같이 바꾼다)
+var xray_mat: ShaderMaterial  # 손오공 앞을 가리는 그림용 팔레트(손오공 둘레만 반투명). 팔레트는 방과 같이 바꾼다
+var glyph_at := {}            # 칸 → 위 칸으로 솟는 기호(나무·대나무·바위, 16×32). 손오공을 가리는지 볼 때 쓴다
+var xray_on := {}             # 지금 반투명으로 바꿔 둔 기호
 var refl_root: Node2D         # 반사 그림(땅 위, 물가 선 아래)
 var water_top: Node           # 물가 선·잔물결·반짝임 중 맨 앞(반사를 그 아래에 끼운다)
 var extras := 0               # 나무·바위 말고 놓은 소품 수(갈대·석등)
@@ -191,6 +195,9 @@ func _ready() -> void:
 	refl_mat = ShaderMaterial.new()
 	refl_mat.shader = load(GL + "reflect.gdshader")
 	refl_mat.set_shader_parameter("px", float(K))
+	xray_mat = ShaderMaterial.new()
+	xray_mat.shader = mat.shader
+	xray_mat.set_shader_parameter("xray", true)
 	get_tree().node_added.connect(_inherit_palette)
 	light_tex = GradientTexture2D.new()
 	light_tex.width = 256
@@ -242,7 +249,7 @@ func ycol(i: int) -> Color:
 ## 팔레트를 셰이더에 넣는다: c = 맑은 날 색, d = 요기 색(빛 반경 밖). 빛무리는 요기가 있을 때만(석등에 불이 켜진다)
 func _apply_palette() -> void:
 	for i in 8:
-		for m in [mat, refl_mat]:
+		for m in [mat, refl_mat, xray_mat]:
 			m.set_shader_parameter("c%d" % i, pcol(i))
 			m.set_shader_parameter("d%d" % i, ycol(i))
 	RenderingServer.set_default_clear_color(ycol(0))
@@ -274,7 +281,7 @@ func _update_lights() -> void:
 			ls.append(Vector4(l.global_position.x, l.global_position.y, LAMP_LIGHT_R, 1.0))
 	var n := mini(ls.size(), 8)
 	ls.resize(8)
-	for m in [mat, refl_mat]:
+	for m in [mat, refl_mat, xray_mat]:
 		m.set_shader_parameter("lights", ls)
 		m.set_shader_parameter("light_count", n)
 
@@ -284,6 +291,7 @@ func _process(delta: float) -> void:
 		_slide_step(delta)
 	else:
 		_follow_camera(delta)
+	_update_xray()
 	_reveal(delta)
 	if yogi > 0:
 		_update_lights()
@@ -319,6 +327,8 @@ func regenerate(seed_: int) -> void:
 	lantern_cells.clear()
 	lantern_sprites.clear()
 	tall_sprites.clear()
+	glyph_at.clear()
+	xray_on.clear()
 	rng.seed = room_seed
 	_gen_room()
 	_build_visual_data()
@@ -900,6 +910,8 @@ func _glyph(region: Rect2, at_cell: Vector2i, offset := Vector2(-8, -15)) -> Spr
 	s.position = foot(at_cell)
 	world.add_child(s)
 	_reflect(s, at_cell)
+	if region.size.y > 16:
+		glyph_at[at_cell] = s
 	return s
 
 
@@ -995,7 +1007,10 @@ func _build_sun() -> void:
 	add_child(sun)
 
 
-## 물가 갈대: 물과 맞닿은 빈 땅(흙길 아님)의 절반쯤. 걸음은 막지 않는 꾸밈이고, 물 위로 반사가 진다
+## 물가 갈대: 물과 맞닿은 빈 땅(흙길 아님)의 절반쯤. 걸음은 막지 않는 꾸밈이고, 물 위로 반사가 진다.
+## 긴풀과 같은 움직임(TallGrass, reeds.png 일곱 장): 평소에도 살랑이고(sway), 바람이 지나가면 눕고, 손오공이 들어가면
+## 들어온 쪽으로 밀려 흔들리다 서 있는 동안 갈라지고, 떠나면 가는 쪽으로 끌려갔다 선다. 갈대는 손오공보다 한 줄 앞에 그려
+## 들어가면 갈대 사이에 선다(가는 줄기라 손오공이 비쳐 보인다)
 func _place_reeds() -> void:
 	for y in MH:
 		for x in MW:
@@ -1003,7 +1018,20 @@ func _place_reeds() -> void:
 			if at(p) != FLOOR or dirt.has(p) or not D4.any(func(d): return pond.has(p + d)):
 				continue
 			if cell_hash(x, y, room_seed + 21) % 10 < 5:
-				_glyph(Rect2(Vector2(5, 5) * 16, Vector2(16, 16)), p)
+				var g := TallGrass.new()
+				g.texture = load(GL + "reeds.png")
+				g.centered = false
+				g.region_enabled = true
+				g.region_rect = Rect2(32, 0, 16, 16)   # 선 것(반사가 이 그림으로 시작한다)
+				g.scale = Vector2(K, K)
+				g.offset = Vector2(-8, -16)
+				g.position = foot(p) + Vector2(0, 1)   # 같은 칸에 선 손오공보다 한 줄 앞: 들어가면 갈대 사이에 선다(긴풀과 같다)
+				g.cell = p
+				g.sway = REED_SWAY
+				g.splashy = false
+				world.add_child(g)
+				_reflect(g, p)
+				tall_sprites[p] = g
 				extras += 1
 
 
@@ -1605,6 +1633,31 @@ func _follow_camera(delta: float) -> void:
 	_place_camera()
 
 
+## 가린 손오공 비치기: 손오공 바로 아래 줄(발 칸 아래 칸과 그 양옆)의 솟은 기호(나무·대나무·바위)는 y 정렬로 손오공 앞에 그려진다.
+## 그림이 손오공 그림과 겹치면 반투명 재질(xray_mat: 손오공 둘레 타원만 반투명)로 바꾸고, 안 겹치게 되면 되돌린다.
+## 서 있는 칸의 긴풀·갈대는 일부러 앞에 그리는 것이라 그대로 둔다
+func _update_xray() -> void:
+	if player == null or wk_sprite == null or not is_instance_valid(wk_sprite):
+		return
+	var hero := Rect2(wk_sprite.global_position + wk_sprite.offset * K, wk_sprite.region_rect.size * K)
+	xray_mat.set_shader_parameter("xray_center", hero.get_center())
+	var c := Vector2i(floori(player.position.x / CS), floori(player.position.y / CS))
+	var now := {}
+	for dx in range(-1, 2):
+		var s: Sprite2D = glyph_at.get(c + Vector2i(dx, 1))
+		if s != null and is_instance_valid(s) and Rect2(s.position + s.offset * K, s.region_rect.size * K).intersects(hero):
+			now[s] = true
+	for s in xray_on:
+		if not now.has(s) and is_instance_valid(s):
+			s.material = null
+			s.use_parent_material = true
+	for s in now:
+		if not xray_on.has(s):
+			s.use_parent_material = false
+			s.material = xray_mat
+	xray_on = now
+
+
 ## 따라가기를 건너뛰고 손오공 자리로 바로(방을 지을 때·넘어가기를 마칠 때)
 func snap_camera() -> void:
 	if camera == null or player == null:
@@ -1996,6 +2049,8 @@ class TallGrass extends Sprite2D:
 	var gust_d := -99.0          # 지난 프레임 바람 앞머리와의 거리
 	var bits: Array = []         # 튀는 풀 조각 [자리, 속도, 남은 시간](도트 단위)
 	var shown := -1              # 지금 그림 열
+	var sway := 0.0              # 평소 살랑임 크기(누움 도트). 물가 갈대만 쓴다(긴풀은 0)
+	var splashy := true          # 내려앉을 때 풀 조각이 튀는가
 
 	func _ready() -> void:
 		show_col(2)
@@ -2003,6 +2058,8 @@ class TallGrass extends Sprite2D:
 	func show_col(c: int) -> void:
 		shown = c
 		region_rect = Rect2(c * 16, variant * 16, 16, 16)
+		if has_meta("refl"):   # 물에 비친 그림도 같이
+			(get_meta("refl") as Sprite2D).region_rect = region_rect
 
 	## 손오공이 d쪽으로 지나가며 민다. 옆이면 눕고, 위아래면 갈라진다
 	func push(d: Vector2i, strength: float) -> void:
@@ -2012,6 +2069,8 @@ class TallGrass extends Sprite2D:
 			part_v += strength
 
 	func splash() -> void:
+		if not splashy:
+			return
 		var h := RoomDesign.cell_hash(cell.x, cell.y, int(Time.get_ticks_msec()))
 		bits = []
 		for k in 2:
@@ -2025,7 +2084,12 @@ class TallGrass extends Sprite2D:
 		if gust_d < 0.0 and gd >= 0.0 and gd < 2.0:
 			lean_v += GUST_PUSH
 		gust_d = gd
-		lean_v += (-STIFF * lean - DAMP * lean_v) * dt
+		var rest := 0.0
+		if sway > 0.0:   # 평소 살랑임: 칸마다 박자가 다른 느린 물결 둘을 겹쳐 쉬는 자리를 옮긴다
+			var t := Time.get_ticks_msec() / 1000.0
+			var ph := float(RoomDesign.cell_hash(cell.x, cell.y, 9) % 628) / 100.0
+			rest = sway * (0.7 * sin(t * 1.3 + ph) + 0.3 * sin(t * 2.9 + ph * 1.7))
+		lean_v += (-STIFF * (lean - rest) - DAMP * lean_v) * dt
 		lean += lean_v * dt
 		part_v += (-STIFF * (part - part_rest) - DAMP * part_v) * dt
 		part += part_v * dt

@@ -6,6 +6,13 @@ shader_type canvas_item;
 
 varying vec2 world;
 
+// 손오공 앞을 가리는 그림(아래 칸 나무·대나무·바위)에만 켠다: 손오공 그림 둘레 타원 안은 반투명(가린 손오공이 비친다).
+// 타원은 도트(2픽셀) 칸에 맞춰 자른다
+uniform bool xray = false;
+uniform vec2 xray_center = vec2(0.0);
+uniform vec2 xray_radius = vec2(18.0, 20.0);
+uniform float xray_alpha = 0.8;
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 }
@@ -16,5 +23,12 @@ void fragment() {
 	vec4 t = COLOR;
 	float l = clamp((t.r + t.g + t.b) / 3.0, 0.0, 1.0);
 	int i = int(round(l * 7.0));
-	COLOR = vec4(lit_col(i, world, floor(UV / TEXTURE_PIXEL_SIZE)), t.a);
+	float alpha = t.a;
+	if (xray) {
+		vec2 q = ((floor(world / 2.0) + 0.5) * 2.0 - xray_center) / xray_radius;
+		if (dot(q, q) <= 1.0) {
+			alpha *= xray_alpha;
+		}
+	}
+	COLOR = vec4(lit_col(i, world, floor(UV / TEXTURE_PIXEL_SIZE)), alpha);
 }
