@@ -87,6 +87,13 @@ func _run() -> void:
 		room.tick(Vector2i.ZERO, 0.02)
 		idle_rows.append(int(room.wk_sprite.region_rect.position.y / 16.0))
 	check("서 있으면 숨쉬고 가끔 깜빡인다", [idle_rows.slice(0, 19).all(func(r): return r == 0), idle_rows.has(room.ROW_BREATH), idle_rows.has(0), idle_rows.has(room.ROW_BLINK), idle_rows.count(room.ROW_BLINK) < 20], [true, true, true, true, true])
+	var wk_img: Image = room.wk_sprite.texture.get_image()
+	var tail_moves := false   # 숨 내쉼(4) 그림은 머리만 내린 게 아니라 꼬리도 다르다: 아랫단(10~14줄)이 선 그림과 다르다
+	for y in range(10, 15):
+		for x in 16:
+			if wk_img.get_pixel(x, y) != wk_img.get_pixel(x, room.ROW_BREATH * 16 + y):
+				tail_moves = true
+	check("숨 쉬며 머리가 내려갈 때 꼬리도 같이 움직인다, 그림판은 여섯 줄", [tail_moves, room.wk_sprite.texture.get_height()], [true, 96])
 	var free_d: Vector2i = room.DIRS.filter(func(v): return room.walkable(room.player_cell + v))[0]
 	room.tick(free_d, room.HOP_T * 0.5)
 	check("뛰면 걷기 그림(숨쉬기 멈춤)", [int(room.wk_sprite.region_rect.position.y / 16.0) in [1, 3], room.idle_t], [true, 0.0])

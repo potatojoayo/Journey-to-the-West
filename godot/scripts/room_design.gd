@@ -1396,7 +1396,8 @@ func tick(d: Vector2i, delta: float) -> void:
 	_show_frame()
 
 
-## 서 있을 때 그림 행: 멈추고 IDLE_DELAY 뒤부터 BREATH마다 선 것(0)과 숨 내쉼(4)을 오가고, BLINK_EVERY마다 BLINK_T 동안 깜빡임(5)
+## 서 있을 때 그림 행: 멈추고 IDLE_DELAY 뒤부터 BREATH마다 선 것(0)과 숨 내쉼(4)을 오가고(숨 내쉼은 머리가 내려가며 꼬리 끝도
+## 같이 말려 내려간다), BLINK_EVERY마다 BLINK_T 동안 깜빡임(5)
 func idle_row(t: float) -> int:
 	if t < IDLE_DELAY:
 		return 0

@@ -433,7 +433,9 @@ fl.save(os.path.join(DST, 'flowers.png'))
 # ---------- 손오공(16×16, 4방향 × 걷기 4장 + 서 있기 2장) ----------
 # 원본 그림: art/sprites/wukong.png(도트 편집기로 고친다. 편집용 팔레트 art/sprites/glyph-palette.gpl).
 # 디자인은 art/concepts/wukong-glyph-v1.png(한 모습이 22×27도트쯤인 시안)를 16×16에 맞춰 다시 찍은 것.
-# 원본은 게임 그림(wukong_walk.png)과 같은 칸 배치: 16×16 칸, 열 = 아래·위·왼·오른, 행 = 걷기 0~3 · 4 숨 내쉼 · 5 눈 깜빡임.
+# 원본은 게임 그림(wukong_walk.png)과 같은 칸 배치(16×16 칸, 열 = 아래·위·왼·오른, 행 = 걷기 0~3 · 4 숨 내쉼 · 5 눈 깜빡임)에
+# 한 줄을 더 둔다: 6 숨 내쉴 때 꼬리(선 그림에서 꼬리만 바꾼 것). 숨 내쉼(4)을 저절로 만들 때 이 그림에서 머리를 내린다 →
+# 숨 쉬며 머리가 내려갈 때 꼬리도 같이 움직인다. 비워 두면 선 그림 꼬리 그대로(이 줄은 게임 그림에는 들어가지 않는다).
 #   - 행 0(서 있는 그림)의 앞·뒤·왼은 꼭 그린다. 나머지 칸은 비워 두면 행 0에서 저절로 만든다(그려 두면 그 그림을 그대로 쓴다)
 #   - 오른쪽 열이 다 비어 있으면 왼쪽 열을 칸마다 뒤집는다
 #   - 윤곽선은 그리지 않는다: 몸 둘레에 바탕색(0번) 한 줄을 저절로 두른다(풀·나무·흙길 위에서도 또렷하게. 검은 바탕에서는 안 보인다)
@@ -447,19 +449,21 @@ fl.save(os.path.join(DST, 'flowers.png'))
 WK_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sprites', 'wukong.png')
 WK_COLORS = {'e': '080a0b', '1': '12302e', '2': '2c8a86', '3': '9bd34f', '4': 'eef3dc', '5': 'b0703a', 'b': '8a5228', '6': 'e24b3b', '7': 'f4c64e'}
 WK_SLOT = {'0': 0, 'e': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, 'b': 5, '6': 6, '7': 7}
+WK_ROWS = 6       # 게임 그림 줄: 걷기 넷 · 숨 내쉼 · 깜빡임
+WK_SRC_ROWS = 7   # 원본 줄: 위 여섯 + 숨 내쉴 때 꼬리
 
 
 def wk_load(path):
     """원본 PNG → 칸마다 글자 그림(16줄 × 16글자, '.' 비움). 아무것도 안 그린 칸은 None"""
     im = Image.open(path).convert('RGBA')
-    if im.size != (T * 4, T * 6):
-        sys.exit('%s: 크기가 %d×%d여야 한다(지금 %d×%d)' % (path, T * 4, T * 6, im.size[0], im.size[1]))
+    if im.size != (T * 4, T * WK_SRC_ROWS):
+        sys.exit('%s: 크기가 %d×%d여야 한다(지금 %d×%d)' % (path, T * 4, T * WK_SRC_ROWS, im.size[0], im.size[1]))
     pal = {ch: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for ch, h in WK_COLORS.items()}
     exact = {c: ch for ch, c in pal.items()}
     p = im.load()
     cells, odd = {}, []
     for col in range(4):
-        for row in range(6):
+        for row in range(WK_SRC_ROWS):
             rows, empty = [], True
             for y in range(T):
                 line = ''
@@ -547,17 +551,18 @@ def wk_outline(rows):
 def wk_frames(cells, col):
     """한 열(방향)의 여섯 장: 그려 둔 칸은 그대로, 빈 칸은 행 0에서 만든다"""
     base = cells[(col, 0)]
-    made = [wk_frame(base, 0), wk_frame(base, 1), wk_frame(base, 2), wk_frame(base, 3), wk_breath(base), wk_blink(base)]
-    return [cells[(col, row)] if cells[(col, row)] is not None else made[row] for row in range(6)]
+    tail = cells[(col, 6)] if cells[(col, 6)] is not None else base   # 숨 내쉴 때 꼬리
+    made = [wk_frame(base, 0), wk_frame(base, 1), wk_frame(base, 2), wk_frame(base, 3), wk_breath(tail), wk_blink(base)]
+    return [cells[(col, row)] if cells[(col, row)] is not None else made[row] for row in range(WK_ROWS)]
 
 
 wk_cells = wk_load(WK_SRC)
 wk_cols = [wk_frames(wk_cells, col) for col in range(3)]
-if all(wk_cells[(3, row)] is None for row in range(6)):
+if all(wk_cells[(3, row)] is None for row in range(WK_SRC_ROWS)):
     wk_cols.append([[r[::-1] for r in rows] for rows in wk_cols[2]])   # 오른쪽 = 왼쪽 뒤집기
 else:
     wk_cols.append(wk_frames(wk_cells, 3))
-wk = Image.new('RGBA', (T * 4, T * 6), (0, 0, 0, 0))
+wk = Image.new('RGBA', (T * 4, T * WK_ROWS), (0, 0, 0, 0))
 wp = wk.load()
 for col, frames in enumerate(wk_cols):
     for row, rows in enumerate(frames):
