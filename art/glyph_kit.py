@@ -10,7 +10,7 @@
 #              5줄 작은 돌·자갈·덤불·꽃·석등(불 켜짐)·갈대·석등(불 꺼짐)
 #   path.png  흙길 16×16: 열 0~4 자동 타일 다섯 장(외딴·세로·가로·안쪽 모서리·가득), 줄 = 닳은 정도(짙음·보통·옅음), 0줄 5~7은 길 위 돌
 #   tall_grass.png  긴풀 16×16: 줄 = 모양 둘, 열 = 왼쪽으로 2·1도트 누움 · 선 것 · 오른쪽으로 1·2도트 누움 · 갈라짐 1·2도트
-#   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장 + 서 있기 두 장(art/concepts/wukong-glyph-v1.png 시안을 다시 찍음)
+#   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장 + 서 있기 두 장(원본 그림 art/sprites/wukong.png를 도트 편집기로 고친다)
 # python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph)
 import math, os, sys
 from PIL import Image
@@ -320,72 +320,61 @@ tg.save(os.path.join(DST, 'tall_grass.png'))
 
 
 # ---------- 손오공(16×16, 4방향 × 걷기 4장 + 서 있기 2장) ----------
-# 디자인: art/concepts/wukong-glyph-v1.png(한 모습이 22×27도트쯤인 시안)를 16×16에 맞춰 다시 찍었다.
-# 뾰족한 털 머리·금테(긴고아)·하얀 얼굴과 두 눈·귀·청록 옷·빨간 허리띠·말린 꼬리·세워 든 여의봉(금빛 두 끝)
-# 글자: 5 털 · 7 금테·여의봉 끝 · b 여의봉 대(5번) · 4 얼굴·귀·손 · e 눈(0번) · 2 옷(청록) · 1 옷깃·신(짙은 그늘) · 6 허리띠
-# 몸만 그리고, 둘레에 바탕색(0번) 윤곽 한 줄을 저절로 두른다(풀·나무·흙길 위에서도 또렷하게. 검은 바탕에서는 안 보인다).
-# 앞모습·뒷모습·옆모습(왼쪽)을 그리고 오른쪽은 왼쪽을 뒤집는다. 여의봉은 늘 세워 든다(앞·옆은 그림 왼쪽, 뒤는 오른쪽)
-# 걷기: 0 섬, 1 몸 1도트 위·그림 오른쪽 발 듦, 2 섬, 3 몸 1도트 위·그림 왼쪽 발 듦(다리만 땅에 두고 여의봉·꼬리까지 함께 뜬다)
-# 서 있기(행 4·5): 4 숨 내쉼(머리가 1도트 내려와 옷깃을 덮는다. 여의봉·팔·꼬리는 그대로), 5 눈 깜빡임(눈 → 얼굴. 뒷모습은 꼬리 끝을 튕긴다)
-WK_SLOT = {'0': 0, 'e': 0, '1': 1, '2': 2, '4': 4, '5': 5, 'b': 5, '6': 6, '7': 7}
-WK_FRONT = [
-    "................",
-    "................",
-    ".7....5..5......",
-    ".7...555555.....",
-    ".b..55555555....",
-    ".b..77777777....",
-    ".b.4544444454...",
-    ".b.454e44e454...",
-    ".b...544445.....",
-    ".b..52211225.5..",
-    ".b45222222224.5.",
-    ".b..66666666..5.",
-    ".b...226622555..",
-    ".b...22..22.....",
-    ".7...11..11.....",
-    "................",
-]
-WK_BACK = [
-    "................",
-    "................",
-    "......5..5....7.",
-    ".....555555...7.",
-    "....55555555..b.",
-    "....77777777..b.",
-    "...5555555555.b.",
-    "....55555555..b.",
-    ".....555555...b.",
-    "..5.52222225..b.",
-    ".5.42222222254b.",
-    ".5..66666666..b.",
-    "..555222222...b.",
-    ".....22..22...b.",
-    ".....11..11...7.",
-    "................",
-]
-WK_SIDE = [   # 왼쪽을 본다
-    "................",
-    "................",
-    ".7.....5..5.....",
-    ".7....555555....",
-    ".b...5555555....",
-    ".b..77777775....",
-    ".b.444455555....",
-    ".b.4e4455555....",
-    ".b..4445555.....",
-    ".b...222225..5..",
-    ".b45222222....5.",
-    ".b..666666....5.",
-    ".b...222225555..",
-    ".b...22.22......",
-    ".7...11.11......",
-    "................",
-]
+# 원본 그림: art/sprites/wukong.png(도트 편집기로 고친다. 편집용 팔레트 art/sprites/glyph-palette.gpl).
+# 디자인은 art/concepts/wukong-glyph-v1.png(한 모습이 22×27도트쯤인 시안)를 16×16에 맞춰 다시 찍은 것.
+# 원본은 게임 그림(wukong_walk.png)과 같은 칸 배치: 16×16 칸, 열 = 아래·위·왼·오른, 행 = 걷기 0~3 · 4 숨 내쉼 · 5 눈 깜빡임.
+#   - 행 0(서 있는 그림)의 앞·뒤·왼은 꼭 그린다. 나머지 칸은 비워 두면 행 0에서 저절로 만든다(그려 두면 그 그림을 그대로 쓴다)
+#   - 오른쪽 열이 다 비어 있으면 왼쪽 열을 칸마다 뒤집는다
+#   - 윤곽선은 그리지 않는다: 몸 둘레에 바탕색(0번) 한 줄을 저절로 두른다(풀·나무·흙길 위에서도 또렷하게. 검은 바탕에서는 안 보인다)
+#   - 색은 편집용 팔레트 아홉 색만 쓴다(산기슭 숲 팔레트 그대로라 편집기에서 게임과 같은 색으로 보인다). 그 밖의 색은 가장 가까운 색으로 바꾸고 알린다.
+#     게임에서는 색이 아니라 번호로 칠해 장면 팔레트에 따라 바뀐다
+#       눈 080a0b(0번. 깜빡일 때 얼굴색으로) · 짙은 그늘 12302e(1번) · 옷 2c8a86(2번) · 밝은 초록 9bd34f(3번) · 얼굴·귀·손 eef3dc(4번)
+#       털 b0703a(5번) · 여의봉 대 8a5228(5번. 숨쉴 때 이 세로줄은 움직이지 않는다) · 빨강 e24b3b(6번) · 금빛 f4c64e(7번)
+# 저절로 만드는 칸(행 0을 바탕으로):
+#   걷기 1·3: 다리(13줄 옷 2번·14줄 신 1번)만 땅에 두고 나머지(여의봉·꼬리까지)를 1도트 올리며 한쪽 신을 든다(1 그림 오른쪽, 3 왼쪽). 걷기 0·2는 서 있는 그림
+#   숨 내쉼: 머리(0~8줄)를 1도트 내린다(여의봉 대 세로줄은 그대로). 눈 깜빡임: 눈을 얼굴색으로(눈이 없는 뒷모습은 그대로라, 꼬리 튕김은 원본에 직접 그려 둠)
+WK_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sprites', 'wukong.png')
+WK_COLORS = {'e': '080a0b', '1': '12302e', '2': '2c8a86', '3': '9bd34f', '4': 'eef3dc', '5': 'b0703a', 'b': '8a5228', '6': 'e24b3b', '7': 'f4c64e'}
+WK_SLOT = {'0': 0, 'e': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, 'b': 5, '6': 6, '7': 7}
+
+
+def wk_load(path):
+    """원본 PNG → 칸마다 글자 그림(16줄 × 16글자, '.' 비움). 아무것도 안 그린 칸은 None"""
+    im = Image.open(path).convert('RGBA')
+    if im.size != (T * 4, T * 6):
+        sys.exit('%s: 크기가 %d×%d여야 한다(지금 %d×%d)' % (path, T * 4, T * 6, im.size[0], im.size[1]))
+    pal = {ch: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for ch, h in WK_COLORS.items()}
+    exact = {c: ch for ch, c in pal.items()}
+    p = im.load()
+    cells, odd = {}, []
+    for col in range(4):
+        for row in range(6):
+            rows, empty = [], True
+            for y in range(T):
+                line = ''
+                for x in range(T):
+                    r, g, b_, a = p[col * T + x, row * T + y]
+                    if a < 128:
+                        line += '.'
+                        continue
+                    empty = False
+                    ch = exact.get((r, g, b_))
+                    if ch is None:
+                        ch = min(pal, key=lambda k: sum((u - v) ** 2 for u, v in zip(pal[k], (r, g, b_))))
+                        odd.append((col * T + x, row * T + y))
+                    line += ch
+                rows.append(line)
+            cells[(col, row)] = None if empty else rows
+    if odd:
+        print('손오공 원본: 팔레트에 없는 색 %d점을 가까운 색으로 바꿨다(처음 몇 점: %s)' % (len(odd), odd[:5]))
+    for col in range(3):
+        if cells[(col, 0)] is None:
+            sys.exit('%s: 행 0(서 있는 그림)의 %s 칸이 비었다' % (path, ['앞', '뒤', '왼'][col]))
+    return cells
 
 
 def wk_staff_x(rows):
-    return next(x for x in range(T) if any(r[x] == 'b' for r in rows))
+    return next((x for x in range(T) if any(r[x] == 'b' for r in rows)), -1)
 
 
 def wk_frame(rows, step):
@@ -401,7 +390,7 @@ def wk_frame(rows, step):
                 continue
             if y in (13, 14) and ch in '12':
                 g[y][x] = ch
-            else:
+            elif y > 0:
                 g[y - 1][x] = ch
     for x in range(T):
         if rows[13][x] in '12' and g[12][x] == '.':
@@ -414,7 +403,7 @@ def wk_frame(rows, step):
 
 
 def wk_breath(rows):
-    """숨 내쉼: 머리(0~8줄)를 1도트 내린다(턱이 옷깃을 덮는다). 여의봉·팔·꼬리·허리 아래는 그대로"""
+    """숨 내쉼: 머리(0~8줄)를 1도트 내린다(턱이 옷깃을 덮는다). 여의봉 대 세로줄·팔·꼬리·허리 아래는 그대로"""
     sx = wk_staff_x(rows)
     g = [list(r) for r in rows]
     for y in range(9):
@@ -428,15 +417,9 @@ def wk_breath(rows):
     return [''.join(r) for r in g]
 
 
-def wk_blink(rows, back=False):
-    """눈 깜빡임: 눈(e)을 얼굴(4번)로. 뒷모습은 꼬리 끝(9줄)을 한 칸 위로 튕긴다"""
-    if not back:
-        return [r.replace('e', '4') for r in rows]
-    g = [list(r) for r in rows]
-    g[9][2] = '.'
-    g[9][1] = '5'
-    g[8][2] = '5'
-    return [''.join(r) for r in g]
+def wk_blink(rows):
+    """눈 깜빡임: 눈(e)을 얼굴(4번)로"""
+    return [r.replace('e', '4') for r in rows]
 
 
 def wk_outline(rows):
@@ -450,16 +433,24 @@ def wk_outline(rows):
     return [''.join(r) for r in out]
 
 
+def wk_frames(cells, col):
+    """한 열(방향)의 여섯 장: 그려 둔 칸은 그대로, 빈 칸은 행 0에서 만든다"""
+    base = cells[(col, 0)]
+    made = [wk_frame(base, 0), wk_frame(base, 1), wk_frame(base, 2), wk_frame(base, 3), wk_breath(base), wk_blink(base)]
+    return [cells[(col, row)] if cells[(col, row)] is not None else made[row] for row in range(6)]
+
+
+wk_cells = wk_load(WK_SRC)
+wk_cols = [wk_frames(wk_cells, col) for col in range(3)]
+if all(wk_cells[(3, row)] is None for row in range(6)):
+    wk_cols.append([[r[::-1] for r in rows] for rows in wk_cols[2]])   # 오른쪽 = 왼쪽 뒤집기
+else:
+    wk_cols.append(wk_frames(wk_cells, 3))
 wk = Image.new('RGBA', (T * 4, T * 6), (0, 0, 0, 0))
 wp = wk.load()
-for col, base in enumerate([WK_FRONT, WK_BACK, WK_SIDE, None]):
-    src = base if base else WK_SIDE
-    frames = [wk_frame(src, step) for step in range(4)] + [wk_breath(src), wk_blink(src, src is WK_BACK)]
+for col, frames in enumerate(wk_cols):
     for row, rows in enumerate(frames):
-        rows = wk_outline(rows)
-        if base is None:
-            rows = [r[::-1] for r in rows]   # 오른쪽 = 왼쪽 뒤집기
-        for y, line in enumerate(rows):
+        for y, line in enumerate(wk_outline(rows)):
             for x, ch in enumerate(line):
                 if ch != '.':
                     wp[col * T + x, row * T + y] = ix(WK_SLOT[ch])
