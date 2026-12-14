@@ -5,8 +5,12 @@ extends "res://scripts/room.gd"
 ##   바위는 숲 가장자리에 붙여 몇 개와 빈 땅에 작은 무리 하나둘. 문 안쪽 비우기·문끼리 이어짐은 room.gd와 같다. 방 밖 둘레는 숲길 빼고 빽빽한 숲
 ## - 숲 안쪽은 시야 밖: 열린 땅에서 한 칸 안쪽(가장자리) 나무까지만 보이고 두 칸째는 반쯤, 그 안은 어둠(부드럽게 이어지는 어둠 막)
 ## - 빈 땅은 풀포기로 고르게 채우고, 흙길(첫 문에서 다른 문으로 가는 가장 짧은 길 + 문 밖 숲길, 물 둘레 한 칸 제외)과 석등
-## - 물은 안을 비워 두고(검은 물), 물가를 둥글게 이어진 두 줄(바깥 3번·안쪽 2번)로 그린다. 물 위에는 잔물결이
-##   점 둘 → 짧은 줄 둘 → 긴 줄 → 마루(가운데 흰 점) → 흐린 줄 순서로 생겼다 사라지고 다른 자리에서 다시 생긴다
+## - 물은 둘: 연못 가운데는 깊은 물(DEEP, 못 들어간다), 둘레 한 칸은 얕은 물(WATER, 걸어 들어가고 젖는다)
+##   깊은 물: 안을 비워 두고(검은 물) 둥글게 이어진 두 줄(바깥 3번·안쪽 2번)로 경계를 긋고, 잔물결이 점 둘 → 짧은 줄 둘 →
+##   긴 줄 → 마루(가운데 흰 점) → 흐린 줄 순서로 생겼다 사라진다
+##   얕은 물: 물에 잠긴 풀포기(한 단계 어두운 번호)가 비치고, 짧은 반짝임이 천천히 흘러가며, 땅과의 경계는 점선 한 줄
+## - 반사: 물 아래쪽으로 두 칸 안에 물이 있는 나무·바위·석등은 위아래로 뒤집어 물 위에 한 번 더 그린다(물 모양 밖은 자르고,
+##   한 줄 건너 칠하고, 줄마다 좌우로 흔들리고, 번호를 낮춰 어둡게. art/glyph/reflect.gdshader)
 ## - 그림은 인덱스 색(회색 8단계 = 팔레트 번호. art/glyph_kit.py → godot/art/glyph/tiles.png). 방 전체에 palette.gdshader를 씌워
 ##   번호를 장면 팔레트 8색으로 바꾼다: 0 바탕·1 짙은 그늘·2 그늘 쪽 색·3 빛 받는 쪽 색·4 밝은 빛·5 땅·길·6 강조·7 강조2
 ## - 나무는 한 칸 폭 두 칸 높이(위 칸으로 솟아 숲이 겹친다), 한 줄 건너 칠한 줄무늬, 빛 받는 왼쪽과 그늘 오른쪽이 다른 색
@@ -24,12 +28,17 @@ const K := 2                  # 도트 → 화면 픽셀(칸 32 = 도트 16)
 const NIGHT := Color(0.46, 0.46, 0.5)
 const PAN_SPEED := 420.0
 const ZOOMS := [1.0, 0.5]     # 0.5면 방 전체가 거의 다 보이고 도트 하나가 화면 한 점
+const DEEP := 4               # 깊은 물(못 들어간다). room.gd의 FLOOR·TREE·WATER·ROCK 다음 값
 
 var pal_i := 0
 var mat: ShaderMaterial
 var dirt := {}                # 칸 → 흙길
 var depth := {}               # 숲 칸 → 열린 땅에서 몇 칸 안쪽인가(1 = 가장자리)
-var pond := {}                # 칸 → 물
+var pond := {}                # 칸 → 물(얕은 물과 깊은 물 모두)
+var refl_mat: ShaderMaterial  # 반사 셰이더(팔레트는 방과 같이 바꾼다)
+var refl_root: Node2D         # 반사 그림(땅 위, 물가 선 아래)
+var water_top: Node           # 물가 선·잔물결·반짝임 중 맨 앞(반사를 그 아래에 끼운다)
+var extras := 0               # 나무·바위 말고 놓은 소품 수(갈대·석등)
 var night: CanvasModulate
 var light_tex: GradientTexture2D
 var info: Label
@@ -51,6 +60,9 @@ func _ready() -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = load(GL + "palette.gdshader")
 	material = mat
+	refl_mat = ShaderMaterial.new()
+	refl_mat.shader = load(GL + "reflect.gdshader")
+	refl_mat.set_shader_parameter("px", float(K))
 	get_tree().node_added.connect(_inherit_palette)
 	light_tex = GradientTexture2D.new()
 	light_tex.width = 256
@@ -76,7 +88,7 @@ func _ready() -> void:
 
 ## 방 아래 그림은 모두 방의 팔레트 셰이더를 물려받는다(화면 위 글은 CanvasLayer라 빠진다)
 func _inherit_palette(n: Node) -> void:
-	if n is CanvasItem and is_ancestor_of(n) and (n as CanvasItem).get_canvas_layer_node() == null:
+	if n is CanvasItem and is_ancestor_of(n) and (n as CanvasItem).get_canvas_layer_node() == null and (n as CanvasItem).material == null:
 		(n as CanvasItem).use_parent_material = true
 
 
@@ -87,6 +99,7 @@ func pcol(i: int) -> Color:
 func _apply_palette() -> void:
 	for i in 8:
 		mat.set_shader_parameter("c%d" % i, pcol(i))
+		refl_mat.set_shader_parameter("c%d" % i, pcol(i))
 	RenderingServer.set_default_clear_color(pcol(0))
 	_update_info()
 
@@ -161,6 +174,7 @@ func _gen_room() -> void:
 						if q.length_squared() <= 1.0 + nz.get_noise_2d(x * 3.0, y * 3.0) * 0.2 and at(Vector2i(x, y)) == FLOOR:
 							_put(Vector2i(x, y), WATER)
 				_smooth_water(2)
+				_deepen()
 				break
 		var edge: Array = []
 		for y in range(1, MH - 1):
@@ -207,6 +221,25 @@ func _smooth_water(times: int) -> void:
 		t = next
 
 
+## 연못 가운데를 깊은 물로: 이웃 8칸이 모두 물인 물 칸(둘레 한 칸은 얕은 물로 남는다)
+func _deepen() -> void:
+	var next := t.duplicate()
+	for y in MH:
+		for x in MW:
+			var p := Vector2i(x, y)
+			if at(p) != WATER:
+				continue
+			var all := true
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var v := at(p + Vector2i(dx, dy))
+					if v != WATER and v != DEEP:
+						all = false
+			if all:
+				next[y * MW + x] = DEEP
+	t = next
+
+
 ## 숲을 세포 자동자로 다듬는다(물·바위는 그대로). 방 밖은 숲으로 친다
 func _smooth_trees(times: int) -> void:
 	for n in times:
@@ -214,7 +247,7 @@ func _smooth_trees(times: int) -> void:
 		for y in MH:
 			for x in MW:
 				var p := Vector2i(x, y)
-				if at(p) == WATER or at(p) == ROCK:
+				if at(p) == WATER or at(p) == ROCK or at(p) == DEEP:
 					continue
 				var c := 0
 				for dy in range(-1, 2):
@@ -239,7 +272,7 @@ func _build_visual_data() -> void:
 				border_trees.append(p)
 	for y in MH:
 		for x in MW:
-			if at(Vector2i(x, y)) == WATER:
+			if at(Vector2i(x, y)) == WATER or at(Vector2i(x, y)) == DEEP:
 				pond[Vector2i(x, y)] = true
 	var a := door_in(doors[0])
 	var path := {}
@@ -342,10 +375,17 @@ func _build_ground() -> void:
 	_build_water()
 
 
-# ---------- 물: 둥근 두 줄 물가 + 잔물결 ----------
+# ---------- 물: 깊은 물(두 줄 경계·검은 물·잔물결) + 얕은 물(점선 물가·잠긴 풀·반짝임) ----------
 ## 물 칸을 도트(칸 하나 = 도트 16) 마스크로 펴서 세 번 흐린 뒤 0.5로 자르면 볼록한 모서리는 둥글게 깎이고 오목한 곳은 메워진다.
-## 그 가장자리 도트가 바깥 선(3번), 한 겹 안쪽이 안쪽 선(2번). 물가에서 충분히 떨어진 도트는 잔물결 자리
+## 물 전체 마스크의 가장자리는 점선(2번, 얕은 물과 땅의 경계), 깊은 물 마스크의 가장자리는 바깥 선(3번)·한 겹 안쪽 선(2번)이고
+## 그 안은 검게 채운다. 깊은 물 안쪽 도트는 잔물결 자리. 물 전체 마스크는 반사를 자르는 데도 쓴다
+var mask_tex: ImageTexture
+var mask_rect := Rect2()
+
+
 func _build_water() -> void:
+	water_top = null
+	mask_tex = null
 	if pond.is_empty():
 		return
 	var lo := Vector2i(MW, MH)
@@ -357,30 +397,43 @@ func _build_water() -> void:
 	hi += Vector2i.ONE
 	var w := (hi.x - lo.x + 1) * 16
 	var h := (hi.y - lo.y + 1) * 16
-	var m := PackedFloat32Array()
-	m.resize(w * h)
-	for y in h:
-		for x in w:
-			m[y * w + x] = 1.0 if pond.has(lo + Vector2i(x / 16, y / 16)) else 0.0
-	for k in 3:   # 세 번 흐리면 모서리가 둥근 호에 가까워진다
-		m = _box_blur(m, w, h, 4)
-	var inside := func(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < w and y < h and m[y * w + x] >= 0.5
+	var all := _water_mask(lo, w, h, func(c): return pond.has(c))
+	var deep := _water_mask(lo, w, h, func(c): return at(c) == DEEP)
+	var in_all := func(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < w and y < h and all[y * w + x] >= 0.5
+	var in_deep := func(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < w and y < h and deep[y * w + x] >= 0.5
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var outer := {}
+	var fill := Image.create(w, h, false, Image.FORMAT_RGBA8)   # 깊은 물 안 검정(반사 아래에 깐다)
+	var mask := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var edge := {}
 	for y in h:
 		for x in w:
-			if inside.call(x, y) and (not inside.call(x - 1, y) or not inside.call(x + 1, y) or not inside.call(x, y - 1) or not inside.call(x, y + 1)):
-				outer[Vector2i(x, y)] = true
+			if in_all.call(x, y):
+				mask.set_pixel(x, y, Color(1, 1, 1, 1))
+				if (not in_all.call(x - 1, y) or not in_all.call(x + 1, y) or not in_all.call(x, y - 1) or not in_all.call(x, y + 1)) and (x + y) % 2 == 0:
+					img.set_pixel(x, y, ix(2))   # 얕은 물가: 점선
+			if in_deep.call(x, y) and (not in_deep.call(x - 1, y) or not in_deep.call(x + 1, y) or not in_deep.call(x, y - 1) or not in_deep.call(x, y + 1)):
+				edge[Vector2i(x, y)] = true
 				img.set_pixel(x, y, ix(3))
 	var spots: Array[Vector2] = []
 	for y in h:
 		for x in w:
-			if not inside.call(x, y) or outer.has(Vector2i(x, y)):
+			if not in_deep.call(x, y) or edge.has(Vector2i(x, y)):
 				continue
-			if outer.has(Vector2i(x - 1, y)) or outer.has(Vector2i(x + 1, y)) or outer.has(Vector2i(x, y - 1)) or outer.has(Vector2i(x, y + 1)):
+			if edge.has(Vector2i(x - 1, y)) or edge.has(Vector2i(x + 1, y)) or edge.has(Vector2i(x, y - 1)) or edge.has(Vector2i(x, y + 1)):
 				img.set_pixel(x, y, ix(2))
-			elif m[y * w + x] >= 0.999 and x % 3 == 0 and y % 3 == 0:
-				spots.append((Vector2(lo * 16) + Vector2(x, y)) * K)   # 물가에서 도트 몇 칸 넘게 떨어진 곳
+			else:
+				fill.set_pixel(x, y, ix(0))   # 깊은 물 안은 검게(잠긴 풀이 비치지 않는다)
+				if deep[y * w + x] >= 0.999 and x % 3 == 0 and y % 3 == 0:
+					spots.append((Vector2(lo * 16) + Vector2(x, y)) * K)
+	mask_tex = ImageTexture.create_from_image(mask)
+	mask_rect = Rect2(Vector2(lo) * CS, Vector2(w, h) * K)
+	var deep_fill := Sprite2D.new()
+	deep_fill.name = "DeepFill"
+	deep_fill.texture = ImageTexture.create_from_image(fill)
+	deep_fill.centered = false
+	deep_fill.position = Vector2(lo) * CS
+	deep_fill.scale = Vector2(K, K)
+	add_child(deep_fill)
 	var shore := Sprite2D.new()
 	shore.name = "Shore"
 	shore.texture = ImageTexture.create_from_image(img)
@@ -388,12 +441,33 @@ func _build_water() -> void:
 	shore.position = Vector2(lo) * CS
 	shore.scale = Vector2(K, K)
 	add_child(shore)
-	var rip := Ripples.new()
-	rip.name = "Ripples"
-	rip.spots = spots
-	rip.count = clampi(pond.size() / 3, 3, 14)   # 물 칸 셋에 하나쯤
-	rip.seed_ = room_seed
-	add_child(rip)
+	water_top = shore
+	var sh := Shimmer.new()
+	sh.name = "Shimmer"
+	for c in pond:
+		if at(c) == WATER:
+			sh.cells.append(c)
+	sh.seed_ = room_seed
+	add_child(sh)
+	if not spots.is_empty():
+		var rip := Ripples.new()
+		rip.name = "Ripples"
+		rip.spots = spots
+		rip.count = clampi(spots.size() / 6, 2, 12)
+		rip.seed_ = room_seed
+		add_child(rip)
+
+
+## 칸 판정으로 도트 마스크를 만들고 세 번 흐린다(0.5 넘으면 물)
+func _water_mask(lo: Vector2i, w: int, h: int, is_water: Callable) -> PackedFloat32Array:
+	var m := PackedFloat32Array()
+	m.resize(w * h)
+	for y in h:
+		for x in w:
+			m[y * w + x] = 1.0 if is_water.call(lo + Vector2i(x / 16, y / 16)) else 0.0
+	for k in 3:   # 세 번 흐리면 모서리가 둥근 호에 가까워진다
+		m = _box_blur(m, w, h, 4)
+	return m
 
 
 ## 가로·세로 상자 흐림(반지름 r, 바깥은 0)
@@ -432,13 +506,43 @@ func _glyph(region: Rect2, at_cell: Vector2i, offset := Vector2(-8, -15)) -> Spr
 	s.offset = offset
 	s.position = foot(at_cell)
 	world.add_child(s)
+	_reflect(s, at_cell)
 	return s
 
 
+## 물 아래쪽 두 칸 안에 물이 있으면 이 그림을 위아래로 뒤집어 발 자리를 축으로 물 위에 그린다(물 모양 밖은 셰이더가 자른다)
+func _reflect(s: Sprite2D, at_cell: Vector2i) -> void:
+	if mask_tex == null or refl_root == null:
+		return
+	if not (pond.has(at_cell + Vector2i.DOWN) or pond.has(at_cell + Vector2i.DOWN * 2)):
+		return
+	var r := Sprite2D.new()
+	r.material = refl_mat
+	r.texture = s.texture
+	r.centered = false
+	r.region_enabled = true
+	r.region_rect = s.region_rect
+	r.scale = s.scale
+	r.flip_v = true
+	r.offset = Vector2(s.offset.x, -(s.offset.y + s.region_rect.size.y))   # 발 줄을 축으로 아래로 뒤집힌다
+	r.position = s.position
+	refl_root.add_child(r)
+
+
 func _build_props() -> void:
+	refl_root = null
+	if mask_tex != null:
+		refl_mat.set_shader_parameter("water_mask", mask_tex)
+		refl_mat.set_shader_parameter("mask_origin", mask_rect.position)
+		refl_mat.set_shader_parameter("mask_size", mask_rect.size)
+		refl_root = Node2D.new()
+		refl_root.name = "Reflections"
+		add_child(refl_root)
+		move_child(refl_root, water_top.get_index())   # 물가 선·잔물결 아래, 땅 위
 	world = Node2D.new()
 	world.y_sort_enabled = true
 	add_child(world)
+	extras = 0
 	var pr := RandomNumberGenerator.new()
 	pr.seed = room_seed * 7 + 1
 	var cells: Array[Vector2i] = border_trees.duplicate()
@@ -461,7 +565,20 @@ func _build_props() -> void:
 			continue
 		var v := 0 if h < 12 else (1 if h < 16 else (3 if h < 19 else 2))
 		_glyph(Rect2(Vector2(v * 16, 48), Vector2(16, 32)), p, Vector2(-8, -31))
+	_place_reeds()
 	_build_fog()
+
+
+## 물가 갈대: 물과 맞닿은 빈 땅(흙길 아님)의 절반쯤. 걸음은 막지 않는 꾸밈이고, 물 위로 반사가 진다
+func _place_reeds() -> void:
+	for y in MH:
+		for x in MW:
+			var p := Vector2i(x, y)
+			if at(p) != FLOOR or dirt.has(p) or not D4.any(func(d): return pond.has(p + d)):
+				continue
+			if cell_hash(x, y, room_seed + 21) % 10 < 5:
+				_glyph(Rect2(Vector2(5, 5) * 16, Vector2(16, 16)), p)
+				extras += 1
 
 
 ## 어둠 막: 칸마다 숲 깊이로 투명도(가장자리 0, 두 칸째 0.6, 그 안 1)를 정한 작은 그림을 칸 크기로 키워 부드럽게 덮는다
@@ -510,6 +627,7 @@ func _place_lanterns() -> void:
 			continue
 		taken.append(n)
 		var s := _glyph(Rect2(Vector2(4, 5) * 16, Vector2(16, 16)), n)
+		extras += 1
 		var l := PointLight2D.new()
 		l.texture = light_tex
 		l.texture_scale = 2.8 * CS * 2.0 / 256.0
@@ -601,7 +719,10 @@ class GlyphGround extends Node2D:
 				var h: int = RoomDesign.cell_hash(x, y, room.room_seed)
 				var src := Vector2i(-1, -1)
 				if room.in_map(p) and room.at(p) == room.WATER:
-					pass   # 물 안은 비워 둔다(물가 두 줄과 잔물결이 따로 그린다)
+					# 얕은 물: 잠긴 풀포기가 비친다(밝기 2/3 = 번호 한 단계 아래: 빛 쪽 3번 → 그늘 쪽 2번)
+					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(h % 4, 0) * 16, Vector2(16, 16)), Color(0.667, 0.667, 0.667))
+				elif room.in_map(p) and room.at(p) == RoomDesign.DEEP:
+					pass   # 깊은 물 안은 비워 둔다(물가 선과 잔물결이 따로 그린다)
 				elif room.dirt.has(p):
 					src = Vector2i(h % 3, 1)
 				elif (room.in_map(p) and room.at(p) == room.FLOOR) or (not room.in_map(p) and not room.border_trees.has(p)):
@@ -613,6 +734,29 @@ class GlyphGround extends Node2D:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)))
 				if room.in_map(p) and room.at(p) == room.FLOOR and not room.dirt.has(p) and h % 23 == 0:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 5) * 16, Vector2(16, 16)))   # 꽃
+
+
+## 얕은 물 반짝임: 얕은 물 칸마다 짧은 줄(2번, 가끔 가운데가 4번) 하나가 초당 도트 3칸씩 오른쪽으로 흘러간다(칸 안에서 돈다)
+class Shimmer extends Node2D:
+	var cells: Array[Vector2i] = []
+	var seed_ := 0
+	var time := 0.0
+
+	func _process(delta: float) -> void:
+		time += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var col := RoomDesign.ix(2)
+		var glint := RoomDesign.ix(4)
+		for c in cells:
+			var h := RoomDesign.cell_hash(c.x, c.y, seed_ + 9)
+			var y := 3 + h % 10
+			var x0 := int(fmod(time * 3.0 + h % 16, 16.0))
+			var o := Vector2(c) * 32
+			for i in 3:
+				var xx := (x0 + i) % 16
+				draw_rect(Rect2(o + Vector2(xx, y) * 2, Vector2(2, 2)), glint if i == 1 and (h / 16) % 4 == 0 else col)
 
 
 ## 잔물결: 물가에서 떨어진 자리에 몇 개가 저마다 점 둘 → 짧은 줄 둘 → 긴 줄 → 마루(가운데 흰 점) → 흐린 줄로 생겼다 사라지고,

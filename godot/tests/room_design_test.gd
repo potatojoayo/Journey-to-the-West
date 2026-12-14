@@ -41,9 +41,8 @@ func _run() -> void:
 	root.add_child(room)
 	await process_frame
 	check("캐릭터 없음(카메라만)", [room.player == null, room.camera != null], [true, true])
-	# 기호는 바위마다, 시야 안 나무마다 하나(숲 깊이 4부터는 어둠이라 안 그린다), 석등 1~3
-	var extra: int = _sprites(room) - _expected(room)
-	check("바위·보이는 나무마다 기호 하나(+석등 1~3)", extra >= 1 and extra <= 3, true)
+	# 기호는 바위마다, 시야 안 나무마다 하나(숲 깊이 4부터는 어둠이라 안 그린다) + 꾸밈(물가 갈대·석등)
+	check("바위·보이는 나무마다 기호 하나(+갈대·석등)", _sprites(room) - _expected(room), room.extras)
 	# 숲은 매끈한 덩이: 혼자 떨어진 나무(이웃 8칸에 나무 없음)가 없다
 	var lonely := 0
 	for y in room.MH:
@@ -70,15 +69,41 @@ func _run() -> void:
 	var pond_ok := true
 	for y in room.MH:
 		for x in room.MW:
-			if room.pond.has(Vector2i(x, y)) != (room.at(Vector2i(x, y)) == room.WATER):
+			var v: int = room.at(Vector2i(x, y))
+			if room.pond.has(Vector2i(x, y)) != (v == room.WATER or v == room.DEEP):
 				pond_ok = false
-	check("물 데이터 = 물 칸", pond_ok, true)
+	check("물 데이터 = 얕은 물 + 깊은 물 칸", pond_ok, true)
 	var bad := []
 	for c in room.dirt:
 		if room.near_water(c) or (room.in_map(c) and room.at(c) != room.FLOOR) or (not room.in_map(c) and room.border_trees.has(c)):
 			bad.append(c)
 	check("흙길은 빈 땅에만", bad, [])
 	check("문마다 흙길이 닿는다", room.doors.map(func(d): return room.dirt.has(room.door_in(d)) or room.near_water(room.door_in(d))), [true, true, true])
+	# 연못이 있는 방(9)에서: 깊은 물은 이웃 8칸이 모두 물이고 못 들어가며, 얕은 물은 들어간다. 물가 소품은 반사가 있다
+	room.regenerate(9)
+	await process_frame
+	var deep_ok := true
+	var n_deep := 0
+	var n_shallow := 0
+	for y in room.MH:
+		for x in room.MW:
+			var c := Vector2i(x, y)
+			if room.at(c) == room.DEEP:
+				n_deep += 1
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						var v: int = room.at(c + Vector2i(dx, dy))
+						if v != room.WATER and v != room.DEEP:
+							deep_ok = false
+			elif room.at(c) == room.WATER:
+				n_shallow += 1
+	var some_deep: Vector2i = room.pond.keys().filter(func(c): return room.at(c) == room.DEEP)[0] if n_deep > 0 else Vector2i(-1, -1)
+	var some_shallow: Vector2i = room.pond.keys().filter(func(c): return room.at(c) == room.WATER)[0]
+	check("깊은 물(가운데)·얕은 물(둘레)", [n_deep > 0, n_shallow > 0, deep_ok, room.walkable(some_deep), room.walkable(some_shallow)], [true, true, true, false, true])
+	var refl = room.get_node_or_null("Reflections")
+	check("물가 소품 반사, 물가 선·반짝임·잔물결", [refl != null and refl.get_child_count() > 0, room.get_node_or_null("Shore") != null, room.get_node_or_null("Shimmer") != null, room.get_node_or_null("Ripples") != null], [true, true, true, true])
+	room.regenerate(7)
+	await process_frame
 	# 팔레트: 셰이더 8칸이 장면 색으로
 	room.cycle_palette()
 	check("P: 달밤 팔레트", [room.pal_i, room.mat.get_shader_parameter("c3")], [1, Color("8fb3ff")])
@@ -88,8 +113,7 @@ func _run() -> void:
 	var before: PackedByteArray = room.t.duplicate()
 	room.regenerate(room.room_seed + 1)
 	await process_frame
-	var extra2: int = _sprites(room) - _expected(room)
-	check("R: 다른 방으로 다시 짓기", [room.room_seed, room.t != before, room._doors_connected(), extra2 >= 1 and extra2 <= 3], [8, true, true, true])
+	check("R: 다른 방으로 다시 짓기", [room.room_seed, room.t != before, room._doors_connected(), _sprites(room) - _expected(room) == room.extras], [8, true, true, true])
 	check("다시 지어도 팔레트는 그대로", room.pal_i, 1)
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
