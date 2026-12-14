@@ -67,6 +67,9 @@ const CLIFF_EDGE := 45        # 이웃한 두 방 사이 변 가운데 절벽이
 const CLIFF_IN := 3           # 절벽이 방 안으로 들어오는 깊이(칸, 방 가장자리에서). 이 안의 숲만 절벽으로 바뀐다
 const BAMBOO_FREQ := 0.08     # 대나무숲 덩이 노이즈
 const BAMBOO_CUT := -0.05     # 노이즈가 이보다 크면 그 숲 칸은 대나무(숲의 절반쯤)
+## 대나무 여덟 가지를 고르는 비율(칸 해시 0~19 → 그림 번호): 앞뒤 두 대 3 · 큰 잎 덩이 2 · 성긴 셋 2 · 어린 대 2 · 기운 대 2 ·
+## 우거진 꼭대기 3 · 붙은 두 대 2 · 뒤쪽 어두운 대 4. 차분한 것(어두운 대·우거진 꼭대기)을 조금 더 자주 골라 빽빽해도 어지럽지 않게
+const BAMBOO_PICK := [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 7, 7, 7, 7]
 const CLIFF_FACE := 3         # 절벽 얼굴 높이(칸). 남쪽이 열린 절벽 칸부터 위로 이만큼이 솟은 얼굴, 그 뒤는 꼭대기(검고 어둠 막이 덮는다)
 const CLIFF_DROP := 2         # 벼랑 얼굴 높이(칸). 북쪽이 열린 절벽 칸(방 땅 끝 아래)부터 아래로 이만큼 내려가다 어둠으로 사라진다
 const HOP_T := 0.12           # 한 칸 뛰는 시간(초)
@@ -906,8 +909,8 @@ func _build_props() -> void:
 		# 나무(16×32, 위 칸으로 솟는다)는 칸에 맞춰 줄 세운다: 큰 전나무가 대부분, 중간·잎나무·작은 둘이 가끔.
 		# 빛이 늘 왼쪽에서 오므로 좌우는 뒤집지 않는다. 낮은 덤불 그림은 쓰지 않는다(못 지나가는 칸인데 넘어갈 수 있어 보여서)
 		var h := cell_hash(p.x, p.y, room_seed + 5) % 20
-		if is_bamboo(p):   # 대나무숲 덩이: 대나무 네 가지(tiles.png 1~2줄)
-			_glyph(Rect2(Vector2(h % 4 * 16, 16), Vector2(16, 32)), p, Vector2(-8, -31))
+		if is_bamboo(p):   # 대나무숲 덩이: 대나무 여덟 가지(tiles.png 1~2줄)를 BAMBOO_PICK 비율로
+			_glyph(Rect2(Vector2(BAMBOO_PICK[h] * 16, 16), Vector2(16, 32)), p, Vector2(-8, -31))
 			continue
 		var v := 0 if h < 12 else (1 if h < 16 else (3 if h < 19 else 2))
 		_glyph(Rect2(Vector2(v * 16, 48), Vector2(16, 32)), p, Vector2(-8, -31))
