@@ -264,9 +264,10 @@ for k, spec in enumerate(TALL):
 tg.save(os.path.join(DST, 'tall_grass.png'))
 
 
-# ---------- 손오공(16×16, 4방향 × 걷기 4장) ----------
+# ---------- 손오공(16×16, 4방향 × 걷기 4장 + 서 있기 2장) ----------
 # 번호: 5 털(갈색 계열) · 4 얼굴·옷(밝은 빛) · 7 금테(긴고아)·여의봉(금빛) · 1 눈 · 2 그늘
 # 앞모습·뒷모습·옆모습(왼쪽)을 그리고 오른쪽은 왼쪽을 뒤집는다. 걷기: 0 섬, 1 왼발 내딛고 몸 1도트 위, 2 섬, 3 오른발
+# 서 있기(행 4·5): 4 숨 내쉼(머리·어깨가 1도트 내려온다), 5 눈 깜빡임(눈 1번 → 얼굴 4번. 뒷모습은 꼬리 끝을 한 칸 튕긴다)
 WK_FRONT = [
     "................",
     "......5555......",
@@ -340,13 +341,38 @@ def wk_frame(rows, step):
     return [''.join(r) for r in g]
 
 
-wk = Image.new('RGBA', (T * 4, T * 4), (0, 0, 0, 0))
+def wk_breath(rows):
+    """숨 내쉼: 머리·어깨(0~9줄)를 1도트 내리고 팔 둘째 줄(10)을 뺀다. 허리 아래는 그대로"""
+    return ['.' * 16] + rows[0:10] + rows[11:]
+
+
+def wk_blink(rows, back=False):
+    """눈 깜빡임: 눈(1번)을 얼굴(4번)로. 뒷모습은 꼬리 끝(12~14줄 오른쪽)을 한 칸 오른쪽으로 튕긴다"""
+    if not back:
+        return [r.replace('1', '4') for r in rows]
+    g = list(rows)
+    g[12] = ".7...444444..55."
+    g[13] = ".7...44..44...5."
+    g[14] = ".7...55..55..5.."
+    return g
+
+
+wk = Image.new('RGBA', (T * 4, T * 6), (0, 0, 0, 0))
 wp = wk.load()
 for col, base in enumerate([WK_FRONT, WK_BACK, WK_SIDE, None]):
     for step in range(4):
         rows = wk_frame(base if base else WK_SIDE, step)
         if base is None:
             rows = [r[::-1] for r in rows]   # 오른쪽 = 왼쪽 뒤집기
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch != '.':
+                    wp[col * T + x, step * T + y] = ix(int(ch))
+    src = base if base else WK_SIDE
+    for k, rows in enumerate([wk_breath(src), wk_blink(src, src is WK_BACK)]):
+        if base is None:
+            rows = [r[::-1] for r in rows]
+        step = 4 + k
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
                 if ch != '.':

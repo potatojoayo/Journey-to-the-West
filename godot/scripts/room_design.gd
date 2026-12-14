@@ -15,7 +15,8 @@ extends "res://scripts/room.gd"
 ## - 그림은 인덱스 색(회색 8단계 = 팔레트 번호. art/glyph_kit.py → godot/art/glyph/tiles.png). 방 전체에 palette.gdshader를 씌워
 ##   번호를 장면 팔레트 8색으로 바꾼다: 0 바탕·1 짙은 그늘·2 그늘 쪽 색·3 빛 받는 쪽 색·4 밝은 빛·5 땅·길·6 강조·7 강조2
 ## - 나무는 한 칸 폭 두 칸 높이(위 칸으로 솟아 숲이 겹친다), 한 줄 건너 칠한 줄무늬, 빛 받는 왼쪽과 그늘 오른쪽이 다른 색
-## - 손오공(art/glyph_kit.py → wukong_walk.png, 16×16 4방향 × 걷기 4장): 칸칸이 뛰어 다닌다. 방향을 누르면 다음 칸으로
+## - 손오공(art/glyph_kit.py → wukong_walk.png, 16×16 4방향 × 걷기 4장 + 서 있기 2장): 칸칸이 뛰어 다닌다.
+##   서 있으면 숨쉬고(머리·어깨가 1도트 오르내림) 가끔 눈을 깜빡인다(뒷모습은 꼬리 끝을 튕긴다). 방향을 누르면 다음 칸으로
 ##   HOP_T초 동안 포물선으로 뛰어(가장 높을 때 LIFT도트) 칸에 내려앉는다. 꾹 누르고 있어도 칸마다 내려앉아 LAND_T초 디딘 뒤
 ##   다음 칸으로 뛴다. 뛰는 동안은 칸마다 발을 바꿔 든 그림, 발밑 그림자는 땅에 남아 뜬 게 보인다. 막힌 쪽을 누르면 그쪽만 본다
 ##   카메라가 늦게 따라간다. 얕은 물에서는 발(아래 도트 4줄)이 잠기고 발밑에 물결 고리가 퍼진다. 물가에서는 물에 비친다
@@ -56,6 +57,12 @@ const DEEP := 4               # 깊은 물(못 들어간다). room.gd의 FLOOR·
 const HOP_T := 0.12           # 한 칸 뛰는 시간(초)
 const LAND_T := 0.05          # 꾹 누르고 있을 때 칸마다 디디는 시간(초). 한 칸에 HOP_T + LAND_T → 초당 6칸쯤
 const LIFT := 3               # 뛸 때 가장 높이 뜨는 높이(도트). 포물선이라 1·2·3·3·2·1로 오르내린다
+const IDLE_DELAY := 0.4       # 멈추고 이만큼 지나면 숨쉬기 시작
+const BREATH := 0.6           # 숨 한 번(들이쉼·내쉼) 반 주기(초)
+const BLINK_EVERY := 3.7      # 눈 깜빡임 주기(초)
+const BLINK_T := 0.12         # 눈 감은 시간
+const ROW_BREATH := 4         # 손오공 그림 행: 숨 내쉼
+const ROW_BLINK := 5          # 눈 깜빡임(뒷모습은 꼬리 튕김)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # facing 번호 순서(그림 열)
 const DIR_ACTIONS := ["ui_down", "ui_up", "ui_left", "ui_right"]
 const DIR_KEYS := [KEY_S, KEY_W, KEY_A, KEY_D]
@@ -82,6 +89,7 @@ var hop_t := -1.0             # 뛰는 중이면 0~1, 서 있으면 -1
 var land_t := 0.0             # 내려앉은 뒤 다음 칸으로 뛰기까지 남은 시간
 var hop_n := 0                # 몇 번째 뛰기인가(칸마다 드는 발을 바꾼다)
 var lift := 0.0               # 지금 뜬 높이(도트)
+var idle_t := 0.0             # 서 있은 시간(서 있기 숨쉬기·깜빡임)
 var held: Array[Vector2i] = []   # 누르고 있는 방향(나중에 누른 것이 끝)
 var queued := Vector2i.ZERO      # 뛰는 동안 새로 누른 방향: 짧게 눌렀다 놓아도 다음 칸으로 간다
 var yogi := 0                 # 요기 단계(0 ~ YOGI_MAX)
@@ -797,6 +805,7 @@ func _spawn_player(at_cell: Vector2i) -> void:
 	player.position = foot(at_cell)
 	hop_t = -1.0
 	land_t = 0.0
+	idle_t = 0.0
 	hop_n = 0
 	lift = 0.0
 	queued = Vector2i.ZERO
@@ -898,13 +907,22 @@ func tick(d: Vector2i, delta: float) -> void:
 	if hop_t >= 0.0:
 		player.position = hop_from.lerp(foot(player_cell), hop_t).round()
 		lift = LIFT * 4.0 * hop_t * (1.0 - hop_t)
-		step_row = 1 if hop_n % 2 == 1 else 3
 	else:
 		player.position = foot(player_cell)
 		lift = 0.0
-		step_row = 0
+	idle_t = idle_t + delta if hop_t < 0.0 else 0.0
+	step_row = (1 if hop_n % 2 == 1 else 3) if hop_t >= 0.0 else idle_row(idle_t)
 	_update_wading()
 	_show_frame()
+
+
+## 서 있을 때 그림 행: 멈추고 IDLE_DELAY 뒤부터 BREATH마다 선 것(0)과 숨 내쉼(4)을 오가고, BLINK_EVERY마다 BLINK_T 동안 깜빡임(5)
+func idle_row(t: float) -> int:
+	if t < IDLE_DELAY:
+		return 0
+	if t > 1.0 and fmod(t, BLINK_EVERY) < BLINK_T:
+		return ROW_BLINK
+	return ROW_BREATH if int((t - IDLE_DELAY) / BREATH) % 2 == 1 else 0
 
 
 ## 손오공을 c칸에 바로 세운다(뛰기·디딤·미뤄 둔 방향 모두 멈춤)
@@ -912,6 +930,7 @@ func place_player(c: Vector2i) -> void:
 	player_cell = c
 	hop_t = -1.0
 	land_t = 0.0
+	idle_t = 0.0
 	queued = Vector2i.ZERO
 	tick(Vector2i.ZERO, 0.0)
 

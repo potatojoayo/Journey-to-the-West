@@ -76,6 +76,17 @@ func _run() -> void:
 	check("꾹 눌러도 칸마다 뛰었다 내려앉고, 칸마다 발을 바꾼다", [room.player_cell, room.hop_t >= 0.0, landings, feet.size(), roundi(peak)], [run + Vector2i(3, 0), true, 2, 2, room.LIFT])
 	room.tick(Vector2i.ZERO, room.HOP_T)
 	check("놓으면 그 칸에 선다", [room.player.position, room.hop_t < 0.0, room.lift], [room.foot(run + Vector2i(3, 0)), true, 0.0])
+	# 서 있기: 멈추고 0.4초 동안은 선 그림, 그 뒤 숨쉬기(선 것 ↔ 숨 내쉼 행 4), 몇 초에 한 번 눈 깜빡임(행 5). 뛰면 다시 걷기 그림
+	room.place_player(room.player_cell)
+	var idle_rows := []
+	for i in 250:   # 5초
+		room.tick(Vector2i.ZERO, 0.02)
+		idle_rows.append(int(room.wk_sprite.region_rect.position.y / 16.0))
+	check("서 있으면 숨쉬고 가끔 깜빡인다", [idle_rows.slice(0, 19).all(func(r): return r == 0), idle_rows.has(room.ROW_BREATH), idle_rows.has(0), idle_rows.has(room.ROW_BLINK), idle_rows.count(room.ROW_BLINK) < 20], [true, true, true, true, true])
+	var free_d: Vector2i = room.DIRS.filter(func(v): return room.walkable(room.player_cell + v))[0]
+	room.tick(free_d, room.HOP_T * 0.5)
+	check("뛰면 걷기 그림(숨쉬기 멈춤)", [int(room.wk_sprite.region_rect.position.y / 16.0) in [1, 3], room.idle_t], [true, 0.0])
+	room.tick(Vector2i.ZERO, room.HOP_T + room.LAND_T)
 	# 막힌 쪽(나무·바위·깊은 물)을 누르면 서서 그쪽만 본다
 	var wall := Vector2i(-1, -1)
 	for y in room.MH:
