@@ -420,6 +420,7 @@ func _run() -> void:
 	var bad_part := 0
 	var face_dark := 0.0
 	var bamboo_n := 0
+	var dark_front := 0
 	var keep_pos: Vector2i = room.room_pos
 	var keep_doors: Array[int] = room.doors.duplicate()
 	room._save_fow()   # 다른 방을 지었다 돌아와도 이 방에서 밝힌 곳은 그대로
@@ -445,10 +446,14 @@ func _run() -> void:
 		for n in room.world.get_children():
 			if n is Sprite2D and n != room.player and (n as Sprite2D).region_rect.position.y == 16:
 				bamboo_n += 1
+				var bc := Vector2i(floori(n.position.x / room.CS), floori(n.position.y / room.CS))
+				var v := int((n as Sprite2D).region_rect.position.x / 16)
+				if room.depth.get(bc, 1) <= 1 and (v == 5 or v == 7):
+					dark_front += 1
 	check("절벽: 이웃한 방과 같은 변·같은 구간", cmis, 0)
 	check("절벽: 여러 방에 서고, 걸을 땅·문 숲길·문 잇기는 그대로", [with_cliff >= 3, bad_walk], [true, 0])
 	check("절벽: 솟은 얼굴은 아래가 열린 칸부터 CLIFF_FACE칸, 벼랑은 위가 열린 칸부터 CLIFF_DROP칸(그 밖 꼭대기만 시야를 가림), 걸을 땅과 맞닿은 얼굴은 어둠 막 없이 보인다", [bad_part, face_dark < 0.15], [0, true])
-	check("대나무숲: 숲 칸 일부가 대나무로", bamboo_n > 20, true)
+	check("대나무숲: 숲 칸 일부가 대나무로, 빛 받는 맨 앞에는 어두운 색뿐인 대가 없다", [bamboo_n > 20, dark_front], [true, 0])
 	room.room_pos = keep_pos
 	room.doors = keep_doors
 	room.regenerate(room.seed_at(keep_pos))

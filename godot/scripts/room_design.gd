@@ -6,7 +6,7 @@ extends "res://scripts/room.gd"
 ##   외톨이 바위는 없다. 문 안쪽 비우기·문끼리 이어짐은 room.gd와 같다. 방 밖 둘레는 숲길 빼고 빽빽한 숲
 ## - 숲 안쪽은 시야 밖: 열린 땅에서 한 칸 안쪽(가장자리) 나무까지만 보이고 두 칸째는 반쯤, 그 안은 어둠(꺾인 모서리도 둥글게 이어지는 어둠 막)
 ## - 흑풍산: 숲은 덩이째 대나무숲(대나무 네 가지)이 섞이고, 방 변 곳곳은 숲 대신 검은 바위 절벽이 막는다(이웃 방과 같은 변·같은 구간).
-##   절벽(CliffArt): 남쪽이 열린 쪽은 세 칸 높이 솟은 바위 얼굴, 북쪽이 열린 쪽(방 땅 끝)은 아래로 내려가는 벼랑, 서·동쪽은 옆벽,
+##   절벽(CliffArt, 모서리는 45도로 깎거나 채운 도트 윤곽): 남쪽이 열린 쪽은 세 칸 높이 솟은 바위 얼굴, 북쪽이 열린 쪽(방 땅 끝)은 아래로 내려가는 벼랑, 서·동쪽은 옆벽,
 ##   꼭대기는 검게 두고 어둠 막이 덮는다. 숲길이 절벽을 지나면 양옆 벽 사이 골짜기
 ## - 빈 땅은 풀포기로 고르게 채우고, 흙길(첫 문에서 다른 문으로 가는 가장 짧은 길 + 문 밖 숲길. 이어진 흙 띠, 넓히는 칸은 물 둘레 한 칸 제외)과 석등
 ## - 물은 둘: 연못 가운데는 깊은 물(DEEP, 못 들어간다), 둘레 한 칸은 얕은 물(WATER, 걸어 들어가고 젖는다)
@@ -67,9 +67,13 @@ const CLIFF_EDGE := 45        # 이웃한 두 방 사이 변 가운데 절벽이
 const CLIFF_IN := 3           # 절벽이 방 안으로 들어오는 깊이(칸, 방 가장자리에서). 이 안의 숲만 절벽으로 바뀐다
 const BAMBOO_FREQ := 0.08     # 대나무숲 덩이 노이즈
 const BAMBOO_CUT := -0.05     # 노이즈가 이보다 크면 그 숲 칸은 대나무(숲의 절반쯤)
-## 대나무 여덟 가지를 고르는 비율(칸 해시 0~19 → 그림 번호): 앞뒤 두 대 3 · 큰 잎 덩이 2 · 성긴 셋 2 · 어린 대 2 · 기운 대 2 ·
-## 우거진 꼭대기 3 · 붙은 두 대 2 · 뒤쪽 어두운 대 4. 차분한 것(어두운 대·우거진 꼭대기)을 조금 더 자주 골라 빽빽해도 어지럽지 않게
-const BAMBOO_PICK := [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 7, 7, 7, 7]
+## 대나무 여덟 가지를 고르는 비율(칸 해시 0~19 → 그림 번호). 숲 깊이로 나눈다:
+##  - 맨 앞(열린 땅과 맞닿은 깊이 1 칸, 빛을 받는다): 밝은 앞 대가 있는 것만 — 앞뒤 두 대 4 · 큰 잎 덩이 3 · 성긴 셋 3 · 어린 대 3 ·
+##    기운 대 3 · 붙은 두 대 4. 어두운 색뿐인 것(우거진 꼭대기·뒤쪽 어두운 대)은 빛 받는 자리에서 그늘처럼 보여 어색하다
+##  - 안쪽(깊이 2부터, 어둠 막이 덮기 시작한다): 차분한 것(우거진 꼭대기 5 · 뒤쪽 어두운 대 6)을 많이, 나머지를 조금씩 섞어
+##    빽빽해도 어지럽지 않게
+const BAMBOO_FRONT := [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 6, 6, 6, 6]
+const BAMBOO_BACK := [0, 0, 1, 2, 2, 3, 4, 5, 5, 5, 5, 5, 6, 6, 7, 7, 7, 7, 7, 7]
 const CLIFF_FACE := 3         # 절벽 얼굴 높이(칸). 남쪽이 열린 절벽 칸부터 위로 이만큼이 솟은 얼굴, 그 뒤는 꼭대기(검고 어둠 막이 덮는다)
 const CLIFF_DROP := 2         # 벼랑 얼굴 높이(칸). 북쪽이 열린 절벽 칸(방 땅 끝 아래)부터 아래로 이만큼 내려가다 어둠으로 사라진다
 const HOP_T := 0.12           # 한 칸 뛰는 시간(초)
@@ -909,8 +913,9 @@ func _build_props() -> void:
 		# 나무(16×32, 위 칸으로 솟는다)는 칸에 맞춰 줄 세운다: 큰 전나무가 대부분, 중간·잎나무·작은 둘이 가끔.
 		# 빛이 늘 왼쪽에서 오므로 좌우는 뒤집지 않는다. 낮은 덤불 그림은 쓰지 않는다(못 지나가는 칸인데 넘어갈 수 있어 보여서)
 		var h := cell_hash(p.x, p.y, room_seed + 5) % 20
-		if is_bamboo(p):   # 대나무숲 덩이: 대나무 여덟 가지(tiles.png 1~2줄)를 BAMBOO_PICK 비율로
-			_glyph(Rect2(Vector2(BAMBOO_PICK[h] * 16, 16), Vector2(16, 32)), p, Vector2(-8, -31))
+		if is_bamboo(p):   # 대나무숲 덩이: 대나무 여덟 가지(tiles.png 1~2줄). 맨 앞은 밝은 것만, 안쪽은 차분한 것을 많이
+			var pick: Array = BAMBOO_FRONT if depth.get(p, 1) <= 1 else BAMBOO_BACK
+			_glyph(Rect2(Vector2(pick[h] * 16, 16), Vector2(16, 32)), p, Vector2(-8, -31))
 			continue
 		var v := 0 if h < 12 else (1 if h < 16 else (3 if h < 19 else 2))
 		_glyph(Rect2(Vector2(v * 16, 48), Vector2(16, 32)), p, Vector2(-8, -31))
@@ -1655,21 +1660,28 @@ func _update_info() -> void:
 
 ## 검은 바탕 + 칸마다 기호: 빈 땅은 대부분 비우고 가끔 풀포기, 흙길은 이어진 흙 띠(가끔 돌), 물은 물결과 물가 테두리
 ## 절벽 그림(땅 층, 도트 = 화면 2픽셀): 칸 타일을 쌓지 않고 세계 도트 좌표로 이어서 그린다(옆 칸과 무늬가 이어진다).
-##  - 얼굴: 남쪽이 열린 절벽 칸부터 위로 CLIFF_FACE칸(그 열의 절벽이 그보다 얇으면 그만큼). 윗선은 들쭉날쭉(부드러운 노이즈로 0~5도트 깎임).
+## 윤곽은 칸이 아니라 도트 단위 마스크(_in): 절벽 칸에서 바깥으로 튀어나온 모서리는 45도로 깎고(CHAMFER도트), 안쪽으로 꺾인
+## 모서리는 열린 칸 쪽으로 45도로 조금 채운다(FILL도트). 그래서 모서리가 직각 성벽이 아니라 대각선 바위 면으로 돈다.
+## 걸을 수 있는 칸은 그대로(칸 단위). 마스크 경계에서 그린다:
+##  - 얼굴: 아래가 마스크 밖인 점부터 위로 CLIFF_FACE칸(48도트)까지 마스크 안을 따라 솟는다. 윗선은 들쭉날쭉(노이즈로 0~5도트 깎임).
+##    대각선 경계에서는 열마다 밑선이 한 도트씩 달라 비스듬한 평행사변형 면이 된다.
 ##    면은 세로로 길쭉한 셀 노이즈 조각(바위 기둥·판): 조각마다 빛 쪽 2번 또는 그늘 1번, 조각 사이 금은 비우고(검은 틈),
-##    윗선 아래 두 줄은 빛 맺힌 턱(빛 조각 4번·그늘 조각 2번), 맨 아래 두 줄은 발치 그늘 1번. 한 줄 건너 칠한다(나무·바위와 같은 주사선)
-##  - 옆벽: 서·동쪽이 열린 땅인 절벽 칸은 그쪽 가장자리 8도트에 세로 바위 벽(바깥 두 도트는 곧은 모서리: 서쪽을 보면 빛 4·2번, 동쪽을 보면 2·1번,
-##    안쪽은 바위 면).
-##    숲길이 절벽을 지나면 양옆에 벽이 서서 골짜기로 보인다
-##  - 벼랑: 북쪽이 열린 땅인 절벽 칸(방 땅 끝 = 내려다보는 쪽)부터 아래로 CLIFF_DROP칸 바위 얼굴이 내려간다(남쪽을 보는 면이라 보인다).
-##    맨 위 두 줄은 빛 맺힌 턱, 아랫선은 들쭉날쭉하게 끊겨 어둠으로 사라진다. 아래 방에서 보면 같은 변이 솟은 절벽이라 높이가 맞는다
+##    윗선 아래 네 줄은 빛 맺힌 턱(빛 조각 4번·그늘 조각 2번), 맨 아래 세 줄은 발치 그늘 1번. 세계 도트 짝수 줄만 칠한다(주사선)
+##  - 벼랑: 위가 마스크 밖(열린 땅, 방 땅 끝 = 내려다보는 쪽)인 점부터 아래로 CLIFF_DROP칸(32도트) 내려가다 아랫선이 성기게
+##    끊겨 어둠으로 사라진다(남쪽을 보는 면이라 보인다. 아래 방에서 보면 같은 변이 솟은 절벽이라 높이가 맞는다)
+##  - 옆벽: 옆이 마스크 밖(열린 땅)이고 위아래는 마스크 안인 점(경계가 곧게 서는 곳)부터 안쪽 8도트에 세로 바위 벽(바깥 두 도트는 곧은 모서리: 서쪽을 보면 빛 4·2번,
+##    동쪽을 보면 2·1번, 안쪽은 바위 면). 숲길이 절벽을 지나면 양옆에 벽이 서서 골짜기로 보인다
 ##  - 꼭대기 안쪽은 비워 둔다(검정): 숲 너머처럼 단단한 덩어리로 보이고 어둠 막이 덮는다
-##  - 둘레 끝(방 + 둘레 판 밖)은 옆 방 땅이라 절벽이 이어진다고 보고 얼굴·벽을 그리지 않는다
+##  - 판(방 + 둘레) 밖은 가장자리 칸을 이어 본다: 옆 방으로 절벽이 이어지면 거기서 얼굴·벽을 그리지 않는다
+## 그리는 순서: 옆벽 → 벼랑 → 얼굴(얼굴이 맨 위)
 class CliffArt extends Node2D:
+	const CHAMFER := 11           # 튀어나온 모서리를 깎는 크기(도트, 칸 16)
+	const FILL := 9               # 꺾여 들어간 모서리를 채우는 크기(도트)
 	var room
 	var rock := FastNoiseLite.new()
 	var crack := FastNoiseLite.new()
 	var rim := FastNoiseLite.new()
+	var corner := {}              # 칸 → 모서리 비트(1 북서·2 북동·4 남서·8 남동). 절벽 칸이면 깎기, 열린 칸이면 채우기
 
 	func _ready() -> void:
 		for n in [rock, crack]:
@@ -1682,6 +1694,53 @@ class CliffArt extends Node2D:
 		rim.seed = room.room_seed + 5
 		rim.frequency = 0.18
 
+	## 칸이 절벽인가(판 밖은 가장 가까운 판 안 칸을 본다: 옆 방으로 이어진다)
+	func _c(p: Vector2i) -> bool:
+		var B: int = room.BORDER
+		p = Vector2i(clampi(p.x, -B, room.MW + B - 1), clampi(p.y, -B, room.MH + B - 1))
+		return room.cliff.has(p)
+
+	func _corners() -> void:
+		corner.clear()
+		var B: int = room.BORDER
+		var dirs := [[Vector2i(-1, -1), 1], [Vector2i(1, -1), 2], [Vector2i(-1, 1), 4], [Vector2i(1, 1), 8]]
+		for y in range(-B, room.MH + B):
+			for x in range(-B, room.MW + B):
+				var p := Vector2i(x, y)
+				var me: bool = room.cliff.has(p)
+				if not me and room.is_tree(p):
+					continue
+				var bits := 0
+				for d in dirs:
+					var v: Vector2i = d[0]
+					var a := _c(p + Vector2i(v.x, 0))
+					var b := _c(p + Vector2i(0, v.y))
+					var c := _c(p + v)
+					if me and not a and not b and not c:
+						bits |= d[1]           # 튀어나온 모서리: 깎는다
+					elif not me and a and b and c:
+						bits |= d[1]           # 꺾여 들어간 모서리: 채운다
+				if bits != 0:
+					corner[p] = bits
+
+	## 도트 (X, Y)가 절벽 마스크 안인가
+	func _in(X: int, Y: int) -> bool:
+		var p := Vector2i(floori(X / 16.0), floori(Y / 16.0))
+		var me := _c(p)
+		var bits: int = corner.get(p, 0)
+		if bits == 0:
+			return me
+		var dx := X - p.x * 16
+		var dy := Y - p.y * 16
+		var r := CHAMFER if me else FILL
+		var hit := (bits & 1 and dx + dy < r) or (bits & 2 and 15 - dx + dy < r) \
+			or (bits & 4 and dx + 15 - dy < r) or (bits & 8 and 30 - dx - dy < r)
+		return me != hit
+
+	## 마스크 밖 도트가 열린 땅인가(숲 쪽 경계에는 벽·벼랑을 그리지 않는다)
+	func _open_at(X: int, Y: int) -> bool:
+		return not room.is_tree(Vector2i(floori(X / 16.0), floori(Y / 16.0)))
+
 	## 바위 면 한 점의 번호: 세로로 길쭉한 조각(가로 1 : 세로 0.4)마다 빛·그늘, 조각 사이 금이면 -1(비움)
 	func _rock(X: int, Y: int) -> int:
 		if crack.get_noise_2d(X, Y * 0.4) < -0.86:
@@ -1692,80 +1751,109 @@ class CliffArt extends Node2D:
 		draw_rect(Rect2(X * 2, Y * 2, 2, 2), RoomDesign.ix(i))
 
 	func _draw() -> void:
+		_corners()
+		# 경계가 지나는 칸: 절벽 칸 가운데 여덟 이웃에 절벽 아닌 칸이 있는 것 + 채우는 칸
+		var edge := {}
 		for c in room.cliff:
-			if not room.cliff.has(c + Vector2i.DOWN) and c.y + 1 < room.MH + room.BORDER:
-				_face(c)
-		for c in room.cliff:
-			for side in [Vector2i.LEFT, Vector2i.RIGHT]:
-				if _open(c + side):
-					_side_wall(c, side)
-			if _open(c + Vector2i.UP) and c.y - 1 >= -room.BORDER:
-				_drop(c)
-
-	func _open(q: Vector2i) -> bool:
-		return not room.cliff.has(q) and not room.is_tree(q)
-
-	## 얼굴 한 열: 바닥 칸 b(남쪽이 열림)에서 위로 h칸
-	func _face(b: Vector2i) -> void:
-		var h := 1
-		while h < room.CLIFF_FACE and room.cliff.has(b + Vector2i.UP * h):
-			h += 1
-		var bottom := (b.y + 1) * 16 - 1   # 얼굴 맨 아랫줄(세계 도트)
-		for dx in 16:
-			var X := b.x * 16 + dx
-			var top_k := h * 16 - 1 - int((rim.get_noise_2d(X, 0.0) * 0.5 + 0.5) * 5.0)
-			for k in range(0, top_k + 1, 2):
-				var Y := bottom - k
-				var i := _rock(X, Y)
-				if i < 0:
-					continue
-				if k >= top_k - 3:
-					i = 4 if i == 2 else 2      # 윗선 턱
-				elif k <= 2:
-					i = 1                       # 발치 그늘
-				_dot(X, Y, i)
-
-	## 옆벽: 절벽 칸 c의 side쪽이 열린 땅. 바깥 두 도트는 모서리(빛을 보면 4번, 아니면 2번, 줄마다 칠해 곧게 선 벽으로),
-	## 안쪽은 바위 면(빛·그늘 조각, 한 줄 건너), 가장 안쪽은 성기게 꼭대기 어둠으로 스며든다
-	func _side_wall(c: Vector2i, side: Vector2i) -> void:
-		var lit := side == Vector2i.LEFT   # 서쪽을 보는 벽은 빛을 받는다
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if not _c(c + Vector2i(dx, dy)):
+						edge[c] = true
+		for c in corner:
+			edge[c] = true
+		var faces := []
+		var drops := []
+		var rim_dots: Array[Vector2i] = []   # 모서리 없는 절벽 칸은 가장자리 줄만 경계가 될 수 있다
+		for i in 16:
+			rim_dots.append(Vector2i(i, 0))
+			rim_dots.append(Vector2i(i, 15))
+			if i > 0 and i < 15:
+				rim_dots.append(Vector2i(0, i))
+				rim_dots.append(Vector2i(15, i))
+		var all_dots: Array[Vector2i] = []
 		for dy in 16:
-			var Y := c.y * 16 + dy
-			for w in 8:
-				var dx := w if side == Vector2i.LEFT else 15 - w
-				var X := c.x * 16 + dx
-				if w <= 1:
-					if w == 1 and dy % 2 == 1:
-						continue
-					_dot(X, Y, (4 if w == 0 else 2) if lit else (2 if w == 0 else 1))
+			for dx in 16:
+				all_dots.append(Vector2i(dx, dy))
+		for c in edge:
+			var bent := corner.has(c)
+			for d in (all_dots if bent else rim_dots):
+				var X: int = c.x * 16 + d.x
+				var Y: int = c.y * 16 + d.y
+				if bent and not _in(X, Y):
 					continue
-				if dy % 2 == 1:
-					continue
-				var i := _rock(X, Y)
-				if i < 0 or (w >= 6 and (X + Y) % 3 == 0):
-					continue
-				_dot(X, Y, i)
+				if not _in(X, Y + 1):
+					faces.append(Vector2i(X, Y))
+				if not _in(X, Y - 1) and _open_at(X, Y - 1):
+					drops.append(Vector2i(X, Y))
+				# 옆벽은 경계가 곧게 서는 곳만(위아래가 다 마스크 안): 대각선 경계는 얼굴·벼랑이 맡는다.
+				# 대각선에서도 벽을 그리면 얼굴 턱과 벽 모서리 줄이 나란히 두 번 그어진다
+				var upright := _in(X, Y - 1) and _in(X, Y + 1)
+				if upright and not _in(X - 1, Y) and _open_at(X - 1, Y):
+					_wall(X, Y, 1)
+				if upright and not _in(X + 1, Y) and _open_at(X + 1, Y):
+					_wall(X, Y, -1)
+		for d in drops:
+			_drop(d.x, d.y)
+		for f in faces:
+			_face(f.x, f.y)
 
+	## 얼굴 한 열: 밑점 (X, Yb)에서 위로
+	func _face(X: int, Yb: int) -> void:
+		var top_k: int = room.CLIFF_FACE * 16 - 1 - int((rim.get_noise_2d(X, 0.0) * 0.5 + 0.5) * 5.0)
+		var k_end := top_k
+		for k in top_k + 1:
+			if not _in(X, Yb - k):
+				k_end = k - 1
+				break
+		for k in k_end + 1:
+			var Y := Yb - k
+			if Y % 2 != 0:
+				continue
+			var i := _rock(X, Y)
+			if i < 0:
+				continue
+			if k >= k_end - 4:
+				i = 4 if i == 2 else 2          # 윗선 턱
+			elif k <= 3:
+				i = 1                           # 발치 그늘
+			_dot(X, Y, i)
 
-	## 벼랑 한 열: 맨 위 칸 t(북쪽이 열림)에서 아래로 h칸
-	func _drop(t: Vector2i) -> void:
-		var h := 1
-		while h < room.CLIFF_DROP and room.cliff.has(t + Vector2i.DOWN * h):
-			h += 1
-		var top := t.y * 16
-		for dx in 16:
-			var X := t.x * 16 + dx
-			var end_k := h * 16 - 1 - int((rim.get_noise_2d(X, 80.0) * 0.5 + 0.5) * 9.0)
-			for k in range(0, end_k + 1, 2):
-				var Y := top + k
-				var i := _rock(X, Y)
-				if i < 0:
+	## 옆벽 한 줄: 바깥 점 (X, Y)에서 안쪽(dir: 1 오른쪽·-1 왼쪽)으로 8도트. dir 1이면 서쪽을 보는 벽(빛)
+	func _wall(X: int, Y: int, dir: int) -> void:
+		var lit := dir == 1
+		for w in 8:
+			var x := X + w * dir
+			if not _in(x, Y):
+				break
+			if w <= 1:
+				if w == 1 and Y % 2 != 0:
 					continue
-				if k <= 2:
-					i = 4 if i == 2 else 2      # 땅 끝 턱
-				elif k > end_k - 6 and (X * 7 + k) % 3 == 0:
-					continue                    # 아랫선은 성기게 끊겨 어둠으로
-				_dot(X, Y, i)
+				_dot(x, Y, (4 if w == 0 else 2) if lit else (2 if w == 0 else 1))
+				continue
+			if Y % 2 != 0:
+				continue
+			var i := _rock(x, Y)
+			if i < 0 or (w >= 6 and (x + Y) % 3 == 0):
+				continue
+			_dot(x, Y, i)
+
+	## 벼랑 한 열: 윗점 (X, Yt)에서 아래로
+	func _drop(X: int, Yt: int) -> void:
+		var end_k: int = room.CLIFF_DROP * 16 - 1 - int((rim.get_noise_2d(X, 80.0) * 0.5 + 0.5) * 9.0)
+		for k in end_k + 1:
+			var Y := Yt + k
+			if not _in(X, Y):
+				break
+			if Y % 2 != 0:
+				continue
+			var i := _rock(X, Y)
+			if i < 0:
+				continue
+			if k <= 3:
+				i = 4 if i == 2 else 2          # 땅 끝 턱
+			elif k > end_k - 6 and (X * 7 + k) % 3 == 0:
+				continue                        # 아랫선은 성기게 끊겨 어둠으로
+			_dot(X, Y, i)
 
 
 class GlyphGround extends Node2D:
