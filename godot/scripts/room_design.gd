@@ -53,6 +53,8 @@ const LAMP_LIT := Rect2(Vector2(4, 5) * 16, Vector2(16, 16))     # 석등 불 �
 const LAMP_UNLIT := Rect2(Vector2(6, 5) * 16, Vector2(16, 16))   # 석등 불 꺼짐(불창 어둠)
 const YOGI_TINT := Color(0.72, 0.66, 1.0)   # 요기 빛깔: 곱하면 빨강·초록이 줄고 파랑이 남아 보랏빛 어둠이 된다
 const ZOOMS := [1.0, 0.5]     # 0.5면 방 전체가 거의 다 보이고 도트 하나가 화면 한 점
+const WEAR_FREQ := 0.09      # 흙길 닳은 정도 노이즈(귀퉁이 단위)
+const WEAR_CUT := [0.28, -0.1]   # 이보다 크면 많이 다닌 곳(0), 그다음 보통(1), 나머지 옅은 곳(2)
 const DEEP := 4               # 깊은 물(못 들어간다). room.gd의 FLOOR·TREE·WATER·ROCK 다음 값
 const HOP_T := 0.12           # 한 칸 뛰는 시간(초)
 const LAND_T := 0.05          # 꾹 누르고 있을 때 칸마다 디디는 시간(초). 한 칸에 HOP_T + LAND_T → 초당 6칸쯤
@@ -70,6 +72,7 @@ const DIR_KEYS := [KEY_S, KEY_W, KEY_A, KEY_D]
 var pal_i := 0
 var mat: ShaderMaterial
 var dirt := {}                # 칸 → 흙길
+var wear_nz := FastNoiseLite.new()   # 흙길 닳은 정도(path_wear)
 var depth := {}               # 숲 칸 → 열린 땅에서 몇 칸 안쪽인가(1 = 가장자리)
 var pond := {}                # 칸 → 물(얕은 물과 깊은 물 모두)
 var refl_mat: ShaderMaterial  # 반사 셰이더(팔레트는 방과 같이 바꾼다)
@@ -435,6 +438,8 @@ func _build_visual_data() -> void:
 			path[c] = true
 		for i in BORDER + 1:   # 문에서 바깥 숲길로 이어진다
 			path[door_at(d) + D4[d] * i] = true
+	wear_nz.seed = room_seed + 13
+	wear_nz.frequency = WEAR_FREQ
 	var nz := FastNoiseLite.new()
 	nz.seed = room_seed + 11
 	nz.frequency = 0.25
@@ -443,7 +448,7 @@ func _build_visual_data() -> void:
 		dirt[c] = true
 		for d in D4:
 			var n: Vector2i = c + d
-			if not path.has(n) and nz.get_noise_2d(n.x, n.y) > 0.3:   # 길은 한 칸, 가끔 옆으로 한 칸 넓다
+			if not path.has(n) and nz.get_noise_2d(n.x, n.y) > 0.4:   # 길은 한 칸, 가끔 옆으로 한 칸 넓다
 				wide[n] = true
 	for c in dirt.keys():
 		if not _dirt_ok(c, true):   # 길 자체는 물가로밖에 못 가면 물가도 지난다(끊기면 길이 이어져 보이지 않는다)
@@ -511,6 +516,15 @@ func _build_depth() -> void:
 					q.append(n)
 
 
+## 흙길 귀퉁이(반 칸)의 닳은 정도: 0 많이 다닌 곳(넓고 짙음) · 1 보통 · 2 풀이 덮어 가늘고 옅은 곳(path.png 줄).
+## 귀퉁이 단위 노이즈라 몇 칸에 걸쳐 굵어졌다 가늘어졌다 한다. 문 두 칸 안은 늘 많이 다닌 곳(어디로 나가는지 잘 보이게)
+func path_wear(p: Vector2i, qx: int, qy: int) -> int:
+	if doors.any(func(d): return Vector2(door_at(d)).distance_to(Vector2(p)) <= 2.5):
+		return 0
+	var n := wear_nz.get_noise_2d(p.x * 2 + qx, p.y * 2 + qy)
+	return 0 if n > WEAR_CUT[0] else (1 if n > WEAR_CUT[1] else 2)
+
+
 func near_water(c: Vector2i) -> bool:
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
@@ -555,6 +569,7 @@ func _build_ground() -> void:
 	var g := GlyphGround.new()
 	g.room = self
 	g.tex = load(GL + "tiles.png")
+	g.path_tex = load(GL + "path.png")
 	add_child(g)
 	_build_water()
 
@@ -1099,6 +1114,7 @@ func _update_info() -> void:
 class GlyphGround extends Node2D:
 	var room
 	var tex: Texture2D
+	var path_tex: Texture2D
 
 	func _draw() -> void:
 		var B: int = room.BORDER
@@ -1128,16 +1144,22 @@ class GlyphGround extends Node2D:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 5) * 16, Vector2(16, 16)))   # 꽃
 
 	## 흙길 한 칸: 이어진 띠로 보이게 네 귀퉁이(8×8 도트)를 따로 고른다. 귀퉁이 쪽 가로·세로·대각 이웃이 흙길인지로
-	## tiles.png 1줄의 0 외딴 · 1 세로로 이어짐 · 2 가로로 이어짐 · 3 안쪽 모서리 · 4 가득 중 같은 귀퉁이를 붙인다.
-	## 다섯 칸에 하나쯤 띠 가운데에 돌(1줄 5~7)을 얹는다
+	## path.png의 0 외딴 · 1 세로로 이어짐 · 2 가로로 이어짐 · 3 안쪽 모서리 · 4 가득 중 같은 귀퉁이를, 닳은 정도(room.path_wear) 줄에서 붙인다.
+	## 옅은 귀퉁이가 둘 이상인 칸은 둘에 하나꼴로 길 위에 풀포기가 올라오고, 옅은 데가 없는 칸은 다섯에 하나꼴로 돌(path.png 0줄 5~7)
 	func _path_cell(p: Vector2i, h: int) -> void:
+		var faded := 0
 		for qy in 2:
 			for qx in 2:
 				var s := Vector2i(qx * 2 - 1, qy * 2 - 1)
 				var k := path_case(room.dirt.has(p + Vector2i(s.x, 0)), room.dirt.has(p + Vector2i(0, s.y)), room.dirt.has(p + s))
-				draw_texture_rect_region(tex, Rect2(Vector2(p) * 32 + Vector2(qx, qy) * 16, Vector2(16, 16)), Rect2(Vector2(k * 16 + qx * 8, 16 + qy * 8), Vector2(8, 8)))
-		if h % 5 == 0:
-			draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(5 + (h / 5) % 3, 1) * 16, Vector2(16, 16)))
+				var w: int = room.path_wear(p, qx, qy)
+				if w == 2:
+					faded += 1
+				draw_texture_rect_region(path_tex, Rect2(Vector2(p) * 32 + Vector2(qx, qy) * 16, Vector2(16, 16)), Rect2(Vector2(k * 16 + qx * 8, w * 16 + qy * 8), Vector2(8, 8)))
+		if faded >= 2 and h % 2 == 0:
+			draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 0) * 16, Vector2(16, 16)))
+		elif faded == 0 and h % 5 == 0:
+			draw_texture_rect_region(path_tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(5 + (h / 5) % 3, 0) * 16, Vector2(16, 16)))
 
 	## 귀퉁이 그림 고르기: 옆(가로)·위아래(세로)·대각 이웃이 흙길인가
 	static func path_case(side: bool, vert: bool, diag: bool) -> int:

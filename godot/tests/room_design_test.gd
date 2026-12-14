@@ -266,6 +266,20 @@ func _run() -> void:
 						q.append(c + dv)
 		pieces.append(n)
 	check("흙길은 끊기지 않고 한 덩이(물가로 돌아가는 곳도)", pieces, [1, 1, 1, 1, 1])
+	# 흙길 변주: 귀퉁이마다 닳은 정도(넓고 짙음·보통·가늘고 옅음)가 섞이고, 문 가까이는 늘 짙다
+	var wear := [0, 0, 0]
+	var door_worn := true
+	for s in range(7, 17):
+		room.regenerate(s)
+		for c in room.dirt:
+			for q in 4:
+				var w: int = room.path_wear(c, q % 2, q / 2)
+				wear[w] += 1
+				if room.doors.any(func(d): return Vector2(room.door_at(d)).distance_to(Vector2(c)) <= 2.5) and w != 0:
+					door_worn = false
+	var tot: float = wear[0] + wear[1] + wear[2]
+	check("흙길 닳은 정도가 섞인다(짙음 20~45%, 보통 30~55%, 옅음 15~35%)", [wear[0] / tot > 0.2 and wear[0] / tot < 0.45, wear[1] / tot > 0.3 and wear[1] / tot < 0.55, wear[2] / tot > 0.15 and wear[2] / tot < 0.35], [true, true, true])
+	check("문 가까이 흙길은 짙다, 흙길 그림판", [door_worn, room.get_children().filter(func(n): return n is RoomDesign.GlyphGround)[0].path_tex != null], [true, true])
 	room.regenerate(7)
 	await process_frame
 	# 연못이 있는 방(9)에서: 깊은 물은 이웃 8칸이 모두 물이고 못 들어가며, 얕은 물은 들어간다. 물가 소품은 반사가 있다
