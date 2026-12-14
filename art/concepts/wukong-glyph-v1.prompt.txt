@@ -1,0 +1,14 @@
+Generator: built-in image_gen
+Output: wukong-glyph-v1.png
+Purpose: four-direction visual concept; not yet a native 16x16 indexed game atlas.
+Layout: top-left front, top-right back, bottom-left left, bottom-right right.
+
+Use case: stylized-concept
+Asset type: four-direction pixel-art sprite design sheet for a Journey to the West roguelike.
+Primary request: Design a completely new Sun Wukong (the Chinese Monkey King) sprite matching a sparse 16-pixel glyph tileset. Do not reference any previous character design.
+Style context: The project's environment consists of minimal tree and rock glyphs, single pixel stair-step contours, horizontal broken scanline bands, black negative space, and a very limited eight-color palette. Trees are only 16 logical pixels wide. The character must be equally economical and readable.
+Subject: a small agile monkey pilgrim, clearly monkey ears, simple pale muzzle, ochre fur, tiny gold circlet, restrained red waist sash, curled tail, straight golden-ended staff held upright. Compact silhouette, modest head, no elaborate armor, no crown, no flowing cape. Face needs only two dark pixel eyes. Staff and tail must be clearly separate and visible. Traditional Sun Wukong, not Dragon Ball.
+Composition: exactly FOUR full-body sprites in a perfectly regular 2 by 2 sheet. Top left front facing down, top right back facing up, bottom left facing left, bottom right facing right. Identical character proportions and scale, consistent ground baseline within each cell, ample clear transparent separation. No extra poses. Orthographic slightly top-down game camera. Neutral standing pose.
+Pixel construction: each character including staff and tail should be conceived on a strict 16 by 16 logical-pixel grid, then enlarged by nearest-neighbor into very large square pixel blocks for this preview. Extremely low detail, roughly 13-15 pixels tall, not a detailed 32/64-pixel sprite. Uniform pixel grid, no small subpixels. Simple broken horizontal bands in torso and fur to echo the environment. Clear silhouette and readable negative space.
+Palette ONLY: #080a0b dark outlines, #12302e deep shadow, #2c8a86 teal shadow, #eef3dc pale face, #b0703a ochre fur, #e24b3b small red sash, #f4c64e gold circlet and staff ends. Use flat hard-edged pixel clusters, no gradients or antialiasing.
+Background: genuinely transparent alpha, no checkerboard drawn into the image. No terrain, no scenery, no platform, no shadow beneath feet, no text, no labels, no borders, no watermark. The output is the four-direction sprite sheet alone.
