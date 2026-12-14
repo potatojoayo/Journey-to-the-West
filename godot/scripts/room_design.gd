@@ -5,7 +5,7 @@ extends "res://scripts/room.gd"
 ##   바위는 숲 가장자리에 박힌 무리 2~3곳, 빈 땅 가운데에는 나무·바위 섬 2~4곳(싸움에서 몸을 숨기고 길을 가르는 장애물).
 ##   외톨이 바위는 없다. 문 안쪽 비우기·문끼리 이어짐은 room.gd와 같다. 방 밖 둘레는 숲길 빼고 빽빽한 숲
 ## - 숲 안쪽은 시야 밖: 열린 땅에서 한 칸 안쪽(가장자리) 나무까지만 보이고 두 칸째는 반쯤, 그 안은 어둠(부드럽게 이어지는 어둠 막)
-## - 빈 땅은 풀포기로 고르게 채우고, 흙길(첫 문에서 다른 문으로 가는 가장 짧은 길 + 문 밖 숲길, 물 둘레 한 칸 제외)과 석등
+## - 빈 땅은 풀포기로 고르게 채우고, 흙길(첫 문에서 다른 문으로 가는 가장 짧은 길 + 문 밖 숲길. 이어진 흙 띠, 넓히는 칸은 물 둘레 한 칸 제외)과 석등
 ## - 물은 둘: 연못 가운데는 깊은 물(DEEP, 못 들어간다), 둘레 한 칸은 얕은 물(WATER, 걸어 들어가고 젖는다)
 ##   깊은 물: 안을 비워 두고(검은 물) 둥글게 이어진 두 줄(바깥 3번·안쪽 2번)로 경계를 긋고, 잔물결이 점 둘 → 짧은 줄 둘 →
 ##   긴 줄 → 마루(가운데 흰 점) → 흐린 줄 순서로 생겼다 사라진다
@@ -438,16 +438,30 @@ func _build_visual_data() -> void:
 	var nz := FastNoiseLite.new()
 	nz.seed = room_seed + 11
 	nz.frequency = 0.25
+	var wide := {}
 	for c in path:
 		dirt[c] = true
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				var n: Vector2i = c + Vector2i(dx, dy)
-				if (dx == 0 or dy == 0) and nz.get_noise_2d(n.x, n.y) > 0.3:   # 길은 한 칸, 가끔 옆으로 한 칸 넓다
-					dirt[n] = true
+		for d in D4:
+			var n: Vector2i = c + d
+			if not path.has(n) and nz.get_noise_2d(n.x, n.y) > 0.3:   # 길은 한 칸, 가끔 옆으로 한 칸 넓다
+				wide[n] = true
 	for c in dirt.keys():
-		if not _dirt_ok(c):
+		if not _dirt_ok(c, true):   # 길 자체는 물가로밖에 못 가면 물가도 지난다(끊기면 길이 이어져 보이지 않는다)
 			dirt.erase(c)
+	# 넓은 곳은 물가 한 칸(갈대 자리)을 피하고, 길을 따라 두 칸 이상 이어지거나 굽은 곳 안쪽을 채울 때만(흙길 이웃 둘 이상).
+	# 한 칸만 삐죽 나오면 막다른 갈래처럼 보인다. 빠진 칸 때문에 이웃이 모자라게 된 칸도 다시 뺀다
+	for c in wide.keys():
+		if not _dirt_ok(c):
+			wide.erase(c)
+	var changed := true
+	while changed:
+		changed = false
+		for c in wide.keys():
+			if D4.filter(func(d): return dirt.has(c + d) or wide.has(c + d)).size() < 2:
+				wide.erase(c)
+				changed = true
+	for c in wide:
+		dirt[c] = true
 	_place_tall_grass()
 	_build_depth()
 
@@ -505,8 +519,8 @@ func near_water(c: Vector2i) -> bool:
 	return false
 
 
-func _dirt_ok(c: Vector2i) -> bool:
-	if near_water(c):
+func _dirt_ok(c: Vector2i, shore_ok := false) -> bool:
+	if not shore_ok and near_water(c):
 		return false
 	return at(c) == FLOOR if in_map(c) else not border_trees.has(c)
 
@@ -1081,7 +1095,7 @@ func _update_info() -> void:
 	info.add_theme_color_override("font_color", pcol(4))
 
 
-## 검은 바탕 + 칸마다 기호: 빈 땅은 대부분 비우고 가끔 풀포기, 흙길은 디딤돌, 물은 물결과 물가 테두리
+## 검은 바탕 + 칸마다 기호: 빈 땅은 대부분 비우고 가끔 풀포기, 흙길은 이어진 흙 띠(가끔 돌), 물은 물결과 물가 테두리
 class GlyphGround extends Node2D:
 	var room
 	var tex: Texture2D
@@ -1100,7 +1114,7 @@ class GlyphGround extends Node2D:
 				elif room.in_map(p) and room.at(p) == RoomDesign.DEEP:
 					pass   # 깊은 물 안은 비워 둔다(물가 선과 잔물결이 따로 그린다)
 				elif room.dirt.has(p):
-					src = Vector2i(h % 3, 1)
+					_path_cell(p, h)
 				elif room.tall.has(p):
 					pass   # 긴풀이 덮는다
 				elif (room.in_map(p) and room.at(p) == room.FLOOR) or (not room.in_map(p) and not room.border_trees.has(p)):
@@ -1112,6 +1126,28 @@ class GlyphGround extends Node2D:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)))
 				if room.in_map(p) and room.at(p) == room.FLOOR and not room.dirt.has(p) and not room.tall.has(p) and h % 23 == 0:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 5) * 16, Vector2(16, 16)))   # 꽃
+
+	## 흙길 한 칸: 이어진 띠로 보이게 네 귀퉁이(8×8 도트)를 따로 고른다. 귀퉁이 쪽 가로·세로·대각 이웃이 흙길인지로
+	## tiles.png 1줄의 0 외딴 · 1 세로로 이어짐 · 2 가로로 이어짐 · 3 안쪽 모서리 · 4 가득 중 같은 귀퉁이를 붙인다.
+	## 다섯 칸에 하나쯤 띠 가운데에 돌(1줄 5~7)을 얹는다
+	func _path_cell(p: Vector2i, h: int) -> void:
+		for qy in 2:
+			for qx in 2:
+				var s := Vector2i(qx * 2 - 1, qy * 2 - 1)
+				var k := path_case(room.dirt.has(p + Vector2i(s.x, 0)), room.dirt.has(p + Vector2i(0, s.y)), room.dirt.has(p + s))
+				draw_texture_rect_region(tex, Rect2(Vector2(p) * 32 + Vector2(qx, qy) * 16, Vector2(16, 16)), Rect2(Vector2(k * 16 + qx * 8, 16 + qy * 8), Vector2(8, 8)))
+		if h % 5 == 0:
+			draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(5 + (h / 5) % 3, 1) * 16, Vector2(16, 16)))
+
+	## 귀퉁이 그림 고르기: 옆(가로)·위아래(세로)·대각 이웃이 흙길인가
+	static func path_case(side: bool, vert: bool, diag: bool) -> int:
+		if not side and not vert:
+			return 0
+		if not side:
+			return 1
+		if not vert:
+			return 2
+		return 4 if diag else 3
 
 
 ## 긴풀 한 칸(tall_grass.png: 줄 = 모양, 열 = 왼쪽 2·1 · 선 것 · 오른쪽 1·2 · 갈라짐 1·2). 풀잎 끝을 용수철 둘로 움직인다:

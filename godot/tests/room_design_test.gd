@@ -222,7 +222,7 @@ func _run() -> void:
 			if room.at(c) == room.TREE and room.D4.any(func(d): return room.at(c + d) == room.FLOOR) and room.depth.get(c, 0) != 1:
 				edge_ok = false
 	check("숲 가장자리는 깊이 1, 어둠 막 있음", [edge_ok, room.get_node_or_null("Fog") != null, room.depth.values().max() >= 3], [true, true, true])
-	# 물 = 물 칸, 흙길은 빈 땅(또는 문 밖 숲길)에만, 물 둘레 한 칸에는 없다, 문마다 닿는다
+	# 물 = 물 칸, 흙길은 빈 땅(또는 문 밖 숲길)에만, 문마다 닿는다
 	var pond_ok := true
 	for y in room.MH:
 		for x in room.MW:
@@ -232,10 +232,42 @@ func _run() -> void:
 	check("물 데이터 = 얕은 물 + 깊은 물 칸", pond_ok, true)
 	var bad := []
 	for c in room.dirt:
-		if room.near_water(c) or (room.in_map(c) and room.at(c) != room.FLOOR) or (not room.in_map(c) and room.border_trees.has(c)):
+		if (room.in_map(c) and room.at(c) != room.FLOOR) or (not room.in_map(c) and room.border_trees.has(c)):
 			bad.append(c)
 	check("흙길은 빈 땅에만", bad, [])
 	check("문마다 흙길이 닿는다", room.doors.map(func(d): return room.dirt.has(room.door_in(d)) or room.near_water(room.door_in(d))), [true, true, true])
+	# 흙길은 이어진 띠: 귀퉁이마다 이웃으로 그림을 고르고(외딴·세로·가로·안쪽 모서리·가득), 넓은 곳이 한 칸만 삐죽 나오지 않는다
+	var G = room.GlyphGround
+	check("흙길 귀퉁이 그림 고르기", [G.path_case(false, false, true), G.path_case(false, true, false), G.path_case(true, false, false), G.path_case(true, true, false), G.path_case(true, true, true)], [0, 1, 2, 3, 4])
+	var stubs := []
+	for s in [7, 8, 9, 10, 11]:
+		room.regenerate(s)
+		for c in room.dirt:
+			var ns: Array = room.D4.filter(func(d): return room.dirt.has(c + d))
+			if room.in_map(c) and ns.size() == 1 and room.D4.filter(func(d): return room.dirt.has(c + ns[0] + d)).size() >= 3:
+				stubs.append([s, c])
+	check("흙길 옆으로 한 칸만 삐죽 나온 곳 없음", stubs, [])
+	var pieces := []
+	for s in [7, 8, 9, 10, 11]:
+		room.regenerate(s)
+		var seen := {}
+		var n := 0
+		for start in room.dirt:
+			if seen.has(start):
+				continue
+			n += 1
+			var q: Array = [start]
+			seen[start] = true
+			while not q.is_empty():
+				var c: Vector2i = q.pop_back()
+				for dv in room.D4:
+					if room.dirt.has(c + dv) and not seen.has(c + dv):
+						seen[c + dv] = true
+						q.append(c + dv)
+		pieces.append(n)
+	check("흙길은 끊기지 않고 한 덩이(물가로 돌아가는 곳도)", pieces, [1, 1, 1, 1, 1])
+	room.regenerate(7)
+	await process_frame
 	# 연못이 있는 방(9)에서: 깊은 물은 이웃 8칸이 모두 물이고 못 들어가며, 얕은 물은 들어간다. 물가 소품은 반사가 있다
 	room.regenerate(9)
 	await process_frame
