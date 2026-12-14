@@ -1,6 +1,6 @@
 class_name RoomDesign
 extends "res://scripts/room.gd"
-## 방 디자인 보기: 캐릭터·전투 없이 기호 타일과 나무만으로 방 하나를 채운다(그림 스타일 시안을 이어받음).
+## 방 디자인 보기: 전투 없이 기호 타일과 나무로 방 하나를 채우고, 손오공 하나가 자유롭게 걸어 다닌다(그림 스타일 시안을 이어받음).
 ## - 방 짓기(이 장면만의 것): 방 끝 숲 띠 + 타원 숲 덩이 몇 개를 세포 자동자로 다듬어 가장자리가 매끈한 숲, 연못 하나,
 ##   바위는 숲 가장자리에 붙여 몇 개와 빈 땅에 작은 무리 하나둘. 문 안쪽 비우기·문끼리 이어짐은 room.gd와 같다. 방 밖 둘레는 숲길 빼고 빽빽한 숲
 ## - 숲 안쪽은 시야 밖: 열린 땅에서 한 칸 안쪽(가장자리) 나무까지만 보이고 두 칸째는 반쯤, 그 안은 어둠(부드럽게 이어지는 어둠 막)
@@ -14,8 +14,10 @@ extends "res://scripts/room.gd"
 ## - 그림은 인덱스 색(회색 8단계 = 팔레트 번호. art/glyph_kit.py → godot/art/glyph/tiles.png). 방 전체에 palette.gdshader를 씌워
 ##   번호를 장면 팔레트 8색으로 바꾼다: 0 바탕·1 짙은 그늘·2 그늘 쪽 색·3 빛 받는 쪽 색·4 밝은 빛·5 땅·길·6 강조·7 강조2
 ## - 나무는 한 칸 폭 두 칸 높이(위 칸으로 솟아 숲이 겹친다), 한 줄 건너 칠한 줄무늬, 빛 받는 왼쪽과 그늘 오른쪽이 다른 색
-## 조작: 방향키·WASD 화면 옮기기, 마우스 휠·Z 확대/전체(전체 보기는 도트 하나가 화면 한 점), R 다음 방, Shift+R 이전 방,
-##   P 팔레트(산기슭 숲·달밤·요괴 굴), L 어둠과 석등 빛
+## - 손오공(art/glyph_kit.py → wukong_walk.png, 16×16 4방향 × 걷기 4장): room.gd의 자유 걷기(8방향, 막힌 칸에서 미끄러짐)로 걷고
+##   카메라가 따라간다. 얕은 물에 들어가면 발(아래 도트 4줄)이 잠기고 발밑에 물결 고리가 퍼진다. 물가에서는 물에 비친다
+## 조작: 방향키·WASD 걷기, 마우스 휠·Z 확대/넓게(넓게는 도트 하나가 화면 한 점), R 다음 방, Shift+R 이전 방,
+##   P 팔레트(산기슭 숲·달밤·요괴 굴), L 어둠과 석등·손오공 빛
 
 const GL := "res://art/glyph/"
 ## 팔레트 8칸: 바탕 · 짙은 그늘 · 그늘 쪽 · 빛 쪽 · 밝은 빛 · 땅·길 · 강조 · 강조2(금빛)
@@ -26,7 +28,6 @@ const PALETTES := [
 ]
 const K := 2                  # 도트 → 화면 픽셀(칸 32 = 도트 16)
 const NIGHT := Color(0.46, 0.46, 0.5)
-const PAN_SPEED := 420.0
 const ZOOMS := [1.0, 0.5]     # 0.5면 방 전체가 거의 다 보이고 도트 하나가 화면 한 점
 const DEEP := 4               # 깊은 물(못 들어간다). room.gd의 FLOOR·TREE·WATER·ROCK 다음 값
 
@@ -39,6 +40,14 @@ var refl_mat: ShaderMaterial  # 반사 셰이더(팔레트는 방과 같이 바�
 var refl_root: Node2D         # 반사 그림(땅 위, 물가 선 아래)
 var water_top: Node           # 물가 선·잔물결·반짝임 중 맨 앞(반사를 그 아래에 끼운다)
 var extras := 0               # 나무·바위 말고 놓은 소품 수(갈대·석등)
+var wk_sprite: Sprite2D       # 손오공 그림(칸 그림을 region으로 고른다)
+var wk_refl: Sprite2D         # 물에 비친 손오공
+var wk_wade: Node2D           # 얕은 물 발밑 물결 고리
+var wk_light: PointLight2D
+var facing := 0               # 0 아래 · 1 위 · 2 왼 · 3 오른(그림 열)
+var step_row := 0             # 걷기 그림 행
+var anim_t := 0.0
+var wading := false
 var night: CanvasModulate
 var light_tex: GradientTexture2D
 var info: Label
@@ -134,6 +143,7 @@ func regenerate(seed_: int) -> void:
 	night.color = NIGHT
 	night.visible = false
 	add_child(night)
+	wk_light.visible = false
 	set_zoom(zoom_i)
 	_update_info()
 
@@ -531,6 +541,7 @@ func _reflect(s: Sprite2D, at_cell: Vector2i) -> void:
 
 func _build_props() -> void:
 	refl_root = null
+	refl_mat.set_shader_parameter("enabled", mask_tex != null)
 	if mask_tex != null:
 		refl_mat.set_shader_parameter("water_mask", mask_tex)
 		refl_mat.set_shader_parameter("mask_origin", mask_rect.position)
@@ -601,13 +612,100 @@ func _build_fog() -> void:
 	add_child(fog)
 
 
-## 손오공 대신 자유 카메라
-func _spawn_player(_at_cell: Vector2i) -> void:
-	player = null
+## 손오공: 그림(칸 그림 region), 물에 비친 그림, 발밑 물결 고리, 어둠 속 빛, 따라가는 카메라
+func _spawn_player(at_cell: Vector2i) -> void:
+	var tex: Texture2D = load(GL + "wukong_walk.png")
+	player = Node2D.new()
+	player_cell = at_cell
+	player.position = foot(at_cell)
+	fpos = player.position
+	moving = false
+	wk_refl = Sprite2D.new()   # 비친 그림은 몸보다 먼저(아래) 그린다
+	wk_refl.material = refl_mat
+	wk_refl.texture = tex
+	wk_refl.centered = false
+	wk_refl.region_enabled = true
+	wk_refl.flip_v = true
+	wk_refl.scale = Vector2(K, K)
+	wk_refl.offset = Vector2(-8, -1)
+	player.add_child(wk_refl)
+	wk_wade = Wade.new()
+	wk_wade.visible = false
+	player.add_child(wk_wade)
+	wk_sprite = Sprite2D.new()
+	wk_sprite.texture = tex
+	wk_sprite.centered = false
+	wk_sprite.region_enabled = true
+	wk_sprite.scale = Vector2(K, K)
+	wk_sprite.offset = Vector2(-8, -15)
+	player.add_child(wk_sprite)
+	wk_light = PointLight2D.new()
+	wk_light.texture = light_tex
+	wk_light.texture_scale = 4.5 * CS * 2.0 / 256.0
+	wk_light.energy = 0.55
+	wk_light.position = Vector2(0, -12)
+	wk_light.visible = night != null and night.visible
+	player.add_child(wk_light)
 	camera = Camera2D.new()
-	camera.position = Vector2(MW, MH) * CS / 2.0
-	add_child(camera)
+	camera.limit_left = -BORDER * CS
+	camera.limit_top = -BORDER * CS
+	camera.limit_right = (MW + BORDER) * CS
+	camera.limit_bottom = (MH + BORDER) * CS
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 8.0
+	player.add_child(camera)
+	world.add_child(player)
 	camera.make_current()
+	facing = 0
+	step_row = 0
+	_show_frame()
+
+
+## 지금 방향·걷기 행의 그림을 고른다. 얕은 물에서는 아래 도트 4줄(발)을 잘라 물에 잠긴 듯이
+func _show_frame() -> void:
+	var h := 12 if wading else 16
+	wk_sprite.region_rect = Rect2(facing * 16, step_row * 16, 16, h)
+	wk_refl.region_rect = Rect2(facing * 16, step_row * 16, 16, 16)
+	wk_wade.visible = wading
+
+
+## 자유 걷기(room.gd의 walk: 축마다 따로 막아 미끄러진다). 방향키·WASD
+func _physics_process(delta: float) -> void:
+	if player == null:
+		return
+	var v := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	v += Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
+	walk(v.limit_length(1.0), delta)
+	_update_wading()
+
+
+func _update_wading() -> void:
+	var w := in_map(player_cell) and at(player_cell) == WATER
+	if w != wading:
+		wading = w
+		_show_frame()
+
+
+## 걷는 그림: 4방향이라 더 많이 가는 축 쪽을 본다. 대각선(두 축이 비슷)일 때 지금 보는 쪽이 가는 방향에 들어 있으면 그대로
+func _walk_anim(v: Vector2, delta: float) -> void:
+	if v == Vector2.ZERO:
+		anim_t = 0.0
+		step_row = 0
+		_show_frame()
+		return
+	facing = face_of(v)
+	anim_t += delta
+	step_row = (int(anim_t * 8.0) + 1) % 4
+	_show_frame()
+
+
+func face_of(v: Vector2) -> int:
+	var along := [v.y > 0.1, v.y < -0.1, v.x < -0.1, v.x > 0.1]   # 아래·위·왼·오른 쪽으로 가는가
+	if absf(absf(v.x) - absf(v.y)) < 0.2 and along[facing]:
+		return facing
+	if absf(v.x) >= absf(v.y):
+		return 3 if v.x > 0 else 2
+	return 0 if v.y > 0 else 1
 
 
 ## 흙길 옆 빈 땅에 석등 셋(어둠을 켜면 따뜻한 빛)
@@ -643,27 +741,7 @@ func _place_lanterns() -> void:
 func set_zoom(i: int) -> void:
 	zoom_i = clampi(i, 0, ZOOMS.size() - 1)
 	camera.zoom = Vector2.ONE * ZOOMS[zoom_i]
-	if zoom_i == ZOOMS.size() - 1:
-		camera.position = Vector2(MW, MH) * CS / 2.0   # 전체 보기는 방 가운데
 	_update_info()
-
-
-func _process(delta: float) -> void:
-	if camera == null:
-		return
-	var v := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	if Input.is_key_pressed(KEY_A):
-		v.x -= 1
-	if Input.is_key_pressed(KEY_D):
-		v.x += 1
-	if Input.is_key_pressed(KEY_W):
-		v.y -= 1
-	if Input.is_key_pressed(KEY_S):
-		v.y += 1
-	if v != Vector2.ZERO:
-		var lo := Vector2(-BORDER, -BORDER) * CS
-		var hi := Vector2(MW + BORDER, MH + BORDER) * CS
-		camera.position = (camera.position + v.limit_length(1.0) * PAN_SPEED * delta / camera.zoom.x).clamp(lo, hi)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -682,6 +760,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_zoom((zoom_i + 1) % ZOOMS.size())
 			KEY_L:
 				night.visible = not night.visible
+				wk_light.visible = night.visible
 				_update_info()
 
 
@@ -701,7 +780,7 @@ func _build_hud() -> void:
 func _update_info() -> void:
 	if info == null:
 		return
-	info.text = "방 %d · %s%s   R 다음 방 · P 색 · Z 확대 · L 어둠 · 방향키" % [room_seed, PALETTES[pal_i].name, " · 어둠" if night and night.visible else ""]
+	info.text = "방 %d · %s%s   방향키 걷기 · R 다음 방 · P 색 · Z 넓게 · L 어둠" % [room_seed, PALETTES[pal_i].name, " · 어둠" if night and night.visible else ""]
 	info.add_theme_color_override("font_color", pcol(4))
 
 
@@ -734,6 +813,27 @@ class GlyphGround extends Node2D:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)))
 				if room.in_map(p) and room.at(p) == room.FLOOR and not room.dirt.has(p) and h % 23 == 0:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 5) * 16, Vector2(16, 16)))   # 꽃
+
+
+## 얕은 물에 선 손오공 발밑 물결 고리: 납작한 고리 두 개가 커지며 흐려진다(도트 단위, 번호 4 → 2)
+class Wade extends Node2D:
+	var time := 0.0
+
+	func _process(delta: float) -> void:
+		time += delta
+		if visible:
+			queue_redraw()
+
+	func _draw() -> void:
+		for k in 2:
+			var f := fmod(time * 1.2 + k * 0.5, 1.0)
+			var rx := roundi(3 + f * 5) * 2
+			var col := RoomDesign.ix(4) if f < 0.4 else RoomDesign.ix(2)
+			for i in range(-rx, rx + 1, 2):
+				var y := roundi(sqrt(maxf(0.0, 1.0 - float(i * i) / float(rx * rx))) * rx * 0.3 / 2.0) * 2
+				if absi(i) > rx - 3 or (i / 2) % 2 == 0:
+					draw_rect(Rect2(i, -y - 2, 2, 2), col)
+					draw_rect(Rect2(i, y - 2, 2, 2), col)
 
 
 ## 얕은 물 반짝임: 얕은 물 칸마다 짧은 줄(2번, 가끔 가운데가 4번) 하나가 초당 도트 3칸씩 오른쪽으로 흘러간다(칸 안에서 돈다)

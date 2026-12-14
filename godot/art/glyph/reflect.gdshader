@@ -15,6 +15,7 @@ uniform sampler2D water_mask : filter_nearest;
 uniform vec2 mask_origin;
 uniform vec2 mask_size;
 uniform float dim = 0.6;
+uniform bool enabled = false;  // 방에 물이 없으면 끈다
 uniform float px = 2.0;          // 도트 하나의 세계 크기
 
 varying vec2 world;
@@ -24,6 +25,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (!enabled) {
+		discard;
+	}
 	float row = floor(world.y / px);
 	if (mod(row, 2.0) > 0.5) {
 		discard;

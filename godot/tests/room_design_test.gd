@@ -17,8 +17,8 @@ func _initialize() -> void:
 	_run()
 
 
-func _sprites(room) -> int:
-	return room.world.get_children().size()
+func _sprites(room) -> int:   # 손오공 빼고 놓인 기호 수
+	return room.world.get_children().filter(func(n): return n != room.player).size()
 
 
 ## 그려야 할 기호 수: 바위 + 시야 안(숲 깊이 3 이하) 나무
@@ -40,7 +40,13 @@ func _run() -> void:
 	var room = load("res://scenes/room_design.tscn").instantiate()
 	root.add_child(room)
 	await process_frame
-	check("캐릭터 없음(카메라만)", [room.player == null, room.camera != null], [true, true])
+	check("손오공 하나, 카메라가 따라간다", [room.player != null, room.camera.get_parent() == room.player, room.player_cell], [true, true, room.door_in(1)])
+	# 걷기: 오른쪽으로 걸으면 오른쪽(3열)을 보고 걷기 그림이 넘어간다, 멈추면 선 그림
+	var x0: float = room.player.position.x
+	room.walk(Vector2.RIGHT, 0.1)
+	check("오른쪽으로 걷기", [room.player.position.x > x0, room.facing, room.wk_sprite.region_rect.position.x], [true, 3, 48.0])
+	room.walk(Vector2.ZERO, 0.1)
+	check("멈추면 선 그림", room.wk_sprite.region_rect.position.y, 0.0)
 	# 기호는 바위마다, 시야 안 나무마다 하나(숲 깊이 4부터는 어둠이라 안 그린다) + 꾸밈(물가 갈대·석등)
 	check("바위·보이는 나무마다 기호 하나(+갈대·석등)", _sprites(room) - _expected(room), room.extras)
 	# 숲은 매끈한 덩이: 혼자 떨어진 나무(이웃 8칸에 나무 없음)가 없다
@@ -100,6 +106,10 @@ func _run() -> void:
 	var some_deep: Vector2i = room.pond.keys().filter(func(c): return room.at(c) == room.DEEP)[0] if n_deep > 0 else Vector2i(-1, -1)
 	var some_shallow: Vector2i = room.pond.keys().filter(func(c): return room.at(c) == room.WATER)[0]
 	check("깊은 물(가운데)·얕은 물(둘레)", [n_deep > 0, n_shallow > 0, deep_ok, room.walkable(some_deep), room.walkable(some_shallow)], [true, true, true, false, true])
+	# 얕은 물에 들어가면 발이 잠긴다(그림 아래 4줄을 자른다)
+	room.player_cell = some_shallow
+	room._update_wading()
+	check("얕은 물: 발이 잠기고 물결 고리", [room.wading, room.wk_sprite.region_rect.size.y, room.wk_wade.visible], [true, 12.0, true])
 	var refl = room.get_node_or_null("Reflections")
 	check("물가 소품 반사, 물가 선·반짝임·잔물결", [refl != null and refl.get_child_count() > 0, room.get_node_or_null("Shore") != null, room.get_node_or_null("Shimmer") != null, room.get_node_or_null("Ripples") != null], [true, true, true, true])
 	room.regenerate(7)
