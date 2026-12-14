@@ -568,5 +568,33 @@ func _run() -> void:
 	room.go_room(1)
 	check("돌아가면 처음 방 그대로", [room.room_pos, room.room_seed, room.t == t0, room.doors], [Vector2i.ZERO, seed0, true, [0, 1, 2]])
 	check("돌아가면 밝혀 둔 곳도 그대로(바로 밝게)", [room.fow_goal[ifar], room.fow_now[ifar], room.fow_goal[ih]], [0.0, 0.0, 0.0])
+	var um: Array = room.room_map.unknown()
+	# 방 지도 기호(기획: 방을 나오는 순간 기호, 들판은 빈칸, 할 일 남으면 밝게, 지금 방은 흰 테두리 + 기호 있으면 기호·없으면 얼굴)
+	var mp = room.room_map
+	var lk_start: Dictionary = mp.look(Vector2i.ZERO)   # 시작방에 돌아와 있다: 나와 본 방이라 기호(흐리게, 할 일 없음) + 흰 테두리
+	room.room_type[Vector2i(1, 0)] = "treasure"
+	room.room_todo[Vector2i(1, 0)] = true
+	var lk_tr: Dictionary = mp.look(Vector2i(1, 0))       # 나와 본 보물방, 상자를 아직 못 찾음: 밝게
+	room.room_type[Vector2i(1, 0)] = "elite"
+	var lk_el: Dictionary = mp.look(Vector2i(1, 0))       # 정예와 싸우기 전: 들판처럼
+	room.room_met[Vector2i(1, 0)] = true
+	var lk_el2: Dictionary = mp.look(Vector2i(1, 0))
+	room.room_type.erase(Vector2i(1, 0))
+	room.room_todo.erase(Vector2i(1, 0))
+	room.room_met.erase(Vector2i(1, 0))
+	room.room_lair[Vector2i(1, 0)] = true
+	var lk_field: Dictionary = mp.look(Vector2i(1, 0))    # 들판(굴 있음): 빈칸 + '중'
+	room.room_lair.erase(Vector2i(1, 0))
+	var bdoor: int = room.doors_at(room.room_pos).filter(func(d): return not room.visited.has(room.room_pos + room.D4[d]))[0]
+	room.boss_pos = room.room_pos + room.D4[bdoor]
+	room._check_boss()
+	var lk_boss: Dictionary = mp.look(room.boss_pos)
+	var boss_in_unknown: bool = mp.unknown().has(room.boss_pos)
+	room.boss_pos = Vector2i(1 << 20, 0)
+	room.boss_seen = false
+	check("방 지도 기호: 돌아온 시작방(흰 테두리 + 흐린 기호) · 할 일 남은 보물방(밝게) · 싸우기 전 정예는 들판 · 굴 표시 · 보스방 옆이면 보스방이 붉게 뜬다",
+		[[lk_start["icon"], lk_start["frame"], lk_start["dim"]], [lk_tr["icon"], lk_tr["frame"], lk_tr["dim"]], lk_el["icon"], lk_el2["icon"], [lk_field["icon"], lk_field["lair"]], [lk_boss["icon"], lk_boss["frame"], boss_in_unknown]],
+		[["start", 4, true], ["treasure", 2, false], "", "elite", ["", true], ["boss", 6, false]])
+	check("방 지도: 가 본 방(처음·오른쪽 옆 방)과 문으로 이어진 안 가 본 방, 지금 방은 가운데", [room.visited.has(Vector2i.ZERO), room.visited.has(Vector2i(1, 0)), um.has(Vector2i(-1, 0)), um.has(Vector2i(0, 1)), um.has(Vector2i(1, 0)), room.room_map.cell_rect(room.room_pos).get_center().round() == (Vector2(room.room_map.width(), room.room_map.height()) / 2.0).round(), room.room_map.cell_rect(Vector2i(9, 9)).size], [true, true, true, true, false, true, Vector2.ZERO])
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)

@@ -24,6 +24,7 @@ extends "res://scripts/room.gd"
 ##   다음 칸으로 뛴다. 뛰는 동안은 칸마다 발을 바꿔 든 그림, 발밑 그림자는 땅에 남아 뜬 게 보인다. 막힌 쪽을 누르면 그쪽만 본다
 ##   카메라가 늦게 따라간다(직접 따라가며 그림판을 늘 정수 픽셀에 세워 떨리지 않게, _follow_camera). 얕은 물에서는 발(아래 도트 4줄)이 잠기고 발밑에 물결 고리가 퍼진다. 물가에서는 물에 비친다
 ## - 옆 방: 문 밖 숲길 끝에서 바깥으로 누르면 화면을 밀며(젤다식) 옆 방으로. 방 자리 격자에서 이웃한 방은 같은 문을 갖고, 가 본 방은 같은 방
+## - 방 지도(오른쪽 위, 도트 기호 칸): 나온 방에 종류 기호(들판은 빈칸), 할 일 남은 방은 밝게, 지금 방은 흰 테두리, 안 가 본 옆 방은 '?'
 ## - 탐색 어둠: 아직 안 가 본 곳은 숲 너머처럼 까맣고, 손오공 둘레(SEE_R칸, 가장자리 SEE_SOFT칸은 부드럽게)가 SEE_T초에 걸쳐 서서히 밝혀진다.
 ##   한 번 밝힌 곳은 그대로 밝고, 방마다 기억한다(가 본 방으로 돌아오면 밝힌 그대로. R로 다시 지은 방은 처음부터)
 ## 조작: 방향키·WASD 이동(나중에 누른 쪽), 마우스 휠·Z 가까이(처음)/넓게(넓게는 도트 하나가 화면 한 점), F11 전체 화면, R 이 자리 방 다시 짓기, Shift+R 이전 seed,
@@ -150,6 +151,15 @@ var tall_sprites := {}        # 긴풀 칸 → 그림(TallGrass)
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
 var info: Label
 var room_pos := Vector2i.ZERO   # 세계 격자에서 이 방 자리(옆 방은 문 쪽으로 한 칸)
+var visited := {}               # 가 본 방 자리(방 지도에 칸으로 남는다)
+var room_type := {}             # 방 자리 → 종류(start 시작방 · field 들판 · treasure 보물 · merchant 상인 · rest 쉼터 · event 사건 · elite 정예 · boss 보스). 없으면 들판
+var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다·정예를 못 잡았다·사건을 지나쳤다): 지도에서 밝게, 아니면 흐리게
+var room_lair := {}             # 중간보스 굴이 있는 들판 방(나오면 '중' 표시)
+var room_met := {}              # 정예와 한 번이라도 싸운 방(그 전에는 들판처럼 보인다)
+var icon_known := {}            # 나와 본 방: 방을 나오는 순간 그 방 기호가 지도에 붙는다
+var boss_pos := Vector2i(1 << 20, 0)   # 보스방 자리(아직 방 배치가 없어 멀리). 바로 옆 방에 들어서면 지도에 뜬다
+var boss_seen := false
+var room_map: Control           # 화면 오른쪽 위 방 지도(RoomMap)
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 문·seed를 정하는 세계 seed(첫 방 seed)
 var start_doors: Array[int] = []   # 첫 방(0, 0)의 문
@@ -216,6 +226,8 @@ func _ready() -> void:
 	world_seed = room_seed
 	start_doors = doors.duplicate()
 	room_seeds[room_pos] = room_seed
+	visited[room_pos] = true
+	room_type[room_pos] = "start"
 	super()               # room.gd: 방 짓기 → 그림 데이터 → 땅 → 나무·바위 → (손오공 대신) 카메라
 	_place_lanterns()
 	_apply_palette()
@@ -676,6 +688,13 @@ func blocks_view(p: Vector2i) -> bool:
 	if cliff.has(p):
 		return not cliff_face(p)
 	return is_tree(p)
+
+
+## 보스방 바로 옆 방에 들어서면 그 문이 붉은 봉인 문이 되고 지도에 보스방이 뜬다
+func _check_boss() -> void:
+	for d in doors_at(room_pos):
+		if room_pos + D4[d] == boss_pos:
+			boss_seen = true
 
 
 ## 방보다 높은 절벽 땅인가(위·옆 변). 아래 변 절벽은 방보다 낮은 낭떠러지
@@ -1558,7 +1577,10 @@ func go_room(x: int, hop := true) -> void:
 	var k := player_cell - door_at(x)
 	var side := Vector2i(k.x * absi(D4[x].y), k.y * absi(D4[x].x))   # 숲길 가운데 줄에서 옆으로 어긋난 만큼
 	_save_fow()
+	icon_known[room_pos] = true   # 방을 나오는 순간 그 방 기호가 지도에 붙는다
 	room_pos += D4[x]
+	visited[room_pos] = true
+	_check_boss()
 	doors = doors_at(room_pos)
 	regenerate(seed_at(room_pos))
 	place_player(door_at(e) + D4[e] * (BORDER + 1) + side)
@@ -1773,6 +1795,15 @@ func _build_hud() -> void:
 	info.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	info.add_theme_constant_override("outline_size", 4)
 	layer.add_child(info)
+	room_map = RoomMap.new()
+	room_map.room = self
+	room_map.anchor_left = 1.0
+	room_map.anchor_right = 1.0
+	room_map.offset_left = -RoomMap.width() - 6
+	room_map.offset_right = -6
+	room_map.offset_top = 22
+	room_map.offset_bottom = 22 + RoomMap.height()
+	layer.add_child(room_map)
 
 
 func _update_info() -> void:
@@ -1780,6 +1811,8 @@ func _update_info() -> void:
 		return
 	info.text = "방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · P 색 · Y 요기 · V 탐색 어둠 %s · Z 넓게 · F11 전체 화면" % [room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi], "켬" if fow_on else "끔"]
 	info.add_theme_color_override("font_color", pcol(4))
+	if room_map != null:
+		room_map.queue_redraw()
 
 
 ## 검은 바탕 + 칸마다 기호: 빈 땅은 대부분 비우고 가끔 풀포기, 흙길은 이어진 흙 띠(가끔 돌), 물은 물결과 물가 테두리
@@ -2137,6 +2170,136 @@ class TallGrass extends Sprite2D:
 	func _draw() -> void:
 		for b in bits:
 			draw_rect(Rect2((b[0] as Vector2).floor(), Vector2(1, 1)), RoomDesign.ix(3))
+
+
+## 방 지도(화면 오른쪽 위, 아이작식, 도트 기호 칸): 지금 방을 가운데 두고 좌우 SPAN.x칸·위아래 SPAN.y칸까지 보인다(기획: 걸어서 알아내는 방 지도).
+##  - 처음엔 시작방만, 가 본 방에서 문으로 이어진 안 가 본 방은 짙은 1번 '?'
+##  - 방을 나오는 순간 그 방 종류 기호(7×7 ICON)가 붙는다: 시작방(절)·보물(상자)·상인(엽전)·쉼터(모닥불)·사건(두루마리)·정예(칼)·보스(요괴 탈).
+##    들판은 기호 없는 빈칸, 정예방은 정예와 싸우기 전에는 들판처럼 보인다
+##  - 할 일이 남은 방(room_todo)은 제 색 기호에 그늘 쪽 2번 테두리(밝게), 끝난 방은 기호·테두리 모두 짙은 1번(흐리게)
+##  - 중간보스 굴이 있는 들판 방은 나오면 칸 오른쪽 위에 작은 굴 입구('중' 표시, 흙길 5번)
+##  - 지금 방: 흰 4번 테두리(지도에 하나뿐). 안에는 그 방 기호가 붙어 있으면 기호(밝기 그대로), 없으면 손오공 얼굴
+##  - 보스방 바로 옆 방에 들어서면 보스방이 붉은 6번 테두리로 뜨고, 그 문 이음선은 붉은 봉인 문(두 줄 굵기에 금빛 점)
+##  - 문: 가 본 방의 문마다 옆 칸으로 이음선(흙길 5번)
+## 바탕은 검정, 바깥 테두리는 한 칸 건너 찍은 짙은 1번 점선. 색은 장면 팔레트(맑은 날 색)를 따른다
+class RoomMap extends Control:
+	const CW := 11                # 방 한 칸(픽셀)
+	const CH := 11
+	const GAP := 3                # 칸 사이(문 이음선이 지나간다)
+	const EDGE := 1               # 바깥 점선 테두리
+	const SPAN := Vector2i(3, 2)
+	const ICON := {   # 7×7. 숫자는 팔레트 번호
+		"start": ["...7...", ".66666.", "6666666", ".1.1.1.", ".1.1.1.", ".1.5.1.", "1111111"],
+		"treasure": [".......", ".55555.", "5777775", "5557555", "5555555", "5555555", "......."],
+		"merchant": ["..777..", ".77777.", "777.777", "77...77", "777.777", ".77777.", "..777.."],
+		"rest": ["...6...", "..667..", ".66776.", ".67776.", "..777..", ".5.5.5.", "5.5.5.5"],
+		"event": ["5444445", ".41114.", ".44444.", ".41414.", ".44444.", ".41114.", "5444445"],
+		"elite": ["4.....4", ".4...4.", "..4.4..", "...4...", "..4.4..", ".5...5.", "5.....5"],
+		"boss": ["7.....7", "66...66", ".66666.", "6766676", "6666666", ".6.6.6.", "..666.."],
+	}
+	const FACE := ["..5.5..", ".55555.", "5777775", "5444445", "54e4e45", "5544455", ".54445."]   # e = 눈(0번)
+	const QUESTION := [".111.", "1...1", "...1.", "..1..", ".....", "..1.."]
+	const LAIR := ["555", "5.5"]
+	var room
+
+	static func width() -> int:
+		return (SPAN.x * 2 + 1) * (CW + GAP) + GAP + EDGE * 2
+
+	static func height() -> int:
+		return (SPAN.y * 2 + 1) * (CH + GAP) + GAP + EDGE * 2
+
+	## 지도 위 방 자리 p의 칸(지도 밖이면 크기 0)
+	func cell_rect(p: Vector2i) -> Rect2:
+		var d: Vector2i = p - room.room_pos
+		if absi(d.x) > SPAN.x or absi(d.y) > SPAN.y:
+			return Rect2()
+		return Rect2(EDGE + GAP + (d.x + SPAN.x) * (CW + GAP), EDGE + GAP + (d.y + SPAN.y) * (CH + GAP), CW, CH)
+
+	## 안 가 본 옆 방: 가 본 방에서 문으로 이어진 칸(지도에 뜬 보스방은 빼고)
+	func unknown() -> Array:
+		var out := []
+		for v in room.visited:
+			for d in room.doors_at(v):
+				var n: Vector2i = v + room.D4[d]
+				if not room.visited.has(n) and not out.has(n) and not (room.boss_seen and n == room.boss_pos):
+					out.append(n)
+		return out
+
+	## 방 p를 지도에 어떻게 그리나: {icon: 기호 이름(빈칸이면 ""), frame: 테두리 번호(-1이면 없음), dim: 흐리게, lair: '중' 표시, q: '?'}
+	func look(p: Vector2i) -> Dictionary:
+		if not room.visited.has(p):
+			if room.boss_seen and p == room.boss_pos:
+				return {"icon": "boss", "frame": 6, "dim": false, "lair": false, "q": false}
+			return {"icon": "", "frame": -1, "dim": true, "lair": false, "q": unknown().has(p)}
+		var t: String = room.room_type.get(p, "field")
+		var shown: bool = room.icon_known.has(p) and t != "field" and (t != "elite" or room.room_met.has(p))
+		var dim: bool = not room.room_todo.get(p, false)
+		var cur: bool = p == room.room_pos
+		var icon := t if shown else ("face" if cur else "")
+		var frame := 4 if cur else (2 if shown and not dim else 1)
+		return {"icon": icon, "frame": frame, "dim": dim and icon != "face", "lair": room.room_lair.has(p) and room.icon_known.has(p), "q": false}
+
+	func _pattern(at: Vector2, rows: Array, dim := false) -> void:
+		for y in rows.size():
+			var row: String = rows[y]
+			for x in row.length():
+				var ch := row[x]
+				if ch != ".":
+					var i := 0 if ch == "e" else int(ch)
+					draw_rect(Rect2(at + Vector2(x, y), Vector2.ONE), room.pcol(1 if dim and i != 0 else i))
+
+	func _frame(r: Rect2, c: Color) -> void:
+		draw_rect(Rect2(r.position, Vector2(CW, 1)), c)
+		draw_rect(Rect2(r.position + Vector2(0, CH - 1), Vector2(CW, 1)), c)
+		draw_rect(Rect2(r.position, Vector2(1, CH)), c)
+		draw_rect(Rect2(r.position + Vector2(CW - 1, 0), Vector2(1, CH)), c)
+
+	func _draw() -> void:
+		var W := width()
+		var Hh := height()
+		var inner := Rect2(EDGE, EDGE, W - EDGE * 2, Hh - EDGE * 2)
+		draw_rect(Rect2(0, 0, W, Hh), room.pcol(0))
+		for x in range(0, W, 2):   # 바깥 점선
+			draw_rect(Rect2(x, 0, 1, 1), room.pcol(1))
+			draw_rect(Rect2(x, Hh - 1, 1, 1), room.pcol(1))
+		for y in range(0, Hh, 2):
+			draw_rect(Rect2(0, y, 1, 1), room.pcol(1))
+			draw_rect(Rect2(W - 1, y, 1, 1), room.pcol(1))
+		for v in room.visited:   # 문 이음선(보스방으로 가는 문은 붉은 봉인 문)
+			var r := cell_rect(v)
+			if r.size == Vector2.ZERO:
+				continue
+			for d in room.doors_at(v):
+				var dv: Vector2i = room.D4[d]
+				var c := (r.position + Vector2(CW / 2, CH / 2)).floor()
+				var seal: bool = room.boss_seen and v + dv == room.boss_pos
+				var link := Rect2(c.x, r.end.y, 1, GAP) if dv == Vector2i.DOWN else (Rect2(c.x, r.position.y - GAP, 1, GAP) if dv == Vector2i.UP \
+					else (Rect2(r.end.x, c.y, GAP, 1) if dv == Vector2i.RIGHT else Rect2(r.position.x - GAP, c.y, GAP, 1)))
+				if seal:
+					link = link.grow_individual(0, 0, 1 if dv.y != 0 else 0, 1 if dv.x != 0 else 0)
+				draw_rect(link.intersection(inner), room.pcol(6 if seal else 5))
+				if seal:
+					draw_rect(Rect2(link.get_center().floor(), Vector2.ONE).intersection(inner), room.pcol(7))
+		var cells: Array = unknown()
+		if room.boss_seen:
+			cells.append(room.boss_pos)
+		cells.append_array(room.visited.keys())
+		for p in cells:
+			var r := cell_rect(p)
+			if r.size == Vector2.ZERO:
+				continue
+			var lk := look(p)
+			if lk["q"]:
+				_pattern(r.position + Vector2(3, 2), QUESTION)
+				continue
+			if lk["frame"] >= 0:
+				_frame(r, room.pcol(lk["frame"]))
+			if lk["icon"] == "face":
+				_pattern(r.position + Vector2(2, 2), FACE)
+			elif lk["icon"] != "":
+				_pattern(r.position + Vector2(2, 2), ICON[lk["icon"]], lk["dim"])
+			if lk["lair"]:
+				_pattern(r.position + Vector2(7, 1), LAIR, lk["dim"])
 
 
 ## 햇빛 사각형(그림은 셰이더가 다 한다)
