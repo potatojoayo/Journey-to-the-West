@@ -5,7 +5,7 @@
 #   - 빛 받는 왼쪽은 3번, 그늘진 오른쪽은 2번: 밝기만이 아니라 색 자체가 바뀐다(예: 연두 ↔ 청록)
 #   - 나무·바위·덤불·돌은 한 줄 건너 한 줄만 칠한 가로 줄무늬(옛 모니터 주사선 느낌)
 #   - 나무는 한 칸 폭, 두 칸 높이(위 칸으로 솟아 숲이 겹겹이 보인다), 층마다 톱니 끝
-#   tiles.png  16픽셀 칸 8×6: 0줄 풀포기, 1줄 디딤돌 길, 2줄 물결, 3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무), 5줄 바위·자갈·덤불·꽃·석등
+#   tiles.png  16픽셀 칸 8×6: 0줄 풀포기(빈 땅을 고르게 채운다), 1줄 디딤돌 길, 2줄 비움(물은 게임이 물가 선·잔물결로 그린다), 3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무), 5줄 바위·자갈·덤불·꽃·석등
 # python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph)
 import math, os, sys
 from PIL import Image
@@ -27,20 +27,33 @@ def put(p, ox, oy, pts, i, w=T, h=T):
 
 
 # ---------- 풀포기·디딤돌·물결 ----------
-def tuft(p, ox, oy, x, y):
+def vtuft(p, ox, oy, x, y):
+    """작은 풀포기 ᐯ"""
     put(p, ox, oy, [(x - 1, y), (x + 1, y)], 3)
     put(p, ox, oy, [(x, y + 1)], 2)
 
 
+def sprout(p, ox, oy, x, y):
+    """새싹 ✚ 꼴"""
+    put(p, ox, oy, [(x, y - 1), (x - 1, y), (x + 1, y)], 3)
+    put(p, ox, oy, [(x, y + 1)], 2)
+
+
 def grass(p, ox, oy, k):
-    if k == 1:
-        tuft(p, ox, oy, 5, 10)
+    """빈 땅을 고르게 채우는 풀포기: 타일마다 둘~셋, 자리는 엇갈린 격자(이어 붙이면 고른 리듬)"""
+    if k == 0:
+        vtuft(p, ox, oy, 4, 4)
+        vtuft(p, ox, oy, 12, 12)
+    elif k == 1:
+        sprout(p, ox, oy, 11, 4)
+        vtuft(p, ox, oy, 4, 11)
     elif k == 2:
-        tuft(p, ox, oy, 4, 4)
-        tuft(p, ox, oy, 11, 11)
-    elif k == 3:
-        put(p, ox, oy, [(11, 5)], 2)
-        tuft(p, ox, oy, 6, 12)
+        vtuft(p, ox, oy, 4, 5)
+        vtuft(p, ox, oy, 12, 3)
+        sprout(p, ox, oy, 8, 12)
+    else:
+        vtuft(p, ox, oy, 7, 7)
+        put(p, ox, oy, [(13, 13)], 2)
 
 
 def stone(p, ox, oy, x0, y0, w, h):
@@ -53,17 +66,11 @@ def stone(p, ox, oy, x0, y0, w, h):
 
 
 def path(p, ox, oy, k):
-    spots = [[(2, 2, 5, 4), (9, 7, 5, 4), (3, 11, 4, 3)], [(1, 6, 5, 4), (8, 1, 5, 4), (9, 10, 5, 4)], [(4, 3, 6, 4), (1, 10, 4, 3), (9, 10, 5, 4)]][k]
-    for s in spots:
-        stone(p, ox, oy, *s)
-    put(p, ox, oy, [(13 - k * 4, 13 - k), (7 + k, 8 - k * 2)], 5)
-
-
-def water(p, ox, oy, k):
-    for x0, y in [(1 + k * 2, 4), (9 + k * 2, 4), (5 + k * 2, 11), (13 + k * 2, 11)]:
-        pts = [(x0 % 16, y), ((x0 + 1) % 16, y - 1), ((x0 + 2) % 16, y - 1), ((x0 + 3) % 16, y)]
-        put(p, ox, oy, pts, 2)
-    put(p, ox, oy, [((6 + k * 5) % 16, 7)], 4)
+    """흙길: 타일마다 디딤돌 하나~둘(성기게), 사이에 흙 점 한둘"""
+    spots = [[(2, 3, 5, 3), (9, 10, 5, 3)], [(5, 6, 6, 4)], [(9, 2, 5, 3), (3, 10, 4, 3)]][k]
+    for st in spots:
+        stone(p, ox, oy, *st)
+    put(p, ox, oy, [(13 - k * 4, 13 - k), (7 + k, 1 + k * 2)], 5)
 
 
 # ---------- 나무(16×32) ----------
@@ -153,7 +160,6 @@ for k in range(4):
     grass(px, k * T, 0, k)
 for k in range(3):
     path(px, k * T, T, k)
-    water(px, k * T, T * 2, k)
 for k in range(4):
     tree(px, k * T, T * 3, k)
 for k in range(5):

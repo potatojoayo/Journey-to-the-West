@@ -21,17 +21,51 @@ func _sprites(room) -> int:
 	return room.world.get_children().size()
 
 
+## 그려야 할 기호 수: 바위 + 시야 안(숲 깊이 3 이하) 나무
+func _expected(room) -> int:
+	var n := 0
+	for p in room.border_trees:
+		n += 1 if room.depth.get(p, 1) < 4 else 0
+	for y in room.MH:
+		for x in room.MW:
+			var c := Vector2i(x, y)
+			if room.at(c) == room.ROCK:
+				n += 1
+			elif room.at(c) == room.TREE and room.depth.get(c, 1) < 4:
+				n += 1
+	return n
+
+
 func _run() -> void:
 	var room = load("res://scenes/room_design.tscn").instantiate()
 	root.add_child(room)
 	await process_frame
 	check("캐릭터 없음(카메라만)", [room.player == null, room.camera != null], [true, true])
-	# 나무·바위 기호는 둘레 숲 + 방 안 나무·바위 칸마다 하나, 석등 셋까지
-	var props: int = room.border_trees.size()
-	for v in room.t:
-		props += 1 if v == room.TREE or v == room.ROCK else 0
-	var n: int = _sprites(room)
-	check("나무·바위마다 기호 하나(+석등 1~3)", n - props >= 1 and n - props <= 3, true)
+	# 기호는 바위마다, 시야 안 나무마다 하나(숲 깊이 4부터는 어둠이라 안 그린다), 석등 1~3
+	var extra: int = _sprites(room) - _expected(room)
+	check("바위·보이는 나무마다 기호 하나(+석등 1~3)", extra >= 1 and extra <= 3, true)
+	# 숲은 매끈한 덩이: 혼자 떨어진 나무(이웃 8칸에 나무 없음)가 없다
+	var lonely := 0
+	for y in room.MH:
+		for x in room.MW:
+			var c := Vector2i(x, y)
+			if room.at(c) != room.TREE:
+				continue
+			var nb := 0
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if (dx != 0 or dy != 0) and room.is_tree(c + Vector2i(dx, dy)):
+						nb += 1
+			lonely += 1 if nb == 0 else 0
+	check("혼자 떨어진 나무 없음", lonely, 0)
+	# 시야: 빈 땅에 맞닿은 나무는 깊이 1(보임), 깊이 3 넘는 숲은 어둠 막이 덮는다
+	var edge_ok := true
+	for y in room.MH:
+		for x in room.MW:
+			var c := Vector2i(x, y)
+			if room.at(c) == room.TREE and room.D4.any(func(d): return room.at(c + d) == room.FLOOR) and room.depth.get(c, 0) != 1:
+				edge_ok = false
+	check("숲 가장자리는 깊이 1, 어둠 막 있음", [edge_ok, room.get_node_or_null("Fog") != null, room.depth.values().max() >= 3], [true, true, true])
 	# 물 = 물 칸, 흙길은 빈 땅(또는 문 밖 숲길)에만, 물 둘레 한 칸에는 없다, 문마다 닿는다
 	var pond_ok := true
 	for y in room.MH:
@@ -54,10 +88,8 @@ func _run() -> void:
 	var before: PackedByteArray = room.t.duplicate()
 	room.regenerate(room.room_seed + 1)
 	await process_frame
-	var props2: int = room.border_trees.size()
-	for v in room.t:
-		props2 += 1 if v == room.TREE or v == room.ROCK else 0
-	check("R: 다른 방으로 다시 짓기", [room.room_seed, room.t != before, room._doors_connected(), _sprites(room) - props2 >= 1], [8, true, true, true])
+	var extra2: int = _sprites(room) - _expected(room)
+	check("R: 다른 방으로 다시 짓기", [room.room_seed, room.t != before, room._doors_connected(), extra2 >= 1 and extra2 <= 3], [8, true, true, true])
 	check("다시 지어도 팔레트는 그대로", room.pal_i, 1)
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)

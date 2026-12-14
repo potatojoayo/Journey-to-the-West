@@ -1,8 +1,12 @@
 class_name RoomDesign
 extends "res://scripts/room.gd"
 ## 방 디자인 보기: 캐릭터·전투 없이 기호 타일과 나무만으로 방 하나를 채운다(그림 스타일 시안을 이어받음).
-## - 방 짓기는 room.gd 그대로(프로토타입 M6 산기슭 숲: 나무 무리·연못·바위·문 안쪽 비우기, 둘레 숲과 문 밖 숲길)
-## - 그 위에 흙길(첫 문에서 다른 문으로 가는 가장 짧은 길 + 문 밖 숲길을 잡음으로 넓힘, 물 둘레 한 칸 제외)과 석등
+## - 방 짓기(이 장면만의 것): 방 끝 숲 띠 + 타원 숲 덩이 몇 개를 세포 자동자로 다듬어 가장자리가 매끈한 숲, 연못 하나,
+##   바위는 숲 가장자리에 붙여 몇 개와 빈 땅에 작은 무리 하나둘. 문 안쪽 비우기·문끼리 이어짐은 room.gd와 같다. 방 밖 둘레는 숲길 빼고 빽빽한 숲
+## - 숲 안쪽은 시야 밖: 열린 땅에서 한 칸 안쪽(가장자리) 나무까지만 보이고 두 칸째는 반쯤, 그 안은 어둠(부드럽게 이어지는 어둠 막)
+## - 빈 땅은 풀포기로 고르게 채우고, 흙길(첫 문에서 다른 문으로 가는 가장 짧은 길 + 문 밖 숲길, 물 둘레 한 칸 제외)과 석등
+## - 물은 안을 비워 두고(검은 물), 물가를 둥글게 이어진 두 줄(바깥 3번·안쪽 2번)로 그린다. 물 위에는 잔물결이
+##   점 둘 → 짧은 줄 둘 → 긴 줄 → 마루(가운데 흰 점) → 흐린 줄 순서로 생겼다 사라지고 다른 자리에서 다시 생긴다
 ## - 그림은 인덱스 색(회색 8단계 = 팔레트 번호. art/glyph_kit.py → godot/art/glyph/tiles.png). 방 전체에 palette.gdshader를 씌워
 ##   번호를 장면 팔레트 8색으로 바꾼다: 0 바탕·1 짙은 그늘·2 그늘 쪽 색·3 빛 받는 쪽 색·4 밝은 빛·5 땅·길·6 강조·7 강조2
 ## - 나무는 한 칸 폭 두 칸 높이(위 칸으로 솟아 숲이 겹친다), 한 줄 건너 칠한 줄무늬, 빛 받는 왼쪽과 그늘 오른쪽이 다른 색
@@ -24,6 +28,7 @@ const ZOOMS := [1.0, 0.5]     # 0.5면 방 전체가 거의 다 보이고 도트
 var pal_i := 0
 var mat: ShaderMaterial
 var dirt := {}                # 칸 → 흙길
+var depth := {}               # 숲 칸 → 열린 땅에서 몇 칸 안쪽인가(1 = 가장자리)
 var pond := {}                # 칸 → 물
 var night: CanvasModulate
 var light_tex: GradientTexture2D
@@ -120,9 +125,118 @@ func regenerate(seed_: int) -> void:
 	_update_info()
 
 
-# ---------- 그림 데이터: 둘레 숲(room.gd), 물, 흙길 ----------
+# ---------- 방 짓기(방 디자인용) ----------
+## 방 끝 숲 띠 + 타원 숲 덩이 3~5개 → 세포 자동자로 다듬기(이웃 8칸 중 숲 5칸 이상이면 숲, 2칸 이하면 빈 땅) → 연못 →
+## 바위(숲 가장자리에 붙여 5~9개, 빈 땅에 두세 개짜리 무리 1~2) → 문 안쪽 비우기 → 문끼리 이어지고 빈 땅이 넉넉한지 확인
+func _gen_room() -> void:
+	var nz := FastNoiseLite.new()
+	nz.frequency = 0.18
+	for tries in 400:
+		nz.seed = rng.randi()
+		t.resize(MW * MH)
+		t.fill(FLOOR)
+		for y in MH:
+			for x in MW:
+				var d := mini(mini(x, y), mini(MW - 1 - x, MH - 1 - y))
+				if 1.7 - d * 0.75 + nz.get_noise_2d(x, y) * 0.6 > 0.5:
+					_put(Vector2i(x, y), TREE)
+		for k in rng.randi_range(3, 5):
+			var c := Vector2(rng.randf_range(4, MW - 5), rng.randf_range(3, MH - 4))
+			var r := Vector2(rng.randf_range(2.0, 5.0), rng.randf_range(1.5, 3.2))
+			for y in MH:
+				for x in MW:
+					var q := Vector2((x - c.x) / r.x, (y - c.y) / r.y)
+					if q.length_squared() <= 1.0 + nz.get_noise_2d(x * 2.0, y * 2.0) * 0.5:
+						_put(Vector2i(x, y), TREE)
+		_smooth_trees(2)
+		if rng.randf() < 0.75:
+			for attempt in 40:
+				var c := Vector2(rng.randf_range(6, MW - 7), rng.randf_range(4, MH - 5))
+				if at(Vector2i(c)) != FLOOR or doors.any(func(dd): return Vector2(door_in(dd)).distance_to(c) < 7.0):
+					continue
+				var r := Vector2(rng.randf_range(2.6, 4.4), rng.randf_range(1.9, 2.9))
+				for y in MH:
+					for x in MW:
+						var q := Vector2((x + 0.5 - c.x) / r.x, (y + 0.5 - c.y) / r.y)
+						if q.length_squared() <= 1.0 + nz.get_noise_2d(x * 3.0, y * 3.0) * 0.2 and at(Vector2i(x, y)) == FLOOR:
+							_put(Vector2i(x, y), WATER)
+				_smooth_water(2)
+				break
+		var edge: Array = []
+		for y in range(1, MH - 1):
+			for x in range(1, MW - 1):
+				var p := Vector2i(x, y)
+				if at(p) == FLOOR and D4.any(func(dd): return at(p + dd) == TREE):
+					edge.append(p)
+		for k in rng.randi_range(5, 9):
+			if not edge.is_empty():
+				_put(edge[rng.randi_range(0, edge.size() - 1)], ROCK)
+		for k in rng.randi_range(1, 2):
+			var p := Vector2i(rng.randi_range(5, MW - 6), rng.randi_range(4, MH - 5))
+			for dd in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(0, 1)].slice(0, rng.randi_range(2, 3)):
+				if at(p + dd) == FLOOR:
+					_put(p + dd, ROCK)
+		for d in doors:
+			var p := door_in(d)
+			for i in 3:
+				var c: Vector2i = p - D4[d] * i
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						_put(c + Vector2i(dx, dy), FLOOR)
+		var open := 0
+		for v in t:
+			open += 1 if v == FLOOR else 0
+		if _doors_connected() and open >= MW * MH * 0.45:
+			return
+
+
+## 연못 물가 다듬기: 상하좌우에 물이 하나 이하인 물 칸은 땅으로(삐죽 나온 칸), 셋 이상인 빈 땅은 물로(파인 칸)
+func _smooth_water(times: int) -> void:
+	for n in times:
+		var next := t.duplicate()
+		for y in MH:
+			for x in MW:
+				var p := Vector2i(x, y)
+				var c := 0
+				for d in D4:
+					c += 1 if at(p + d) == WATER else 0
+				if at(p) == WATER and c <= 1:
+					next[y * MW + x] = FLOOR
+				elif at(p) == FLOOR and c >= 3:
+					next[y * MW + x] = WATER
+		t = next
+
+
+## 숲을 세포 자동자로 다듬는다(물·바위는 그대로). 방 밖은 숲으로 친다
+func _smooth_trees(times: int) -> void:
+	for n in times:
+		var next := t.duplicate()
+		for y in MH:
+			for x in MW:
+				var p := Vector2i(x, y)
+				if at(p) == WATER or at(p) == ROCK:
+					continue
+				var c := 0
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						if (dx != 0 or dy != 0) and at(p + Vector2i(dx, dy)) == TREE:
+							c += 1
+				if c >= 5:
+					next[y * MW + x] = TREE
+				elif c <= 2:
+					next[y * MW + x] = FLOOR
+		t = next
+
+
+# ---------- 그림 데이터: 둘레 숲, 물, 흙길, 숲 깊이 ----------
 func _build_visual_data() -> void:
 	super()
+	border_trees.clear()   # 방 밖 둘레는 숲길만 빼고 빽빽한 숲(안쪽은 어차피 시야 밖)
+	for y in range(-BORDER, MH + BORDER):
+		for x in range(-BORDER, MW + BORDER):
+			var p := Vector2i(x, y)
+			if not in_map(p) and not _corridor(p):
+				border_trees.append(p)
 	for y in MH:
 		for x in MW:
 			if at(Vector2i(x, y)) == WATER:
@@ -142,11 +256,42 @@ func _build_visual_data() -> void:
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
 				var n: Vector2i = c + Vector2i(dx, dy)
-				if nz.get_noise_2d(n.x, n.y) > (0.0 if dx == 0 or dy == 0 else 0.35):
+				if (dx == 0 or dy == 0) and nz.get_noise_2d(n.x, n.y) > 0.3:   # 길은 한 칸, 가끔 옆으로 한 칸 넓다
 					dirt[n] = true
 	for c in dirt.keys():
 		if not _dirt_ok(c):
 			dirt.erase(c)
+	_build_depth()
+
+
+func is_tree(p: Vector2i) -> bool:
+	if in_map(p):
+		return at(p) == TREE
+	return border_trees.has(p) or p.x < -BORDER or p.y < -BORDER or p.x >= MW + BORDER or p.y >= MH + BORDER
+
+
+## 숲 깊이: 열린 땅(숲이 아닌 칸)과 8방향으로 맞닿은 숲이 1, 그 안쪽으로 한 칸씩 +1
+func _build_depth() -> void:
+	depth.clear()
+	var q: Array[Vector2i] = []
+	for y in range(-BORDER, MH + BORDER):
+		for x in range(-BORDER, MW + BORDER):
+			var p := Vector2i(x, y)
+			if not is_tree(p):
+				continue
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if not depth.has(p) and not is_tree(p + Vector2i(dx, dy)):
+						depth[p] = 1
+						q.append(p)
+	while not q.is_empty():
+		var c: Vector2i = q.pop_front()
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var n: Vector2i = c + Vector2i(dx, dy)
+				if is_tree(n) and not depth.has(n) and n.x >= -BORDER and n.y >= -BORDER and n.x < MW + BORDER and n.y < MH + BORDER:
+					depth[n] = depth[c] + 1
+					q.append(n)
 
 
 func near_water(c: Vector2i) -> bool:
@@ -194,6 +339,87 @@ func _build_ground() -> void:
 	g.room = self
 	g.tex = load(GL + "tiles.png")
 	add_child(g)
+	_build_water()
+
+
+# ---------- 물: 둥근 두 줄 물가 + 잔물결 ----------
+## 물 칸을 도트(칸 하나 = 도트 16) 마스크로 펴서 세 번 흐린 뒤 0.5로 자르면 볼록한 모서리는 둥글게 깎이고 오목한 곳은 메워진다.
+## 그 가장자리 도트가 바깥 선(3번), 한 겹 안쪽이 안쪽 선(2번). 물가에서 충분히 떨어진 도트는 잔물결 자리
+func _build_water() -> void:
+	if pond.is_empty():
+		return
+	var lo := Vector2i(MW, MH)
+	var hi := Vector2i(-1, -1)
+	for c in pond:
+		lo = lo.min(c)
+		hi = hi.max(c)
+	lo -= Vector2i.ONE
+	hi += Vector2i.ONE
+	var w := (hi.x - lo.x + 1) * 16
+	var h := (hi.y - lo.y + 1) * 16
+	var m := PackedFloat32Array()
+	m.resize(w * h)
+	for y in h:
+		for x in w:
+			m[y * w + x] = 1.0 if pond.has(lo + Vector2i(x / 16, y / 16)) else 0.0
+	for k in 3:   # 세 번 흐리면 모서리가 둥근 호에 가까워진다
+		m = _box_blur(m, w, h, 4)
+	var inside := func(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < w and y < h and m[y * w + x] >= 0.5
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var outer := {}
+	for y in h:
+		for x in w:
+			if inside.call(x, y) and (not inside.call(x - 1, y) or not inside.call(x + 1, y) or not inside.call(x, y - 1) or not inside.call(x, y + 1)):
+				outer[Vector2i(x, y)] = true
+				img.set_pixel(x, y, ix(3))
+	var spots: Array[Vector2] = []
+	for y in h:
+		for x in w:
+			if not inside.call(x, y) or outer.has(Vector2i(x, y)):
+				continue
+			if outer.has(Vector2i(x - 1, y)) or outer.has(Vector2i(x + 1, y)) or outer.has(Vector2i(x, y - 1)) or outer.has(Vector2i(x, y + 1)):
+				img.set_pixel(x, y, ix(2))
+			elif m[y * w + x] >= 0.999 and x % 3 == 0 and y % 3 == 0:
+				spots.append((Vector2(lo * 16) + Vector2(x, y)) * K)   # 물가에서 도트 몇 칸 넘게 떨어진 곳
+	var shore := Sprite2D.new()
+	shore.name = "Shore"
+	shore.texture = ImageTexture.create_from_image(img)
+	shore.centered = false
+	shore.position = Vector2(lo) * CS
+	shore.scale = Vector2(K, K)
+	add_child(shore)
+	var rip := Ripples.new()
+	rip.name = "Ripples"
+	rip.spots = spots
+	rip.count = clampi(pond.size() / 3, 3, 14)   # 물 칸 셋에 하나쯤
+	rip.seed_ = room_seed
+	add_child(rip)
+
+
+## 가로·세로 상자 흐림(반지름 r, 바깥은 0)
+static func _box_blur(m: PackedFloat32Array, w: int, h: int, r: int) -> PackedFloat32Array:
+	var tmp := PackedFloat32Array()
+	tmp.resize(w * h)
+	var n := float(r * 2 + 1)
+	for y in h:
+		for x in w:
+			var acc := 0.0
+			for k in range(-r, r + 1):
+				var xx := x + k
+				if xx >= 0 and xx < w:
+					acc += m[y * w + xx]
+			tmp[y * w + x] = acc / n
+	var out := PackedFloat32Array()
+	out.resize(w * h)
+	for y in h:
+		for x in w:
+			var acc := 0.0
+			for k in range(-r, r + 1):
+				var yy := y + k
+				if yy >= 0 and yy < h:
+					acc += tmp[yy * w + x]
+			out[y * w + x] = acc / n
+	return out
 
 
 func _glyph(region: Rect2, at_cell: Vector2i, offset := Vector2(-8, -15)) -> Sprite2D:
@@ -223,13 +449,39 @@ func _build_props() -> void:
 	for p in cells:
 		if in_map(p) and at(p) == ROCK:
 			_glyph(Rect2(Vector2(0 if pr.randf() < 0.75 else 1, 5) * 16, Vector2(16, 16)), p)
-		elif in_map(p) and pr.randf() < 0.15:
+			continue
+		var dep: int = depth.get(p, 1)
+		if dep >= 4:
+			continue   # 시야 밖(어둠 막이 덮는다)
+		# 나무(16×32, 위 칸으로 솟는다)는 칸에 맞춰 줄 세운다: 큰 전나무가 대부분, 중간·잎나무·작은 둘이 가끔.
+		# 숲 가장자리 몇 그루는 덤불. 빛이 늘 왼쪽에서 오므로 좌우는 뒤집지 않는다
+		var h := cell_hash(p.x, p.y, room_seed + 5) % 20
+		if in_map(p) and dep == 1 and h == 0:
 			_glyph(Rect2(Vector2(2, 5) * 16, Vector2(16, 16)), p)
-		else:
-			# 나무(16×32, 위 칸으로 솟는다): 큰 전나무·중간·작은 둘·잎나무. 도트 단위로 조금 흔들어 줄 서 보이지 않게.
-			# 빛이 늘 왼쪽에서 오므로 좌우는 뒤집지 않는다
-			var s := _glyph(Rect2(Vector2(pr.randi_range(0, 3) * 16, 48), Vector2(16, 32)), p, Vector2(-8, -31))
-			s.position += Vector2(pr.randi_range(-2, 2), pr.randi_range(-2, 0)) * K
+			continue
+		var v := 0 if h < 12 else (1 if h < 16 else (3 if h < 19 else 2))
+		_glyph(Rect2(Vector2(v * 16, 48), Vector2(16, 32)), p, Vector2(-8, -31))
+	_build_fog()
+
+
+## 어둠 막: 칸마다 숲 깊이로 투명도(가장자리 0, 두 칸째 0.6, 그 안 1)를 정한 작은 그림을 칸 크기로 키워 부드럽게 덮는다
+func _build_fog() -> void:
+	var w := MW + BORDER * 2
+	var h := MH + BORDER * 2
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var d: int = depth.get(Vector2i(x - BORDER, y - BORDER), 0)
+			img.set_pixel(x, y, Color(0, 0, 0, 0.0 if d <= 1 else (0.6 if d == 2 else 1.0)))
+	var fog := Sprite2D.new()
+	fog.name = "Fog"
+	fog.texture = ImageTexture.create_from_image(img)
+	fog.centered = false
+	fog.position = Vector2(-BORDER, -BORDER) * CS
+	fog.scale = Vector2(CS, CS)
+	fog.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	fog.z_index = 5
+	add_child(fog)
 
 
 ## 손오공 대신 자유 카메라
@@ -349,31 +601,77 @@ class GlyphGround extends Node2D:
 				var h: int = RoomDesign.cell_hash(x, y, room.room_seed)
 				var src := Vector2i(-1, -1)
 				if room.in_map(p) and room.at(p) == room.WATER:
-					src = Vector2i(h % 3, 2)
+					pass   # 물 안은 비워 둔다(물가 두 줄과 잔물결이 따로 그린다)
 				elif room.dirt.has(p):
 					src = Vector2i(h % 3, 1)
 				elif (room.in_map(p) and room.at(p) == room.FLOOR) or (not room.in_map(p) and not room.border_trees.has(p)):
-					var k := h % 10
-					src = Vector2i(0 if k < 5 else (1 if k < 8 else (2 if k < 9 else 3)), 0)
+					var k := h % 20
+					src = Vector2i(k % 4, 0) if k >= 2 else Vector2i(-1, -1)   # 열에 아홉은 풀포기
 				elif room.in_map(p) and room.at(p) == room.ROCK:
 					src = Vector2i(3, 0)
 				if src.x >= 0:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)))
 				if room.in_map(p) and room.at(p) == room.FLOOR and not room.dirt.has(p) and h % 23 == 0:
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 5) * 16, Vector2(16, 16)))   # 꽃
-		# 물가: 물 칸이 땅과 맞닿은 변에 도트 한 줄(2번 색)
-		var shore := RoomDesign.ix(2)
-		for y in room.MH:
-			for x in room.MW:
-				var p := Vector2i(x, y)
-				if room.at(p) != room.WATER:
-					continue
-				var o := Vector2(p) * 32
-				if room.at(p + Vector2i.UP) != room.WATER:
-					draw_rect(Rect2(o, Vector2(32, 2)), shore)
-				if room.at(p + Vector2i.DOWN) != room.WATER:
-					draw_rect(Rect2(o + Vector2(0, 30), Vector2(32, 2)), shore)
-				if room.at(p + Vector2i.LEFT) != room.WATER:
-					draw_rect(Rect2(o, Vector2(2, 32)), shore)
-				if room.at(p + Vector2i.RIGHT) != room.WATER:
-					draw_rect(Rect2(o + Vector2(30, 0), Vector2(2, 32)), shore)
+
+
+## 잔물결: 물가에서 떨어진 자리에 몇 개가 저마다 점 둘 → 짧은 줄 둘 → 긴 줄 → 마루(가운데 흰 점) → 흐린 줄로 생겼다 사라지고,
+## 잠깐 쉬었다가 다른 자리에서 다시 생긴다(도트 단위, 팔레트 번호로 칠한다)
+class Ripples extends Node2D:
+	const FRAME := 0.16
+	const STEPS := 5
+	var spots: Array[Vector2] = []
+	var count := 3
+	var seed_ := 0
+	var rng := RandomNumberGenerator.new()
+	var items: Array = []   # [자리, 단계(-1이면 쉬는 중), 남은 시간]
+
+	func _ready() -> void:
+		rng.seed = seed_ * 17 + 3
+		for i in count:
+			items.append([_pick(), rng.randi_range(-1, STEPS - 1), rng.randf_range(0.0, 0.6)])
+
+	func _pick() -> Vector2:
+		return spots[rng.randi_range(0, spots.size() - 1)] if not spots.is_empty() else Vector2.ZERO
+
+	func _process(delta: float) -> void:
+		if spots.is_empty():
+			return
+		for it in items:
+			it[2] -= delta
+			if it[2] > 0.0:
+				continue
+			it[1] += 1
+			if it[1] >= STEPS:          # 다 사라지면 쉬었다가 다른 자리에서
+				it[1] = -1
+				it[0] = _pick()
+				it[2] = rng.randf_range(0.2, 1.0)
+			else:
+				it[2] = FRAME
+		queue_redraw()
+
+	func _dash(c: Vector2, x0: int, x1: int, y: int, col: Color) -> void:
+		draw_rect(Rect2(c + Vector2(x0, y) * 2, Vector2(x1 - x0 + 1, 1) * 2), col)
+
+	func _draw() -> void:
+		var lit := RoomDesign.ix(3)
+		var hi := RoomDesign.ix(4)
+		var dim := RoomDesign.ix(2)
+		for it in items:
+			var c: Vector2 = it[0]
+			match it[1]:
+				0:
+					_dash(c, -3, -3, 0, lit)
+					_dash(c, 3, 3, 0, lit)
+				1:
+					_dash(c, -4, -2, 0, lit)
+					_dash(c, 2, 4, 0, lit)
+				2:
+					_dash(c, -4, 4, 0, lit)
+				3:
+					_dash(c, -4, -2, 0, lit)
+					_dash(c, 2, 4, 0, lit)
+					_dash(c, -1, 1, -1, lit)
+					_dash(c, 0, 0, -1, hi)
+				4:
+					_dash(c, -4, 4, 0, dim)
