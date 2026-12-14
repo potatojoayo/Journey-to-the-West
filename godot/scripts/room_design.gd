@@ -160,7 +160,10 @@ var room_met := {}              # 정예와 한 번이라도 싸운 방(그 전�
 var icon_known := {}            # 나와 본 방: 방을 나오는 순간 그 방 기호가 지도에 붙는다
 var boss_pos := Vector2i(1 << 20, 0)   # 보스방 자리(아직 방 배치가 없어 멀리). 바로 옆 방에 들어서면 지도에 뜬다
 var boss_seen := false
-var room_map: Control           # 화면 오른쪽 위 방 지도(RoomMap)
+var room_map: Control           # 화면 오른쪽 위 작은 지도(RoomMap, 두 배 도트, 지금 방 둘레 5×3칸)
+var full_map: Control           # M으로 펴는 전체 지도(가 본 방 모두, 화면 가운데, 두 배 도트)
+const MAP_SCALE := 2            # 지도 도트 하나 = 화면 픽셀 둘(기호가 또렷하게)
+const FULL_MAP_MAX := 3         # 전체 지도는 화면(가로 80%·세로 75%)에 들어가는 가장 큰 정수 배, 많아야 세 배
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 문·seed를 정하는 세계 seed(첫 방 seed)
 var start_doors: Array[int] = []   # 첫 방(0, 0)의 문
@@ -1338,6 +1341,36 @@ func _reveal(delta: float) -> void:
 	fow_tex.update(fow_img)
 
 
+## M: 전체 지도를 펴고 접는다. 펴 있는 동안 작은 지도는 숨긴다
+func set_full_map(on: bool) -> void:
+	full_map.visible = on
+	room_map.visible = not on
+	if on:
+		_fit_full_map()
+	_update_info()
+
+
+## 전체 지도 크기와 자리: 가 본 방·'?'·뜬 보스방을 모두 담는 범위의 가운데를 지도 가운데로, 화면 가운데에 둔다
+func _fit_full_map() -> void:
+	var cells: Array = visited.keys() + full_map.unknown()
+	if boss_seen:
+		cells.append(boss_pos)
+	var lo: Vector2i = cells[0]
+	var hi: Vector2i = cells[0]
+	for c in cells:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	full_map.focus = (lo + hi) / 2
+	full_map.span = Vector2i(maxi(hi.x - full_map.focus.x, full_map.focus.x - lo.x), maxi(hi.y - full_map.focus.y, full_map.focus.y - lo.y))
+	var vis := get_viewport().get_visible_rect().size
+	var k := clampi(mini(int(vis.x * 0.8 / full_map.width()), int(vis.y * 0.75 / full_map.height())), MAP_SCALE, FULL_MAP_MAX)   # 화면에 들어가는 가장 큰 정수 배
+	full_map.scale = Vector2.ONE * k
+	var size := Vector2(full_map.width(), full_map.height()) * k
+	full_map.position = ((vis - size) / 2.0).floor()
+	full_map.size = Vector2(full_map.width(), full_map.height())
+	full_map.queue_redraw()
+
+
 func set_fow(on: bool) -> void:
 	fow_on = on
 	if unseen != null and is_instance_valid(unseen):
@@ -1819,6 +1852,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				regenerate(room_seed + (-1 if event.shift_pressed else 1))
 			KEY_V:
 				set_fow(not fow_on)
+			KEY_M:
+				set_full_map(not full_map.visible)
 			KEY_Z:
 				set_zoom((zoom_i + 1) % ZOOMS.size())
 			KEY_F11:
@@ -1848,22 +1883,32 @@ func _build_hud() -> void:
 	layer.add_child(info)
 	room_map = RoomMap.new()
 	room_map.room = self
+	room_map.span = Vector2i(2, 1)
+	room_map.scale = Vector2.ONE * MAP_SCALE
 	room_map.anchor_left = 1.0
 	room_map.anchor_right = 1.0
-	room_map.offset_left = -RoomMap.width() - 6
-	room_map.offset_right = -6
+	room_map.offset_left = -room_map.width() * MAP_SCALE - 6
+	room_map.offset_right = room_map.offset_left + room_map.width()
 	room_map.offset_top = 22
-	room_map.offset_bottom = 22 + RoomMap.height()
+	room_map.offset_bottom = 22 + room_map.height()
 	layer.add_child(room_map)
+	full_map = RoomMap.new()
+	full_map.room = self
+	full_map.full = true
+	full_map.scale = Vector2.ONE * MAP_SCALE
+	full_map.visible = false
+	layer.add_child(full_map)
 
 
 func _update_info() -> void:
 	if info == null:
 		return
-	info.text = "방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · P 색 · Y 요기 · V 탐색 어둠 %s · Z 넓게 · F11 전체 화면" % [room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi], "켬" if fow_on else "끔"]
+	info.text = "방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · P 색 · Y 요기 · V 탐색 어둠 %s · M 지도 · Z 넓게 · F11 전체 화면" % [room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi], "켬" if fow_on else "끔"]
 	info.add_theme_color_override("font_color", pcol(4))
 	if room_map != null:
 		room_map.queue_redraw()
+	if full_map != null and full_map.visible:
+		_fit_full_map()
 
 
 ## 검은 바탕 + 칸마다 기호: 빈 땅은 대부분 비우고 가끔 풀포기, 흙길은 이어진 흙 띠(가끔 돌), 물은 물결과 물가 테두리
@@ -2245,7 +2290,8 @@ class TallGrass extends Sprite2D:
 			draw_rect(Rect2((b[0] as Vector2).floor(), Vector2(1, 1)), RoomDesign.ix(3))
 
 
-## 방 지도(화면 오른쪽 위, 아이작식, 도트 기호 칸): 지금 방을 가운데 두고 좌우 SPAN.x칸·위아래 SPAN.y칸까지 보인다(기획: 걸어서 알아내는 방 지도).
+## 방 지도(아이작식, 도트 기호 칸, 기획: 걸어서 알아내는 방 지도). 작은 지도는 화면 오른쪽 위에 지금 방을 가운데 두고 좌우 span.x칸·위아래 span.y칸(2·1),
+## 전체 지도(full, M)는 가 본 방·'?'·뜬 보스방을 모두 담는 범위의 가운데(focus)를 화면 가운데에. 둘 다 두 배 도트(MAP_SCALE)로 그린다.
 ##  - 처음엔 시작방만, 가 본 방에서 문으로 이어진 안 가 본 방은 짙은 1번 '?'
 ##  - 방을 나오는 순간 그 방 종류 기호(7×7 ICON)가 붙는다: 시작방(절)·보물(상자)·상인(엽전)·쉼터(모닥불)·사건(두루마리)·정예(칼)·보스(요괴 탈).
 ##    들판은 기호 없는 빈칸, 정예방은 정예와 싸우기 전에는 들판처럼 보인다
@@ -2260,7 +2306,6 @@ class RoomMap extends Control:
 	const CH := 11
 	const GAP := 3                # 칸 사이(문 이음선이 지나간다)
 	const EDGE := 1               # 바깥 점선 테두리
-	const SPAN := Vector2i(3, 2)
 	const ICON := {   # 7×7. 숫자는 팔레트 번호
 		"start": ["...7...", ".66666.", "6666666", ".1.1.1.", ".1.1.1.", ".1.5.1.", "1111111"],
 		"treasure": [".......", ".55555.", "5777775", "5557555", "5555555", "5555555", "......."],
@@ -2274,19 +2319,25 @@ class RoomMap extends Control:
 	const QUESTION := [".111.", "1...1", "...1.", "..1..", ".....", "..1.."]
 	const LAIR := ["555", "5.5"]
 	var room
+	var span := Vector2i(3, 2)    # 가운데에서 좌우·위아래로 보이는 방 수
+	var full := false             # 전체 지도: 가운데가 지금 방이 아니라 focus
+	var focus := Vector2i.ZERO
 
-	static func width() -> int:
-		return (SPAN.x * 2 + 1) * (CW + GAP) + GAP + EDGE * 2
+	func width() -> int:
+		return (span.x * 2 + 1) * (CW + GAP) + GAP + EDGE * 2
 
-	static func height() -> int:
-		return (SPAN.y * 2 + 1) * (CH + GAP) + GAP + EDGE * 2
+	func height() -> int:
+		return (span.y * 2 + 1) * (CH + GAP) + GAP + EDGE * 2
+
+	func center() -> Vector2i:
+		return focus if full else room.room_pos
 
 	## 지도 위 방 자리 p의 칸(지도 밖이면 크기 0)
 	func cell_rect(p: Vector2i) -> Rect2:
-		var d: Vector2i = p - room.room_pos
-		if absi(d.x) > SPAN.x or absi(d.y) > SPAN.y:
+		var d: Vector2i = p - center()
+		if absi(d.x) > span.x or absi(d.y) > span.y:
 			return Rect2()
-		return Rect2(EDGE + GAP + (d.x + SPAN.x) * (CW + GAP), EDGE + GAP + (d.y + SPAN.y) * (CH + GAP), CW, CH)
+		return Rect2(EDGE + GAP + (d.x + span.x) * (CW + GAP), EDGE + GAP + (d.y + span.y) * (CH + GAP), CW, CH)
 
 	## 안 가 본 옆 방: 가 본 방에서 문으로 이어진 칸(지도에 뜬 보스방은 빼고)
 	func unknown() -> Array:

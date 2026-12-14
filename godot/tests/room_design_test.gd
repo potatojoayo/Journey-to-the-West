@@ -612,6 +612,13 @@ func _run() -> void:
 	check("방 지도 기호: 돌아온 시작방(흰 테두리 + 흐린 기호) · 할 일 남은 보물방(밝게) · 싸우기 전 정예는 들판 · 굴 표시 · 보스방 옆이면 보스방이 붉게 뜬다",
 		[[lk_start["icon"], lk_start["frame"], lk_start["dim"]], [lk_tr["icon"], lk_tr["frame"], lk_tr["dim"]], lk_el["icon"], lk_el2["icon"], [lk_field["icon"], lk_field["lair"]], [lk_boss["icon"], lk_boss["frame"], boss_in_unknown]],
 		[["start", 4, true], ["treasure", 2, false], "", "elite", ["", true], ["boss", 6, false]])
+	room.set_full_map(true)
+	var fm = room.full_map
+	var all_in: bool = room.visited.keys().all(func(v): return fm.cell_rect(v).size != Vector2.ZERO) and fm.unknown().all(func(u): return fm.cell_rect(u).size != Vector2.ZERO)
+	var fm_state := [fm.visible, room.room_map.visible, all_in, room.info.text.contains("M 지도")]
+	room.set_full_map(false)
+	check("M: 전체 지도는 가 본 방과 '?'를 모두 담고, 펴 있는 동안 작은 지도는 숨는다 · 작은 지도는 두 배 도트에 둘레 5×3칸",
+		[fm_state, [fm.visible, room.room_map.visible], room.room_map.span, room.room_map.scale], [[true, false, true, true], [false, true], Vector2i(2, 1), Vector2(2, 2)])
 	check("방 지도: 가 본 방(처음·오른쪽 옆 방)과 문으로 이어진 안 가 본 방, 지금 방은 가운데", [room.visited.has(Vector2i.ZERO), room.visited.has(Vector2i(1, 0)), um.has(Vector2i(-1, 0)), um.has(Vector2i(0, 1)), um.has(Vector2i(1, 0)), room.room_map.cell_rect(room.room_pos).get_center().round() == (Vector2(room.room_map.width(), room.room_map.height()) / 2.0).round(), room.room_map.cell_rect(Vector2i(9, 9)).size], [true, true, true, true, false, true, Vector2.ZERO])
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
