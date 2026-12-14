@@ -9,6 +9,7 @@
 #              3~4줄 나무(16×32: 큰 전나무·중간·작은 둘·잎나무)와 큰 바위(16×32: 큰 바위 하나·바위 둘 무더기),
 #              5줄 작은 돌·자갈·덤불·꽃·석등(불 켜짐)·갈대·석등(불 꺼짐)
 #   path.png  흙길 16×16: 열 0~4 자동 타일 다섯 장(외딴·세로·가로·안쪽 모서리·가득), 줄 = 닳은 정도(짙음·보통·옅음), 0줄 5~7은 길 위 돌
+#   flowers.png  들꽃 16×16: 긴풀과 같은 일곱 장(꽃송이가 왼쪽으로 2·1도트 · 선 것 · 오른쪽 1·2 · 밟혀 내려앉음 1·2)
 #   reeds.png  물가 갈대 16×16: 긴풀과 같은 일곱 장(왼쪽으로 2·1도트 누움 · 선 것 · 오른쪽 1·2 · 갈라짐 1·2)
 #   tall_grass.png  긴풀 16×16: 줄 = 모양 둘, 열 = 왼쪽으로 2·1도트 누움 · 선 것 · 오른쪽으로 1·2도트 누움 · 갈라짐 1·2도트
 #   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장 + 서 있기 두 장(원본 그림 art/sprites/wukong.png를 도트 편집기로 고친다)
@@ -156,6 +157,22 @@ TALL_FRAMES = [(-2, False), (-1, False), (0, False), (1, False), (2, False), (1,
 # 줄기 넷(빛 쪽 3·그늘 쪽 2), 둘은 부들 이삭(5), 둘은 흰 끝(4), 잎 두 장. 밑동(14줄)은 그대로, 위로 갈수록 크게 밀린다
 # (끝이 lean도트, 이삭은 조금 더). part면 가운데 왼쪽 줄기는 왼쪽, 오른쪽 줄기는 오른쪽으로(손오공이 서 있을 때 갈라짐)
 REED_STEMS = [(4, 5, 3), (7, 3, 3), (10, 4, 2), (12, 7, 2)]   # (x, 꼭대기 y, 번호)
+
+
+# ---------- 들꽃(flowers.png, 16×16, 긴풀과 같은 일곱 장) ----------
+# 흰 꽃잎 넷(4)·금빛 가운데(7)·줄기 두 점(2). 밑동(8, 13)은 그대로, 줄기(12줄)는 반만, 꽃송이는 lean도트 옆으로.
+# 갈라짐 자리(밟힘)는 꽃송이가 한 줄 내려앉고 반대쪽으로 한 도트(1) · 두 도트(2) 기운다
+def flower(p, ox, oy, lean, part=False):
+    head = lean
+    drop = 0
+    if part:
+        head = -lean
+        drop = 1
+    stem = int(math.copysign(math.floor(abs(head) / 2.0 + 0.5), head)) if head else 0
+    put(p, ox, oy, [(8 + head, 9 + drop), (7 + head, 10 + drop), (9 + head, 10 + drop), (8 + head, 11 + drop)], 4)
+    put(p, ox, oy, [(8 + head, 10 + drop)], 7)
+    put(p, ox, oy, [(8 + stem, 12)], 2)
+    put(p, ox, oy, [(8, 13)], 2)
 
 
 def reed(p, ox, oy, lean, part=False):
@@ -405,6 +422,12 @@ rdp = rd.load()
 for f, (lean, part) in enumerate(TALL_FRAMES):
     reed(rdp, f * T, 0, lean, part)
 rd.save(os.path.join(DST, 'reeds.png'))
+
+fl = Image.new('RGBA', (T * len(TALL_FRAMES), T), (0, 0, 0, 0))
+flp = fl.load()
+for f, (lean, part) in enumerate(TALL_FRAMES):
+    flower(flp, f * T, 0, lean, part)
+fl.save(os.path.join(DST, 'flowers.png'))
 
 
 # ---------- 손오공(16×16, 4방향 × 걷기 4장 + 서 있기 2장) ----------

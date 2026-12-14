@@ -66,6 +66,7 @@ const CLIFF := 5              # 절벽(못 지나간다). 숲 띠 일부를 바�
 const CLIFF_EDGE := 45        # 이웃한 두 방 사이 변 가운데 절벽이 설 몫(%). 변 하나로 정해 양쪽 방이 같은 절벽을 갖는다
 const CLIFF_IN := 3           # 절벽이 방 안으로 들어오는 깊이(칸, 방 가장자리에서). 이 안의 숲만 절벽으로 바뀐다
 const REED_SWAY := 0.75      # 물가 갈대가 평소 살랑이는 크기(누움 도트. 반올림해 그림을 고르니 가끔 한 도트씩 눕는다)
+const FLOWER_SWAY := 0.7     # 들꽃이 평소 살랑이는 크기(갈대보다 살짝)
 const BAMBOO_FREQ := 0.08     # 대나무숲 덩이 노이즈
 const BAMBOO_CUT := -0.05     # 노이즈가 이보다 크면 그 숲 칸은 대나무(숲의 절반쯤)
 ## 대나무 여덟 가지를 고르는 비율(칸 해시 0~19 → 그림 번호). 숲 깊이로 나눈다:
@@ -988,6 +989,7 @@ func _build_props() -> void:
 		tall_sprites[c] = g
 		extras += 1
 	_place_reeds()
+	_place_flowers()
 	_build_fog()
 	_build_sun()
 
@@ -1033,6 +1035,31 @@ func _place_reeds() -> void:
 				_reflect(g, p)
 				tall_sprites[p] = g
 				extras += 1
+
+
+## 들꽃: 빈 땅(흙길·긴풀·갈대 칸 아님) 스물셋에 하나꼴. 갈대와 같은 움직임(TallGrass, flowers.png 일곱 장)으로 평소 살짝 살랑이고
+## (FLOWER_SWAY), 바람이 지나가면 눕고, 손오공이 밟으면 들어온 쪽으로 밀렸다가 서 있는 동안 내려앉는다. 손오공 뒤에 그린다(발 줄 그대로)
+func _place_flowers() -> void:
+	for y in MH:
+		for x in MW:
+			var p := Vector2i(x, y)
+			if at(p) != FLOOR or dirt.has(p) or tall.has(p) or tall_sprites.has(p) or cell_hash(x, y, room_seed) % 23 != 0:
+				continue
+			var g := TallGrass.new()
+			g.texture = load(GL + "flowers.png")
+			g.centered = false
+			g.region_enabled = true
+			g.region_rect = Rect2(32, 0, 16, 16)
+			g.scale = Vector2(K, K)
+			g.offset = Vector2(-8, -15)
+			g.position = foot(p)
+			g.cell = p
+			g.sway = FLOWER_SWAY
+			g.splashy = false
+			world.add_child(g)
+			_reflect(g, p)
+			tall_sprites[p] = g
+			extras += 1
 
 
 ## 어둠 막: 칸을 FOG_SUB×FOG_SUB로 쪼개 빈 땅(나무가 아닌 칸)에서 멀수록 어둡게 덮는다. 두 가지로 재서 밝은 쪽을 쓴다
@@ -1994,8 +2021,6 @@ class GlyphGround extends Node2D:
 					# 솟은 절벽 바로 앞(바로 위 칸이 얼굴 밑단) 땅은 절벽 그늘: 풀포기를 한 단계 어둡게(밝기 2/3 = 번호 한 단계 아래)
 					var shade: bool = not room.cliff.has(p) and room.cliff.has(p + Vector2i.UP) and room.cliff_high(p + Vector2i.UP)
 					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(src) * 16, Vector2(16, 16)), Color(0.667, 0.667, 0.667) if shade else Color.WHITE)
-				if room.in_map(p) and room.at(p) == room.FLOOR and not room.dirt.has(p) and not room.tall.has(p) and h % 23 == 0:
-					draw_texture_rect_region(tex, Rect2(Vector2(p) * 32, Vector2(32, 32)), Rect2(Vector2(3, 5) * 16, Vector2(16, 16)))   # 꽃
 
 	## 흙길 한 칸: 이어진 띠로 보이게 네 귀퉁이(8×8 도트)를 따로 고른다. 귀퉁이 쪽 가로·세로·대각 이웃이 흙길인지로
 	## path.png의 0 외딴 · 1 세로로 이어짐 · 2 가로로 이어짐 · 3 안쪽 모서리 · 4 가득 중 같은 귀퉁이를, 닳은 정도(room.path_wear) 줄에서 붙인다.

@@ -469,7 +469,7 @@ func _run() -> void:
 	for sd in range(7, 40):
 		room.regenerate(sd)
 		for c in room.tall_sprites:
-			if not room.tall.has(c) and reed == null:
+			if reed == null and (room.tall_sprites[c] as Sprite2D).texture.resource_path.ends_with("reeds.png"):
 				reed = room.tall_sprites[c]
 		if reed != null:
 			break
@@ -487,6 +487,25 @@ func _run() -> void:
 	var refl_ok: bool = not reed.has_meta("refl") or (reed.get_meta("refl") as Sprite2D).region_rect == reed.region_rect
 	room._rustle_leave(reed.cell, Vector2i.RIGHT)
 	check("물가 갈대: 평소 살랑이고, 들어가면 밀려 눕고 서 있는 동안 갈라지며, 물에 비친 그림도 같이", [reed.texture.resource_path.ends_with("reeds.png"), idle_seen.size() >= 2, leaned, parted, refl_ok, reed.splashy], [true, true, true, true, true, false])
+	# 들꽃: 빈 땅에 드문드문, 평소 살짝 살랑이고 밟으면 밀린다(땅 그림에서는 빠졌다)
+	var fl: Sprite2D = null
+	var fl_n := 0
+	for c in room.tall_sprites:
+		if (room.tall_sprites[c] as Sprite2D).texture.resource_path.ends_with("flowers.png"):
+			fl_n += 1
+			if fl == null:
+				fl = room.tall_sprites[c]
+	var fl_seen := {}
+	for i in 60:
+		await create_timer(0.05).timeout
+		fl_seen[fl.shown] = true
+	room._rustle_land(fl.cell, Vector2i.LEFT)
+	var fl_lean := false
+	for i in 100:
+		await process_frame
+		fl_lean = fl_lean or fl.shown == 0 or fl.shown == 1
+	room._rustle_leave(fl.cell, Vector2i.LEFT)
+	check("들꽃: 빈 땅에 드문드문, 평소 살랑이고 밟으면 밀린다", [fl_n > 0, room.at(fl.cell) == room.FLOOR, fl_seen.size() >= 2, fl_lean, fl.sway == room.FLOWER_SWAY], [true, true, true, true, true])
 	# 가린 손오공 비치기: 손오공 바로 아래 칸 솟은 기호(나무·바위)가 손오공을 가리면 반투명 재질, 떠나면 되돌린다. 서 있는 칸 긴풀·갈대는 그대로
 	var cover := Vector2i(-99, -99)
 	for t in room.glyph_at:
