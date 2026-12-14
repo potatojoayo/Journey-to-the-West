@@ -21,17 +21,17 @@ func _sprites(room) -> int:   # 손오공 빼고 놓인 기호 수
 	return room.world.get_children().filter(func(n): return n != room.player).size()
 
 
-## 그려야 할 기호 수: 바위 + 시야 안(숲 깊이 3 이하) 나무
+## 그려야 할 기호 수: 바위 + 어둠 막에 다 덮이지 않는 나무
 func _expected(room) -> int:
 	var n := 0
 	for p in room.border_trees:
-		n += 1 if room.depth.get(p, 1) < 4 else 0
+		n += 0 if room.tree_hidden(p) else 1
 	for y in room.MH:
 		for x in room.MW:
 			var c := Vector2i(x, y)
 			if room.at(c) == room.ROCK:
 				n += 1
-			elif room.at(c) == room.TREE and room.depth.get(c, 1) < 4:
+			elif room.at(c) == room.TREE and not room.tree_hidden(c):
 				n += 1
 	return n
 
@@ -226,6 +226,24 @@ func _run() -> void:
 			if room.at(c) == room.TREE and room.D4.any(func(d): return room.at(c + d) == room.FLOOR) and room.depth.get(c, 0) != 1:
 				edge_ok = false
 	check("숲 가장자리는 깊이 1, 어둠 막 있음", [edge_ok, room.get_node_or_null("Fog") != null, room.depth.values().max() >= 3], [true, true, true])
+	# 어둠 막: 걸을 수 있는 빈 땅은 밝고, 나무를 안 그리는 깊은 숲(깊이 4부터)은 다 덮는다(여러 방)
+	var open_max := 0.0
+	var deep_min := 1.0
+	for sd in [7, 8, 9, 10, 11]:
+		room.regenerate(sd)
+		var fimg: Image = (room.get_node("Fog") as Sprite2D).texture.get_image()
+		var fa := func(c: Vector2i) -> float:
+			return fimg.get_pixel((c.x + room.BORDER) * room.FOG_SUB + room.FOG_SUB / 2, (c.y + room.BORDER) * room.FOG_SUB + room.FOG_SUB / 2).a
+		for y in room.MH:
+			for x in room.MW:
+				var c := Vector2i(x, y)
+				if room.walkable(c):
+					open_max = maxf(open_max, fa.call(c))
+		for c in room.depth:
+			if room.depth[c] >= 4:
+				deep_min = minf(deep_min, fa.call(c))
+	check("어둠 막: 빈 땅은 밝고 깊은 숲은 다 덮는다", [open_max < 0.15, deep_min > 0.95], [true, true])
+	room.regenerate(7)
 	# 물 = 물 칸, 흙길은 빈 땅(또는 문 밖 숲길)에만, 문마다 닿는다
 	var pond_ok := true
 	for y in room.MH:

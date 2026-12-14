@@ -4,7 +4,7 @@ extends "res://scripts/room.gd"
 ## - 방 짓기(이 장면만의 것): 방 끝 숲 띠 + 타원 숲 덩이 몇 개를 세포 자동자로 다듬어 가장자리가 매끈한 숲, 연못 하나,
 ##   바위는 숲 가장자리에 박힌 무리 2~3곳, 빈 땅 가운데에는 나무·바위 섬 2~4곳(싸움에서 몸을 숨기고 길을 가르는 장애물).
 ##   외톨이 바위는 없다. 문 안쪽 비우기·문끼리 이어짐은 room.gd와 같다. 방 밖 둘레는 숲길 빼고 빽빽한 숲
-## - 숲 안쪽은 시야 밖: 열린 땅에서 한 칸 안쪽(가장자리) 나무까지만 보이고 두 칸째는 반쯤, 그 안은 어둠(부드럽게 이어지는 어둠 막)
+## - 숲 안쪽은 시야 밖: 열린 땅에서 한 칸 안쪽(가장자리) 나무까지만 보이고 두 칸째는 반쯤, 그 안은 어둠(꺾인 모서리도 둥글게 이어지는 어둠 막)
 ## - 빈 땅은 풀포기로 고르게 채우고, 흙길(첫 문에서 다른 문으로 가는 가장 짧은 길 + 문 밖 숲길. 이어진 흙 띠, 넓히는 칸은 물 둘레 한 칸 제외)과 석등
 ## - 물은 둘: 연못 가운데는 깊은 물(DEEP, 못 들어간다), 둘레 한 칸은 얕은 물(WATER, 걸어 들어가고 젖는다)
 ##   깊은 물: 안을 비워 두고(검은 물) 둥글게 이어진 두 줄(바깥 3번·안쪽 2번)로 경계를 긋고, 잔물결이 점 둘 → 짧은 줄 둘 →
@@ -78,6 +78,13 @@ const VIS_ROOM := 1           # 그림 층(visibility_layer): 방 그림. 넘어
 const VIS_HERO := 2           # 손오공(화면에서 감추지 않고 찍은 화면에서만 뺀다)
 const VIS_SUN := 4            # 햇빛(넘어갈 때 찍는 화면에 방 그림과 함께 담는다)
 const VIS_FOG := 8            # 숲 안쪽 어둠 막·탐색 어둠(넘어가는 동안 옛 방 것을 따로 남긴다)
+const FOG_SUB := 4            # 숲 어둠 막: 칸 하나를 이만큼씩 쪼개 그린다
+const FOG_BLUR := 8           # 빈 땅 표시를 흐리는 상자 흐림 반경(쪼갠 칸). 가로·세로 세 번씩 → 가우스에 가깝게(칸의 2쯤).
+							  # 넓을수록 숲이 꺾인 모서리가 둥글어진다
+const FOG_SEE := [0.1, 0.4]   # 흐린 빈 땅 값이 이보다 작으면 다 어둡고, 클수록 밝아져 이 위로는 다 보인다
+							  # (곧은 숲 가장자리에서 가장자리 나무 0 · 두 칸째 0.5쯤 · 세 칸째부터 1)
+const FOG_HIDE := 0.99        # 나무가 선 칸과 그 위 칸이 모두 이만큼 어두우면 그 나무는 그리지 않는다
+const FOG_DIST := [0.9, 2.1]  # 빈 땅에서 실제 거리(칸)로 정한 어둠: 이 안은 밝고 이 밖은 다 어둡다(가장자리 나무 0 · 두 칸째 0.5 · 세 칸째 1)
 const SEE_R := 4.0            # 탐색 어둠: 손오공 둘레 이 반경(칸) 안은 다 밝힌다
 const SEE_SOFT := 1.5         # 그 바깥 이만큼(칸)은 점점 옅게 밝힌다(부드러운 가장자리)
 const SEE_T := 0.6            # 까만 곳이 다 밝혀지는 데 걸리는 시간(초)
@@ -130,6 +137,8 @@ var slide_skip := 0
 var slide_dir := Vector2i.ZERO
 var shot: TextureRect           # 넘어가기 직전 화면(방 아래 층에 깔고 나가는 쪽으로 밀어낸다)
 var slide_fog: Node2D           # 넘어가는 동안 남겨 둔 옛 방 어둠 막
+var fog_a := PackedFloat32Array()   # 숲 어둠 막 투명도(칸을 FOG_SUB로 쪼갠 점마다, 방 + 둘레 숲). 나무를 그릴지도 이것으로 정한다
+var fog_w := 0
 var unseen: Sprite2D            # 탐색 어둠(어둠 막의 자식, 반 칸마다 한 점)
 var fow_w := 0                  # 탐색 어둠 그림 크기(반 칸 단위: 방 + 둘레 숲)
 var fow_h := 0
@@ -794,14 +803,14 @@ func _build_props() -> void:
 		for x in MW:
 			if at(Vector2i(x, y)) == TREE or at(Vector2i(x, y)) == ROCK:
 				cells.append(Vector2i(x, y))
+	_calc_fog()
 	for p in cells:
 		if in_map(p) and at(p) == ROCK:
 			# 큰 바위(16×32, 손오공보다 높게 솟아 위 칸으로 조금 넘어온다): 큰 바위 하나가 대부분, 가끔 바위 둘 무더기
 			_glyph(Rect2(Vector2(4 if pr.randf() < 0.65 else 5, 3) * 16, Vector2(16, 32)), p, Vector2(-8, -31))
 			continue
-		var dep: int = depth.get(p, 1)
-		if dep >= 4:
-			continue   # 시야 밖(어둠 막이 덮는다)
+		if tree_hidden(p):
+			continue   # 시야 밖(어둠 막이 다 덮는다)
 		# 나무(16×32, 위 칸으로 솟는다)는 칸에 맞춰 줄 세운다: 큰 전나무가 대부분, 중간·잎나무·작은 둘이 가끔.
 		# 빛이 늘 왼쪽에서 오므로 좌우는 뒤집지 않는다. 낮은 덤불 그림은 쓰지 않는다(못 지나가는 칸인데 넘어갈 수 있어 보여서)
 		var h := cell_hash(p.x, p.y, room_seed + 5) % 20
@@ -852,26 +861,145 @@ func _place_reeds() -> void:
 				extras += 1
 
 
-## 어둠 막: 칸마다 숲 깊이로 투명도(가장자리 0, 두 칸째 0.6, 그 안 1)를 정한 작은 그림을 칸 크기로 키워 부드럽게 덮는다
-func _build_fog() -> void:
-	var w := MW + BORDER * 2
-	var h := MH + BORDER * 2
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+## 어둠 막: 칸을 FOG_SUB×FOG_SUB로 쪼개 빈 땅(나무가 아닌 칸)에서 멀수록 어둡게 덮는다. 두 가지로 재서 밝은 쪽을 쓴다
+##  - 넓게 흐린 빈 땅(빈 땅 1·숲 0을 상자 흐림 가로·세로 세 번씩 → 가우스에 가깝게, FOG_SEE): 숲이 빈 땅 쪽으로 볼록하게 꺾인
+##    모서리는 양쪽 빈 땅의 빛을 함께 받아 둥글게 밝아진다
+##  - 빈 땅까지 실제 거리(유클리드 거리 변환, FOG_DIST): 빈 땅이 숲 쪽으로 볼록한 모서리 둘레는 둥근 띠로 보이고,
+##    숲 속으로 오목하게 들어간 작은 빈 땅도 늘 밝다(넓게 흐린 값만 쓰면 어두워진다)
+## 그래서 숲 가장자리 나무만 보이고 안쪽은 어둠이며, 칸 계단도 직각 모서리도 없이 둥글게 이어진다
+func _calc_fog() -> void:
+	var sub := FOG_SUB
+	var cw := MW + BORDER * 2
+	var ch := MH + BORDER * 2
+	var w := cw * sub
+	var h := ch * sub
+	var open := PackedFloat32Array()
+	open.resize(cw * ch)
+	for y in ch:
+		for x in cw:
+			open[y * cw + x] = 0.0 if is_tree(Vector2i(x - BORDER, y - BORDER)) else 1.0
+	var a := PackedFloat32Array()
+	a.resize(w * h)
+	var far := PackedFloat32Array()   # 거리 변환 입력: 빈 땅 0, 숲은 아주 큰 값
+	far.resize(w * h)
 	for y in h:
 		for x in w:
-			var d: int = depth.get(Vector2i(x - BORDER, y - BORDER), 0)
-			img.set_pixel(x, y, Color(0, 0, 0, 0.0 if d <= 1 else (0.6 if d == 2 else 1.0)))
+			var o := open[(y / sub) * cw + x / sub]
+			a[y * w + x] = o
+			far[y * w + x] = 0.0 if o > 0.5 else 1e9
+	for i in 3:
+		a = _blur_pass(a, w, h, FOG_BLUR, true)
+		a = _blur_pass(a, w, h, FOG_BLUR, false)
+	var d2 := _edt(far, w, h)
+	for i in a.size():
+		var by_blur := 1.0 - smoothstep(FOG_SEE[0], FOG_SEE[1], a[i])
+		var by_dist := smoothstep(FOG_DIST[0], FOG_DIST[1], sqrt(d2[i]) / sub)
+		a[i] = minf(by_blur, by_dist)
+	fog_a = a
+	fog_w = w
+
+
+## 나무가 선 칸과 그 위 칸(나무 그림은 16×32라 위 칸으로 솟는다)이 모두 어둠 막에 다 덮이면 true: 그 나무는 그리지 않는다.
+## 깊이 대신 실제 어둠으로 정해, 둥글게 밝아진 모서리 둘레에서 희미한 나무가 칸 경계에서 뚝 끊기지 않는다
+func tree_hidden(p: Vector2i) -> bool:
+	var sub := FOG_SUB
+	for cy in [p.y - 1, p.y]:
+		for y in range((cy + BORDER) * sub, (cy + BORDER + 1) * sub):
+			for x in range((p.x + BORDER) * sub, (p.x + BORDER + 1) * sub):
+				var i := y * fog_w + x
+				if y >= 0 and x >= 0 and x < fog_w and i < fog_a.size() and fog_a[i] < FOG_HIDE:
+					return false
+	return true
+
+
+## 어둠 막 그림: _calc_fog가 정한 투명도(fog_a)를 칸 크기로 키워 덮는다
+func _build_fog() -> void:
+	var sub := FOG_SUB
+	var w := fog_w
+	var h := fog_a.size() / w
+	var bytes := PackedByteArray()
+	bytes.resize(w * h * 2)   # 밝기 0 + 투명도
+	for i in w * h:
+		bytes[i * 2 + 1] = roundi(clampf(fog_a[i], 0.0, 1.0) * 255.0)
 	var fog := Sprite2D.new()
 	fog.name = "Fog"
-	fog.texture = ImageTexture.create_from_image(img)
+	fog.texture = ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_LA8, bytes))
 	fog.centered = false
 	fog.position = Vector2(-BORDER, -BORDER) * CS
-	fog.scale = Vector2(CS, CS)
+	fog.scale = Vector2(CS, CS) / sub
 	fog.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	fog.z_index = 5
 	fog.visibility_layer = VIS_FOG
 	add_child(fog)
 	_build_unseen(fog)
+
+
+## 2차원 제곱 거리 변환: f가 0인 점까지 가장 가까운 거리²(점 단위). 가로 줄마다, 그다음 세로 줄마다 1차원 변환
+static func _edt(f: PackedFloat32Array, w: int, h: int) -> PackedFloat32Array:
+	var out := f.duplicate()
+	var line := PackedFloat32Array()
+	line.resize(w)
+	for y in h:
+		for x in w:
+			line[x] = out[y * w + x]
+		var r := _edt1(line, w)
+		for x in w:
+			out[y * w + x] = r[x]
+	line.resize(h)
+	for x in w:
+		for y in h:
+			line[y] = out[y * w + x]
+		var r := _edt1(line, h)
+		for y in h:
+			out[y * w + x] = r[y]
+	return out
+
+
+## 1차원 제곱 거리 변환(Felzenszwalb–Huttenlocher, 포물선 아래 껍질)
+static func _edt1(f: PackedFloat32Array, n: int) -> PackedFloat32Array:
+	var d := PackedFloat32Array()
+	d.resize(n)
+	var v := PackedInt32Array()
+	v.resize(n)
+	var z := PackedFloat32Array()
+	z.resize(n + 1)
+	var k := 0
+	v[0] = 0
+	z[0] = -INF
+	z[1] = INF
+	for q in range(1, n):
+		var s := ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2.0 * (q - v[k]))
+		while s <= z[k]:
+			k -= 1
+			s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2.0 * (q - v[k]))
+		k += 1
+		v[k] = q
+		z[k] = s
+		z[k + 1] = INF
+	k = 0
+	for q in n:
+		while z[k + 1] < q:
+			k += 1
+		d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]
+	return d
+
+
+## 상자 흐림 한 번(horiz면 가로, 아니면 세로). 판 밖은 가장자리 값으로 본다
+static func _blur_pass(a: PackedFloat32Array, w: int, h: int, r: int, horiz: bool) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(a.size())
+	var n := w if horiz else h
+	var step := 1 if horiz else w
+	var inv := 1.0 / (2 * r + 1)
+	for j in (h if horiz else w):
+		var base := j * w if horiz else j
+		var acc := 0.0
+		for k in range(-r, r + 1):
+			acc += a[base + clampi(k, 0, n - 1) * step]
+		for i in n:
+			out[base + i * step] = acc * inv
+			acc += a[base + mini(i + r + 1, n - 1) * step] - a[base + maxi(i - r, 0) * step]
+	return out
 
 
 ## 탐색 어둠: 반 칸마다 한 점인 까만 그림을 어둠 막의 자식으로 얹는다(넘어갈 때 어둠 막과 함께 옛 자리에 남는다).
@@ -896,7 +1024,7 @@ func _build_unseen(fog: Sprite2D) -> void:
 	unseen.name = "Unseen"
 	unseen.texture = fow_tex
 	unseen.centered = false
-	unseen.scale = Vector2(0.5, 0.5)   # 어둠 막은 칸마다 한 점(×CS), 탐색 어둠은 반 칸마다 한 점
+	unseen.scale = Vector2(FOG_SUB, FOG_SUB) / 2.0   # 어둠 막은 칸마다 FOG_SUB점, 탐색 어둠은 반 칸마다 한 점
 	unseen.visibility_layer = VIS_FOG
 	unseen.visible = fow_on
 	fog.add_child(unseen)
