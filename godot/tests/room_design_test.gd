@@ -746,6 +746,37 @@ func _run() -> void:
 	room.party = keep_party
 	room.coins = keep_coins
 	room._refresh_hud()
+	# 석등: 길가에 주로(흙길을 따라 6~9걸음마다, 길 양쪽 번갈아), 가끔 떨어진 빈 땅에(방마다 0~2). 석등끼리 LAMP_GAP 넘게, 방마다 많아야 LAMP_MAX,
+	# 빈 땅에만(흙길·긴풀·계단 아님). 흙길이 긴 방(40칸 이상)은 길가 석등이 넷 이상
+	var lamp_keep: Vector2i = room.room_pos
+	var lamp_keep_doors: Array = room.doors
+	var lamp_bad := []
+	var long_min := 99
+	var lamp_total := 0
+	for lp in room.room_dist:
+		room.room_pos = lp
+		room.doors = room.doors_at(lp)
+		room.regenerate(room.seed_at(lp))
+		var lcs: Array = room.lantern_cells.keys()
+		lamp_total += lcs.size()
+		var road := 0
+		for lcc in lcs:
+			if room.D4.any(func(dv): return room.dirt.has(lcc + dv)):
+				road += 1
+			if not room.in_map(lcc) or room.at(lcc) != room.FLOOR or room.dirt.has(lcc) or room.tall.has(lcc) or room.stairs.has(lcc):
+				lamp_bad.append([lp, lcc, "자리"])
+			for lo in lcs:
+				if lo != lcc and Vector2(lo).distance_to(Vector2(lcc)) <= room.LAMP_GAP:
+					lamp_bad.append([lp, lcc, "간격"])
+		if lcs.size() > room.LAMP_MAX or lcs.size() - road > 2:
+			lamp_bad.append([lp, lcs.size(), road])
+		if room.dirt.keys().filter(func(dc): return room.in_map(dc)).size() >= 40:
+			long_min = mini(long_min, road)
+	room.room_pos = lamp_keep
+	room.doors = lamp_keep_doors
+	room.regenerate(room.seed_at(lamp_keep))
+	check("석등(던전 85 모든 방): 빈 땅에만, 서로 떨어지고, 길에서 떨어진 건 방마다 둘까지, 많아야 10, 흙길이 긴 방은 길가 석등 넷 이상",
+		[lamp_bad, long_min >= 4, lamp_total > room.room_dist.size() * 3], [[], true, true])
 	# 던전(기획: 방 20~24개, 보스방까지 가장 짧게 가도 방 12개를 지난다, 지름길 없는 나무, 방 종류 자리)
 	var dg = RoomDesign.new()
 	var dbad := {}

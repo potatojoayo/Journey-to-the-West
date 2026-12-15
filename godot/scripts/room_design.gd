@@ -58,6 +58,11 @@ const LAMP_LIGHT_R := 3.2 * 32.0   # 석등 둘레 밝은 반경
 const LAMP_FLAME := Vector2(0, -17)   # 석등 그림에서 불꽃 자리(발 자리 기준)
 const LAMP_LIT := Rect2(Vector2(4, 5) * 16, Vector2(16, 16))     # 석등 불 켜짐(불창 금빛)
 const LAMP_UNLIT := Rect2(Vector2(6, 5) * 16, Vector2(16, 16))   # 석등 불 꺼짐(불창 어둠)
+const LAMP_STEP := Vector2i(6, 9)   # 길가 석등: 흙길을 따라 이만큼(사이 무작위) 걸을 때마다 하나, 길 양쪽을 번갈아
+const LAMP_GAP := 5.0               # 석등끼리 이만큼 넘게 떨어진다(칸)
+const LAMP_OFF := [0, 0, 1, 1, 1, 2]   # 길에서 떨어진 빈 땅에 흩어 놓는 석등 수(방마다 하나 고른다)
+const LAMP_MAX := 10                # 방 하나에 석등 많아야(빛 목록 16칸 = 손오공 + 석등)
+const LIGHTS_MAX := 16              # 셰이더 빛 목록 칸 수(palette_light.gdshaderinc의 lights[])
 ## 방 안 물건(objects.png 32×32 한 줄, art/glyph_kit.py): 방 종류마다 하나(기획서 '방 유형')
 const OBJ_FRAME := {chest = 0, chest_open = 1, merchant = 2, shrine = 3, cave = 4, woman = 5, earthgod = 6, woodcutter = 7, buddha = 8}
 const OBJ_WIDE := ["shrine", "cave"]   # 두 칸 폭(발 칸 둘을 막는다)
@@ -341,8 +346,8 @@ func _update_lights() -> void:
 		ls.append(Vector4(player.global_position.x, player.global_position.y - 14.0, HERO_LIGHT_R, 1.0))
 		for l in lamps:
 			ls.append(Vector4(l.global_position.x, l.global_position.y, LAMP_LIGHT_R, 1.0))
-	var n := mini(ls.size(), 8)
-	ls.resize(8)
+	var n := mini(ls.size(), LIGHTS_MAX)
+	ls.resize(LIGHTS_MAX)
 	for m in [mat, refl_mat, xray_mat]:
 		m.set_shader_parameter("lights", ls)
 		m.set_shader_parameter("light_count", n)
@@ -1652,40 +1657,90 @@ func _reach_count(block := Vector2i(-99, -99)) -> int:
 	return seen.size()
 
 
-## 흙길 옆 빈 땅에 석등 셋(맑으면 꺼진 석등, 요기가 있으면 불이 켜진다: 둘레가 맑은 날 색으로 밝고, 빛무리·불티)
+## 석등(맑으면 꺼진 석등, 요기가 있으면 불이 켜진다: 둘레가 맑은 날 색으로 밝고, 빛무리·불티). 길가에 주로, 가끔 떨어진 빈 땅에도.
+##  ① 길가: 문마다 첫 문까지 흙길을 따라 걸으며 LAMP_STEP(6~9, 무작위) 걸음마다 길 옆 빈 땅에 하나. 길 양쪽을 번갈아(한쪽이 안 되면 반대쪽),
+##     문 가까이 첫 석등은 조금 일찍(문 앞을 밝힌다). 앞 길과 겹친 구간은 이미 놓인 석등 곁을 지나며 걸음을 다시 센다
+##  ② 흩어 놓기: 방마다 LAMP_OFF에서 고른 수(0~2)만큼, 흙길에서 두 칸 넘게·문에서 네 칸 넘게 떨어지고 둘레 여덟 칸이 트인 빈 땅에
+## 어디든 석등끼리 LAMP_GAP 넘게 떨어지고, 긴풀·계단·손오공 칸엔 없고, 좁은 목을 막아 빈 땅 한쪽을 가두는 자리엔 놓지 않는다. 방 하나에 많아야 LAMP_MAX
 func _place_lanterns() -> void:
-	var spots: Array = []
-	for c in dirt:
-		if not in_map(c):
-			continue
-		for d in D4:
-			var n: Vector2i = c + d
-			if in_map(n) and at(n) == FLOOR and not dirt.has(n) and not tall.has(n) and not spots.has(n):
-				spots.append(n)
-	var taken: Array = []
-	for i in range(0, spots.size(), maxi(1, spots.size() / 4)):
-		var n: Vector2i = spots[i]
-		if taken.any(func(o): return absi(o.x - n.x) + absi(o.y - n.y) < 8) or n == player_cell:
-			continue
-		if _reach_count(n) < _reach_count() - 1:
-			continue   # 석등이 좁은 목을 막아 빈 땅 한쪽이 갇히면 놓지 않는다
-		taken.append(n)
-		lantern_cells[n] = true
-		var s := _glyph(LAMP_UNLIT, n)
-		lantern_sprites.append(s)
-		extras += 1
-		var l := Glow.new(light_tex)   # 따뜻한 빛무리 + 짙은 불꽃 + 일렁임 + 불티
-		l.radius = 104.0
-		l.core = 7.0
-		l.sparks = 4
-		l.flicker = 0.08
-		l.seed_ = float(n.x * 7 + n.y * 13)
-		l.position = s.position + LAMP_FLAME   # 석등 그림(2배로 키운 스프라이트)의 자식으로 두면 같이 커지니 방에 바로 붙인다
-		l.visible = false
-		add_child(l)
-		lamps.append(l)
-		if taken.size() >= 3:
+	var lr := RandomNumberGenerator.new()
+	lr.seed = room_seed * 7 + 3
+	var a := door_in(doors[0])
+	var side := 1
+	for d in doors:
+		var path := _floor_path(a, door_in(d))   # 문 d에서 첫 문 쪽으로
+		var step := lr.randi_range(LAMP_STEP.x, LAMP_STEP.y) - 3
+		var walked := 0
+		for i in path.size():
+			var c: Vector2i = path[i]
+			if not in_map(c) or not dirt.has(c):
+				continue
+			walked += 1
+			if lantern_cells.keys().any(func(o): return absi(o.x - c.x) + absi(o.y - c.y) <= 1):
+				walked = 0   # 이미 놓인 석등 곁(겹친 구간)
+				continue
+			if walked < step:
+				continue
+			var nb: Vector2i = path[i + 1] if i + 1 < path.size() else path[i - 1] if i > 0 else c + Vector2i.RIGHT
+			var dir: Vector2i = (nb - c).sign()
+			var perp := Vector2i(dir.y, -dir.x)
+			for sd in [side, -side]:
+				var n: Vector2i = c + perp * sd
+				if _lamp_ok(n):
+					_add_lantern(n)
+					side = -sd
+					walked = 0
+					step = lr.randi_range(LAMP_STEP.x, LAMP_STEP.y)
+					break
+			if lantern_cells.size() >= LAMP_MAX:
+				return
+	var off: int = LAMP_OFF[lr.randi() % LAMP_OFF.size()]
+	if off == 0:
+		return
+	var cand: Array[Vector2i] = []
+	for y in MH:
+		for x in MW:
+			var c := Vector2i(x, y)
+			if _lamp_ok(c, false) and _ring_clear([c]) and not doors.any(func(dd): return Vector2(door_in(dd)).distance_to(Vector2(c)) < 4.0) \
+					and not dirt.keys().any(func(o): return maxi(absi(o.x - c.x), absi(o.y - c.y)) <= 2):
+				cand.append(c)
+	for i in range(cand.size() - 1, 0, -1):   # 섞기(방마다 같은 순서)
+		var j := lr.randi_range(0, i)
+		var t := cand[i]
+		cand[i] = cand[j]
+		cand[j] = t
+	for c in cand:
+		if off <= 0 or lantern_cells.size() >= LAMP_MAX:
 			break
+		if _lamp_ok(c):
+			_add_lantern(c)
+			off -= 1
+
+
+## 석등 자리: 방 안 빈 땅(흙길·긴풀·계단 아님), 손오공 칸 아님, 다른 석등과 LAMP_GAP 넘게. reach면 빈 땅 한쪽을 가두지 않는지도 본다
+func _lamp_ok(n: Vector2i, reach := true) -> bool:
+	if not in_map(n) or at(n) != FLOOR or dirt.has(n) or tall.has(n) or stairs.has(n) or lantern_cells.has(n) or n == player_cell:
+		return false
+	if lantern_cells.keys().any(func(o): return Vector2(o).distance_to(Vector2(n)) <= LAMP_GAP):
+		return false
+	return not reach or _reach_count(n) >= _reach_count() - 1
+
+
+func _add_lantern(n: Vector2i) -> void:
+	lantern_cells[n] = true
+	var s := _glyph(LAMP_UNLIT, n)
+	lantern_sprites.append(s)
+	extras += 1
+	var l := Glow.new(light_tex)   # 따뜻한 빛무리 + 짙은 불꽃 + 일렁임 + 불티
+	l.radius = 104.0
+	l.core = 7.0
+	l.sparks = 4
+	l.flicker = 0.08
+	l.seed_ = float(n.x * 7 + n.y * 13)
+	l.position = s.position + LAMP_FLAME   # 석등 그림(2배로 키운 스프라이트)의 자식으로 두면 같이 커지니 방에 바로 붙인다
+	l.visible = false
+	add_child(l)
+	lamps.append(l)
 
 
 # ---------- 방 안 물건 ----------

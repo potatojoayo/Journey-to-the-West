@@ -19,7 +19,7 @@ uniform vec4 d4 : source_color = vec4(0.93, 0.95, 0.86, 1.0);
 uniform vec4 d5 : source_color = vec4(0.69, 0.44, 0.23, 1.0);
 uniform vec4 d6 : source_color = vec4(0.89, 0.29, 0.23, 1.0);
 uniform vec4 d7 : source_color = vec4(0.96, 0.78, 0.31, 1.0);
-uniform vec4 lights[8];
+uniform vec4 lights[16];
 uniform int light_count = 0;
 
 const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -49,7 +49,7 @@ vec3 dark_col(int i) {
 // 빛 세기: 반경의 45% 안은 다 밝고, 반경 끝까지 부드럽게 줄어든다. 여러 빛은 가장 센 것
 float light_at(vec2 w) {
 	float L = 0.0;
-	for (int k = 0; k < 8; k++) {
+	for (int k = 0; k < 16; k++) {
 		if (k >= light_count) break;
 		float d = distance(w, lights[k].xy);
 		L = max(L, lights[k].w * (1.0 - smoothstep(lights[k].z * 0.45, lights[k].z, d)));
