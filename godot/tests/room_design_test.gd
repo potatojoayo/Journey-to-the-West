@@ -54,10 +54,10 @@ func _run() -> void:
 	room.tick(d, room.HOP_T * 0.5)
 	var mid: Vector2 = room.player.position
 	check("한 칸 뛰기: 다음 칸을 잡고 반쯤 가는 중", [room.player_cell, mid != room.foot(c0) and mid != room.foot(c0 + d), room.facing, room.wk_sprite.region_rect.position.x], [c0 + d, true, face, face * 16.0])
-	check("뛰는 동안 떠 있고 발을 든 그림, 그림자는 땅에", [room.wk_sprite.offset.y, room.wk_sprite.region_rect.position.y != 0.0, room.wk_shadow.visible, room.wk_shadow.position.y], [-15.0 - room.LIFT, true, true, 0.0])
+	check("뛰는 동안 떠 있고 발을 든 그림, 그림자는 땅에", [room.wk_sprite.offset.y, room.wk_sprite.region_rect.position.y != 0.0, room.wk_shadow.visible, room.wk_shadow.position.y], [-15.0 - room.LIFT - room.STAND_UP, true, true, -room.STAND_UP * room.K * 1.0])
 	# 놓으면 그 칸에 닿아 내려앉는다(선 그림)
 	room.tick(Vector2i.ZERO, room.HOP_T * 0.6)
-	check("놓으면 다음 칸에 내려앉는다", [room.player.position, room.hop_t < 0.0, room.wk_sprite.offset.y, room.wk_sprite.region_rect.position.y], [room.foot(c0 + d), true, -15.0, 0.0])
+	check("놓으면 다음 칸에 내려앉는다", [room.player.position, room.hop_t < 0.0, room.wk_sprite.offset.y, room.wk_sprite.region_rect.position.y], [room.foot(c0 + d), true, -15.0 - room.STAND_UP, 0.0])
 	# 꾹 누르고 있어도 칸마다 내려앉는다: 뛰기(HOP_T) → 디딤(LAND_T) → 뛰기 … 빈 땅이 한 줄로 넷 이어진 곳에서
 	# 2.5번 뛸 시간 동안 누르면 세 번째 칸으로 뛰는 중이고, 그 사이 땅에 두 번 닿았다(뜬 높이 0). 칸마다 드는 발이 바뀐다
 	var run := Vector2i(-1, -1)
@@ -1001,6 +1001,52 @@ func _encounters(room) -> void:
 		t += root.get_process_delta_time()
 	check("요괴가 다 나타나면 손오공 차례", [fv.busy, f.phase, fv.arts.size()], [false, "player", 3])
 
+	# 방향키를 누르고 있으면 그쪽으로 이동 범위 끝(또는 막힐 때)까지 계속 걷고 선다
+	var best_i := -1
+	var best_n := 0
+	var r0: Dictionary = f.reach(h)
+	for i in 4:
+		var n := 0
+		var c: Vector2i = h.cell
+		while r0.has(c + room.DIRS[i]) and f.unit_at(c + room.DIRS[i]) == null:
+			c += room.DIRS[i]
+			n += 1
+		if n > best_n:
+			best_n = n
+			best_i = i
+	var start: Vector2i = h.cell
+	Input.action_press(room.DIR_ACTIONS[best_i])
+	t = 0.0
+	while t < 1.5:
+		await process_frame
+		t += root.get_process_delta_time()
+	Input.action_release(room.DIR_ACTIONS[best_i])
+	await _wait_idle(fv)
+	check("누르고 있으면 계속 걷다 이동 범위 끝에서 선다(%d칸)" % best_n, [h.cell, room.player_cell, fv.busy], [start + room.DIRS[best_i] * best_n, start + room.DIRS[best_i] * best_n, false])
+	fv._cancel()
+	await _wait_idle(fv)
+	check("Esc: 시작 칸으로 돌아간다", h.cell, start)
+	# 방향키를 한 번 짧게(0.1초) 누르면 한 칸만
+	var kev := InputEventKey.new()
+	kev.keycode = room.DIR_KEYS[best_i]
+	kev.pressed = true
+	Input.parse_input_event(kev)
+	t = 0.0
+	while t < 0.1:
+		await process_frame
+		t += root.get_process_delta_time()
+	var kup := kev.duplicate()
+	kup.pressed = false
+	Input.parse_input_event(kup)
+	t = 0.0
+	while t < 0.5:
+		await process_frame
+		t += root.get_process_delta_time()
+	await _wait_idle(fv)
+	check("방향키를 한 번 짧게 누르면 한 칸만 간다", h.cell, start + room.DIRS[best_i])
+	fv._cancel()
+	await _wait_idle(fv)
+
 	# 찌르기: 붙은 요괴 쪽으로 두 번 누르면 찌르고, 요괴 차례가 지나 다시 손오공 차례
 	var g: Fight.Unit = f.foes()[0]
 	var pd := Vector2i.ZERO
@@ -1075,3 +1121,10 @@ func _encounters(room) -> void:
 	await process_frame
 	check("쓰러지면 새 던전·파티 처음부터(Lv 1, 체력 30, 엽전 0)", [room.fight_view == null, room.world_seed != ws, room.party[0]["lv"], room.party[0]["hp"], room.coins, room.room_pos], [true, true, 1, 30, 0, Vector2i.ZERO])
 	room.enc_on = false
+
+
+func _wait_idle(fv) -> void:
+	var t := 0.0
+	while fv.busy and t < 3.0:
+		await process_frame
+		t += root.get_process_delta_time()

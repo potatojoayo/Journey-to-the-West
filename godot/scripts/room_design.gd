@@ -102,6 +102,8 @@ const CLIFF_DROP := 2         # 벼랑 얼굴 높이(칸). 북쪽이 열린 절�
 const HOP_T := 0.12           # 한 칸 뛰는 시간(초)
 const LAND_T := 0.05          # 꾹 누르고 있을 때 칸마다 디디는 시간(초). 한 칸에 HOP_T + LAND_T → 초당 6칸쯤
 const LIFT := 3               # 뛸 때 가장 높이 뜨는 높이(도트). 포물선이라 1·2·3·3·2·1로 오르내린다
+const STAND_UP := 4           # 캐릭터(손오공·요괴)를 발 자리(칸 아래 끝)에서 이만큼(도트) 올려 그린다: 발이 칸 끝이 아니라 칸 안쪽을 디딘다.
+							  # 그림자·물결·물에 비친 그림도 같이 올린다. y 정렬은 그대로 발 자리(칸 아래 끝)로 한다
 const IDLE_DELAY := 0.4       # 멈추고 이만큼 지나면 숨쉬기 시작
 const BREATH := 0.6           # 숨 한 번(들이쉼·내쉼) 반 주기(초)
 const BLINK_EVERY := 3.7      # 눈 깜빡임 주기(초)
@@ -1512,24 +1514,26 @@ func _spawn_player(at_cell: Vector2i) -> void:
 	wk_refl.region_enabled = true
 	wk_refl.flip_v = true
 	wk_refl.scale = Vector2(K, K)
-	wk_refl.offset = Vector2(-8, -1)
+	wk_refl.offset = Vector2(-8, -1 - STAND_UP)
 	player.add_child(wk_refl)
 	wk_wade = Wade.new()
 	wk_wade.visible = false
+	wk_wade.position.y = -STAND_UP * K
 	player.add_child(wk_wade)
 	wk_shadow = FootShadow.new()
+	wk_shadow.position.y = -STAND_UP * K
 	player.add_child(wk_shadow)
 	wk_sprite = Sprite2D.new()
 	wk_sprite.texture = tex
 	wk_sprite.centered = false
 	wk_sprite.region_enabled = true
 	wk_sprite.scale = Vector2(K, K)
-	wk_sprite.offset = Vector2(-8, -15)
+	wk_sprite.offset = Vector2(-8, -15 - STAND_UP)
 	player.add_child(wk_sprite)
 	wk_light = Glow.new(light_tex)   # 옅고 차가운 빛무리(요기에 따라 _apply_palette가 켠다)
 	wk_light.color = Color(0.7, 0.78, 1.0)
 	wk_light.radius = 80.0
-	wk_light.position = Vector2(0, -14)
+	wk_light.position = Vector2(0, -14 - STAND_UP * K)
 	wk_light.visible = false
 	player.add_child(wk_light)
 	camera = Camera2D.new()
@@ -1555,9 +1559,9 @@ func _show_frame() -> void:
 	var l := roundi(lift)
 	var h := mini(16, 12 + l) if wading else 16
 	wk_sprite.region_rect = Rect2(facing * 16, step_row * 16, 16, h)
-	wk_sprite.offset.y = -15 - l
+	wk_sprite.offset.y = -15 - l - STAND_UP
 	wk_refl.region_rect = Rect2(facing * 16, step_row * 16, 16, 16)
-	wk_refl.offset.y = -1 + l
+	wk_refl.offset.y = -1 + l - STAND_UP   # 올라간 발 줄을 축으로 뒤집는다
 	wk_wade.visible = wading
 	wk_shadow.visible = not wading
 

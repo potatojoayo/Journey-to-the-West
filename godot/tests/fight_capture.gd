@@ -51,6 +51,17 @@ func _run() -> void:
 	await _snap("2_turn")
 	var f: Fight = fv.fight
 	var h: Fight.Unit = f.hero()
+	# 걷는 동안(뛰는 중)에도 이동 범위가 깔려 있는가
+	var r0: Dictionary = f.reach(h)
+	for c in r0:
+		if r0[c] == 2:
+			fv._move_hero(c)
+			await create_timer(0.07).timeout
+			await _snap("2b_walking")
+			await _until(func(): return not fv.busy)
+			fv._cancel()
+			await _until(func(): return not fv.busy)
+			break
 	# 가까운 요괴 옆 칸으로 걸어가 겨눈다
 	var best = null
 	var bd := 999

@@ -24,6 +24,8 @@ const STAR_HOLLOW := ["..7..", ".7.7.", "7...7", ".7.7.", "..7.."]
 const SPARK := ["7...7", ".7.7.", "..4..", ".7.7.", "7...7"]
 const BANG := ["7", "7", "7", ".", "7"]
 const KILL := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]
+const HOLD_DELAY := 0.22      # 방향키를 이만큼 넘게 누르고 있어야 계속 걷는다(짧게 누르면 한 칸)
+const UP := RoomDesign.STAND_UP * 2   # 캐릭터를 발 자리에서 올려 그린 만큼(픽셀): 머리 위 표시·여의봉·화살도 같이 올린다
 
 var room                       # RoomDesign
 var fight: Fight
@@ -32,6 +34,7 @@ var marks: Marks               # 바닥 표시
 var top: Top                   # 위 표시(숫자·별·여의봉)
 var arts := {}                 # 요괴 id → FoeArt
 var busy := true               # 보여 주는 중(조작을 받지 않는다)
+var walking := false           # 손오공이 고른 칸으로 걷는 중(조작은 막고, 바닥 표시·안내 글은 그대로)
 var aim := ""                  # "" · poke · stretch
 var aim_t := -1                # 찌르기 겨눈 요괴 id
 var aim_dir := Vector2i.ZERO
@@ -42,6 +45,9 @@ var hint: Label
 var info: Label
 var done := ""                 # won · lost · fled (끝나면 room.end_fight로 알린다)
 var aim_from_mouse := true     # 찌르기 겨눔을 마우스로 했나(마우스가 떠나면 푼다)
+var held: Array[Vector2i] = [] # 누르고 있는 방향(나중에 누른 것이 끝)
+var held_t := 0.0              # 마지막으로 누른 방향을 누르고 있은 시간
+var queued := Vector2i.ZERO    # 걷는 동안 새로 누른 방향(짧게 눌렀다 놓아도 다 걸은 뒤 한 칸 더)
 
 
 func _init(r, f: Fight, a: Rect2i) -> void:
@@ -255,12 +261,12 @@ func _sync() -> void:
 
 func _head(u: Fight.Unit) -> Vector2:
 	var p: Vector2 = arts[u.id].position if arts.has(u.id) else room.player.position
-	return p + Vector2(0, -36)
+	return p + Vector2(0, -36 - UP)
 
 
 func _mid(at: Vector2i, uid: int) -> Vector2:
 	var u: Fight.Unit = fight.by_id(uid)
-	return (room.foot(u.cell) + room.foot(at)) / 2.0 + Vector2(0, -12)
+	return (room.foot(u.cell) + room.foot(at)) / 2.0 + Vector2(0, -12 - UP)
 
 
 func _shake(u: Fight.Unit) -> void:
@@ -287,10 +293,10 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 			room.facing = DIRS.find(d)
 			room._show_frame()
 		if ev.kind == "stretch":
-			var from: Vector2 = room.player.position + Vector2(0, -14) + Vector2(d) * 6
+			var from: Vector2 = room.player.position + Vector2(0, -14 - UP) + Vector2(d) * 6
 			var to: Vector2 = from + Vector2(d) * 32.0 * maxf(0.5, float(ev.len))
 			if ev.t >= 0:
-				to = room.foot(ev.at) + Vector2(0, -14) - Vector2(d) * 10
+				to = room.foot(ev.at) + Vector2(0, -14 - UP) - Vector2(d) * 10
 			await top.staff_out(from, to)
 		else:
 			await _lunge(room.wk_sprite, d)
@@ -302,7 +308,7 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 		a.facing = DIRS.find(d)
 	if ev.kind == "shoot":
 		var t: Fight.Unit = fight.by_id(ev.t)
-		await top.arrow(a.position + Vector2(0, -16), room.foot(t.cell) + Vector2(0, -16))
+		await top.arrow(a.position + Vector2(0, -16 - UP), room.foot(t.cell) + Vector2(0, -16 - UP))
 	else:
 		await _lunge(a.sprite, d)
 
@@ -328,7 +334,7 @@ func _slide(u: Fight.Unit, from: Vector2i, to: Vector2i) -> void:
 	var tw2 := create_tween()
 	tw2.tween_property(a, "position", room.foot(to), SLIDE_T * n)
 	if top.staff_on:
-		top.staff_follow(room.foot(to) + Vector2(0, -14) - Vector2(to - from).normalized() * 10, SLIDE_T * n)
+		top.staff_follow(room.foot(to) + Vector2(0, -14 - UP) - Vector2(to - from).normalized() * 10, SLIDE_T * n)
 	await tw2.finished
 	a.cell = to
 
@@ -350,6 +356,35 @@ func physics(delta: float) -> void:
 	room.tick(Vector2i.ZERO, delta)
 	if flee_t > 0.0:
 		flee_t -= delta
+	# 방향키를 누르고 있으면 다 걸은 뒤 그쪽으로 한 칸씩 계속 걷는다(첫 칸은 키를 누를 때 handle이). 걷기만 한다:
+	# 요괴·이동 범위 끝에 막히면 선다(찌르기를 겨누려면 다시 누른다). 걷는 동안 새로 누른 방향은 다 걸은 뒤 한 칸
+	for i in 4:
+		var d: Vector2i = DIRS[i]
+		var on: bool = Input.is_action_pressed(room.DIR_ACTIONS[i]) or Input.is_key_pressed(room.DIR_KEYS[i])
+		if on and not held.has(d):   # 키 입력(handle)이 받지 못한 새 누름: 걷는 중이면 다 걸은 뒤 한 칸
+			held.append(d)
+			held_t = 0.0
+			if walking:
+				queued = d
+		elif not on and held.has(d):
+			held.erase(d)
+	held_t = held_t + delta if not held.is_empty() else 0.0
+	if busy or aim != "" or done != "":
+		return
+	var nxt := queued
+	queued = Vector2i.ZERO
+	if nxt == Vector2i.ZERO and not held.is_empty() and held_t >= HOLD_DELAY:
+		nxt = held.back()
+	if nxt != Vector2i.ZERO:
+		_walk_on(nxt)
+
+
+## 누르고 있는 방향으로 한 칸 더(이번 턴 이동 범위 안의 빈 칸일 때만)
+func _walk_on(d: Vector2i) -> void:
+	var h := fight.hero()
+	var to := h.cell + d
+	if fight.unit_at(to) == null and fight.reach(h).has(to):
+		_move_hero(to)
 
 
 # ---------- 조작 ----------
@@ -372,6 +407,9 @@ func handle(event: InputEvent) -> bool:
 		return false
 	var d := _key_dir(event)
 	if d != Vector2i.ZERO:
+		if not held.has(d):   # 이 누름은 여기서 한 칸 걸었다: physics가 새 누름으로 다시 세지 않게
+			held.append(d)
+			held_t = 0.0
 		_press_dir(d)
 		return true
 	match event.keycode:
@@ -476,9 +514,11 @@ func _move_hero(to: Vector2i) -> void:
 	if path.is_empty():
 		return
 	busy = true
+	walking = true
 	fight.move_to(h, to)
 	_refresh()
 	await _hero_walk(path)
+	walking = false
 	busy = false
 	_refresh()
 
@@ -579,7 +619,7 @@ func _refresh() -> void:
 	top.queue_redraw()
 	var h := fight.hero()
 	var t := "%d턴" % fight.turn
-	if busy:
+	if busy and not walking:
 		hint.text = t + " · 요괴 차례" if fight.phase == "foe" or (busy and done == "" and h.acted) else t
 	else:
 		var sk := "1 여의봉 늘리기" + ("" if fight.stretch_ready(h) else "(%d턴 뒤)" % h.cool)
@@ -640,13 +680,13 @@ static func pix_pattern(ci: CanvasItem, at: Vector2, rows: Array, dot := 2.0, ou
 class Marks extends Node2D:
 	var view
 
-	## 칸 네 귀퉁이에 ㄱ자(길이 len픽셀, 칸 가장자리에서 inset픽셀 안)
-	func _corners(c: Vector2i, slot: int, len := 6.0, inset := 2.0) -> void:
+	## 칸 네 귀퉁이에 ㄱ자(길이 len픽셀, 칸 안쪽(격자선 사이 30픽셀)에서 inset픽셀 안. 네 변 똑같이)
+	func _corners(c: Vector2i, slot: int, len := 6.0, inset := 0.0) -> void:
 		var col := RoomDesign.ix(slot)
-		var x0 := c.x * 32 + inset
-		var y0 := c.y * 32 + inset
-		var x1 := c.x * 32 + 32 - inset - 2
-		var y1 := c.y * 32 + 32 - inset - 2
+		var x0 := c.x * 32 + 2 + inset
+		var y0 := c.y * 32 + 2 + inset
+		var x1 := c.x * 32 + 30 - inset
+		var y1 := c.y * 32 + 30 - inset
 		for p in [Vector2(x0, y0), Vector2(x1, y0), Vector2(x0, y1), Vector2(x1, y1)]:
 			var hx: float = p.x if p.x == x0 else p.x - len + 2
 			var vy: float = p.y if p.y == y0 else p.y - len + 2
@@ -659,30 +699,36 @@ class Marks extends Node2D:
 			return
 		var f: Fight = v.fight
 		var h := f.hero()
-		if not v.busy:
+		if not v.busy or v.walking:   # 걷는 동안에도 이번 턴 이동 범위(시작 칸 기준이라 그대로)를 깔아 둔다
 			# 이번 턴에 설 수 있는 칸: 칸을 짙은 1번으로 깔고 둘레(바깥과 맞닿은 변)에 2번 선, 시작 칸은 3번 귀퉁이
 			var r := f.reach(h)
 			for c in r:
-				draw_rect(Rect2(Vector2(c) * 32 + Vector2(1, 1), Vector2(30, 30)), RoomDesign.ix(1, 0.55))
+				draw_rect(Rect2(Vector2(c) * 32, Vector2(32, 32)), RoomDesign.ix(1, 0.55))
+			# 칸 경계선은 모두 같은 격자선 위에: 경계 바로 오른쪽·아래 2픽셀(1도트). 바깥과 맞닿은 경계는 이어진 선,
+			# 안쪽 칸끼리 맞닿은 경계는 점선(1도트 칠하고 1도트 비움, 격자 교차점에서 시작해 옆 칸으로 끊김 없이 이어진다)
 			for c in r:
 				var o := Vector2(c) * 32
-				if not r.has(c + Vector2i.UP):
-					draw_rect(Rect2(o, Vector2(32, 2)), RoomDesign.ix(2))
-				if not r.has(c + Vector2i.DOWN):
-					draw_rect(Rect2(o + Vector2(0, 30), Vector2(32, 2)), RoomDesign.ix(2))
-				if not r.has(c + Vector2i.LEFT):
-					draw_rect(Rect2(o, Vector2(2, 32)), RoomDesign.ix(2))
-				if not r.has(c + Vector2i.RIGHT):
-					draw_rect(Rect2(o + Vector2(30, 0), Vector2(2, 32)), RoomDesign.ix(2))
+				for side in 4:
+					var n: Vector2i = c + [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT][side]
+					var inner := r.has(n)
+					if inner and (side == 0 or side == 2):
+						continue   # 안쪽 경계는 위·왼쪽 칸이 그린다(한 번만)
+					var horiz := side < 2
+					var at := o + Vector2(0, 32 if side == 1 else 0) if horiz else o + Vector2(32 if side == 3 else 0, 0)
+					if not inner:
+						draw_rect(Rect2(at, Vector2(34, 2) if horiz else Vector2(2, 34)), RoomDesign.ix(2))
+					else:
+						for k in range(0, 32, 4):
+							draw_rect(Rect2(at + (Vector2(k, 0) if horiz else Vector2(0, k)), Vector2(2, 2)), RoomDesign.ix(2))
 			if h.origin != h.cell:
-				_corners(h.origin, 3, 6.0, 3.0)
-			if r.has(v.hover) and v.hover != h.cell and v.aim == "":
-				_corners(v.hover, 4, 8.0, 1.0)
+				_corners(h.origin, 3, 6.0, 2.0)
+			if r.has(v.hover) and v.hover != h.cell and v.aim == "" and not v.walking:
+				_corners(v.hover, 4, 8.0, 0.0)
 		if v.aim == "stretch":
 			var line: Array = f.stretch_line(h.cell, v.aim_dir)
 			for c in line:
 				for k in range(4, 30, 4):
-					var p := Vector2(c) * 32 + (Vector2(k, 15) if v.aim_dir.y == 0 else Vector2(15, k))
+					var p := Vector2(c) * 32 + (Vector2(k, 16) if v.aim_dir.y == 0 else Vector2(16, k))
 					draw_rect(Rect2(p, Vector2(2, 2)), RoomDesign.ix(7))
 			var t := f.stretch_target(h, v.aim_dir)
 			if t != null:
@@ -696,12 +742,14 @@ class Marks extends Node2D:
 			var p: Dictionary = v.preview[id]
 			if u == null or p.cell == u.cell:
 				continue
-			var a := Vector2(u.cell) * 32 + Vector2(15, 15)
-			var b := Vector2(p.cell) * 32 + Vector2(15, 15)
+			var a := Vector2(u.cell) * 32 + Vector2(16, 16)
+			var b := Vector2(p.cell) * 32 + Vector2(16, 16)
 			var n := int(a.distance_to(b) / 6.0)
 			for k in range(1, n):
-				draw_rect(Rect2(a.lerp(b, float(k) / n), Vector2(2, 2)), RoomDesign.ix(4))
-			draw_rect(Rect2(Vector2(p.cell) * 32 + Vector2(6, 6), Vector2(20, 20)), RoomDesign.ix(4), false, 2.0)
+				draw_rect(Rect2((a.lerp(b, float(k) / n) / 2.0).floor() * 2.0, Vector2(2, 2)), RoomDesign.ix(4))
+			var q := Vector2(p.cell) * 32
+			for e in [Rect2(8, 8, 18, 2), Rect2(8, 24, 18, 2), Rect2(8, 8, 2, 18), Rect2(24, 8, 2, 18)]:   # 멈출 칸 네모(도트 격자에 맞춰)
+				draw_rect(Rect2(q + e.position, e.size), RoomDesign.ix(4))
 
 
 ## 위 표시: "!" · 피해 숫자 · 불꽃 · 여의봉 · 화살 · 미리보기 숫자
@@ -768,10 +816,10 @@ class Top extends Node2D:
 		var room = v.room
 		var hp: Vector2 = room.player.position
 		if bang > 0.0:
-			FightView.pix_pattern(self, hp + Vector2(0, -44), FightView.BANG, 2.0)
+			FightView.pix_pattern(self, hp + Vector2(0, -44 - FightView.UP), FightView.BANG, 2.0)
 		var h: Fight.Unit = v.fight.hero()
 		if h.stun > 0 and v.done == "":
-			FightView.pix_pattern(self, hp + Vector2(0, -40), FightView.STAR, 2.0)
+			FightView.pix_pattern(self, hp + Vector2(0, -40 - FightView.UP), FightView.STAR, 2.0)
 		if staff_on:
 			var d := (staff_end - staff_from)
 			var n := int(d.length() / 2.0)
@@ -796,7 +844,7 @@ class Top extends Node2D:
 			var p: Dictionary = v.preview[id]
 			if u == null:
 				continue
-			var at: Vector2 = room.foot(p.cell) + Vector2(0, -40)
+			var at: Vector2 = room.foot(p.cell) + Vector2(0, -40 - FightView.UP)
 			var dmg: int = u.hp - int(p.hp)
 			if int(p.hp) <= 0:
 				FightView.pix_pattern(self, at, FightView.KILL, 2.0)
@@ -830,13 +878,14 @@ class FoeArt extends Node2D:
 	func _ready() -> void:
 		idle_t = randf() * 3.0
 		var sh := RoomDesign.FootShadow.new()
+		sh.position.y = -FightView.UP
 		add_child(sh)
 		sprite = Sprite2D.new()
 		sprite.texture = load(TEX)
 		sprite.centered = false
 		sprite.region_enabled = true
 		sprite.scale = Vector2(2, 2)
-		sprite.offset = Vector2(-8, -15)
+		sprite.offset = Vector2(-8, -15 - RoomDesign.STAND_UP)
 		add_child(sprite)
 		_frame()
 
@@ -890,7 +939,7 @@ class FoeArt extends Node2D:
 		sprite.region_rect = Rect2(art * 64 + facing * 16, row * 16, 16, 16)
 		var wob := (1.0 if int(wobble * 40) % 2 == 0 else -1.0) * 2.0 if wobble > 0.0 else 0.0
 		sprite.position.x = wob if sprite.position.y == 0.0 else sprite.position.x
-		sprite.offset.y = -15 - roundi(lift) - roundi(drop * 30.0)
+		sprite.offset.y = -15 - RoomDesign.STAND_UP - roundi(lift) - roundi(drop * 30.0)
 		sprite.visible = int(flash * 25) % 2 == 0
 		modulate.a = minf(modulate.a, 1.0) if gone else (1.0 - drop * 0.6)
 
@@ -900,7 +949,7 @@ class FoeArt extends Node2D:
 		# 체력 칸: 칸마다 2도트, 사이 1도트(6번 남은 칸 · 1번 잃은 칸), 둘레 0번
 		var w := max_hp * 3 - 1
 		var x0 := -w
-		var y := -38 - roundi(lift) * 2
+		var y := -38 - FightView.UP - roundi(lift) * 2
 		draw_rect(Rect2(x0 - 2, y - 2, w * 2 + 4, 6), RoomDesign.ix(0))
 		for i in max_hp:
 			draw_rect(Rect2(x0 + i * 6, y, 4, 2), RoomDesign.ix(6 if i < hp else 1))
