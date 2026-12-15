@@ -28,6 +28,8 @@ const LAND_T := 0.05
 const LIFT := 3.0
 const SLIDE_T := 0.06          # 밀려 한 칸
 const LUNGE := 6.0             # 칠 때 내미는 거리(픽셀)
+## 스킬 자세(RoomDesign.ROW_THRUST)에서 여의봉 끝 금빛 도트(그림 16×16 안, 열 순서 아래·위·왼·오른): 늘어나라 여의봉!은 여기서 늘어난다
+const STAFF_TIP := [Vector2i(7, 15), Vector2i(7, 0), Vector2i(0, 10), Vector2i(15, 10)]
 const NO := Vector2i(-999, -999)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # 그림 열 순서
 const SPARK := ["7...7", ".7.7.", "..4..", ".7.7.", "7...7"]
@@ -62,6 +64,7 @@ var aim := ""                  # "" · poke · stretch · wait(대기: 바라볼
 var face0 := 0                 # 겨누기 전에 보던 쪽(스킬 겨눔을 취소하면 돌아간다. 대기 방향 고르기는 취소해도 고른 쪽 그대로)
 var aim_t := -1                # 찌르기가 맞힐 요괴 id(겨눈 쪽에 붙은 요괴, 없으면 -1)
 var aim_dir := Vector2i.ZERO
+var staff_dir := Vector2i.ZERO   # 늘어나라 여의봉!이 뻗는 쪽(그리는 동안)
 var hover := NO
 var preview := {}              # 미리보기(Fight.preview)
 var flee_t := 0.0              # F를 한 번 누르고 남은 시간(다시 누르면 도망)
@@ -281,6 +284,8 @@ func _play(evs: Array) -> void:
 				await _wait(0.1)
 	if top.staff_on:
 		await top.staff_in()
+	if room.pose_row >= 0:
+		_pose(false)
 	_sync()
 
 
@@ -331,12 +336,13 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 	if u.ally:
 		if d != Vector2i.ZERO:
 			room.facing = DIRS.find(d)
-			room._show_frame()
+		_pose(true)   # 두 손으로 여의봉을 내민 자세(이 행동의 사건이 다 끝나면 _play가 푼다)
 		if ev.kind == "stretch":
-			var from: Vector2 = room.player.position + Vector2(0, -14 - UP) + Vector2(d) * 6
-			var to: Vector2 = from + Vector2(d) * 32.0 * maxf(0.5, float(ev.len))
+			staff_dir = DIRS[room.facing]
+			var from := _staff_tip()
+			var to: Vector2 = from + Vector2(staff_dir) * 32.0 * maxf(0.5, float(ev.len))
 			if ev.t >= 0:
-				to = room.foot(ev.at) + Vector2(0, -14 - UP) - Vector2(d) * 10
+				to = _staff_reach(from, ev.at)
 			await top.staff_out(from, to)
 		else:
 			await _lunge(room.wk_sprite, d)
@@ -351,6 +357,26 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 		await top.arrow(a.position + Vector2(0, -16 - UP), room.foot(t.cell) + Vector2(0, -16 - UP))
 	else:
 		await _lunge(a.sprite, d)
+
+
+## 손오공 스킬 자세 켜기·끄기(끄면 다음 tick부터 서 있는 그림·숨쉬기)
+func _pose(on: bool) -> void:
+	room.pose_row = RoomDesign.ROW_THRUST if on else -1
+	room.step_row = RoomDesign.ROW_THRUST if on else 0
+	room._show_frame()
+
+
+## 스킬 자세에서 여의봉 끝 금빛 도트의 왼쪽 위(월드, 그림 도트 격자 위)
+func _staff_tip() -> Vector2:
+	var ws: Sprite2D = room.wk_sprite
+	return room.player.position + ws.position + (ws.offset + Vector2(STAFF_TIP[room.facing])) * RoomDesign.K
+
+
+## 늘어난 여의봉 끝: from에서 staff_dir로 곧게, cell 요괴 몸 가운데 10픽셀 앞까지(도트 격자에 맞춰)
+func _staff_reach(from: Vector2, cell: Vector2i) -> Vector2:
+	var c: Vector2 = room.foot(cell) + Vector2(0, -14 - UP)
+	var dd := Vector2(staff_dir)
+	return from + dd * maxf(2.0, floorf(((c - from).dot(dd) - 10.0) / 2.0) * 2.0)
 
 
 func _lunge(s: Node2D, d: Vector2i) -> void:
@@ -374,7 +400,7 @@ func _slide(u: Fight.Unit, from: Vector2i, to: Vector2i) -> void:
 	var tw2 := create_tween()
 	tw2.tween_property(a, "position", room.foot(to), SLIDE_T * n)
 	if top.staff_on:
-		top.staff_follow(room.foot(to) + Vector2(0, -14 - UP) - Vector2(to - from).normalized() * 10, SLIDE_T * n)
+		top.staff_follow(_staff_reach(top.staff_from, to), SLIDE_T * n)
 	await tw2.finished
 	a.cell = to
 
@@ -1100,7 +1126,7 @@ class Top extends Node2D:
 	func float_num(p: Vector2, s: String, slot: int) -> void:
 		nums.append({"p": p, "s": s, "slot": slot, "t": 0.0})
 
-	## 여의봉이 손오공 손에서 to까지 늘어난다(밀리는 요괴를 따라 더 늘어나고, staff_in으로 줄어든다)
+	## 여의봉이 스킬 자세의 여의봉 끝(from)에서 to까지 늘어난다(밀리는 요괴를 따라 더 늘어나고, staff_in으로 줄어든다)
 	func staff_out(from: Vector2, to: Vector2) -> void:
 		staff_from = from
 		staff_end = from
@@ -1162,16 +1188,17 @@ class Top extends Node2D:
 			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD - lift, int(m["hp"]), int(m["max"])).position.y
 		if bang > 0.0:
 			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.BANG, 2.0)
-		if staff_on:
-			var d := (staff_end - staff_from)
-			var n := int(d.length() / 2.0)
-			var u := d.normalized()
+		if staff_on:   # 늘어난 여의봉: 스킬 자세의 끝 도트에서 곧게, 그림과 같은 1도트 굵기(대 5번 · 끝 금빛 7번 · 양옆과 끝 둘레 0번)
+			var u := Vector2(v.staff_dir)
+			var n := maxi(0, int(floorf((staff_end - staff_from).dot(u) / 2.0)))
 			var side := Vector2(-u.y, u.x)
 			for k in n + 1:
-				var p := (staff_from + u * k * 2.0).round()
+				var p := staff_from + u * k * 2.0
+				draw_rect(Rect2(p + side * 2.0, Vector2(2, 2)), RoomDesign.ix(0))
 				draw_rect(Rect2(p - side * 2.0, Vector2(2, 2)), RoomDesign.ix(0))
-				draw_rect(Rect2(p, Vector2(2, 2)), RoomDesign.ix(5))
-			draw_rect(Rect2(staff_end.round() - Vector2(1, 1), Vector2(4, 4)), RoomDesign.ix(7))
+			draw_rect(Rect2(staff_from + u * (n + 1) * 2.0, Vector2(2, 2)), RoomDesign.ix(0))
+			for k in n + 1:
+				draw_rect(Rect2(staff_from + u * k * 2.0, Vector2(2, 2)), RoomDesign.ix(7 if k == n else 5))
 		if arrow_on:
 			draw_rect(Rect2(arrow_p.round() - Vector2(2, 2), Vector2(4, 4)), RoomDesign.ix(0))
 			draw_rect(Rect2(arrow_p.round() - Vector2(1, 1), Vector2(2, 2)), RoomDesign.ix(4))

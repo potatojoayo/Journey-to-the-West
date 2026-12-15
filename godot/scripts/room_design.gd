@@ -18,7 +18,7 @@ extends "res://scripts/room.gd"
 ## - 그림은 인덱스 색(회색 8단계 = 팔레트 번호. art/glyph_kit.py → godot/art/glyph/tiles.png). 방 전체에 palette.gdshader를 씌워
 ##   번호를 장면 팔레트 8색으로 바꾼다: 0 바탕·1 짙은 그늘·2 그늘 쪽 색·3 빛 받는 쪽 색·4 밝은 빛·5 땅·길·6 강조·7 강조2
 ## - 나무는 한 칸 폭 두 칸 높이(위 칸으로 솟아 숲이 겹친다), 한 줄 건너 칠한 줄무늬, 빛 받는 왼쪽과 그늘 오른쪽이 다른 색
-## - 손오공(원본 그림 art/sprites/wukong.png → art/glyph_kit.py → wukong_walk.png, 4방향 × 걷기 4장 + 서 있기 2장): 칸칸이 뛰어 다닌다.
+## - 손오공(원본 그림 art/sprites/wukong.png → art/glyph_kit.py → wukong_walk.png, 4방향 × 걷기 4장 + 서 있기 2장 + 스킬 자세 1장): 칸칸이 뛰어 다닌다.
 ##   서 있으면 숨쉬고(머리가 1도트 오르내림) 가끔 눈을 깜빡인다(뒷모습은 꼬리 끝을 튕긴다). 방향을 누르면 다음 칸으로
 ##   HOP_T초 동안 포물선으로 뛰어(가장 높을 때 LIFT도트) 칸에 내려앉는다. 꾹 누르고 있어도 칸마다 내려앉아 LAND_T초 디딘 뒤
 ##   다음 칸으로 뛴다. 뛰는 동안은 칸마다 발을 바꿔 든 그림, 발밑 그림자는 땅에 남아 뜬 게 보인다. 막힌 쪽을 누르면 그쪽만 본다
@@ -110,6 +110,7 @@ const BLINK_EVERY := 3.7      # 눈 깜빡임 주기(초)
 const BLINK_T := 0.12         # 눈 감은 시간
 const ROW_BREATH := 4         # 손오공 그림 행: 숨 내쉼
 const ROW_BLINK := 5          # 눈 깜빡임(뒷모습은 꼬리 튕김)
+const ROW_THRUST := 6         # 스킬 자세: 두 손으로 여의봉을 보는 쪽으로 내민다(전투 찌르기·늘어나라 여의봉!)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # facing 번호 순서(그림 열)
 const DIR_ACTIONS := ["ui_down", "ui_up", "ui_left", "ui_right"]
 const DIR_KEYS := [KEY_S, KEY_W, KEY_A, KEY_D]
@@ -158,6 +159,7 @@ var wk_light: Glow            # 손오공 둘레 옅은 빛무리(요기가 있�
 var wk_shadow: Node2D         # 발밑 그림자(뛰어도 땅에 남는다)
 var facing := 0               # 0 아래 · 1 위 · 2 왼 · 3 오른(그림 열)
 var step_row := 0             # 걷기 그림 행
+var pose_row := -1            # 0 이상이면 서 있는 동안 숨쉬기·깜빡임 대신 이 행(전투 스킬 자세)
 var wading := false
 var hop_from := Vector2.ZERO  # 뛰기 시작한 자리(발 자리). 가는 칸은 player_cell
 var hop_t := -1.0             # 뛰는 중이면 0~1, 서 있으면 -1
@@ -1626,7 +1628,7 @@ func tick(d: Vector2i, delta: float) -> void:
 		player.position = foot(player_cell)
 		lift = 0.0
 	idle_t = idle_t + delta if hop_t < 0.0 else 0.0
-	step_row = (1 if hop_n % 2 == 1 else 3) if hop_t >= 0.0 else idle_row(idle_t)
+	step_row = (1 if hop_n % 2 == 1 else 3) if hop_t >= 0.0 else (pose_row if pose_row >= 0 else idle_row(idle_t))
 	_update_wading()
 	_show_frame()
 

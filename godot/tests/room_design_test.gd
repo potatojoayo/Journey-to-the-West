@@ -95,7 +95,20 @@ func _run() -> void:
 		for x in 16:
 			if wk_img.get_pixel(x, y) != wk_img.get_pixel(x, room.ROW_BREATH * 16 + y):
 				tail_moves = true
-	check("숨 쉬며 머리가 내려갈 때 꼬리도 같이 움직인다, 그림판은 여섯 줄", [tail_moves, room.wk_sprite.texture.get_height()], [true, 96])
+	check("숨 쉬며 머리가 내려갈 때 꼬리도 같이 움직인다, 그림판은 일곱 줄(스킬 자세까지)", [tail_moves, room.wk_sprite.texture.get_height()], [true, 112])
+	# 스킬 자세(행 6): 여의봉 끝 금빛 도트가 FightView.STAFF_TIP 자리에 있다(네 방향), 자세를 켜 두면 서 있어도 숨쉬기 대신 그 행
+	var tips_ok := true
+	for col in 4:
+		var tp: Vector2i = FightView.STAFF_TIP[col]
+		var c: Color = wk_img.get_pixel(col * 16 + tp.x, room.ROW_THRUST * 16 + tp.y)
+		tips_ok = tips_ok and is_equal_approx(c.r, 7.0 / 7.0) and c.a > 0.5
+	room.pose_row = room.ROW_THRUST
+	for i in 50:
+		room.tick(Vector2i.ZERO, 0.02)
+	var posed := int(room.wk_sprite.region_rect.position.y / 16.0)
+	room.pose_row = -1
+	room.tick(Vector2i.ZERO, 0.02)
+	check("스킬 자세: 여의봉 끝 금빛이 STAFF_TIP 자리(네 방향), 켜 두면 그 행, 끄면 서 있는 그림으로", [tips_ok, posed, room.step_row != room.ROW_THRUST], [true, room.ROW_THRUST, true])
 	var free_d: Vector2i = room.DIRS.filter(func(v): return room.walkable(room.player_cell + v))[0]
 	room.tick(free_d, room.HOP_T * 0.5)
 	check("뛰면 걷기 그림(숨쉬기 멈춤)", [int(room.wk_sprite.region_rect.position.y / 16.0) in [1, 3], room.idle_t], [true, 0.0])
@@ -1096,7 +1109,7 @@ func _encounters(room) -> void:
 	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
 		await process_frame
 		t += root.get_process_delta_time()
-	check("1로 찌르기를 겨누고(미리보기) Space로 찌른다 → 요괴 차례 → 2턴", [aimed, g.hp < g.max_hp, f.turn, fv.busy], [true, true, 2, false])
+	check("1로 찌르기를 겨누고(미리보기) Space로 찌른다 → 요괴 차례 → 2턴, 스킬 자세는 풀린다", [aimed, g.hp < g.max_hp, f.turn, fv.busy, room.pose_row], [true, true, 2, false, -1])
 
 	# 대기: Space → 방향키로 바라볼 쪽(제자리) → Space로 턴을 넘긴다. 다음 차례에도 그쪽을 본다
 	var cell_w: Vector2i = h.cell

@@ -14,7 +14,7 @@
 #   tall_grass.png  긴풀 16×16: 줄 = 모양 둘, 열 = 왼쪽으로 2·1도트 누움 · 선 것 · 오른쪽으로 1·2도트 누움 · 갈라짐 1·2도트
 #   objects.png  방 안 물건 32×32 한 줄(발은 30줄, 한 칸 폭은 가운데): 0 붉은 궤짝(보물방) · 1 연 궤짝 · 2 등짐 상인(상인방, 두 칸 높이) ·
 #              3 산신각(쉼터, 두 칸 폭) · 4 굴 입구(중간보스 굴, 두 칸 폭) · 사건 5 길가의 여인 · 6 토지신 · 7 묶인 나무꾼 · 8 버려진 절 불상
-#   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장 + 서 있기 두 장(원본 그림 art/sprites/wukong.png를 도트 편집기로 고친다)
+#   wukong_walk.png  손오공 16×16: 열 = 아래·위·왼·오른, 행 = 걷기 네 장 + 서 있기 두 장 + 스킬 자세 한 장(원본 그림 art/sprites/wukong.png를 도트 편집기로 고친다)
 # python3 art/glyph_kit.py <내보낼 폴더>   (보통 godot/art/glyph. 끝에 Godot 다시 가져오기까지 한다)
 import math, os, sys
 from PIL import Image
@@ -432,12 +432,15 @@ for f, (lean, part) in enumerate(TALL_FRAMES):
 fl.save(os.path.join(DST, 'flowers.png'))
 
 
-# ---------- 손오공(16×16, 4방향 × 걷기 4장 + 서 있기 2장) ----------
+# ---------- 손오공(16×16, 4방향 × 걷기 4장 + 서 있기 2장 + 스킬 자세 1장) ----------
 # 원본 그림: art/sprites/wukong.png(도트 편집기로 고친다. 편집용 팔레트 art/sprites/glyph-palette.gpl).
 # 디자인은 art/concepts/wukong-glyph-v1.png(한 모습이 22×27도트쯤인 시안)를 16×16에 맞춰 다시 찍은 것.
 # 원본은 게임 그림(wukong_walk.png)과 같은 칸 배치(16×16 칸, 열 = 아래·위·왼·오른, 행 = 걷기 0~3 · 4 숨 내쉼 · 5 눈 깜빡임)에
-# 한 줄을 더 둔다: 6 숨 내쉴 때 꼬리(선 그림에서 꼬리만 바꾼 것). 숨 내쉼(4)을 저절로 만들 때 이 그림에서 머리를 내린다 →
+# 두 줄을 더 둔다: 6 숨 내쉴 때 꼬리(선 그림에서 꼬리만 바꾼 것). 숨 내쉼(4)을 저절로 만들 때 이 그림에서 머리를 내린다 →
 # 숨 쉬며 머리가 내려갈 때 꼬리도 같이 움직인다. 비워 두면 선 그림 꼬리 그대로(이 줄은 게임 그림에는 들어가지 않는다).
+# 7 스킬 자세: 두 손으로 여의봉을 보는 쪽으로 내민다(찌르기·늘어나라 여의봉!). 여의봉 끝 금빛(7번) 한 점에서 늘어난다 —
+# 아래 (7, 15) · 위 (7, 0) · 왼 (0, 10) · 오른 (15, 10)(전투 코드 FightView.STAFF_TIP과 맞춘다). 게임 그림 행 6으로 들어간다.
+# 비워 두면 서 있는 그림 그대로
 #   - 행 0(서 있는 그림)의 앞·뒤·왼은 꼭 그린다. 나머지 칸은 비워 두면 행 0에서 저절로 만든다(그려 두면 그 그림을 그대로 쓴다)
 #   - 오른쪽 열이 다 비어 있으면 왼쪽 열을 칸마다 뒤집는다
 #   - 윤곽선은 그리지 않는다: 몸 둘레에 바탕색(0번) 한 줄을 저절로 두른다(풀·나무·흙길 위에서도 또렷하게. 검은 바탕에서는 안 보인다)
@@ -451,8 +454,9 @@ fl.save(os.path.join(DST, 'flowers.png'))
 WK_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sprites', 'wukong.png')
 WK_COLORS = {'e': '080a0b', '1': '12302e', '2': '2c8a86', '3': '9bd34f', '4': 'eef3dc', '5': 'b0703a', 'b': '8a5228', '6': 'e24b3b', '7': 'f4c64e'}
 WK_SLOT = {'0': 0, 'e': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, 'b': 5, '6': 6, '7': 7}
-WK_ROWS = 6       # 게임 그림 줄: 걷기 넷 · 숨 내쉼 · 깜빡임
-WK_SRC_ROWS = 7   # 원본 줄: 위 여섯 + 숨 내쉴 때 꼬리
+WK_ROWS = 7       # 게임 그림 줄: 걷기 넷 · 숨 내쉼 · 깜빡임 · 스킬 자세
+WK_SRC_ROWS = 8   # 원본 줄: 걷기 넷 · 숨 내쉼 · 깜빡임 · 숨 내쉴 때 꼬리 · 스킬 자세
+WK_SRC_THRUST = 7
 
 
 def wk_load(path):
@@ -551,11 +555,13 @@ def wk_outline(rows):
 
 
 def wk_frames(cells, col):
-    """한 열(방향)의 여섯 장: 그려 둔 칸은 그대로, 빈 칸은 행 0에서 만든다"""
+    """한 열(방향)의 일곱 장: 그려 둔 칸은 그대로, 빈 칸은 행 0에서 만든다(스킬 자세는 원본 행 7, 비면 서 있는 그림)"""
     base = cells[(col, 0)]
     tail = cells[(col, 6)] if cells[(col, 6)] is not None else base   # 숨 내쉴 때 꼬리
     made = [wk_frame(base, 0), wk_frame(base, 1), wk_frame(base, 2), wk_frame(base, 3), wk_breath(tail), wk_blink(base)]
-    return [cells[(col, row)] if cells[(col, row)] is not None else made[row] for row in range(WK_ROWS)]
+    walk = [cells[(col, row)] if cells[(col, row)] is not None else made[row] for row in range(6)]
+    thrust = cells[(col, WK_SRC_THRUST)]
+    return walk + [thrust if thrust is not None else list(base)]
 
 
 wk_cells = wk_load(WK_SRC)
