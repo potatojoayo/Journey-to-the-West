@@ -1124,7 +1124,7 @@ func _encounters(room) -> void:
 	# 늑대 졸개(요괴 그림 0) 칼 휘두르기: 그림판은 여덟 줄(행 6 들기 · 7 벤 뒤, 그림 없는 요괴는 서 있는 그림), 칠 때 들기 → 베기 + 벤 빛 호 → 서 있기
 	var yk_img: Image = load(FightView.FoeArt.TEX).get_image()
 	var yk_rows := [yk_img.get_height()]
-	for art_i in [0, 1]:
+	for art_i in [0, 1, 2]:
 		var same := true
 		for y in 16:
 			for x in 16:
@@ -1154,8 +1154,32 @@ func _encounters(room) -> void:
 		if sw_rows.is_empty() or sw_rows[-1] != r:
 			sw_rows.append(r)
 		sw_slash = sw_slash or not fv.top.slashes.is_empty()
-	check("늑대 졸개 칼 휘두르기: 그림판 여덟 줄(늑대는 벤 그림이 따로, 궁수는 서 있는 그림), 들기 → 베기 + 벤 빛 호 → 서 있기, 끝나면 시간 흐름 제자리",
-		[yk_rows, sw_done[0], sw_rows.slice(0, 2), sw_rows[-1], sw_slash, Engine.time_scale], [[128, false, true], true, [FightView.ROW_WINDUP, FightView.ROW_SLASH], 0, true, 1.0])
+	check("늑대 졸개 칼 휘두르기: 그림판 여덟 줄(늑대·궁수는 공격 그림이 따로, 독사는 서 있는 그림), 들기 → 베기 + 벤 빛 호 → 서 있기, 끝나면 시간 흐름 제자리",
+		[yk_rows, sw_done[0], sw_rows.slice(0, 2), sw_rows[-1], sw_slash, Engine.time_scale], [[128, false, false, true], true, [FightView.ROW_WINDUP, FightView.ROW_SLASH], 0, true, 1.0])
+	# 늑대 궁수(요괴 그림 1) 활 쏘기: 당기기 그림(행 6)의 화살촉 4번 도트가 ARROW_TIP 자리(네 방향), 쏠 때 당기기 → 쏜 뒤 + 화살 → 서 있기
+	var atip_ok := true
+	for col in 4:
+		var ap: Vector2i = FightView.ARROW_TIP[col]
+		var ac: Color = yk_img.get_pixel(64 + col * 16 + ap.x, FightView.ROW_WINDUP * 16 + ap.y)
+		atip_ok = atip_ok and roundi(ac.r * 7.0) == 4 and ac.a > 0.5
+	fv.arts[wolf.id].art = 1
+	var sh_rows := []
+	var sh_arrow := false
+	var sh_done := [false]
+	var sh_run := func():
+		await fv._strike(wolf, {"e": "strike", "u": wolf.id, "t": f.hero().id, "kind": "shoot", "dir": Vector2i.LEFT})
+		sh_done[0] = true
+	sh_run.call()
+	var sh_wait := 0
+	while not sh_done[0] and sh_wait < 600:
+		await process_frame
+		sh_wait += 1
+		var r: int = fv.arts[wolf.id].row
+		if sh_rows.is_empty() or sh_rows[-1] != r:
+			sh_rows.append(r)
+		sh_arrow = sh_arrow or (fv.top.arrow_on and r == FightView.ROW_SLASH)
+	check("늑대 궁수 활 쏘기: 화살촉 도트가 ARROW_TIP 자리, 당기기 → 쏜 뒤 + 화살 → 서 있기, 끝나면 시간 흐름·그림 자리 제자리",
+		[atip_ok, sh_done[0], sh_rows.slice(0, 2), sh_rows[-1], sh_arrow, Engine.time_scale, fv.arts[wolf.id].sprite.position], [true, true, [FightView.ROW_WINDUP, FightView.ROW_SLASH], 0, true, 1.0, Vector2.ZERO])
 
 	# 대기: Space → 방향키로 바라볼 쪽(제자리) → Space로 턴을 넘긴다. 다음 차례에도 그쪽을 본다
 	var cell_w: Vector2i = h.cell

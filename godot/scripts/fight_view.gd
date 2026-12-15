@@ -56,6 +56,11 @@ const SLASH_T := 0.1            # 벤 빛 호 머리가 처음부터 끝까지 �
 const SLASH_FADE := 0.14        # 머리가 다 지나간 뒤 꼬리가 따라 사라지는 시간
 const SLASH_R := 20.0           # 호 반경(몸 가운데에서, 픽셀)
 const SLASH_ARC := 80.0         # 보는 쪽에서 양옆으로 몇 도까지 쓰는지
+## 활 쏘기(요괴 그림 행 6 당기기 · 7 쏜 뒤, 지금은 늑대 궁수 그림만): 시위를 당기며 뒤로 젖혀 겨누고 → 쏘는 순간 반동, 화살은 그림 속 화살촉 자리에서 떠난다
+const SHOOT_ART := [1]          # 활 쏘기 그림이 있는 요괴 그림 번호(yokai_walk.png: 1 늑대 궁수)
+const DRAW_T := 0.22            # 시위를 당기고 겨누는 시간
+## 당기기 그림(16×16 안, 열 순서 아래·위·왼·오른)의 화살촉 도트
+const ARROW_TIP := [Vector2i(6, 14), Vector2i(9, 0), Vector2i(0, 10), Vector2i(15, 10)]
 const NO := Vector2i(-999, -999)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # 그림 열 순서
 const SPARK := ["7...7", ".7.7.", "..4..", ".7.7.", "7...7"]
@@ -483,7 +488,9 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 		return
 	if d != Vector2i.ZERO:
 		a.facing = DIRS.find(d)
-	if ev.kind == "shoot":
+	if ev.kind == "shoot" and a.art in SHOOT_ART and d != Vector2i.ZERO:
+		await _shoot(a, d, ev)
+	elif ev.kind == "shoot":
 		var t: Fight.Unit = fight.by_id(ev.t)
 		await top.arrow(a.position + Vector2(0, -16 - UP), room.foot(t.cell) + Vector2(0, -16 - UP))
 		await _contact(ev)
@@ -491,6 +498,27 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 		await _swing(a, d, ev)
 	else:
 		await _lunge(a.sprite, d, ev)
+
+
+## 활 쏘기: 당기기(행 6, 뒤로 2픽셀 젖혀 겨눔) → 쏜 뒤(행 7, 반동으로 1픽셀 더 젖혔다 돌아옴), 화살은 화살촉 자리에서 떠난다 → 닿으면 제자리
+func _shoot(a: FoeArt, d: Vector2i, ev: Dictionary) -> void:
+	var t: Fight.Unit = fight.by_id(ev.t)
+	a.row = ROW_WINDUP
+	var tw := create_tween()
+	tw.tween_property(a.sprite, "position", Vector2(-d) * 2.0, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await _wait(DRAW_T)
+	var from: Vector2 = a.position + a.sprite.position + (a.sprite.offset + Vector2(ARROW_TIP[a.facing]) + Vector2(0.5, 0.5)) * RoomDesign.K
+	a.row = ROW_SLASH
+	tw = create_tween()
+	tw.tween_property(a.sprite, "position", Vector2(-d) * 4.0, 0.04)
+	tw.tween_property(a.sprite, "position", Vector2(-d) * 2.0, 0.08)
+	await top.arrow(from, room.foot(t.cell) + Vector2(0, -16 - UP))
+	await _contact(ev)
+	await _wait(0.08)
+	tw = create_tween()
+	tw.tween_property(a.sprite, "position", Vector2.ZERO, 0.09)
+	await tw.finished
+	a.row = 0
 
 
 ## 칼 휘두르기: 들기(행 6, 뒤로 2픽셀) → 베기(행 7, 앞으로 내밀며 벤 빛 호) → 호가 가운데쯤 지날 때 닿는다 → 제자리
@@ -1394,6 +1422,7 @@ class Top extends Node2D:
 	var staff_back := false       # 줄어드는 중(밀림 따라가기는 그만)
 	var staff_tw: Tween
 	var arrow_p := Vector2.ZERO
+	var arrow_dir := Vector2.RIGHT   # 날아가는 쪽(화살촉 · 대 두 도트로 그린다)
 	var arrow_on := false
 	var hero_flash := 0.0
 	var hero_white := 0.0
@@ -1478,6 +1507,7 @@ class Top extends Node2D:
 	func arrow(from: Vector2, to: Vector2) -> void:
 		arrow_on = true
 		arrow_p = from
+		arrow_dir = (to - from).normalized() if to != from else Vector2.RIGHT
 		var tw := create_tween()
 		tw.tween_property(self, "arrow_p", to, from.distance_to(to) / 520.0)
 		await tw.finished
@@ -1541,9 +1571,12 @@ class Top extends Node2D:
 			draw_rect(Rect2(staff_from + u * (n + 1) * 2.0, Vector2(2, 2)), RoomDesign.ix(0))
 			for k in n + 1:
 				draw_rect(Rect2(staff_from + u * k * 2.0, Vector2(2, 2)), RoomDesign.ix(7 if k == n else 5))
-		if arrow_on:
-			draw_rect(Rect2(arrow_p.round() - Vector2(2, 2), Vector2(4, 4)), RoomDesign.ix(0))
-			draw_rect(Rect2(arrow_p.round() - Vector2(1, 1), Vector2(2, 2)), RoomDesign.ix(4))
+		if arrow_on:   # 화살촉과 대 두 도트(날아가는 쪽으로), 0번 윤곽
+			var ap: Array = [arrow_p.round(), (arrow_p - arrow_dir * 2.0).round(), (arrow_p - arrow_dir * 4.0).round()]
+			for q in ap:
+				draw_rect(Rect2(q - Vector2(2, 2), Vector2(4, 4)), RoomDesign.ix(0))
+			for q in ap:
+				draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), RoomDesign.ix(4))
 		for s in sparks:
 			FightView.pix_pattern(self, s.p, FightView.SPARK, 2.0)
 		for b in bursts:
