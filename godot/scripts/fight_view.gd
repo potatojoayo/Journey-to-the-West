@@ -44,6 +44,9 @@ const KICK_T := 0.12            # 화면 툭이 돌아오는 시간
 const WORD_T := 0.7            # 떠 있는 시간(멈칫 동안은 그대로 선다)
 const WORD_RISE := 24.0        # 떠오르는 높이(픽셀)
 const WORD_SIZE := 13
+## 떠오르는 글·피해 숫자가 겹치지 않게: 새로 띄울 것이 이미 떠 있는 것(지금 자리)과 겹치면 겹치지 않을 때까지 한 줄씩 위에서 시작한다
+const POP_STEP := 12.0          # 한 줄(픽셀)
+const POP_TRIES := 6
 const WHITE_T := 0.07           # 흰 실루엣(멈칫 동안은 시간이 안 흘러 그대로 남는다)
 ## HD-2D식 빛(더하기로 겹쳐 그려 검은 땅에도 번진다): 닿은 자리 섬광 · 튀는 불티 · 어둠 속 순간 조명 · 여의봉 빛과 잔광
 const FLASH_T := 0.24           # 섬광이 사그라드는 시간(큰 타격 × 1.3). 멈칫 동안은 가장 밝은 채로 선다
@@ -114,6 +117,9 @@ var hero_tex: Texture2D        # 손오공 그림(흰 실루엣에서 되돌릴 
 var shine: Shine               # 더하기 빛(섬광·불티 빛무리·여의봉 빛)
 var word_layer: Words          # 떠오르는 글('부딪힘!')
 var _dying := {}               # 보여 주는 중인 사건들에서 쓰러질 쪽 id(닿는 순간 세기를 정하려고)
+var _evs: Array = []            # 지금 보여 주는 일(_play)
+var _done := {}                # 그 가운데 이미 보인 피해 사건 번호(닿거나 부딪힌 순간에 앞당겨 보인 것)
+var _at := 0                   # 지금 보여 주는 사건 번호
 var _struck := {}              # 이 행동에서 이미 타격감(닿음·부딪힘)을 보인 쪽 id: 그 뒤 피해 사건은 숫자·깜빡임만
 var hover := NO
 var preview := {}              # 미리보기(Fight.preview)
@@ -306,13 +312,17 @@ func flee() -> void:
 func _play(evs: Array) -> void:
 	_dying = {}
 	_struck = {}
+	_evs = evs
+	_done = {}
 	for ev in evs:
 		if String(ev.e) == "die":
 			_dying[ev.u] = true
-	for ev in evs:
+	for i in evs.size():
+		_at = i
+		var ev: Dictionary = evs[i]
 		var u: Fight.Unit = fight.by_id(ev.u)
 		if top.staff_on and String(ev.e) != "slide":
-			top.staff_in()   # 닿고 밀어낸 데까지 늘어났으면 서지 않고 곧바로 줄어든다(피해 숫자·쓰러짐과 함께)
+			top.staff_in()   # 닿고 밀어낸 데까지 늘어났으면 서지 않고 곧바로 줄어든다(부딪힘·쓰러짐과 함께)
 		match String(ev.e):
 			"move":
 				await _walk_foe(u, ev.path)
@@ -330,6 +340,9 @@ func _play(evs: Array) -> void:
 					if w != null:
 						_struck[w.id] = true
 						_whiten(w)
+						var ci := _next_dmg(w.id, true)   # 충돌 피해(체력 칸)도 부딪히는 순간에
+						if ci >= 0:
+							_apply_dmg(ci)
 				_kick(Vector2(ev.at - u.cell), 2.0)
 				await _hit_stop(STOP_BUMP)
 				await _wait(0.12)
@@ -338,19 +351,12 @@ func _play(evs: Array) -> void:
 					arts[u.id].stun = 2
 				await _wait(0.05)
 			"dmg":
-				if not _struck.has(u.id):   # 닿거나 부딪힌 쪽은 그때 이미 멈칫·불꽃을 보였다(규칙은 밀고 나서 피해)
-					_struck[u.id] = true
-					await _impact(u, _dying.has(u.id))
-				if not ev.get("crash", false):   # 충돌 피해는 '부딪힘! n'으로 이미 보였다
-					top.float_num(_head(u), str(ev.n), 6)
-				if arts.has(u.id):
-					arts[u.id].hp = maxi(0, arts[u.id].hp - int(ev.n))
-					arts[u.id].flash = 0.24
-				else:
-					room.party[0]["hp"] = maxi(0, int(room.party[0]["hp"]) - int(ev.n))
-					room._refresh_hud()
-					top.hero_flash = 0.24
-				await _wait(0.12)
+				if not _done.has(i):   # 닿거나 부딪힌 순간에 앞당겨 보인 피해는 건너뛴다(규칙은 밀고 나서 피해)
+					_apply_dmg(i)
+					if not _struck.has(u.id):
+						_struck[u.id] = true
+						await _impact(u, _dying.has(u.id))
+					await _wait(0.12)
 			"die":
 				if arts.has(u.id):
 					var a: FoeArt = arts[u.id]
@@ -561,7 +567,39 @@ func _contact(ev: Dictionary) -> void:
 	if t == null or _struck.has(t.id):
 		return
 	_struck[t.id] = true
+	var di := _next_dmg(t.id, false)   # 공격 피해 숫자는 닿는 순간에(밀려 부딪히기 전)
+	if di >= 0:
+		_apply_dmg(di)
 	await _impact(t, _dying.has(t.id))
+
+
+## 지금 공격(다음 strike 전까지)에서 아직 안 보인 uid의 피해 사건 번호(충돌 피해인지 crash가 같은 것), 없으면 -1
+func _next_dmg(uid: int, crash: bool) -> int:
+	for i in range(_at + 1, _evs.size()):
+		var e: Dictionary = _evs[i]
+		if String(e.e) == "strike":
+			break
+		if not _done.has(i) and String(e.e) == "dmg" and int(e.u) == uid and bool(e.get("crash", false)) == crash:
+			return i
+	return -1
+
+
+## 피해 사건 i를 보인다: 숫자(충돌 피해는 '부딪힘! n'으로 이미 보여 없음) · 체력 칸 · 깜빡임
+func _apply_dmg(i: int) -> void:
+	_done[i] = true
+	var ev: Dictionary = _evs[i]
+	var u: Fight.Unit = fight.by_id(ev.u)
+	if u == null:
+		return
+	if not ev.get("crash", false):
+		top.float_num(_head(u), str(ev.n), 6)
+	if arts.has(u.id):
+		arts[u.id].hp = maxi(0, arts[u.id].hp - int(ev.n))
+		arts[u.id].flash = 0.24
+	elif u.ally:
+		room.party[0]["hp"] = maxi(0, int(room.party[0]["hp"]) - int(ev.n))
+		room._refresh_hud()
+		top.hero_flash = 0.24
 
 
 ## 손오공 스킬 자세 켜기·끄기(끄면 다음 tick부터 서 있는 그림·숨쉬기)
@@ -983,6 +1021,17 @@ static func pix_text(ci: CanvasItem, at: Vector2, t: String, slot: int, dot := 2
 			x += 4
 
 
+## p에서 시작하면 rect_at(p)가 taken(떠 있는 것들의 지금 자리)과 겹치는가 보고, 겹치면 POP_STEP씩 올린 자리
+static func clear_spot(p: Vector2, rect_at: Callable, taken: Array) -> Vector2:
+	var q := p
+	for i in POP_TRIES:
+		var r: Rect2 = rect_at.call(q)
+		if not taken.any(func(o: Rect2) -> bool: return r.intersects(o)):
+			return q
+		q.y -= POP_STEP
+	return q
+
+
 ## 발밑 기절 표시(STUN_ICON + 한 도트 띄우고 숫자). foot = 발 자리
 static func draw_stun_badge(ci: CanvasItem, foot: Vector2, turns: int) -> void:
 	var rows := stun_badge_rows(turns)
@@ -1382,9 +1431,29 @@ class Words extends Node2D:
 		font.base_font = ThemeDB.fallback_font
 		font.variation_embolden = 1.0
 
-	## n: 글 뒤에 한 칸 띄워 붙이는 피해 숫자(글과 같은 금빛)
+	## n: 글 뒤에 한 칸 띄워 붙이는 피해 숫자(글과 같은 금빛). 떠 있는 숫자·글과 겹치면 위로 비켜 시작한다
 	func add(p: Vector2, s: String, n := "") -> void:
+		var full: String = s + (" " + n if n != "" else "")
+		var taken: Array = pop_rects() + (view.top.pop_rects() if view != null and view.top != null else [])
+		p = FightView.clear_spot(p, func(q: Vector2) -> Rect2: return word_rect(q, full, 0.0), taken)
 		words.append({"p": p, "s": s, "n": n, "t": 0.0})
+
+	## 글의 바탕선 왼쪽 자리(k = 지난 몫): 곧게 떠오르다 잦아든다(ease out)
+	func word_at(p: Vector2, full: String, k: float) -> Vector2:
+		var tw := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE).x
+		return (p + Vector2(-tw / 2.0, -2.0 - FightView.WORD_RISE * (1.0 - pow(1.0 - k, 2.0)))).round()
+
+	func word_rect(p: Vector2, full: String, k: float) -> Rect2:
+		var at := word_at(p, full, k)
+		var tw := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE).x
+		var asc := font.get_ascent(FightView.WORD_SIZE)
+		return Rect2(at.x - 2.0, at.y - asc - 2.0, tw + 4.0, asc + font.get_descent(FightView.WORD_SIZE) + 4.0)
+
+	func pop_rects() -> Array:
+		return words.map(func(w): return word_rect(w.p, _full(w), w.t / FightView.WORD_T))
+
+	func _full(w: Dictionary) -> String:
+		return w.s + (" " + w.n if w.n != "" else "")
 
 	func _process(delta: float) -> void:
 		for w in words:
@@ -1396,9 +1465,8 @@ class Words extends Node2D:
 		for w in words:
 			var k: float = w.t / FightView.WORD_T
 			var a := clampf(2.0 - 2.0 * k, 0.0, 1.0)
-			var full: String = w.s + (" " + w.n if w.n != "" else "")
-			var tw := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE).x
-			var at: Vector2 = (w.p + Vector2(-tw / 2.0, -2.0 - FightView.WORD_RISE * (1.0 - pow(1.0 - k, 2.0)))).round()
+			var full := _full(w)
+			var at := word_at(w.p, full, k)
 			var ink: Color = view.room.pcol(0)
 			ink.a = a
 			draw_string_outline(font, at, full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, 4, ink)
@@ -1536,8 +1604,23 @@ class Top extends Node2D:
 					out.append([q, k])
 		return out
 
+	## 떠 있는 숫자·글과 겹치면 위로 비켜 시작한다(FightView.clear_spot)
 	func float_num(p: Vector2, s: String, slot: int) -> void:
+		var taken: Array = pop_rects() + (view.word_layer.pop_rects() if view != null and view.word_layer != null else [])
+		p = FightView.clear_spot(p, func(q: Vector2) -> Rect2: return num_rect(q, s, 0.0), taken)
 		nums.append({"p": p, "s": s, "slot": slot, "t": 0.0})
+
+	## 피해 숫자 자리(k = 지난 몫, 0.8초): 처음 0.4초에 10픽셀 떠오른다. 테두리까지
+	static func num_at(p: Vector2, k: float) -> Vector2:
+		return (p + Vector2(0, -10.0 * minf(1.0, k * 2.0))).round()
+
+	static func num_rect(p: Vector2, s: String, k: float) -> Rect2:
+		var at := num_at(p, k)
+		var w := (s.length() * 4 - 1) * 2.0
+		return Rect2(at.x - w / 2.0 - 2.0, at.y - 12.0, w + 4.0, 14.0)
+
+	func pop_rects() -> Array:
+		return nums.map(func(n): return num_rect(n.p, n.s, n.t / 0.8))
 
 	## 여의봉이 스킬 자세의 여의봉 끝(from)에서 to까지 늘어난다(밀리는 요괴를 따라 더 늘어나고, staff_in으로 줄어든다)
 	func staff_out(from: Vector2, to: Vector2) -> void:
@@ -1667,7 +1750,7 @@ class Top extends Node2D:
 			draw_rect(Rect2((e.p / 2.0).floor() * 2.0, Vector2(2, 2)), RoomDesign.ix(4 if k < 0.3 else 7))
 		for n in nums:
 			var k: float = n.t / 0.8
-			FightView.pix_text(self, n.p + Vector2(0, -10.0 * minf(1.0, k * 2.0)).round(), n.s, n.slot, 2.0)
+			FightView.pix_text(self, num_at(n.p, k), n.s, n.slot, 2.0)
 		# 미리보기: 들어갈 피해(쓰러지면 X), 기절할 요괴는 옅은 고리
 		for id in v.preview:
 			var u: Fight.Unit = v.fight.by_id(id)

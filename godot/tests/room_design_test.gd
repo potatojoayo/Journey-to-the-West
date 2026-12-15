@@ -1203,6 +1203,19 @@ func _encounters(room) -> void:
 		bw_num = bw_num or not fv.top.nums.is_empty()
 	check("부딪힘: '부딪힘! 2'(충돌 피해를 같은 글에)가 떠오르고 사라진다, 충돌 피해는 따로 숫자를 띄우지 않는다", [bw_seen, bw_num, fv.word_layer.words.size(), bw_done[0]], [["부딪힘! 2"], false, 0, true])
 
+	# 떠오르는 글·숫자는 겹치지 않는다: 떠 있는 '부딪힘! 2'와 겹칠 숫자는 위로 비켜 시작하고, 떨어진 숫자는 제자리
+	fv.top.nums.clear()
+	fv.word_layer.words.clear()
+	var pw := Vector2(200, 300)
+	fv.word_layer.add(pw, "부딪힘!", "2")
+	fv.top.float_num(pw + Vector2(-10, -14), "2", 6)
+	fv.top.float_num(pw + Vector2(200, 0), "3", 6)
+	var n_r: Rect2 = fv.top.pop_rects()[0]
+	var w_r: Rect2 = fv.word_layer.pop_rects()[0]
+	check("떠오르는 글·숫자: 겹칠 숫자는 위로 비켜 시작, 떨어진 숫자는 제자리", [n_r.intersects(w_r), fv.top.nums[0].p.y < pw.y - 14, fv.top.nums[1].p], [false, true, pw + Vector2(200, 0)])
+	fv.top.nums.clear()
+	fv.word_layer.words.clear()
+
 	# 대기: Space → 방향키로 바라볼 쪽(제자리) → Space로 턴을 넘긴다. 다음 차례에도 그쪽을 본다
 	var cell_w: Vector2i = h.cell
 	var turn_w: int = f.turn
