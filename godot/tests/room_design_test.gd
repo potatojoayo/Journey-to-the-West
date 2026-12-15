@@ -1000,6 +1000,14 @@ func _encounters(room) -> void:
 		await process_frame
 		t += root.get_process_delta_time()
 	check("요괴가 다 나타나면 손오공 차례", [fv.busy, f.phase, fv.arts.size()], [false, "player", 3])
+	var caps0 := []
+	for c in fv.keys.caps:
+		caps0.append(c[0] + " " + c[1])
+	check("전투 HUD: 파티·엽전 숨김, 알림 글은 스킬 칸 위, 스킬 칸 둘(1 찌르기 · 2 늘어나라 여의봉!), 키 상자 Space 대기 · F 도망",
+		[room.party_hud.visible, room.toast.offset_left, room.toast.offset_bottom < -FightView.BAR_H, fv.bar.visible, fv.skill_info(0).name, fv.skill_info(1).name, fv.skill_info(1).cd, caps0, fv.keys.visible],
+		[false, 0.0, true, true, "찌르기", "늘어나라 여의봉!", 3, ["Space 대기", "F 도망"], true])
+	check("체력 칸: 8칸까지 한 줄, 24칸까지 8칸씩 여러 줄, 넘으면 12칸씩(폭은 같다)",
+		[FightView.hp_rise(3), FightView.hp_rise(8), FightView.hp_rise(9), FightView.hp_rise(24), FightView.hp_rise(25), FightView.hp_rise(30), FightView.hp_rise(37)], [0, 0, 4, 8, 8, 8, 12])
 
 	# 방향키를 누르고 있으면 그쪽으로 이동 범위 끝(또는 막힐 때)까지 계속 걷고 선다
 	var best_i := -1
@@ -1026,24 +1034,13 @@ func _encounters(room) -> void:
 	fv._cancel()
 	await _wait_idle(fv)
 	check("Esc: 시작 칸으로 돌아간다", h.cell, start)
-	# 방향키를 한 번 짧게(0.1초) 누르면 한 칸만
-	var kev := InputEventKey.new()
-	kev.keycode = room.DIR_KEYS[best_i]
-	kev.pressed = true
-	Input.parse_input_event(kev)
-	t = 0.0
-	while t < 0.1:
-		await process_frame
-		t += root.get_process_delta_time()
-	var kup := kev.duplicate()
-	kup.pressed = false
-	Input.parse_input_event(kup)
-	t = 0.0
-	while t < 0.5:
-		await process_frame
-		t += root.get_process_delta_time()
-	await _wait_idle(fv)
-	check("방향키를 한 번 짧게 누르면 한 칸만 간다", h.cell, start + room.DIRS[best_i])
+	# 방향키를 한 번 짧게(0.1초) 누르면: 보는 쪽과 다르면 돌아서기만, 보는 쪽이면 한 칸만
+	var f0: int = room.facing
+	await _tap_dir(room, fv, best_i)
+	var turned := [h.cell, room.facing, f0 != best_i]
+	await _tap_dir(room, fv, best_i)
+	check("다른 쪽 방향키를 한 번 짧게 누르면 돌아서기만 한다(Esc로 돌아와 반대쪽을 보던 참)", turned, [start, best_i, true])
+	check("보는 쪽 방향키를 한 번 짧게 누르면 한 칸만 간다", h.cell, start + room.DIRS[best_i])
 	fv._cancel()
 	await _wait_idle(fv)
 
@@ -1058,6 +1055,24 @@ func _encounters(room) -> void:
 	g.face = -pd
 	fv.arts[g.id].cell = g.cell
 	fv.arts[g.id].position = room.foot(g.cell)
+	# 숫자 키: 1 찌르기 겨눔(붙은 요괴에게) · 다시 1이면 푼다, 2 늘어나라 여의봉! 겨눔(키 상자는 Space 확정 · Esc 취소) · 다시 2면 푼다
+	var k1 := InputEventKey.new()
+	k1.keycode = KEY_1
+	k1.pressed = true
+	var k2 := k1.duplicate()
+	k2.keycode = KEY_2
+	fv.handle(k1)
+	var a1 := [fv.aim, fv.aim_t == g.id, fv.preview.has(g.id), room.facing == room.DIRS.find(pd)]
+	fv.handle(k1)
+	var a1b: String = fv.aim
+	fv.handle(k2)
+	var a2: String = fv.aim
+	var caps2 := []
+	for c in fv.keys.caps:
+		caps2.append(c[0] + " " + c[1])
+	fv.handle(k2)
+	check("1 찌르기 겨눔(붙은 요괴, 그쪽을 본다) · 1 다시 풀림 · 2 늘어나라 여의봉! 겨눔(Space 확정 · Esc 취소) · 2 다시 풀림",
+		[a1, a1b, a2, caps2, fv.aim], [["poke", true, true, true], "", "stretch", ["Space 확정", "Esc 취소"], ""])
 	fv._press_dir(pd)
 	var aimed: bool = fv.aim == "poke" and fv.aim_t == g.id and fv.preview.has(g.id)
 	fv._press_dir(pd)
@@ -1072,6 +1087,7 @@ func _encounters(room) -> void:
 	var hp_before: int = h.hp
 	var c0: int = room.coins
 	room.end_fight("won")
+	check("전투가 끝나면 파티·엽전 HUD와 알림 글 자리가 돌아온다", [room.party_hud.visible, room.toast.offset_bottom], [true, -14.0])
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 다음 숨은 요괴는 40걸음 뒤로",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next >= room.room_steps + room.ENC_QUIET],
 		[true, 2, 0, 33, hp_before + 3, true, true])
@@ -1121,6 +1137,26 @@ func _encounters(room) -> void:
 	await process_frame
 	check("쓰러지면 새 던전·파티 처음부터(Lv 1, 체력 30, 엽전 0)", [room.fight_view == null, room.world_seed != ws, room.party[0]["lv"], room.party[0]["hp"], room.coins, room.room_pos], [true, true, 1, 30, 0, Vector2i.ZERO])
 	room.enc_on = false
+
+
+## 방향키 i를 0.1초 눌렀다 떼고 걷기가 끝날 때까지 기다린다
+func _tap_dir(room, fv, i: int) -> void:
+	var kev := InputEventKey.new()
+	kev.keycode = room.DIR_KEYS[i]
+	kev.pressed = true
+	Input.parse_input_event(kev)
+	var t := 0.0
+	while t < 0.1:
+		await process_frame
+		t += root.get_process_delta_time()
+	var kup := kev.duplicate()
+	kup.pressed = false
+	Input.parse_input_event(kup)
+	t = 0.0
+	while t < 0.5:
+		await process_frame
+		t += root.get_process_delta_time()
+	await _wait_idle(fv)
 
 
 func _wait_idle(fv) -> void:

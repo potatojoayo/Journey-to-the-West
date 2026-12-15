@@ -3,14 +3,19 @@ extends Node2D
 ## 전투 화면: 숨은 요괴가 나오면 방(RoomDesign) 그 자리에서 싸운다. 규칙 계산은 fight.gd(Fight), 여기는 보여 주기와 조작.
 ## - 요괴 그림: art/glyph/yokai_walk.png(요괴마다 64×96, 손오공과 같은 칸 배치 — 열 아래·위·왼·오른, 행 걷기 0~3·숨 내쉼·깜빡임).
 ##   칸칸이 뛰어 걷고(손오공처럼 0.12초 포물선), 서 있으면 숨쉬고 깜빡인다. 바라보는 쪽 그림을 쓴다(등 치기가 보인다).
-##   머리 위에 체력 칸(6번, 잃은 칸은 1번), 기절하면 금빛 별(7번), 쉬고 난 뒤 아직 기절이면 빈 별
-## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 모서리 점(2번, 시작 칸은 3번), 마우스를 올린 칸은 4번 모서리.
+##   머리 위에 체력 칸(6번, 잃은 칸은 1번), 기절하면 금빛 별(7번), 쉬고 난 뒤 아직 기절이면 빈 별. 손오공도 머리 위에 체력 칸(3번)
+## - 전투 HUD(화면 아래): 왼쪽부터 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브만). 칸마다 번호·이름·쿨타임·두 줄 설명,
+##   바탕은 반투명 0번, 테두리 2번 점선(고른 칸은 실선 + 바탕 1번), 쿨타임 중이면 한 단계 어둡게 + 남은 턴.
+##   오른쪽 아래에 키 상자(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소). 파티·엽전 HUD는 전투 동안 숨긴다
+## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 모서리 점, 마우스를 올린 칸은 4번 모서리.
 ##   겨누면 맞을 요괴에 붉은 모서리(6번), 밀려날 길은 점선(4번), 멈출 칸은 네모, 부딪힐 자리에 금빛 불꽃(7번).
 ##   위에는 들어갈 피해 숫자(쓰러지면 X)와 기절할 요괴의 빈 별
 ## - 조작(손오공 차례): 방향키·WASD 한 칸씩(이번 턴 시작 칸에서 3걸음 안), 요괴 쪽으로 누르면 찌르기를 겨누고 한 번 더 누르면 찌른다.
-##   1 또는 Q 여의봉 늘리기 겨눔(방향키로 방향, 같은 쪽 한 번 더나 Space로), Space 확정(겨누지 않았으면 대기 = 턴 끝),
-##   Esc 겨눔 취소(겨누지 않았으면 시작 칸으로), F 두 번 도망(체력 -3).
-##   마우스: 칸을 누르면 그리로 걷고, 붙은 요괴에 올리면 찌르기 미리보기 · 누르면 찌른다. 떨어진 요괴를 누르면 등 뒤 칸부터 다가가 겨눈다
+##   보는 쪽과 다른 방향 키는 한 번 누르면 돌아서기만 하고, 누르고 있으면 돌아선 뒤 그쪽으로 계속 걷는다.
+##   1 찌르기 겨눔(바라보는 쪽 요괴 먼저, 방향키로 바꾼다), 2 또는 Q 늘어나라 여의봉! 겨눔(방향키로 방향, 같은 쪽 한 번 더나 Space로),
+##   Space 확정(겨누지 않았으면 대기 = 턴 끝), Esc 겨눔 취소(겨누지 않았으면 시작 칸으로), F 두 번 도망(체력 -3).
+##   마우스: 칸을 누르면 그리로 걷고, 붙은 요괴에 올리면 찌르기 미리보기 · 누르면 찌른다. 떨어진 요괴를 누르면 등 뒤 칸부터 다가가 겨눈다.
+##   스킬 칸·키 상자를 누르면 그 키를 누른 것과 같다
 
 const HOP_T := 0.12
 const LAND_T := 0.05
@@ -26,6 +31,14 @@ const BANG := ["7", "7", "7", ".", "7"]
 const KILL := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]
 const HOLD_DELAY := 0.22      # 방향키를 이만큼 넘게 누르고 있어야 계속 걷는다(짧게 누르면 한 칸)
 const UP := RoomDesign.STAND_UP * 2   # 캐릭터를 발 자리에서 올려 그린 만큼(픽셀): 머리 위 표시·여의봉·화살도 같이 올린다
+const HEAD := -38 - UP        # 머리 위 체력 칸 맨 아래 줄(발 자리에서)
+const BAR_H := 50             # 스킬 칸 높이(픽셀)
+const BAR_UP := BAR_H + 8     # 전투 동안 알림 글을 이만큼 올린다(스킬 칸 위로)
+## 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브). 설명은 두 줄, %d는 skill_info가 채운다
+const SKILLS := [
+	{"id": "poke", "name": "찌르기", "tag": "기본 공격", "desc": "붙은 요괴 하나 %d 피해,\n1칸 민다"},
+	{"id": "stretch", "name": "늘어나라 여의봉!", "desc": "일직선 %d칸, 처음 맞은 요괴\n%d 피해, %d칸째까지 민다"},
+]
 
 var room                       # RoomDesign
 var fight: Fight
@@ -41,8 +54,9 @@ var aim_dir := Vector2i.ZERO
 var hover := NO
 var preview := {}              # 미리보기(Fight.preview)
 var flee_t := 0.0              # F를 한 번 누르고 남은 시간(다시 누르면 도망)
-var hint: Label
-var info: Label
+var info: Label               # 마우스를 올린 요괴의 체력·공격·이동(스킬 칸 바로 위)
+var bar: SkillBar
+var keys: KeyCaps
 var done := ""                 # won · lost · fled (끝나면 room.end_fight로 알린다)
 var aim_from_mouse := true     # 찌르기 겨눔을 마우스로 했나(마우스가 떠나면 푼다)
 var held: Array[Vector2i] = [] # 누르고 있는 방향(나중에 누른 것이 끝)
@@ -68,10 +82,13 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
-	hint = _label(layer, -54, -38)
-	info = _label(layer, -72, -56)
-	for l in [hint, info]:
-		l.offset_left = room.toast.offset_left   # 파티 HUD 오른쪽 남은 폭 가운데(알림 글과 같이)
+	info = _label(layer, -BAR_H - 4 - 18, -BAR_H - 4)
+	bar = SkillBar.new()
+	bar.view = self
+	layer.add_child(bar)
+	keys = KeyCaps.new()
+	keys.view = self
+	layer.add_child(keys)
 	_intro()
 
 
@@ -183,6 +200,7 @@ func _check_over() -> bool:
 func _finish(how: String) -> void:
 	done = how
 	busy = true
+	_refresh()
 	room.end_fight(how)
 
 
@@ -356,8 +374,8 @@ func physics(delta: float) -> void:
 	room.tick(Vector2i.ZERO, delta)
 	if flee_t > 0.0:
 		flee_t -= delta
-	# 방향키를 누르고 있으면 다 걸은 뒤 그쪽으로 한 칸씩 계속 걷는다(첫 칸은 키를 누를 때 handle이). 걷기만 한다:
-	# 요괴·이동 범위 끝에 막히면 선다(찌르기를 겨누려면 다시 누른다). 걷는 동안 새로 누른 방향은 다 걸은 뒤 한 칸
+	# 방향키를 누르고 있으면 다 걸은 뒤 그쪽으로 한 칸씩 계속 걷는다(첫 누름은 handle이: 보는 쪽이면 한 칸, 아니면 돌아서기만).
+	# 걷기만 한다: 요괴·이동 범위 끝에 막히면 선다(찌르기를 겨누려면 다시 누른다). 걷는 동안 새로 누른 방향은 다 걸은 뒤 한 번 누른 것처럼
 	for i in 4:
 		var d: Vector2i = DIRS[i]
 		var on: bool = Input.is_action_pressed(room.DIR_ACTIONS[i]) or Input.is_key_pressed(room.DIR_KEYS[i])
@@ -373,10 +391,11 @@ func physics(delta: float) -> void:
 		return
 	var nxt := queued
 	queued = Vector2i.ZERO
-	if nxt == Vector2i.ZERO and not held.is_empty() and held_t >= HOLD_DELAY:
-		nxt = held.back()
-	if nxt != Vector2i.ZERO:
-		_walk_on(nxt)
+	if nxt != Vector2i.ZERO:   # 걷는 동안 새로 누른 방향: 다 걸은 뒤 한 번 누른 것처럼(다른 쪽이면 돌아서기만)
+		_press_dir(nxt)
+		return
+	if not held.is_empty() and held_t >= HOLD_DELAY:
+		_walk_on(held.back())
 
 
 ## 누르고 있는 방향으로 한 칸 더(이번 턴 이동 범위 안의 빈 칸일 때만)
@@ -413,21 +432,60 @@ func handle(event: InputEvent) -> bool:
 		_press_dir(d)
 		return true
 	match event.keycode:
-		KEY_1, KEY_Q:
+		KEY_1, KEY_KP_1:
+			_toggle_poke()
+		KEY_2, KEY_KP_2, KEY_Q:
 			_toggle_stretch()
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			_confirm()
 		KEY_ESCAPE, KEY_BACKSPACE:
 			_cancel()
 		KEY_F:
-			if flee_t > 0.0:
-				flee()
-			else:
-				flee_t = 2.0
-				room.show_toast("한 번 더 F를 누르면 도망친다(체력 -3)")
+			_press_flee()
 		_:
 			return false
 	return true
+
+
+## F: 한 번 누르면 알리고(2초), 그 안에 한 번 더 누르면 도망
+func _press_flee() -> void:
+	if flee_t > 0.0:
+		flee()
+	else:
+		flee_t = 2.0
+		room.show_toast("한 번 더 F를 누르면 도망친다(체력 -3)")
+		_refresh()
+
+
+## 손오공 차례에 조작을 받는 중(걷거나 보여 주는 중이 아니다)
+func can_act() -> bool:
+	return not busy and done == ""
+
+
+## 스킬 칸 i를 눌렀다(숫자 키와 같다)
+func use_skill(i: int) -> void:
+	if not can_act():
+		return
+	match String(SKILLS[i].id):
+		"poke":
+			_toggle_poke()
+		"stretch":
+			_toggle_stretch()
+
+
+## 스킬 칸에 쓸 것: 이름 · 쿨타임(0이면 tag) · 설명 · 남은 턴
+func skill_info(i: int) -> Dictionary:
+	var s: Dictionary = SKILLS[i]
+	var h := fight.hero()
+	var out := {"id": s.id, "name": s.name, "tag": s.get("tag", ""), "cd": 0, "left": 0}
+	match String(s.id):
+		"poke":
+			out.desc = String(s.desc) % h.atk
+		"stretch":
+			out.desc = String(s.desc) % [Fight.STRETCH_LEN, Fight.STRETCH_DMG, Fight.STRETCH_LEN + 1]
+			out.cd = Fight.STRETCH_CD
+			out.left = h.cool
+	return out
 
 
 func _key_dir(event: InputEventKey) -> Vector2i:
@@ -500,12 +558,13 @@ func _press_dir(d: Vector2i) -> void:
 		return
 	aim = ""
 	preview = {}
-	if fight.reach(h).has(to):
-		_move_hero(to)
-	else:
+	# 다른 쪽을 보고 있으면 먼저 돌아서기만 한다(누르고 있으면 HOLD_DELAY 뒤에 physics가 그쪽으로 걷는다)
+	if DIRS[room.facing] != d or not fight.reach(h).has(to):
 		room.facing = DIRS.find(d)
 		room._show_frame()
 		_refresh()
+		return
+	_move_hero(to)
 
 
 func _move_hero(to: Vector2i) -> void:
@@ -568,13 +627,37 @@ func _click(c: Vector2i) -> void:
 		_move_hero(c)
 
 
+## 1: 찌르기 겨눔. 바라보는 쪽에 붙은 요괴 먼저, 없으면 붙은 요괴 아무나. 겨누는 중에 다시 누르면 푼다
+func _toggle_poke() -> void:
+	if aim == "poke":
+		_cancel()
+		return
+	var h := fight.hero()
+	var t: Fight.Unit = null
+	for d in [DIRS[room.facing]] + DIRS:
+		var o := fight.unit_at(h.cell + d)
+		if o != null and not o.ally:
+			t = o
+			break
+	if t == null:
+		room.show_toast("찌를 요괴가 붙어 있지 않다")
+		return
+	aim_from_mouse = false
+	aim = "poke"
+	aim_t = t.id
+	preview = fight.preview("poke", t.id)
+	room.facing = DIRS.find(t.cell - h.cell)
+	room._show_frame()
+	_refresh()
+
+
 func _toggle_stretch() -> void:
 	var h := fight.hero()
 	if aim == "stretch":
 		_cancel()
 		return
 	if not fight.stretch_ready(h):
-		room.show_toast("여의봉 늘리기: %d턴 뒤에 다시 쓴다" % h.cool)
+		room.show_toast("늘어나라 여의봉!: %d턴 뒤에 다시 쓴다" % h.cool)
 		return
 	aim = "stretch"
 	aim_dir = DIRS[room.facing]
@@ -617,19 +700,9 @@ func _cancel() -> void:
 func _refresh() -> void:
 	marks.queue_redraw()
 	top.queue_redraw()
-	var h := fight.hero()
-	var t := "%d턴" % fight.turn
-	if busy and not walking:
-		hint.text = t + " · 요괴 차례" if fight.phase == "foe" or (busy and done == "" and h.acted) else t
-	else:
-		var sk := "1 여의봉 늘리기" + ("" if fight.stretch_ready(h) else "(%d턴 뒤)" % h.cool)
-		if aim == "stretch":
-			hint.text = "%s · 여의봉 늘리기: 방향키로 방향, Space 확정, Esc 취소" % t
-		elif aim == "poke":
-			hint.text = "%s · 찌르기: 한 번 더 누르거나 Space, Esc 취소" % t
-		else:
-			hint.text = "%s · 이동 %d/%d · 요괴 쪽으로 누르면 찌르기 · %s · Space 대기 · F 도망" % [t, fight.reach(h).get(h.cell, 0), h.move, sk]
-	hint.add_theme_color_override("font_color", room.pcol(4))
+	if bar != null:
+		bar.layout()
+		keys.layout()
 	var o := fight.unit_at(hover)
 	if o != null and not o.ally:
 		var st := " · 기절" if o.stun > 0 else (" · 기절(곧 깨어남)" if o.hold > 0 else "")
@@ -676,6 +749,204 @@ static func pix_pattern(ci: CanvasItem, at: Vector2, rows: Array, dot := 2.0, ou
 					ci.draw_rect(Rect2(p, Vector2(dot, dot)), RoomDesign.ix(int(ch)))
 
 
+## 머리 위 체력 칸. 8칸까지 한 줄, 24칸까지 줄마다 8칸씩 여러 줄, 넘으면 칸을 1도트로 줄여 줄마다 12칸(폭은 늘 23도트).
+## y = 맨 아래 줄 위끝, 줄은 위로 쌓는다. 남은 칸 slot 색 · 잃은 칸 1번 · 둘레 0번. 칸이 차지한 자리(둘레 빼고)를 돌려준다
+static func draw_hp(ci: CanvasItem, cx: float, y: float, hp: int, mx: int, slot: int) -> Rect2:
+	var per := 8 if mx <= 24 else 12
+	var w := 4 if mx <= 24 else 2
+	var n := mini(mx, per)
+	var width := n * (w + 2) - 2
+	var x0 := roundi(cx - width / 2.0)
+	x0 -= posmod(x0, 2)
+	var rows := ceili(float(mx) / per)
+	var top := y - (rows - 1) * 4
+	ci.draw_rect(Rect2(x0 - 2, top - 2, width + 4, (rows - 1) * 4 + 6), RoomDesign.ix(0))
+	for i in mx:
+		ci.draw_rect(Rect2(x0 + (i % per) * (w + 2), top + (i / per) * 4, w, 2), RoomDesign.ix(slot if i < hp else 1))
+	return Rect2(x0, top, width, (rows - 1) * 4 + 2)
+
+
+## 체력 칸이 여러 줄이면 맨 아래 줄보다 이만큼 위로 쌓인다(픽셀)
+static func hp_rise(mx: int) -> int:
+	return (ceili(float(mx) / (8 if mx <= 24 else 12)) - 1) * 4
+
+
+## 반투명 칸 + 테두리(1도트 = 2픽셀). solid면 실선, 아니면 1도트 찍고 1도트 띄운 점선
+static func draw_box(ci: CanvasItem, r: Rect2, bg: Color, edge: Color, solid: bool, thick_bottom := false) -> void:
+	ci.draw_rect(r, bg)
+	var x := r.position.x
+	var y := r.position.y
+	var w := r.size.x
+	var h := r.size.y
+	if solid:
+		ci.draw_rect(Rect2(x, y, w, 2), edge)
+		ci.draw_rect(Rect2(x, y + h - (4 if thick_bottom else 2), w, 4 if thick_bottom else 2), edge)
+		ci.draw_rect(Rect2(x, y, 2, h), edge)
+		ci.draw_rect(Rect2(x + w - 2, y, 2, h), edge)
+		return
+	for k in range(0, int(w), 4):
+		ci.draw_rect(Rect2(x + k, y, 2, 2), edge)
+		ci.draw_rect(Rect2(x + k, y + h - 2, 2, 2), edge)
+	for k in range(0, int(h), 4):
+		ci.draw_rect(Rect2(x, y + k, 2, 2), edge)
+		ci.draw_rect(Rect2(x + w - 2, y + k, 2, 2), edge)
+
+
+## 검은 테두리를 두른 글(화면 위 HUD용). align 0 왼쪽 · 1 가운데 · 2 오른쪽(x가 그 끝)
+static func hud_text(ci: CanvasItem, font: Font, at: Vector2, t: String, size: int, col: Color, align := 0) -> void:
+	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var p := at - Vector2(tw * align / 2.0, 0)
+	ci.draw_string_outline(font, p.round(), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0))
+	ci.draw_string(font, p.round(), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+
+## 화면 아래 왼쪽부터 스킬 칸: 배운 스킬만, 옆으로 넓은 칸(오른쪽 키 상자 자리를 남기고 칸 수에 맞춰 좁아진다)
+class SkillBar extends Control:
+	const W_MAX := 128
+	const GAP := 4
+	const X0 := 6
+	var view
+	var sw := W_MAX
+	var hot := -1           # 마우스를 올린 칸
+	var bold: FontVariation
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		anchor_top = 1.0
+		anchor_bottom = 1.0
+		bold = FontVariation.new()
+		bold.base_font = get_theme_default_font()
+		bold.variation_embolden = 0.6
+		mouse_exited.connect(func(): hot = -1; queue_redraw())
+		mouse_entered.connect(func(): view._set_hover(FightView.NO))
+		layout()
+
+	func layout() -> void:
+		var n := FightView.SKILLS.size()
+		var vw := get_viewport_rect().size.x
+		sw = mini(W_MAX, int((vw - X0 - KeyCaps.ROOM - GAP * (n - 1)) / n))
+		sw -= sw % 2
+		offset_left = X0
+		offset_right = X0 + n * sw + (n - 1) * GAP
+		offset_top = -FightView.BAR_H - 4
+		offset_bottom = -4
+		visible = view.done == ""
+		queue_redraw()
+
+	func _slot_at(p: Vector2) -> int:
+		var i := int(p.x) / (sw + GAP)
+		if p.x - i * (sw + GAP) >= sw or i >= FightView.SKILLS.size() or p.y < 0 or p.y >= FightView.BAR_H:
+			return -1
+		return i
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseMotion:
+			var i := _slot_at(e.position)
+			if i != hot:
+				hot = i
+				queue_redraw()
+		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			var i := _slot_at(e.position)
+			if i >= 0:
+				view.use_skill(i)
+			accept_event()
+
+	func _draw() -> void:
+		var v = view
+		var font := get_theme_default_font()
+		for i in FightView.SKILLS.size():
+			var s: Dictionary = v.skill_info(i)
+			var x := float(i * (sw + GAP))
+			var cool: bool = s.left > 0
+			var sel: bool = v.can_act() and (v.aim == s.id or hot == i)
+			var bg: Color = Color(v.room.pcol(1), 0.78) if sel else Color(v.room.pcol(0), 0.6)
+			FightView.draw_box(self, Rect2(x, 0, sw, FightView.BAR_H), bg, v.room.pcol(1 if cool else 2), sel)
+			var ink: Color = v.room.pcol(2 if cool else 4)
+			FightView.hud_text(self, bold, Vector2(x + 8, 15), "%d  %s" % [i + 1, s.name], 11, ink)
+			if cool:
+				FightView.hud_text(self, bold, Vector2(x + sw - 15, 18), str(s.left), 17, v.room.pcol(4), 2)
+				FightView.hud_text(self, bold, Vector2(x + sw - 5, 17), "턴", 9, v.room.pcol(4), 2)
+			else:
+				FightView.hud_text(self, font, Vector2(x + sw - 6, 14), "쿨 %d" % s.cd if s.cd > 0 else String(s.tag), 8, ink, 2)
+			var lines: PackedStringArray = String(s.desc).split("\n")
+			for k in lines.size():
+				FightView.hud_text(self, font, Vector2(x + 8, 31 + k * 11), lines[k], 9, ink)
+
+
+## 화면 오른쪽 아래 키 상자: 키보드 키 모양(아래 테두리만 두껍게) + 아래에 하는 일. 누르면 그 키를 누른 것과 같다
+class KeyCaps extends Control:
+	const ROOM := 76        # 스킬 칸이 남겨 두는 폭(키 상자 + 사이)
+	const H := 16
+	var view
+	var caps: Array = []    # [키, 하는 일, Rect2]
+	var hot := -1
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		anchor_left = 1.0
+		anchor_right = 1.0
+		anchor_top = 1.0
+		anchor_bottom = 1.0
+		mouse_exited.connect(func(): hot = -1; queue_redraw())
+		mouse_entered.connect(func(): view._set_hover(FightView.NO))
+		layout()
+
+	func layout() -> void:
+		var v = view
+		var pairs := [["Space", "확정"], ["Esc", "취소"]] if v.aim != "" else [["Space", "대기"], ["F", "도망"]]
+		var font := get_theme_default_font()
+		caps.clear()
+		var x := 0.0
+		for p in pairs:
+			var w := maxi(18, int(font.get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x) + 12)
+			w += w % 2
+			caps.append([p[0], p[1], Rect2(x, 8, w, H)])
+			x += w + 6
+		var total := x - 6
+		offset_left = -6 - total
+		offset_right = -6
+		offset_top = -FightView.BAR_H - 4
+		offset_bottom = -4
+		visible = v.done == "" and (not v.busy or v.walking)
+		queue_redraw()
+
+	func _cap_at(p: Vector2) -> int:
+		for i in caps.size():
+			var r: Rect2 = caps[i][2]
+			if r.grow(3).has_point(p) or Rect2(r.position.x, r.end.y, r.size.x, 16).has_point(p):
+				return i
+		return -1
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseMotion:
+			var i := _cap_at(e.position)
+			if i != hot:
+				hot = i
+				queue_redraw()
+		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			var i := _cap_at(e.position)
+			if i >= 0 and view.can_act():
+				match String(caps[i][0]):
+					"Space":
+						view._confirm()
+					"Esc":
+						view._cancel()
+					"F":
+						view._press_flee()
+			accept_event()
+
+	func _draw() -> void:
+		var v = view
+		var font := get_theme_default_font()
+		for i in caps.size():
+			var r: Rect2 = caps[i][2]
+			var on: bool = (hot == i and v.can_act()) or (caps[i][0] == "F" and v.flee_t > 0.0)
+			var bg: Color = Color(v.room.pcol(1), 0.78) if on else Color(v.room.pcol(0), 0.6)
+			FightView.draw_box(self, r, bg, v.room.pcol(2), true, true)
+			FightView.hud_text(self, font, Vector2(r.get_center().x, r.position.y + 11), caps[i][0], 9, v.room.pcol(4), 1)
+			FightView.hud_text(self, font, Vector2(r.get_center().x, r.end.y + 13), caps[i][1], 9, v.room.pcol(4), 1)
+
+
 ## 바닥 표시: 이동 범위 · 겨눔 · 밀려날 길
 class Marks extends Node2D:
 	var view
@@ -700,7 +971,7 @@ class Marks extends Node2D:
 		var f: Fight = v.fight
 		var h := f.hero()
 		if not v.busy or v.walking:   # 걷는 동안에도 이번 턴 이동 범위(시작 칸 기준이라 그대로)를 깔아 둔다
-			# 이번 턴에 설 수 있는 칸: 칸을 짙은 1번으로 깔고 둘레(바깥과 맞닿은 변)에 2번 선, 시작 칸은 3번 귀퉁이
+			# 이번 턴에 설 수 있는 칸: 칸을 짙은 1번으로 깔고 둘레(바깥과 맞닿은 변)에 2번 선(시작 칸은 따로 표시하지 않는다)
 			var r := f.reach(h)
 			for c in r:
 				draw_rect(Rect2(Vector2(c) * 32, Vector2(32, 32)), RoomDesign.ix(1, 0.55))
@@ -720,8 +991,6 @@ class Marks extends Node2D:
 					else:
 						for k in range(0, 32, 4):
 							draw_rect(Rect2(at + (Vector2(k, 0) if horiz else Vector2(0, k)), Vector2(2, 2)), RoomDesign.ix(2))
-			if h.origin != h.cell:
-				_corners(h.origin, 3, 6.0, 2.0)
 			if r.has(v.hover) and v.hover != h.cell and v.aim == "" and not v.walking:
 				_corners(v.hover, 4, 8.0, 0.0)
 		if v.aim == "stretch":
@@ -815,11 +1084,15 @@ class Top extends Node2D:
 			return
 		var room = v.room
 		var hp: Vector2 = room.player.position
+		var head_top := hp.y + FightView.HEAD
+		if v.done == "":   # 손오공 체력 칸(3번). 맞는 동안 줄어드는 몫은 파티 체력을 따른다
+			var m: Dictionary = room.party[0]
+			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD, int(m["hp"]), int(m["max"]), 3).position.y
 		if bang > 0.0:
-			FightView.pix_pattern(self, hp + Vector2(0, -44 - FightView.UP), FightView.BANG, 2.0)
+			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.BANG, 2.0)
 		var h: Fight.Unit = v.fight.hero()
 		if h.stun > 0 and v.done == "":
-			FightView.pix_pattern(self, hp + Vector2(0, -40 - FightView.UP), FightView.STAR, 2.0)
+			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.STAR, 2.0)
 		if staff_on:
 			var d := (staff_end - staff_from)
 			var n := int(d.length() / 2.0)
@@ -844,7 +1117,7 @@ class Top extends Node2D:
 			var p: Dictionary = v.preview[id]
 			if u == null:
 				continue
-			var at: Vector2 = room.foot(p.cell) + Vector2(0, -40 - FightView.UP)
+			var at: Vector2 = room.foot(p.cell) + Vector2(0, FightView.HEAD - FightView.hp_rise(u.max_hp) - 2)
 			var dmg: int = u.hp - int(p.hp)
 			if int(p.hp) <= 0:
 				FightView.pix_pattern(self, at, FightView.KILL, 2.0)
@@ -946,14 +1219,10 @@ class FoeArt extends Node2D:
 	func _draw() -> void:
 		if gone or drop > 0.5:
 			return
-		# 체력 칸: 칸마다 2도트, 사이 1도트(6번 남은 칸 · 1번 잃은 칸), 둘레 0번
-		var w := max_hp * 3 - 1
-		var x0 := -w
-		var y := -38 - FightView.UP - roundi(lift) * 2
-		draw_rect(Rect2(x0 - 2, y - 2, w * 2 + 4, 6), RoomDesign.ix(0))
-		for i in max_hp:
-			draw_rect(Rect2(x0 + i * 6, y, 4, 2), RoomDesign.ix(6 if i < hp else 1))
+		# 체력 칸(6번 남은 칸 · 1번 잃은 칸, 칸 수가 많으면 여러 줄·작은 칸: FightView.draw_hp)
+		var y := FightView.HEAD - roundi(lift) * 2
+		var r := FightView.draw_hp(self, 0.0, y, hp, max_hp, 6)
 		if elite:
-			draw_rect(Rect2(x0 - 6, y, 2, 2), RoomDesign.ix(7))
+			draw_rect(Rect2(r.position.x - 6, y, 2, 2), RoomDesign.ix(7))
 		if stun > 0:
-			FightView.pix_pattern(self, Vector2(0, y - 10), FightView.STAR if stun == 2 else FightView.STAR_HOLLOW, 2.0)
+			FightView.pix_pattern(self, Vector2(0, r.position.y - 8), FightView.STAR if stun == 2 else FightView.STAR_HOLLOW, 2.0)

@@ -2605,7 +2605,12 @@ func _refresh_hud() -> void:
 	if party_hud != null:
 		party_hud.rebuild()
 		yogi_hud.rebuild()
-		toast.offset_left = HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
+		# 전투 동안: 파티·엽전 HUD를 숨기고(체력은 손오공 머리 위에), 알림 글은 화면 폭 가운데·스킬 칸 위로
+		var fighting := fight_view != null
+		party_hud.visible = not fighting and not full_map.visible
+		toast.offset_left = 0 if fighting else HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
+		toast.offset_top = -34 - (FightView.BAR_UP + 4 if fighting else 0)
+		toast.offset_bottom = -14 - (FightView.BAR_UP + 4 if fighting else 0)
 	if full_map != null and full_map.visible:
 		_fit_full_map()
 

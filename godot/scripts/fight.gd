@@ -3,8 +3,8 @@ extends RefCounted
 ## 전투 규칙(화면 없이 계산만): M6 프로토타입(prototype/m6-rooms.html)과 공용 규칙.html을 손오공 혼자 싸우는 판으로 줄여 옮겼다.
 ## 화면(fight_view.gd)은 행동을 부르고, 그 행동이 남긴 일(events)을 차례로 보여 준다. 계산은 그 자리에서 다 끝난다.
 ## - 판: 방 칸 그대로(map.fight_stand(칸)이 설 수 있는 칸, map.fight_shot(칸)이 화살·여의봉을 막는 칸). 판 밖·나무·바위·깊은 물·석등·물건은 막힌다
-## - 아군 차례: 이번 턴 시작 칸에서 걸음 수(이동력) 안이면 몇 번이든 옮기고, 행동 하나(찌르기·여의봉 늘리기·대기)로 끝낸다
-##   찌르기: 상하좌우로 붙은 요괴 하나에 공격(2) 피해, 1칸 민다. 여의봉 늘리기(쿨타임 3): 일직선 4칸(나무·바위에서 멈춤)에서
+## - 아군 차례: 이번 턴 시작 칸에서 걸음 수(이동력) 안이면 몇 번이든 옮기고, 행동 하나(찌르기·늘어나라 여의봉!·대기)로 끝낸다
+##   찌르기: 상하좌우로 붙은 요괴 하나에 공격(2) 피해, 1칸 민다. 늘어나라 여의봉!(쿨타임 3): 일직선 4칸(나무·바위에서 멈춤)에서
 ##   처음 맞은 요괴 하나에 2 피해, 손오공에게서 5칸째까지 밀어낸다
 ## - 밀기: 먼저 밀고(충돌·기절은 그때), 충돌 피해, 그다음 직접 피해(죽을 요괴도 밀리고 부딪힌다). 막히면 부딪힌 둘 다 충돌 2와 기절.
 ##   손오공이 민 요괴가 다른 요괴에 부딪히면 그 요괴도 같은 쪽으로 1칸 밀린다(줄줄이). 손오공 쪽으로 밀리면 그 앞에서 그냥 멈춘다
@@ -19,7 +19,7 @@ const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const BUMP := 2            # 충돌 피해(민 쪽 순수 스탯 공격. 손오공 2)
 const BACK := 1            # 등 치기
 const CHASE_MAX := 2       # 추격: 못 친 요괴의 다음 이동 +1, 최대 +2
-const STRETCH_LEN := 4     # 여의봉 늘리기 사거리
+const STRETCH_LEN := 4     # 늘어나라 여의봉! 사거리
 const STRETCH_DMG := 2
 const STRETCH_CD := 3      # 1턴에 쓰면 4턴에 다시
 const AREA := Vector2i(11, 9)   # 요괴가 나타나는 판(손오공 둘레)
@@ -62,7 +62,7 @@ class Unit:
 	var hold := 0             # 요괴: 쉬고 난 뒤 아직 기절(다음 자기 차례가 시작될 때 깨어난다)
 	var imm := 0              # 아군: 막 깨어나 이번 차례에는 기절하지 않는다
 	var chase := 0
-	var cool := 0             # 손오공: 여의봉 늘리기 남은 쿨타임
+	var cool := 0             # 손오공: 늘어나라 여의봉! 남은 쿨타임
 	var acted := false
 	var origin := Vector2i.ZERO   # 아군: 이번 턴 시작 칸
 	var elite := false
@@ -310,7 +310,7 @@ func poke_targets(u: Unit) -> Array:
 	return out
 
 
-## 여의봉 늘리기가 닿는 칸(나무·바위 앞에서 멈춘다)
+## 늘어나라 여의봉!가 닿는 칸(나무·바위 앞에서 멈춘다)
 func stretch_line(from: Vector2i, d: Vector2i) -> Array:
 	var out := []
 	for i in range(1, STRETCH_LEN + 1):
@@ -325,7 +325,7 @@ func stretch_ready(u: Unit) -> bool:
 	return u.cool <= 0 and not u.acted
 
 
-## 여의봉 늘리기가 d쪽으로 처음 맞힐 요괴(없으면 null)
+## 늘어나라 여의봉!가 d쪽으로 처음 맞힐 요괴(없으면 null)
 func stretch_target(u: Unit, d: Vector2i) -> Unit:
 	for c in stretch_line(u.cell, d):
 		var o := unit_at(c)

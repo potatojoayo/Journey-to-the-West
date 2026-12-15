@@ -1,5 +1,5 @@
 extends SceneTree
-## 전투 규칙(fight.gd)을 작은 판에서 확인한다: 찌르기·여의봉 늘리기·밀기·충돌·줄줄이·등 치기·기절·요괴 판단·판 놓기.
+## 전투 규칙(fight.gd)을 작은 판에서 확인한다: 찌르기·늘어나라 여의봉!·밀기·충돌·줄줄이·등 치기·기절·요괴 판단·판 놓기.
 ## godot --headless --path . --script res://tests/fight_test.gd
 
 var fails := 0
@@ -81,14 +81,14 @@ func _run() -> void:
 	f.poke(f.hero(), g)
 	check("판 끝에 부딪힘", [g.hp, g.cell, g.stun], [1, Vector2i(9, 3), 1])
 
-	# 여의봉 늘리기: 처음 맞은 요괴만 2 피해, 손오공에게서 5칸째까지
+	# 늘어나라 여의봉!: 처음 맞은 요괴만 2 피해, 손오공에게서 5칸째까지
 	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(3, 3)], ["grunt", Vector2i(3, 1)]])
 	g = f.units[1]
-	check("여의봉 늘리기: 2 피해, 5칸째(6, 3)까지, 쿨타임 3", [f.stretch(f.hero(), Vector2i.RIGHT), g.hp, g.cell, f.hero().cool, g.stun], [true, 3, Vector2i(6, 3), 3, 0])
+	check("늘어나라 여의봉!: 2 피해, 5칸째(6, 3)까지, 쿨타임 3", [f.stretch(f.hero(), Vector2i.RIGHT), g.hp, g.cell, f.hero().cool, g.stun], [true, 3, Vector2i(6, 3), 3, 0])
 	f = _fight(Board.new(10, 7, [Vector2i(5, 3)]), Vector2i(1, 3), [["rock", Vector2i(2, 3)]])
 	g = f.units[1]
 	f.stretch(f.hero(), Vector2i.RIGHT)
-	check("여의봉 늘리기: 가다가 바위에 막히면 충돌", [g.cell, g.hp, g.stun], [Vector2i(4, 3), 1, 1])
+	check("늘어나라 여의봉!: 가다가 바위에 막히면 충돌", [g.cell, g.hp, g.stun], [Vector2i(4, 3), 1, 1])
 	f = _fight(Board.new(10, 7, [Vector2i(2, 3)]), Vector2i(1, 3), [["rock", Vector2i(3, 3)]])
 	check("여의봉은 나무·바위에서 멈춘다(그 너머 요괴는 못 맞힌다)", [f.stretch_target(f.hero(), Vector2i.RIGHT), f.stretch_line(Vector2i(1, 3), Vector2i.RIGHT)], [null, []])
 
