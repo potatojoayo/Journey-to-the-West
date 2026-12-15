@@ -3,7 +3,7 @@ extends Node2D
 ## 전투 화면: 숨은 요괴가 나오면 방(RoomDesign) 그 자리에서 싸운다. 규칙 계산은 fight.gd(Fight), 여기는 보여 주기와 조작.
 ## - 요괴 그림: art/glyph/yokai_walk.png(요괴마다 64×96, 손오공과 같은 칸 배치 — 열 아래·위·왼·오른, 행 걷기 0~3·숨 내쉼·깜빡임).
 ##   칸칸이 뛰어 걷고(손오공처럼 0.12초 포물선), 서 있으면 숨쉬고 깜빡인다. 바라보는 쪽 그림을 쓴다(등 치기가 보인다).
-##   머리 위에 체력 칸(6번, 잃은 칸은 1번). 손오공도 머리 위에 체력 칸(3번).
+##   머리 위에 체력 칸(남은 몫에 따라 초록·주황·빨강, 잃은 칸은 1번). 손오공도 머리 위에 같은 규칙의 체력 칸.
 ##   기절하면 머리 위에 금빛 고리(7번)가 걸리고 작은 별 둘(4번)이 돈다(Halo, 고리 뒤쪽 반은 그림 뒤·앞쪽 반은 그림 앞).
 ##   쉬고 난 뒤 아직 기절(곧 깨어남)이면 점을 하나 걸러 찍은 고리만
 ## - 전투 HUD(화면 아래): 왼쪽부터 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브만). 칸마다 번호·이름·쿨타임·두 줄 설명,
@@ -761,9 +761,14 @@ static func pix_pattern(ci: CanvasItem, at: Vector2, rows: Array, dot := 2.0, ou
 					ci.draw_rect(Rect2(p, Vector2(dot, dot)), RoomDesign.ix(int(ch)))
 
 
-## 머리 위 체력 칸. 8칸까지 한 줄, 24칸까지 줄마다 8칸씩 여러 줄, 넘으면 칸을 1도트로 줄여 줄마다 12칸(폭은 늘 23도트).
-## y = 맨 아래 줄 위끝, 줄은 위로 쌓는다. 남은 칸 slot 색 · 잃은 칸 1번 · 둘레 0번. 칸이 차지한 자리(둘레 빼고)를 돌려준다
-static func draw_hp(ci: CanvasItem, cx: float, y: float, hp: int, mx: int, slot: int) -> Rect2:
+## 머리 위 체력 칸(반투명: 칸 HP_ALPHA, 둘레 HP_EDGE_ALPHA). 8칸까지 한 줄, 24칸까지 줄마다 8칸씩 여러 줄, 넘으면 칸을 1도트로 줄여 줄마다 12칸(폭은 늘 23도트).
+## 남은 칸은 아군·요괴 똑같이 몫에 따라(hp_slot: 많으면 3번 초록 · 중간 7번 금빛 주황 · 적으면 6번 빨강), 잃은 칸 1번.
+## y = 맨 아래 줄 위끝, 줄은 위로 쌓는다. 둘레 0번(칸 사이·둘레만 칠해 반투명이 겹쳐 짙어지지 않게). 칸이 차지한 자리(둘레 빼고)를 돌려준다
+const HP_ALPHA := 0.85
+const HP_EDGE_ALPHA := 0.5
+
+static func draw_hp(ci: CanvasItem, cx: float, y: float, hp: int, mx: int) -> Rect2:
+	var slot := hp_slot(hp, mx)
 	var per := 8 if mx <= 24 else 12
 	var w := 4 if mx <= 24 else 2
 	var n := mini(mx, per)
@@ -772,10 +777,27 @@ static func draw_hp(ci: CanvasItem, cx: float, y: float, hp: int, mx: int, slot:
 	x0 -= posmod(x0, 2)
 	var rows := ceili(float(mx) / per)
 	var top := y - (rows - 1) * 4
-	ci.draw_rect(Rect2(x0 - 2, top - 2, width + 4, (rows - 1) * 4 + 6), RoomDesign.ix(0))
+	var edge := RoomDesign.ix(0, HP_EDGE_ALPHA)
+	for r in rows + 1:   # 줄 사이·위아래 둘레(가로 띠)
+		ci.draw_rect(Rect2(x0 - 2, top - 2 + r * 4, width + 4, 2), edge)
+	for r in rows:       # 줄마다 왼쪽 둘레 · 칸 사이 · 마지막 칸 뒤
+		var yr := top + r * 4
+		var c := mini(per, mx - r * per)
+		ci.draw_rect(Rect2(x0 - 2, yr, 2, 2), edge)
+		for k in c - 1:
+			ci.draw_rect(Rect2(x0 + k * (w + 2) + w, yr, 2, 2), edge)
+		var end := x0 + c * (w + 2) - 2
+		ci.draw_rect(Rect2(end, yr, x0 + width + 2 - end, 2), edge)
 	for i in mx:
-		ci.draw_rect(Rect2(x0 + (i % per) * (w + 2), top + (i / per) * 4, w, 2), RoomDesign.ix(slot if i < hp else 1))
+		ci.draw_rect(Rect2(x0 + (i % per) * (w + 2), top + (i / per) * 4, w, 2), RoomDesign.ix(slot if i < hp else 1, HP_ALPHA))
 	return Rect2(x0, top, width, (rows - 1) * 4 + 2)
+
+
+## 체력 몫 색: 2/3 넘으면 3번(초록), 1/3 넘으면 7번(금빛 주황: 요기 어둠에도 바래지 않는다), 그 아래 6번(빨강)
+static func hp_slot(hp: int, mx: int) -> int:
+	if hp * 3 > mx * 2:
+		return 3
+	return 7 if hp * 3 > mx else 6
 
 
 ## 체력 칸이 여러 줄이면 맨 아래 줄보다 이만큼 위로 쌓인다(픽셀)
@@ -1134,10 +1156,10 @@ class Top extends Node2D:
 		var room = v.room
 		var hp: Vector2 = room.player.position
 		var head_top := hp.y + FightView.HEAD
-		if v.done == "":   # 손오공 체력 칸(3번). 대기 방향을 고르는 동안은 고리 안쪽 화살 위로 올린다. 맞는 동안 줄어드는 몫은 파티 체력을 따른다(기절은 머리 위 고리: Halo)
+		if v.done == "":   # 손오공 체력 칸(요괴와 같은 규칙, 몫에 따라 색). 대기 방향을 고르는 동안은 고리 안쪽 화살 위로 올린다. 맞는 동안 줄어드는 몫은 파티 체력을 따른다(기절은 머리 위 고리: Halo)
 			var m: Dictionary = room.party[0]
 			var lift := WaitRing.BAR_LIFT if v.aim == "wait" and not v.busy else 0
-			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD - lift, int(m["hp"]), int(m["max"]), 3).position.y
+			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD - lift, int(m["hp"]), int(m["max"])).position.y
 		if bang > 0.0:
 			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.BANG, 2.0)
 		if staff_on:
@@ -1363,9 +1385,9 @@ class FoeArt extends Node2D:
 	func _draw() -> void:
 		if gone or drop > 0.5:
 			return
-		# 체력 칸(6번 남은 칸 · 1번 잃은 칸, 칸 수가 많으면 여러 줄·작은 칸: FightView.draw_hp)
+		# 체력 칸(반투명, 남은 칸은 몫에 따라 초록·금빛 주황·빨강 · 1번 잃은 칸, 칸 수가 많으면 여러 줄·작은 칸: FightView.draw_hp)
 		var y := FightView.HEAD - roundi(lift) * 2
-		var r := FightView.draw_hp(self, 0.0, y, hp, max_hp, 6)
+		var r := FightView.draw_hp(self, 0.0, y, hp, max_hp)
 		if elite:
 			draw_rect(Rect2(r.position.x - 6, y, 2, 2), RoomDesign.ix(7))
 

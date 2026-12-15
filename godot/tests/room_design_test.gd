@@ -1008,6 +1008,9 @@ func _encounters(room) -> void:
 		[false, 0.0, true, true, "찌르기", "늘어나라 여의봉!", 3, ["Space 대기", "F 도망"], true])
 	check("체력 칸: 8칸까지 한 줄, 24칸까지 8칸씩 여러 줄, 넘으면 12칸씩(폭은 같다)",
 		[FightView.hp_rise(3), FightView.hp_rise(8), FightView.hp_rise(9), FightView.hp_rise(24), FightView.hp_rise(25), FightView.hp_rise(30), FightView.hp_rise(37)], [0, 0, 4, 8, 8, 8, 12])
+	check("체력 색: 아군·요괴 똑같이 2/3 넘으면 초록(3), 1/3 넘으면 금빛 주황(7), 그 아래 빨강(6)",
+		[FightView.hp_slot(30, 30), FightView.hp_slot(21, 30), FightView.hp_slot(20, 30), FightView.hp_slot(11, 30), FightView.hp_slot(10, 30), FightView.hp_slot(3, 3), FightView.hp_slot(2, 3), FightView.hp_slot(1, 3)],
+		[3, 3, 7, 7, 6, 3, 7, 6])
 
 	# 방향키를 누르고 있으면 그쪽으로 이동 범위 끝(또는 막힐 때)까지 계속 걷고 선다
 	var best_i := -1
