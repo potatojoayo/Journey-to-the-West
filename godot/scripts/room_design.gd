@@ -183,6 +183,7 @@ var tall := {}                # 긴풀 칸 → 모양(0·1). 지나갈 수 있�
 var sun: Node2D               # 낮 햇빛(빛줄기·먼지·눈부심). 요기가 짙어지면 사라진다
 var tall_sprites := {}        # 긴풀 칸 → 그림(TallGrass)
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
+var flash_lights: Array = []       # 잠깐 켜지는 빛(전투 타격 섬광, FightView.Shine이 매 프레임 채운다): Vector4(x, y, 반경, 세기)
 var room_pos := Vector2i.ZERO   # 세계 격자에서 이 방 자리(옆 방은 문 쪽으로 한 칸)
 var visited := {}               # 가 본 방 자리(방 지도에 칸으로 남는다)
 var room_type := {}             # 방 자리 → 종류(start 시작방 · field 들판 · treasure 보물 · merchant 상인 · rest 쉼터 · event 사건 · elite 정예 · boss 보스). 없으면 들판
@@ -355,6 +356,8 @@ func _update_lights() -> void:
 		ls.append(Vector4(player.global_position.x, player.global_position.y - 14.0, HERO_LIGHT_R, 1.0))
 		for l in lamps:
 			ls.append(Vector4(l.global_position.x, l.global_position.y, LAMP_LIGHT_R, 1.0))
+		for e in flash_lights:
+			ls.append(e)
 	var n := mini(ls.size(), LIGHTS_MAX)
 	ls.resize(LIGHTS_MAX)
 	for m in [mat, refl_mat, xray_mat]:

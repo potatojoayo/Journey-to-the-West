@@ -1106,7 +1106,7 @@ func _encounters(room) -> void:
 	var aimed: bool = fv.aim == "poke" and fv.aim_t == g.id and fv.preview.has(g.id)
 	fv._confirm()
 	t = 0.0
-	var hit_seen := {"stop": false, "kick": false, "burst": false, "white": false}   # 타격감: 멈칫 · 화면 툭 · 불꽃 · 흰 실루엣
+	var hit_seen := {"stop": false, "kick": false, "burst": false, "white": false, "glow": false, "ember": false, "light": false}   # 타격감: 멈칫 · 화면 툭 · 불꽃 · 흰 실루엣 · 섬광 빛무리 · 불티 · 순간 조명
 	var hit_wait := 0
 	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0 and hit_wait < 2000:
 		await process_frame
@@ -1116,8 +1116,46 @@ func _encounters(room) -> void:
 		hit_seen.kick = hit_seen.kick or room.position != Vector2.ZERO
 		hit_seen.burst = hit_seen.burst or not fv.top.bursts.is_empty()
 		hit_seen.white = hit_seen.white or (fv.arts.has(g.id) and fv.arts[g.id].white > 0.0)
+		hit_seen.glow = hit_seen.glow or not fv.shine.flashes.is_empty()
+		hit_seen.ember = hit_seen.ember or not fv.top.embers.is_empty()
+		hit_seen.light = hit_seen.light or not room.flash_lights.is_empty()
 	check("1로 찌르기를 겨누고(미리보기) Space로 찌른다 → 요괴 차례 → 2턴, 스킬 자세는 풀린다", [aimed, g.hp < g.max_hp, f.turn, fv.busy, room.pose_row], [true, true, 2, false, -1])
-	check("타격감: 닿는 순간 멈칫·화면 툭·불꽃·흰 실루엣, 끝나면 시간 흐름과 방 자리가 제자리", [hit_seen.values(), Engine.time_scale, room.position], [[true, true, true, true], 1.0, Vector2.ZERO])
+	check("타격감: 닿는 순간 멈칫·화면 툭·불꽃·흰 실루엣·섬광 빛무리·불티·순간 조명, 끝나면 시간 흐름·방 자리·빛이 제자리", [hit_seen.values(), Engine.time_scale, room.position, room.flash_lights.size(), fv.top.embers.size()], [[true, true, true, true, true, true, true], 1.0, Vector2.ZERO, 0, 0])
+	# 늑대 졸개(요괴 그림 0) 칼 휘두르기: 그림판은 여덟 줄(행 6 들기 · 7 벤 뒤, 그림 없는 요괴는 서 있는 그림), 칠 때 들기 → 베기 + 벤 빛 호 → 서 있기
+	var yk_img: Image = load(FightView.FoeArt.TEX).get_image()
+	var yk_rows := [yk_img.get_height()]
+	for art_i in [0, 1]:
+		var same := true
+		for y in 16:
+			for x in 16:
+				var c7 := yk_img.get_pixel(art_i * 64 + x, FightView.ROW_SLASH * 16 + y)
+				var c0 := yk_img.get_pixel(art_i * 64 + x, y)
+				if c7 != c0 and (c7.a > 0.0 or c0.a > 0.0):   # 투명한 점은 가져오기가 둘레 색을 번지게 해 둔다(보이지 않음)
+					same = false
+		yk_rows.append(same)
+	var wolf: Fight.Unit = null
+	for u in f.foes():
+		if u.alive() and fv.arts.has(u.id):
+			wolf = u
+			break
+	fv.arts[wolf.id].art = 0
+	var sw_rows := []
+	var sw_slash := false
+	var sw_done := [false]
+	var sw_run := func():
+		await fv._strike(wolf, {"e": "strike", "u": wolf.id, "t": f.hero().id, "kind": "bite", "dir": Vector2i.LEFT})
+		sw_done[0] = true
+	sw_run.call()
+	var sw_wait := 0
+	while not sw_done[0] and sw_wait < 600:
+		await process_frame
+		sw_wait += 1
+		var r: int = fv.arts[wolf.id].row
+		if sw_rows.is_empty() or sw_rows[-1] != r:
+			sw_rows.append(r)
+		sw_slash = sw_slash or not fv.top.slashes.is_empty()
+	check("늑대 졸개 칼 휘두르기: 그림판 여덟 줄(늑대는 벤 그림이 따로, 궁수는 서 있는 그림), 들기 → 베기 + 벤 빛 호 → 서 있기, 끝나면 시간 흐름 제자리",
+		[yk_rows, sw_done[0], sw_rows.slice(0, 2), sw_rows[-1], sw_slash, Engine.time_scale], [[128, false, true], true, [FightView.ROW_WINDUP, FightView.ROW_SLASH], 0, true, 1.0])
 
 	# 대기: Space → 방향키로 바라볼 쪽(제자리) → Space로 턴을 넘긴다. 다음 차례에도 그쪽을 본다
 	var cell_w: Vector2i = h.cell

@@ -583,7 +583,8 @@ wk.save(os.path.join(DST, 'wukong_walk.png'))
 
 # ---------- 흑풍산 잡요괴(yokai_walk.png, 요괴마다 64×96을 가로로 이어 붙임) ----------
 # 원본: art/blackwind-walk-v1/sprites.json(손으로 찍은 16×16 글자 그림)과 그 폴더 render_sprites.py의 frames(걷기·숨·깜빡임 규칙).
-# 요괴 한 칸 배치는 손오공과 같다: 열 = 아래·위·왼·오른, 행 = 걷기 0~3 · 4 숨 내쉼 · 5 깜빡임. 요괴 순서는 atlas_order
+# 요괴 한 칸 배치는 손오공과 같다: 열 = 아래·위·왼·오른, 행 = 걷기 0~3 · 4 숨 내쉼 · 5 깜빡임 · 6·7 칼 휘두르기(들기 · 벤 뒤,
+# sprites.json의 swing: 지금은 늑대 졸개만. 없는 요괴는 서 있는 그림, 오른쪽은 왼쪽을 뒤집는다). 요괴 순서는 atlas_order
 # (늑대 졸개·늑대 궁수·독사·여우 술사·곰 문지기·바위 요괴·잿불 요괴), 요괴 n의 칸은 x = n × 64부터.
 # 글자는 sprites.json의 slots로 팔레트 번호에 맞추고, 몸 둘레에 0번 윤곽을 두른다(손오공처럼)
 import importlib.util
@@ -593,12 +594,18 @@ YK = importlib.util.module_from_spec(_ys)
 _ys.loader.exec_module(YK)
 YK_ORDER = YK.D['atlas_order']
 YK_SLOT = YK.D['slots']
-yk = Image.new('RGBA', (T * 4 * len(YK_ORDER), T * YK.ROWS), (0, 0, 0, 0))
+YK_SWING = 2   # 칼 휘두르기 행 수(게임 그림 행 6·7)
+YK_ROWS = YK.ROWS + YK_SWING
+yk = Image.new('RGBA', (T * 4 * len(YK_ORDER), T * YK_ROWS), (0, 0, 0, 0))
 ykp = yk.load()
 _yk_sp = {s['id']: s for s in YK.D['sprites']}
 for n, yid in enumerate(YK_ORDER):
-    fr = YK.frames(_yk_sp[yid])
-    for row in range(YK.ROWS):
+    sp = _yk_sp[yid]
+    fr = YK.frames(sp)
+    for k in range(YK_SWING):
+        sw = sp.get('swing')
+        fr.append([sw[d][k] for d in ('down', 'up', 'left')] + [[r[::-1] for r in sw['left'][k]]] if sw else list(fr[0]))
+    for row in range(YK_ROWS):
         for col in range(4):
             for y, line in enumerate(wk_outline(fr[row][col])):
                 for x, ch in enumerate(line):

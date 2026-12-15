@@ -30,6 +30,9 @@ const SLIDE_T := 0.06          # 밀려 한 칸
 const LUNGE := 6.0             # 칠 때 내미는 거리(픽셀)
 ## 스킬 자세(RoomDesign.ROW_THRUST)에서 여의봉 끝 금빛 도트(그림 16×16 안, 열 순서 아래·위·왼·오른): 늘어나라 여의봉!은 여기서 늘어난다
 const STAFF_TIP := [Vector2i(7, 15), Vector2i(7, 0), Vector2i(0, 10), Vector2i(15, 10)]
+## 늘어나라 여의봉! 박자: 천천히 나가 빨라졌다 닿으며 잦아들고(ease in-out) → 멈칫 → 밀리는 요괴를 따라간 뒤 서지 않고 곧바로 같은 결로 줄어든다
+const STAFF_OUT_T := 0.14
+const STAFF_IN_T := 0.12
 ## 타격감: 맞는 순간 화면 전체가 멈칫(초, 시간 흐름 0) · 화면이 친 쪽으로 툭(픽셀) · 맞은 그림이 흰 실루엣(초) · 닿은 자리에 불꽃
 const STOP_POKE := 0.06
 const STOP_STRETCH := 0.09
@@ -38,6 +41,21 @@ const STOP_KILL := 0.14
 const STOP_BUMP := 0.04         # 밀려 부딪힐 때
 const KICK_T := 0.12            # 화면 툭이 돌아오는 시간
 const WHITE_T := 0.07           # 흰 실루엣(멈칫 동안은 시간이 안 흘러 그대로 남는다)
+## HD-2D식 빛(더하기로 겹쳐 그려 검은 땅에도 번진다): 닿은 자리 섬광 · 튀는 불티 · 어둠 속 순간 조명 · 여의봉 빛과 잔광
+const FLASH_T := 0.24           # 섬광이 사그라드는 시간(큰 타격 × 1.3). 멈칫 동안은 가장 밝은 채로 선다
+const FLASH_R := 40.0           # 섬광 빛무리 반경(큰 타격 × 1.5)
+const FLASH_LIGHT_R := 80.0     # 어두운 방(요기)에서 잠깐 켜지는 빛 반경(큰 타격 × 1.4)
+const EMBERS := 5               # 불티 수(큰 타격 8)
+const EMBER_G := 420.0          # 불티 중력(픽셀/초²)
+## 칼 휘두르기(요괴 그림 행 6 들기 · 7 벤 뒤, 지금은 늑대 졸개 그림만): 들고 뒤로 살짝 젖혔다가 → 베며 앞으로, 벤 빛 호가 앞을 쓸고 지나간다
+const SWING_ART := [0]          # 휘두르기 그림이 있는 요괴 그림 번호(yokai_walk.png: 0 늑대 졸개)
+const ROW_WINDUP := 6
+const ROW_SLASH := 7
+const WINDUP_T := 0.16          # 칼을 들고 멈칫(예비 동작)
+const SLASH_T := 0.1            # 벤 빛 호 머리가 처음부터 끝까지 지나가는 시간(그 가운데쯤에 닿는다)
+const SLASH_FADE := 0.14        # 머리가 다 지나간 뒤 꼬리가 따라 사라지는 시간
+const SLASH_R := 20.0           # 호 반경(몸 가운데에서, 픽셀)
+const SLASH_ARC := 80.0         # 보는 쪽에서 양옆으로 몇 도까지 쓰는지
 const NO := Vector2i(-999, -999)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # 그림 열 순서
 const SPARK := ["7...7", ".7.7.", "..4..", ".7.7.", "7...7"]
@@ -79,6 +97,7 @@ var kick_dir := Vector2.ZERO   # 화면 툭: 방향 · 세기(픽셀) · 남은 
 var kick_px := 0.0
 var kick_t := 0.0
 var hero_tex: Texture2D        # 손오공 그림(흰 실루엣에서 되돌릴 것)
+var shine: Shine               # 더하기 빛(섬광·불티 빛무리·여의봉 빛)
 var _dying := {}               # 보여 주는 중인 사건들에서 쓰러질 쪽 id(닿는 순간 세기를 정하려고)
 var _struck := {}              # 이 행동에서 이미 타격감(닿음·부딪힘)을 보인 쪽 id: 그 뒤 피해 사건은 숫자·깜빡임만
 var hover := NO
@@ -108,6 +127,9 @@ func _ready() -> void:
 	top.view = self
 	top.z_index = 5
 	room.add_child(top)
+	shine = Shine.new(room.light_tex)
+	shine.view = self
+	room.add_child(shine)
 	for front in [false, true]:
 		var hl := Halo.new()
 		hl.front = front
@@ -155,9 +177,10 @@ func _label(layer: CanvasLayer, t0: int, t1: int) -> Label:
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 	room.position = Vector2.ZERO
+	room.flash_lights = []
 	if is_instance_valid(room.wk_sprite) and hero_tex != null:
 		room.wk_sprite.texture = hero_tex
-	for n in [marks, top] + hero_halo + wait_ring:
+	for n in [marks, top, shine] + hero_halo + wait_ring:
 		if is_instance_valid(n):
 			n.queue_free()
 	for a in arts.values() + ghosts.values():
@@ -270,6 +293,8 @@ func _play(evs: Array) -> void:
 			_dying[ev.u] = true
 	for ev in evs:
 		var u: Fight.Unit = fight.by_id(ev.u)
+		if top.staff_on and String(ev.e) != "slide":
+			top.staff_in()   # 닿고 밀어낸 데까지 늘어났으면 서지 않고 곧바로 줄어든다(피해 숫자·쓰러짐과 함께)
 		match String(ev.e):
 			"move":
 				await _walk_foe(u, ev.path)
@@ -354,8 +379,10 @@ func _impact(u: Fight.Unit, kill: bool) -> void:
 	var d := tgt - hit_from
 	var dir := Vector2(signf(d.x), 0.0) if absf(d.x) >= absf(d.y) else Vector2(0.0, signf(d.y))
 	var at: Vector2 = top.staff_from + Vector2(staff_dir) * floorf((top.staff_end - top.staff_from).dot(Vector2(staff_dir)) / 2.0) * 2.0 \
-		if top.staff_on else tgt - dir * 8.0
+		if top.staff_on and not top.staff_back else tgt - dir * 8.0
 	top.bursts.append({"p": at.round(), "t": 0.0, "big": big})
+	top.spray(at.round(), dir, big)
+	shine.flashes.append({"p": at.round(), "t": 0.0, "big": big})
 	_whiten(u)
 	_kick(dir, 4.0 if kill else (3.0 if big else 2.0))
 	var stop := STOP_KILL if kill else (STOP_STRETCH if hit_kind == "stretch" else (STOP_FOE if hit_kind == "foe" else STOP_POKE))
@@ -460,8 +487,29 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 		var t: Fight.Unit = fight.by_id(ev.t)
 		await top.arrow(a.position + Vector2(0, -16 - UP), room.foot(t.cell) + Vector2(0, -16 - UP))
 		await _contact(ev)
+	elif a.art in SWING_ART and d != Vector2i.ZERO:
+		await _swing(a, d, ev)
 	else:
 		await _lunge(a.sprite, d, ev)
+
+
+## 칼 휘두르기: 들기(행 6, 뒤로 2픽셀) → 베기(행 7, 앞으로 내밀며 벤 빛 호) → 호가 가운데쯤 지날 때 닿는다 → 제자리
+func _swing(a: FoeArt, d: Vector2i, ev: Dictionary) -> void:
+	a.row = ROW_WINDUP
+	var tw := create_tween()
+	tw.tween_property(a.sprite, "position", Vector2(-d) * 2.0, 0.06)
+	await _wait(WINDUP_T)
+	a.row = ROW_SLASH
+	tw = create_tween()
+	tw.tween_property(a.sprite, "position", Vector2(d) * LUNGE, 0.04)
+	top.slash(a.position + Vector2(0, -14 - UP) + Vector2(d) * 4.0, d)
+	await _wait(SLASH_T * 0.5)
+	await _contact(ev)
+	await _wait(SLASH_T * 0.5 + 0.1)
+	tw = create_tween()
+	tw.tween_property(a.sprite, "position", Vector2.ZERO, 0.09)
+	await tw.finished
+	a.row = 0
 
 
 ## 공격이 맞는 쪽에 닿은 순간 타격감(규칙에서 피해가 밀린 뒤에 오더라도 화면은 닿을 때 친다)
@@ -1259,6 +1307,82 @@ class Marks extends Node2D:
 
 
 ## 위 표시: "!" · 피해 숫자 · 불꽃 · 여의봉 · 화살 · 미리보기 숫자
+## 더하기 빛(HD-2D식, 석등 빛무리와 같은 그림·섞기): 팔레트를 거치지 않는 참색이라 검은 땅에도 번진다
+## 닿은 자리 섬광(멈칫 동안 가장 밝게 서 있다가 사그라든다) · 어두운 방이면 그 자리가 잠깐 빛(room.flash_lights) ·
+## 불티마다 작은 빛무리 · 늘어난 여의봉을 따라 금빛, 줄어들 때 빛 꼬리가 잠깐 남는다
+class Shine extends Node2D:
+	var view
+	var tex: Texture2D
+	var flashes: Array = []       # {p, t, big}
+	var trail_from := Vector2.ZERO   # 여의봉 빛 꼬리: 가장 멀리 뻗었던 끝까지, 줄어들면 옅어진다
+	var trail_far := Vector2.ZERO
+	var trail_a := 0.0
+	var was_on := false
+	const WARM := Color(1.0, 0.72, 0.4)
+	const HOT := Color(1.0, 0.92, 0.75)
+
+	func _init(t: Texture2D) -> void:
+		tex = t
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = m   # 붙이기 전에 정해 두면 팔레트 셰이더를 물려받지 않는다
+		z_index = 6
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+	func _process(delta: float) -> void:
+		var lights := []
+		for f in flashes:
+			f.t += delta
+		flashes = flashes.filter(func(f): return f.t < _dur(f))
+		for f in flashes:
+			var k: float = 1.0 - f.t / _dur(f)
+			lights.append(Vector4(f.p.x, f.p.y, FightView.FLASH_LIGHT_R * (1.4 if f.big else 1.0) * (0.4 + 0.6 * k), k))
+		view.room.flash_lights = lights
+		var top = view.top
+		if top.staff_on and not was_on:   # 새로 뻗기 시작
+			trail_from = top.staff_from
+			trail_far = top.staff_end
+		was_on = top.staff_on
+		if top.staff_on and (top.staff_end - trail_from).length() >= (trail_far - trail_from).length():
+			trail_far = top.staff_end   # 뻗는 중(밀리는 요괴를 따라가는 것까지)
+			trail_a = 1.0
+		else:
+			trail_a = maxf(0.0, trail_a - delta / 0.25)
+		queue_redraw()
+
+	func _dur(f: Dictionary) -> float:
+		return FightView.FLASH_T * (1.3 if f.big else 1.0)
+
+	func _draw() -> void:
+		for f in flashes:
+			var k: float = 1.0 - f.t / _dur(f)
+			var r: float = FightView.FLASH_R * (1.5 if f.big else 1.0)
+			_blob(f.p, r * (0.8 + 0.2 * k), 0.5 * k * k, WARM)
+			_blob(f.p, r * 0.35, 0.9 * k * k, HOT)
+		for e in view.top.embers:
+			_blob((e.p / 2.0).floor() * 2.0 + Vector2(1, 1), 7.0, 0.45 * (1.0 - e.t / e.life), WARM)
+		for sl in view.top.slashes:   # 벤 빛 호를 따라 번지는 빛, 머리 쪽이 밝다
+			var dots: Array = FightView.Top.slash_dots(sl)
+			for i in range(0, dots.size(), 3):
+				_blob(dots[i][0] + Vector2(1, 1), 9.0, 0.08 + 0.22 * dots[i][1], HOT if dots[i][1] > 0.7 else WARM)
+		var top = view.top
+		if top.staff_on:   # 늘어난 여의봉을 따라 은은한 금빛, 끝은 더 밝게
+			_line(top.staff_from, top.staff_end, 9.0, 0.16)
+			_blob(top.staff_end, 16.0, 0.4, WARM)
+		if trail_a > 0.0:   # 줄어든 자리에 남는 빛 꼬리
+			var cur: Vector2 = top.staff_end if top.staff_on else trail_from
+			_line(cur, trail_far, 8.0, 0.2 * trail_a)
+
+	func _line(a: Vector2, b: Vector2, r: float, al: float) -> void:
+		var n := maxi(1, int(a.distance_to(b) / 6.0))
+		for i in n + 1:
+			_blob(a.lerp(b, float(i) / n), r, al, WARM)
+
+	func _blob(p: Vector2, r: float, a: float, c: Color) -> void:
+		if a > 0.0:
+			draw_texture_rect(tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(c.r, c.g, c.b, a))
+
+
 class Top extends Node2D:
 	var view
 	var bang := 0.0
@@ -1267,11 +1391,52 @@ class Top extends Node2D:
 	var staff_end := Vector2.ZERO
 	var staff_from := Vector2.ZERO
 	var staff_on := false
+	var staff_back := false       # 줄어드는 중(밀림 따라가기는 그만)
+	var staff_tw: Tween
 	var arrow_p := Vector2.ZERO
 	var arrow_on := false
 	var hero_flash := 0.0
 	var hero_white := 0.0
 	var bursts: Array = []        # 타격 불꽃 {p, t(지난 시간), big}
+	var embers: Array = []        # 튀는 불티 {p, v(픽셀/초), t, life}: 도트 칸에 맞춰 그리고, 빛무리는 Shine이 더한다
+	var slashes: Array = []       # 벤 빛 호 {c, a0, a1(라디안), t}
+
+	## 불티: 친 쪽(dir)으로 부채꼴로 튀어 올랐다가 중력으로 떨어진다
+	func spray(p: Vector2, dir: Vector2, big: bool) -> void:
+		for i in (8 if big else FightView.EMBERS):
+			var a := dir.angle() + randf_range(-1.1, 1.1)
+			var v := Vector2.from_angle(a) * randf_range(70.0, 150.0) * (1.25 if big else 1.0) + Vector2(0, -randf_range(40.0, 100.0))
+			embers.append({"p": p, "v": v, "t": 0.0, "life": randf_range(0.3, 0.5) * (1.2 if big else 1.0)})
+
+	## 벤 빛 호: c를 가운데로 보는 쪽(d) 앞을 한쪽 옆에서 다른 쪽 옆으로 쓴다(그림의 들기 → 벤 뒤 방향과 같게.
+	## 아래·위·왼은 각도가 줄어드는 쪽, 오른쪽은 왼쪽을 뒤집은 그림이라 늘어나는 쪽)
+	func slash(c: Vector2, d: Vector2i) -> void:
+		var th := Vector2(d).angle()
+		var sg := -1.0 if d == Vector2i.RIGHT else 1.0
+		var w := deg_to_rad(FightView.SLASH_ARC)
+		slashes.append({"c": c, "a0": th + sg * w, "a1": th - sg * w, "t": 0.0})
+
+	## 호 위 도트들 [자리(도트 칸 왼쪽 위), 머리 쪽 몫 0~1(1 = 머리)]: 머리는 빨리 쓸고(감속), 꼬리는 늦게 따라온다. 머리 쪽이 두껍다
+	static func slash_dots(sl: Dictionary) -> Array:
+		var h := 1.0 - pow(1.0 - clampf(sl.t / FightView.SLASH_T, 0.0, 1.0), 2.0)
+		var tl := clampf((sl.t - FightView.SLASH_T * 0.35) / (FightView.SLASH_T * 0.65 + FightView.SLASH_FADE), 0.0, 1.0)
+		var out := []
+		var seen := {}
+		var n := 28
+		for i in n + 1:
+			var u := lerpf(tl, h, float(i) / n)
+			if h - tl <= 0.001:
+				break
+			var k := (u - tl) / (h - tl)
+			var a: float = lerpf(sl.a0, sl.a1, u)
+			var rs := [0.0] if k < 0.4 else ([0.0, 2.0] if k < 0.8 else [-2.0, 0.0, 2.0])
+			for dr in rs:
+				var p: Vector2 = sl.c + Vector2.from_angle(a) * (FightView.SLASH_R + dr)
+				var q := (p / 2.0).floor() * 2.0
+				if not seen.has(q):
+					seen[q] = true
+					out.append([q, k])
+		return out
 
 	func float_num(p: Vector2, s: String, slot: int) -> void:
 		nums.append({"p": p, "s": s, "slot": slot, "t": 0.0})
@@ -1281,20 +1446,34 @@ class Top extends Node2D:
 		staff_from = from
 		staff_end = from
 		staff_on = true
-		var tw := create_tween()
-		tw.tween_property(self, "staff_end", to, 0.07)
-		await tw.finished
+		staff_back = false
+		staff_tw = create_tween()
+		staff_tw.tween_property(self, "staff_end", to, STAFF_OUT_T).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await staff_tw.finished
 
 	func staff_follow(to: Vector2, t: float) -> void:
-		var tw := create_tween()
-		tw.tween_property(self, "staff_end", to, t)
+		if staff_back:
+			return
+		staff_tw = create_tween()
+		staff_tw.tween_property(self, "staff_end", to, t)
 
+	## 곧바로 줄어든다(먼저 부른 쪽이 시작하고, 다시 부르면 다 줄어들 때까지 기다린다)
 	func staff_in() -> void:
-		await get_tree().create_timer(0.08).timeout
-		var tw := create_tween()
-		tw.tween_property(self, "staff_end", staff_from, 0.1)
-		await tw.finished
+		if not staff_on:
+			return
+		if not staff_back:
+			staff_back = true
+			if staff_tw != null and staff_tw.is_valid():
+				staff_tw.kill()
+			staff_tw = create_tween()
+			staff_tw.tween_property(self, "staff_end", staff_from, STAFF_IN_T).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			staff_tw.tween_callback(_staff_off)
+		if staff_tw.is_valid() and staff_tw.is_running():
+			await staff_tw.finished
+
+	func _staff_off() -> void:
 		staff_on = false
+		staff_back = false
 
 	func arrow(from: Vector2, to: Vector2) -> void:
 		arrow_on = true
@@ -1317,6 +1496,14 @@ class Top extends Node2D:
 		for b in bursts:
 			b.t += delta
 		bursts = bursts.filter(func(b): return b.t < (0.22 if b.big else 0.18))
+		for e in embers:
+			e.v.y += FightView.EMBER_G * delta
+			e.p += e.v * delta
+			e.t += delta
+		embers = embers.filter(func(e): return e.t < e.life)
+		for sl in slashes:
+			sl.t += delta
+		slashes = slashes.filter(func(sl): return sl.t < FightView.SLASH_T + FightView.SLASH_FADE)
 		if view != null and is_instance_valid(view.room.wk_sprite):
 			var ws: Sprite2D = view.room.wk_sprite
 			ws.visible = hero_white > 0.0 or int(hero_flash * 25) % 2 == 0
@@ -1361,6 +1548,14 @@ class Top extends Node2D:
 			FightView.pix_pattern(self, s.p, FightView.SPARK, 2.0)
 		for b in bursts:
 			FightView.draw_burst(self, b.p, b.t, b.big)
+		for sl in slashes:   # 벤 빛 호: 머리 쪽은 흰빛(4번), 꼬리 쪽은 금빛(7번)
+			for dd in FightView.Top.slash_dots(sl):
+				draw_rect(Rect2(dd[0], Vector2(2, 2)), RoomDesign.ix(4 if dd[1] > 0.45 else 7))
+		for e in embers:   # 처음엔 흰빛, 곧 금빛, 끝에는 깜빡이며 사라진다
+			var k: float = e.t / e.life
+			if k > 0.7 and int(e.t * 30.0) % 2 == 1:
+				continue
+			draw_rect(Rect2((e.p / 2.0).floor() * 2.0, Vector2(2, 2)), RoomDesign.ix(4 if k < 0.3 else 7))
 		for n in nums:
 			var k: float = n.t / 0.8
 			FightView.pix_text(self, n.p + Vector2(0, -10.0 * minf(1.0, k * 2.0)).round(), n.s, n.slot, 2.0)
