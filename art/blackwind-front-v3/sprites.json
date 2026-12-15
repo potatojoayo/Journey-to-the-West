@@ -1,0 +1,196 @@
+{
+  "version": 3,
+  "method": "Authored directly as 16x16 pixel grids. No source image reduction.",
+  "tile_size": [
+    16,
+    16
+  ],
+  "direction": "front",
+  "palette": {
+    ".": "00000000",
+    "k": "080a0bff",
+    "d": "12302eff",
+    "t": "2c8a86ff",
+    "c": "eef3dcff",
+    "b": "b0703aff",
+    "r": "e24b3bff",
+    "g": "f4c64eff",
+    "l": "9bd34fff"
+  },
+  "atlas_order": [
+    "wolf-grunt",
+    "wolf-archer",
+    "viper",
+    "fox-mystic",
+    "bear-guard",
+    "stone-imp",
+    "ember-imp"
+  ],
+  "sprites": [
+    {
+      "id": "wolf-grunt",
+      "name": "늑대 졸개",
+      "rows": [
+        "................",
+        ".....t.....t....",
+        ".....tc...ct....",
+        "..c..cctttcc....",
+        ".ct..ckccckc....",
+        ".ct..tcckcct....",
+        ".ct...tccct.....",
+        ".ct....ttt......",
+        ".ct..bbcccbb....",
+        ".ggg.bbtttdb....",
+        "..bccbbdddbc....",
+        "..b...bbbbb.....",
+        "......td.dt.....",
+        "......td.dt.....",
+        ".....bbb.bbb....",
+        "................"
+      ]
+    },
+    {
+      "id": "wolf-archer",
+      "name": "늑대 궁수",
+      "rows": [
+        "................",
+        "...t.....t......",
+        "...tc...ct......",
+        "...cctttcc.g....",
+        "...ckccckc.tb...",
+        "...tcckcct.t.b..",
+        ".c..tccct..t.b..",
+        "..c..ttt...t.b..",
+        "...bbcccbb.t.b..",
+        "...btttttbbbcb..",
+        "...cttttt..t.b..",
+        "....ddddd..t.b..",
+        "....td.dt..tb...",
+        "....td.dt..g....",
+        "...bbb.bbb......",
+        "................"
+      ]
+    },
+    {
+      "id": "viper",
+      "name": "독사 요괴",
+      "rows": [
+        "................",
+        "................",
+        "......tttt......",
+        ".....tllllt.....",
+        "....tlkllklt....",
+        ".....tllllt.....",
+        "......tcct......",
+        ".......rct......",
+        "......r.rct.....",
+        "........ctt.....",
+        ".....ttccctt....",
+        "...ttlllllltt...",
+        "..tltdddddtllt..",
+        "...tccccllltt...",
+        "....tttttttt....",
+        "................"
+      ]
+    },
+    {
+      "id": "fox-mystic",
+      "name": "여우 술사",
+      "rows": [
+        "................",
+        ".gg.b.....b.....",
+        ".gr.bc...cb.....",
+        ".gr.bbbbbbb.....",
+        ".gg.bkbbbkb.....",
+        "..c.ccbkbcc.....",
+        "..t..bcccb...cc.",
+        "..tt.ttctt..ccc.",
+        "...ttddcddt.bcb.",
+        "....tddcddt.bbb.",
+        "....tdddddtbbb..",
+        ".....gggggbbb...",
+        "....ttdddtbb....",
+        "....tddddbb.....",
+        ".....bb.bb......",
+        "................"
+      ]
+    },
+    {
+      "id": "bear-guard",
+      "name": "곰 문지기",
+      "rows": [
+        "................",
+        "................",
+        ".bb.ddd....ddd..",
+        ".bb.dtddddddtd..",
+        ".bb..dddddddd...",
+        ".bb..ddgddgdd...",
+        "..b..dcckkccd...",
+        "..b...dccccd....",
+        "..b.tddddddddt..",
+        "..bttddddddddt..",
+        "..b.tddddddddtt.",
+        "..b.ttddddddtt..",
+        "..b..bbbbbbbb...",
+        "......td..dt....",
+        ".....ttd..dtt...",
+        "................"
+      ]
+    },
+    {
+      "id": "stone-imp",
+      "name": "바위 요괴",
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "......cctt......",
+        "....ccctttdd....",
+        "...cctttkdddd...",
+        "...ttttkddddd...",
+        "...tttkdddddd...",
+        "...ddggddggdd...",
+        "...tcctdddddd...",
+        "..tttdddddddtt..",
+        ".tttcttttddtttt.",
+        ".ttd.dddddd.dtt.",
+        ".....dd..dd.....",
+        "....ttt..ttt....",
+        "................"
+      ]
+    },
+    {
+      "id": "ember-imp",
+      "name": "잿불 요괴",
+      "rows": [
+        "................",
+        "........r.......",
+        ".......rr.......",
+        ".....r.rgr......",
+        ".....rrgggr.....",
+        "......rgggr.....",
+        "....bbbbbbbb....",
+        "....tdbddbdt....",
+        "..dttdgddgdttd..",
+        ".td.tdrddddt.dt.",
+        ".t..tddrdddt..t.",
+        "....tdddrddt....",
+        "....tddddddt....",
+        "...ttd....dtt...",
+        "..ttd......dtt..",
+        "................"
+      ]
+    }
+  ],
+  "slots": {
+    "k": 0,
+    "d": 1,
+    "t": 2,
+    "l": 3,
+    "c": 4,
+    "b": 5,
+    "r": 6,
+    "g": 7
+  },
+  "slots_note": "게임 팔레트 번호(맑은 낮 팔레트 그대로의 색). 게임에서는 번호로 칠해 장면 팔레트에 따라 바뀐다"
+}

@@ -1,0 +1,1019 @@
+{
+ "version": 1,
+ "method": "16x16 grids authored by hand. down = blackwind-front-v3, up/left = blackwind-idle-v1; right = left mirrored. Walk and idle frames derived by the rules below (same cell layout as godot/art/glyph/wukong_walk.png).",
+ "tile_size": [
+  16,
+  16
+ ],
+ "palette": {
+  ".": "00000000",
+  "k": "080a0bff",
+  "d": "12302eff",
+  "t": "2c8a86ff",
+  "c": "eef3dcff",
+  "b": "b0703aff",
+  "r": "e24b3bff",
+  "g": "f4c64eff",
+  "l": "9bd34fff"
+ },
+ "slots": {
+  "k": 0,
+  "d": 1,
+  "t": 2,
+  "l": 3,
+  "c": 4,
+  "b": 5,
+  "r": 6,
+  "g": 7
+ },
+ "slots_note": "게임 팔레트 번호(맑은 낮 팔레트 그대로의 색). 게임에서는 번호로 칠해 장면 팔레트에 따라 바뀐다",
+ "sheet": {
+  "columns": [
+   "down",
+   "up",
+   "left",
+   "right"
+  ],
+  "rows": [
+   "walk0 stand",
+   "walk1 step (viewer-right leg up)",
+   "walk2 stand",
+   "walk3 step (viewer-left leg up)",
+   "exhale",
+   "blink"
+  ]
+ },
+ "atlas_order": [
+  "wolf-grunt",
+  "wolf-archer",
+  "viper",
+  "fox-mystic",
+  "bear-guard",
+  "stone-imp",
+  "ember-imp"
+ ],
+ "sprites": [
+  {
+   "id": "wolf-grunt",
+   "name": "늑대 졸개",
+   "down": [
+    "................",
+    ".....t.....t....",
+    ".....tc...ct....",
+    "..c..cctttcc....",
+    ".ct..ckccckc....",
+    ".ct..tcckcct....",
+    ".ct...tccct.....",
+    ".ct....ttt......",
+    ".ct..bbcccbb....",
+    ".ggg.bbtttdb....",
+    "..bccbbdddbc....",
+    "..b...bbbbb.....",
+    "......td.dt.....",
+    "......td.dt.....",
+    ".....bbb.bbb....",
+    "................"
+   ],
+   "up": [
+    "................",
+    "....t.....t.....",
+    "....tc...ct.....",
+    "....cctttcc..c..",
+    "....ccctccc..tc.",
+    "....tcctcct..tc.",
+    ".....tccct...tc.",
+    "......ttt....tc.",
+    "....bbcccbb..tc.",
+    "....bbbbbbb.ggg.",
+    "....cbdddbbccb..",
+    ".....bbcbb...b..",
+    ".....tccct......",
+    ".....tdtdt......",
+    "....bbb.bbb.....",
+    "................"
+   ],
+   "left": [
+    "................",
+    ".......t.t......",
+    ".......cttt..c..",
+    "......ccttt.tc..",
+    "....cckcctt.tc..",
+    "..kccccccct.tc..",
+    "....tcccct..tc..",
+    "......ttt...tc..",
+    "......cbbbb.tc..",
+    "......tbbbb.ggg.",
+    "......ddbbbbc...",
+    "......bbcbbcb...",
+    "......td.tdt....",
+    "......td.td.....",
+    ".....bbb.bb.....",
+    "................"
+   ],
+   "exhale": {
+    "down": [
+     [
+      4,
+      1,
+      12,
+      7
+     ]
+    ],
+    "up": [
+     [
+      3,
+      1,
+      11,
+      7
+     ]
+    ],
+    "left": [
+     [
+      2,
+      1,
+      10,
+      7
+     ]
+    ]
+   },
+   "exhale_clip": false,
+   "blink": {
+    "down": {
+     "6,4": "c",
+     "10,4": "c"
+    },
+    "left": {
+     "6,4": "c"
+    }
+   },
+   "walk": {
+    "legs": {
+     "down": {
+      "row": 12,
+      "left": [
+       5,
+       7
+      ],
+      "right": [
+       9,
+       11
+      ]
+     },
+     "up": {
+      "row": 13,
+      "left": [
+       4,
+       6
+      ],
+      "right": [
+       8,
+       10
+      ]
+     },
+     "left": {
+      "row": 12,
+      "left": [
+       5,
+       7
+      ],
+      "right": [
+       9,
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "wolf-archer",
+   "name": "늑대 궁수",
+   "down": [
+    "................",
+    "...t.....t......",
+    "...tc...ct......",
+    "...cctttcc.g....",
+    "...ckccckc.tb...",
+    "...tcckcct.t.b..",
+    ".c..tccct..t.b..",
+    "..c..ttt...t.b..",
+    "...bbcccbb.t.b..",
+    "...btttttbbbcb..",
+    "...cttttt..t.b..",
+    "....ddddd..t.b..",
+    "....td.dt..tb...",
+    "....td.dt..g....",
+    "...bbb.bbb......",
+    "................"
+   ],
+   "up": [
+    "................",
+    "......t.....t...",
+    "......tc...ct...",
+    "....g.cctttcc...",
+    "...bt.ccctccc...",
+    "..b.t.tcctcct...",
+    "..b.t..tccct..c.",
+    "..b.t...ttt..c..",
+    "..b.t.bbcccbb...",
+    "..bcbbbttttbb...",
+    "..b.t..tttbtc...",
+    "..b.t..ddcdd....",
+    "...bt..tccct....",
+    "....g..tdtdt....",
+    "......bbb.bbb...",
+    "................"
+   ],
+   "left": [
+    "................",
+    ".......t.t......",
+    ".......cttt.....",
+    "......ccttt.....",
+    "....cckcctt.....",
+    "..kccccccct.c...",
+    "....tcccct.c....",
+    "...g..ttt..b....",
+    "..bt.cbbbbb.....",
+    ".b.t.tttttb.....",
+    ".bcbbttttt......",
+    ".b.t.dddddc.....",
+    "..bt.td.tdt.....",
+    "...g.td.td......",
+    "....bbb.bb......",
+    "................"
+   ],
+   "exhale": {
+    "down": [
+     [
+      3,
+      1,
+      9,
+      7
+     ]
+    ],
+    "up": [
+     [
+      6,
+      1,
+      12,
+      7
+     ]
+    ],
+    "left": [
+     [
+      2,
+      1,
+      10,
+      6
+     ],
+     [
+      4,
+      7,
+      10,
+      7
+     ]
+    ]
+   },
+   "exhale_clip": false,
+   "blink": {
+    "down": {
+     "4,4": "c",
+     "8,4": "c"
+    },
+    "left": {
+     "6,4": "c"
+    }
+   },
+   "walk": {
+    "legs": {
+     "down": {
+      "row": 12,
+      "left": [
+       3,
+       5
+      ],
+      "right": [
+       7,
+       9
+      ]
+     },
+     "up": {
+      "row": 13,
+      "left": [
+       6,
+       8
+      ],
+      "right": [
+       10,
+       12
+      ]
+     },
+     "left": {
+      "row": 12,
+      "left": [
+       4,
+       6
+      ],
+      "right": [
+       8,
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "viper",
+   "name": "독사 요괴",
+   "down": [
+    "................",
+    "................",
+    "......tttt......",
+    ".....tllllt.....",
+    "....tlkllklt....",
+    ".....tllllt.....",
+    "......tcct......",
+    ".......rct......",
+    "......r.rct.....",
+    "........ctt.....",
+    ".....ttccctt....",
+    "...ttlllllltt...",
+    "..tltdddddtllt..",
+    "...tccccllltt...",
+    "....tttttttt....",
+    "................"
+   ],
+   "up": [
+    "................",
+    "................",
+    "......tttt......",
+    ".....tllllt.....",
+    "....tllllllt....",
+    ".....tllllt.....",
+    "......tllt......",
+    "......tl........",
+    ".....tl.........",
+    "......tl........",
+    "....ttllltt.....",
+    "...ttlldllltt...",
+    "..tltdddddtllt..",
+    "...tllllllltt...",
+    "....tttttttt....",
+    "................"
+   ],
+   "left": [
+    "................",
+    "................",
+    ".....tttt.......",
+    "....tllllt......",
+    "...tlkllllt.....",
+    ".rrtccllltt.....",
+    "......tclt......",
+    ".......tclt.....",
+    "........tclt....",
+    "........tclt....",
+    ".....ttcllltt...",
+    "...ttlllllltt...",
+    "..tltdddddtllt..",
+    "...tccccllltt...",
+    "....tttttttt....",
+    "................"
+   ],
+   "exhale": {
+    "down": [
+     [
+      4,
+      2,
+      11,
+      9
+     ]
+    ],
+    "up": [
+     [
+      4,
+      2,
+      11,
+      9
+     ]
+    ],
+    "left": [
+     [
+      1,
+      2,
+      11,
+      9
+     ]
+    ]
+   },
+   "exhale_clip": false,
+   "blink": {
+    "down": {
+     "7,7": ".",
+     "6,8": ".",
+     "8,8": "."
+    },
+    "left": {
+     "1,5": ".",
+     "2,5": "."
+    }
+   },
+   "walk": {
+    "shift": {
+     "down": {
+      "1": [
+       [
+        3,
+        2,
+        12,
+        9,
+        1,
+        0
+       ]
+      ],
+      "3": [
+       [
+        3,
+        2,
+        12,
+        9,
+        -1,
+        0
+       ]
+      ]
+     },
+     "up": {
+      "1": [
+       [
+        3,
+        2,
+        12,
+        9,
+        1,
+        0
+       ]
+      ],
+      "3": [
+       [
+        3,
+        2,
+        12,
+        9,
+        -1,
+        0
+       ]
+      ]
+     },
+     "left": {
+      "1": [
+       [
+        0,
+        2,
+        12,
+        9,
+        -1,
+        0
+       ]
+      ],
+      "3": [
+       [
+        0,
+        2,
+        12,
+        9,
+        1,
+        0
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "fox-mystic",
+   "name": "여우 술사",
+   "down": [
+    "................",
+    ".gg.b.....b.....",
+    ".gr.bc...cb.....",
+    ".gr.bbbbbbb.....",
+    ".gg.bkbbbkb.....",
+    "..c.ccbkbcc.....",
+    "..t..bcccb...cc.",
+    "..tt.ttctt..ccc.",
+    "...ttddcddt.bcb.",
+    "....tddcddt.bbb.",
+    "....tdddddtbbb..",
+    ".....gggggbbb...",
+    "....ttdddtbb....",
+    "....tddddbb.....",
+    ".....bb.bb......",
+    "................"
+   ],
+   "up": [
+    "................",
+    ".....b.....b.gg.",
+    ".....bb...bb.rg.",
+    ".....bbbbbbb.rg.",
+    ".....bbbbbbb.gg.",
+    ".....cbbbbbc.c..",
+    ".cc...bbbbb..t..",
+    ".ccc..ttttt.tt..",
+    ".bcb.tdddddtt...",
+    ".bbb.tdddddt....",
+    "..bbbtdddddt....",
+    "...bbbggggg.....",
+    "....bbtdddtt....",
+    ".....bbddddt....",
+    "......bb.bb.....",
+    "................"
+   ],
+   "left": [
+    "................",
+    ".gg....b.b......",
+    ".gr....bcb......",
+    ".gr...bbbbb.....",
+    ".gg..bkbbbb.....",
+    "..c.kccbbbb.....",
+    "..t...cccb...cc.",
+    "...tt.tttt..ccc.",
+    ".....ttdddt.bcb.",
+    "......tdddt.bbb.",
+    "......tdddtbbb..",
+    "......gggggbb...",
+    ".....ttdddtb....",
+    ".....tddddb.....",
+    "....bb..bb......",
+    "................"
+   ],
+   "exhale": {
+    "down": [
+     [
+      4,
+      1,
+      11,
+      5
+     ]
+    ],
+    "up": [
+     [
+      4,
+      1,
+      11,
+      5
+     ]
+    ],
+    "left": [
+     [
+      4,
+      1,
+      10,
+      6
+     ]
+    ]
+   },
+   "exhale_clip": false,
+   "blink": {
+    "down": {
+     "5,4": "b",
+     "9,4": "b"
+    },
+    "left": {
+     "6,4": "b"
+    }
+   },
+   "walk": {
+    "legs": {
+     "down": {
+      "row": 14,
+      "left": [
+       5,
+       6
+      ],
+      "right": [
+       8,
+       9
+      ]
+     },
+     "up": {
+      "row": 14,
+      "left": [
+       6,
+       7
+      ],
+      "right": [
+       9,
+       10
+      ]
+     },
+     "left": {
+      "row": 14,
+      "left": [
+       4,
+       5
+      ],
+      "right": [
+       8,
+       9
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "bear-guard",
+   "name": "곰 문지기",
+   "down": [
+    "................",
+    "................",
+    ".bb.ddd....ddd..",
+    ".bb.dtddddddtd..",
+    ".bb..dddddddd...",
+    ".bb..ddgddgdd...",
+    "..b..dcckkccd...",
+    "..b...dccccd....",
+    "..b.tddddddddt..",
+    "..bttddddddddt..",
+    "..b.tddddddddtt.",
+    "..b.ttddddddtt..",
+    "..b..bbbbbbbb...",
+    "......td..dt....",
+    ".....ttd..dtt...",
+    "................"
+   ],
+   "up": [
+    "................",
+    "................",
+    "..ddd....ddd.bb.",
+    "..dddddddddd.bb.",
+    "...dddddddd..bb.",
+    "...dddddddd..bb.",
+    "...dddddddd..b..",
+    "....dddddd...b..",
+    "..tddddddddt.b..",
+    "..tddddddddttb..",
+    ".ttddddddddt.b..",
+    "..ttddddddtt.b..",
+    "...bbbbbbbb..b..",
+    "....td..dt......",
+    "...ttd..dtt.....",
+    "................"
+   ],
+   "left": [
+    "................",
+    "................",
+    ".......ddd...bb.",
+    "......ddtd...bb.",
+    ".....ddddddd.bb.",
+    "....dgdddddd.bb.",
+    "..kcdddddddd.b..",
+    "..ccddddddd..b..",
+    "...tdddddddt.b..",
+    "...tddddddddtb..",
+    "...tdddddddt.b..",
+    "...ttdddddtt.b..",
+    "....bbbbbbbb.b..",
+    ".....td..td.....",
+    "....ttd..ttd....",
+    "................"
+   ],
+   "exhale": {
+    "down": [
+     [
+      3,
+      2,
+      13,
+      7
+     ]
+    ],
+    "up": [
+     [
+      2,
+      2,
+      12,
+      7
+     ]
+    ],
+    "left": [
+     [
+      2,
+      2,
+      12,
+      7
+     ]
+    ]
+   },
+   "exhale_clip": false,
+   "blink": {
+    "down": {
+     "7,5": "d",
+     "10,5": "d"
+    },
+    "left": {
+     "5,5": "d"
+    }
+   },
+   "walk": {
+    "legs": {
+     "down": {
+      "row": 13,
+      "left": [
+       5,
+       7
+      ],
+      "right": [
+       10,
+       12
+      ]
+     },
+     "up": {
+      "row": 13,
+      "left": [
+       3,
+       5
+      ],
+      "right": [
+       8,
+       10
+      ]
+     },
+     "left": {
+      "row": 13,
+      "left": [
+       4,
+       6
+      ],
+      "right": [
+       9,
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "stone-imp",
+   "name": "바위 요괴",
+   "down": [
+    "................",
+    "................",
+    "................",
+    "......cctt......",
+    "....ccctttdd....",
+    "...cctttkdddd...",
+    "...ttttkddddd...",
+    "...tttkdddddd...",
+    "...ddggddggdd...",
+    "...tcctdddddd...",
+    "..tttdddddddtt..",
+    ".tttcttttddtttt.",
+    ".ttd.dddddd.dtt.",
+    ".....dd..dd.....",
+    "....ttt..ttt....",
+    "................"
+   ],
+   "up": [
+    "................",
+    "................",
+    "................",
+    "......cctt......",
+    "....ccclltdd....",
+    "...cctlltdddd...",
+    "...ttttttdddd...",
+    "...ttdttddddd...",
+    "...tttdtddddd...",
+    "...ttttdddddd...",
+    "..tttdddddddtt..",
+    ".tttcttttddtttt.",
+    ".ttd.dddddd.dtt.",
+    ".....dd..dd.....",
+    "....ttt..ttt....",
+    "................"
+   ],
+   "left": [
+    "................",
+    "................",
+    "................",
+    "......cctt......",
+    ".....ccctttd....",
+    "....cctttkddd...",
+    "...ccttttkddd...",
+    "...tttttkdddd...",
+    "..tggttdddddd...",
+    "..tttttdddddd...",
+    "..ttdcctdddd....",
+    "..ttdtttdddd....",
+    "...d.ttdd.dd....",
+    "....tdd..dd.....",
+    "...ttt..ttt.....",
+    "................"
+   ],
+   "exhale": {
+    "down": [
+     [
+      1,
+      3,
+      14,
+      9
+     ]
+    ],
+    "up": [
+     [
+      1,
+      3,
+      14,
+      9
+     ]
+    ],
+    "left": [
+     [
+      1,
+      3,
+      13,
+      9
+     ]
+    ]
+   },
+   "exhale_clip": false,
+   "blink": {
+    "down": {
+     "5,8": "d",
+     "6,8": "d",
+     "9,8": "d",
+     "10,8": "d"
+    },
+    "left": {
+     "3,8": "t",
+     "4,8": "t"
+    }
+   },
+   "walk": {
+    "legs": {
+     "down": {
+      "row": 13,
+      "left": [
+       4,
+       6
+      ],
+      "right": [
+       9,
+       11
+      ]
+     },
+     "up": {
+      "row": 13,
+      "left": [
+       4,
+       6
+      ],
+      "right": [
+       9,
+       11
+      ]
+     },
+     "left": {
+      "row": 13,
+      "left": [
+       3,
+       6
+      ],
+      "right": [
+       8,
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "ember-imp",
+   "name": "잿불 요괴",
+   "down": [
+    "................",
+    "........r.......",
+    ".......rr.......",
+    ".....r.rgr......",
+    ".....rrgggr.....",
+    "......rgggr.....",
+    "....bbbbbbbb....",
+    "....tdbddbdt....",
+    "..dttdgddgdttd..",
+    ".td.tdrddddt.dt.",
+    ".t..tddrdddt..t.",
+    "....tdddrddt....",
+    "....tddddddt....",
+    "...ttd....dtt...",
+    "..ttd......dtt..",
+    "................"
+   ],
+   "up": [
+    "................",
+    ".......r........",
+    ".......rr.......",
+    "......rgr.r.....",
+    ".....rgggrr.....",
+    ".....rgggr......",
+    "....bbbbbbbb....",
+    "....tdbddbdt....",
+    "..dttddddddttd..",
+    ".td.tddddrdt.dt.",
+    ".t..tdddrddt..t.",
+    "....tddrdddt....",
+    "....tddddddt....",
+    "...ttd....dtt...",
+    "..ttd......dtt..",
+    "................"
+   ],
+   "left": [
+    "................",
+    ".........r......",
+    "........rr......",
+    "......r.rgr.....",
+    "......rrgggr....",
+    ".......rgggr....",
+    ".....bbbbbbb....",
+    ".....tdbdddt....",
+    "...dttgddddt....",
+    "..td.tdrdddt....",
+    "..t..tddrddt....",
+    "......tddrdt....",
+    "......tddddt....",
+    ".....ttd..dt....",
+    "....ttd...dtt...",
+    "................"
+   ],
+   "exhale": {
+    "down": [
+     [
+      3,
+      1,
+      12,
+      5
+     ]
+    ],
+    "up": [
+     [
+      3,
+      1,
+      12,
+      5
+     ]
+    ],
+    "left": [
+     [
+      3,
+      1,
+      12,
+      5
+     ]
+    ]
+   },
+   "exhale_clip": true,
+   "blink": {
+    "down": {
+     "6,8": "d",
+     "9,8": "d"
+    },
+    "left": {
+     "6,8": "d"
+    }
+   },
+   "walk": {
+    "legs": {
+     "down": {
+      "row": 13,
+      "left": [
+       2,
+       5
+      ],
+      "right": [
+       10,
+       13
+      ]
+     },
+     "up": {
+      "row": 13,
+      "left": [
+       2,
+       5
+      ],
+      "right": [
+       10,
+       13
+      ]
+     },
+     "left": {
+      "row": 13,
+      "left": [
+       4,
+       7
+      ],
+      "right": [
+       10,
+       12
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "walk_note": "legs: 걷기 1·3은 몸 전체를 1도트 올리고, 디딘 다리(1은 보는 사람 왼쪽, 3은 오른쪽)만 땅에 남겨 row 줄을 한 번 더 늘인다. 든 다리는 몸과 같이 올라간다. shift: 다리 없는 독사는 사각형을 옮긴다([x0,y0,x1,y1,dx,dy])"
+}
