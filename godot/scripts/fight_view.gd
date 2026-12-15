@@ -3,14 +3,16 @@ extends Node2D
 ## 전투 화면: 숨은 요괴가 나오면 방(RoomDesign) 그 자리에서 싸운다. 규칙 계산은 fight.gd(Fight), 여기는 보여 주기와 조작.
 ## - 요괴 그림: art/glyph/yokai_walk.png(요괴마다 64×96, 손오공과 같은 칸 배치 — 열 아래·위·왼·오른, 행 걷기 0~3·숨 내쉼·깜빡임).
 ##   칸칸이 뛰어 걷고(손오공처럼 0.12초 포물선), 서 있으면 숨쉬고 깜빡인다. 바라보는 쪽 그림을 쓴다(등 치기가 보인다).
-##   머리 위에 체력 칸(6번, 잃은 칸은 1번), 기절하면 금빛 별(7번), 쉬고 난 뒤 아직 기절이면 빈 별. 손오공도 머리 위에 체력 칸(3번)
+##   머리 위에 체력 칸(6번, 잃은 칸은 1번). 손오공도 머리 위에 체력 칸(3번).
+##   기절하면 머리 위에 금빛 고리(7번)가 걸리고 작은 별 둘(4번)이 돈다(Halo, 고리 뒤쪽 반은 그림 뒤·앞쪽 반은 그림 앞).
+##   쉬고 난 뒤 아직 기절(곧 깨어남)이면 점을 하나 걸러 찍은 고리만
 ## - 전투 HUD(화면 아래): 왼쪽부터 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브만). 칸마다 번호·이름·쿨타임·두 줄 설명,
 ##   바탕은 반투명 0번, 테두리 2번 점선(고른 칸은 실선 + 바탕 1번), 쿨타임 중이면 한 단계 어둡게 + 남은 턴.
 ##   오른쪽 아래에 키 상자(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소). 파티·엽전 HUD는 전투 동안 숨긴다
 ## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 1번 바탕 + 2번 경계, 마우스를 올린 칸은 4번 귀퉁이.
 ##   겨누면 이동 범위 대신 스킬이 닿는 칸을 붉은(6번) 칸 모양으로, 맞을 요괴에 4번 귀퉁이, 밀려날 길은 점선(4번),
 ##   설 자리에는 그 요괴가 반투명하게(멈춘 모습, 천천히 옅어졌다 짙어진다).
-##   위에는 들어갈 피해 숫자(쓰러지면 X)와 기절할 요괴의 빈 별
+##   위에는 들어갈 피해 숫자(쓰러지면 X), 기절할 요괴는 설 자리 머리 위에 옅은 고리(별 없이)
 ## - 조작(손오공 차례): 방향키·WASD 한 칸씩(이번 턴 시작 칸에서 3걸음 안). 보는 쪽과 다른 방향 키는 한 번 누르면 돌아서기만 하고,
 ##   누르고 있으면 돌아선 뒤 그쪽으로 계속 걷는다. 요괴 쪽으로 눌러도 돌아서기만 한다(스킬은 숫자 키·스킬 칸으로만 고른다).
 ##   1 찌르기 겨눔(바라보는 쪽 먼저, 그쪽에 요괴가 없으면 요괴가 붙은 쪽), 2 또는 Q 늘어나라 여의봉! 겨눔(맞힐 요괴가 있는 쪽 먼저).
@@ -25,8 +27,6 @@ const SLIDE_T := 0.06          # 밀려 한 칸
 const LUNGE := 6.0             # 칠 때 내미는 거리(픽셀)
 const NO := Vector2i(-999, -999)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # 그림 열 순서
-const STAR := ["..7..", ".777.", "77777", ".777.", "..7.."]
-const STAR_HOLLOW := ["..7..", ".7.7.", "7...7", ".7.7.", "..7.."]
 const SPARK := ["7...7", ".7.7.", "..4..", ".7.7.", "7...7"]
 const BANG := ["7", "7", "7", ".", "7"]
 const KILL := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]
@@ -48,6 +48,7 @@ var marks: Marks               # 바닥 표시
 var top: Top                   # 위 표시(숫자·별·여의봉)
 var arts := {}                 # 요괴 id → FoeArt
 var ghosts := {}               # 요괴 id → Ghost(겨눔 미리보기: 밀려나 설 자리의 반투명 요괴)
+var hero_halo: Array[Halo] = []   # 손오공 기절 고리(뒤 · 앞): room.player 아래, 그림 앞뒤에
 var busy := true               # 보여 주는 중(조작을 받지 않는다)
 var walking := false           # 손오공이 고른 칸으로 걷는 중(조작은 막고, 바닥 표시·안내 글은 그대로)
 var aim := ""                  # "" · poke · stretch
@@ -80,6 +81,12 @@ func _ready() -> void:
 	top.view = self
 	top.z_index = 5
 	room.add_child(top)
+	for front in [false, true]:
+		var hl := Halo.new()
+		hl.front = front
+		room.player.add_child(hl)
+		room.player.move_child(hl, room.wk_sprite.get_index() + (1 if front else 0))
+		hero_halo.append(hl)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
@@ -110,7 +117,7 @@ func _label(layer: CanvasLayer, t0: int, t1: int) -> Label:
 
 
 func _exit_tree() -> void:
-	for n in [marks, top]:
+	for n in [marks, top] + hero_halo:
 		if is_instance_valid(n):
 			n.queue_free()
 	for a in arts.values() + ghosts.values():
@@ -746,6 +753,32 @@ static func hp_rise(mx: int) -> int:
 	return (ceili(float(mx) / (8 if mx <= 24 else 12)) - 1) * 4
 
 
+## 기절 고리(dot = 2픽셀): 머리 위에 납작한 금빛(7번) 점 고리(가로 반지름 RX도트 · 세로 RY도트), 그 위를 작은 별(4번)이 돈다.
+## c = 고리 가운데 도트의 왼쪽 위(그림 도트 격자에 맞춘 자리). front면 앞쪽 반(아래 호와 양옆), 아니면 뒤쪽 반(위 호)만.
+## faint면 점을 하나 걸러 찍는다(곧 깨어남·미리보기)
+static func draw_halo(ci: CanvasItem, c: Vector2, front: bool, spin: float, stars: int, faint: bool) -> void:
+	var seen := {}
+	var n := 0
+	for k in 48:
+		var a := TAU * k / 48.0
+		var d := Vector2i(roundi(cos(a) * Halo.RX), roundi(sin(a) * Halo.RY))
+		if seen.has(d):
+			continue
+		seen[d] = true
+		n += 1
+		if faint and n % 2 == 0:
+			continue
+		if (d.y >= 0) == front:
+			ci.draw_rect(Rect2(c + Vector2(d) * 2.0, Vector2(2, 2)), RoomDesign.ix(7))
+	for i in stars:
+		var a := spin + TAU * i / stars
+		if (sin(a) >= 0.0) != front:
+			continue
+		var p := c + Vector2(roundi(cos(a) * Halo.RX), roundi(sin(a) * Halo.RY)) * 2.0
+		for o in [Vector2.ZERO, Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
+			ci.draw_rect(Rect2(p + o, Vector2(2, 2)), RoomDesign.ix(4))
+
+
 ## 반투명 칸 + 테두리(1도트 = 2픽셀). solid면 실선, 아니면 1도트 찍고 1도트 띄운 점선
 static func draw_box(ci: CanvasItem, r: Rect2, bg: Color, edge: Color, solid: bool, thick_bottom := false) -> void:
 	ci.draw_rect(r, bg)
@@ -1049,7 +1082,12 @@ class Top extends Node2D:
 			s.t -= delta
 		sparks = sparks.filter(func(s): return s.t > 0.0)
 		if view != null and is_instance_valid(view.room.wk_sprite):
-			view.room.wk_sprite.visible = int(hero_flash * 25) % 2 == 0
+			var ws: Sprite2D = view.room.wk_sprite
+			ws.visible = int(hero_flash * 25) % 2 == 0
+			var h: Fight.Unit = view.fight.hero()
+			for hl in view.hero_halo:
+				hl.stun = 0 if view.done != "" else (2 if h.stun > 0 else (1 if h.hold > 0 else 0))
+				hl.position = Vector2(ws.position.x, ws.offset.y * ws.scale.y)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -1059,14 +1097,11 @@ class Top extends Node2D:
 		var room = v.room
 		var hp: Vector2 = room.player.position
 		var head_top := hp.y + FightView.HEAD
-		if v.done == "":   # 손오공 체력 칸(3번). 맞는 동안 줄어드는 몫은 파티 체력을 따른다
+		if v.done == "":   # 손오공 체력 칸(3번). 맞는 동안 줄어드는 몫은 파티 체력을 따른다(기절은 머리 위 고리: Halo)
 			var m: Dictionary = room.party[0]
 			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD, int(m["hp"]), int(m["max"]), 3).position.y
 		if bang > 0.0:
 			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.BANG, 2.0)
-		var h: Fight.Unit = v.fight.hero()
-		if h.stun > 0 and v.done == "":
-			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.STAR, 2.0)
 		if staff_on:
 			var d := (staff_end - staff_from)
 			var n := int(d.length() / 2.0)
@@ -1085,7 +1120,7 @@ class Top extends Node2D:
 		for n in nums:
 			var k: float = n.t / 0.8
 			FightView.pix_text(self, n.p + Vector2(0, -10.0 * minf(1.0, k * 2.0)).round(), n.s, n.slot, 2.0)
-		# 미리보기: 들어갈 피해(쓰러지면 X), 기절할 요괴는 빈 별
+		# 미리보기: 들어갈 피해(쓰러지면 X), 기절할 요괴는 옅은 고리
 		for id in v.preview:
 			var u: Fight.Unit = v.fight.by_id(id)
 			var p: Dictionary = v.preview[id]
@@ -1097,8 +1132,31 @@ class Top extends Node2D:
 				FightView.pix_pattern(self, at, FightView.KILL, 2.0)
 			elif dmg > 0:
 				FightView.pix_text(self, at, str(dmg), 7, 2.0)
-			if p.stun and int(p.hp) > 0:
-				FightView.pix_pattern(self, at + Vector2(14, 0), FightView.STAR_HOLLOW, 2.0)
+			if p.stun and int(p.hp) > 0:   # 기절할 요괴: 설 자리 머리 위에 점을 하나 걸러 찍은 고리(별 없이)
+				var c: Vector2 = room.foot(p.cell) + Vector2(0, -(15 + RoomDesign.STAND_UP) * 2)
+				FightView.draw_halo(self, c, false, 0.0, 0, true)
+				FightView.draw_halo(self, c, true, 0.0, 0, true)
+
+
+## 기절 고리 반쪽(draw_halo). 캐릭터 그림 앞뒤에 하나씩 두어(뒤 = 위쪽 호, 앞 = 아래쪽 호) 고리가 머리에 걸린 것처럼.
+## position = 그림 맨 위 도트(주인이 매 프레임 맞춘다). stun 2 기절(별 둘이 돈다) · 1 쉬고 난 뒤 아직 기절(점 하나 걸러, 별 없이) · 0 없음
+class Halo extends Node2D:
+	const RX := 6
+	const RY := 2
+	const SPIN := 3.0     # 별이 도는 빠르기(라디안/초)
+	var front := false
+	var stun := 0
+	var t := 0.0
+
+	func _process(delta: float) -> void:
+		visible = stun > 0
+		if visible:
+			t += delta
+			queue_redraw()
+
+	func _draw() -> void:
+		if stun > 0:
+			FightView.draw_halo(self, Vector2.ZERO, front, t * SPIN, 2 if stun == 2 else 0, stun == 1)
 
 
 ## 밀려나 설 자리의 반투명 요괴: 숨쉬기 없이 멈춘 모습(행 0), 천천히 옅어졌다 짙어진다(진짜 요괴와 헷갈리지 않게)
@@ -1147,6 +1205,8 @@ class FoeArt extends Node2D:
 	var wobble := 0.0
 	var hop_n := 0
 	var gone := false
+	var halo_back: Halo
+	var halo_front: Halo
 
 	func _ready() -> void:
 		idle_t = randf() * 3.0
@@ -1159,7 +1219,12 @@ class FoeArt extends Node2D:
 		sprite.region_enabled = true
 		sprite.scale = Vector2(2, 2)
 		sprite.offset = Vector2(-8, -15 - RoomDesign.STAND_UP)
+		halo_back = Halo.new()
+		add_child(halo_back)
 		add_child(sprite)
+		halo_front = Halo.new()
+		halo_front.front = true
+		add_child(halo_front)
 		_frame()
 
 	func hop(from: Vector2, to: Vector2) -> void:
@@ -1215,6 +1280,9 @@ class FoeArt extends Node2D:
 		sprite.offset.y = -15 - RoomDesign.STAND_UP - roundi(lift) - roundi(drop * 30.0)
 		sprite.visible = int(flash * 25) % 2 == 0
 		modulate.a = minf(modulate.a, 1.0) if gone else (1.0 - drop * 0.6)
+		for hl in [halo_back, halo_front]:
+			hl.stun = 0 if gone or drop > 0.5 else stun
+			hl.position = Vector2(sprite.position.x, sprite.offset.y * 2.0)
 
 	func _draw() -> void:
 		if gone or drop > 0.5:
@@ -1224,5 +1292,4 @@ class FoeArt extends Node2D:
 		var r := FightView.draw_hp(self, 0.0, y, hp, max_hp, 6)
 		if elite:
 			draw_rect(Rect2(r.position.x - 6, y, 2, 2), RoomDesign.ix(7))
-		if stun > 0:
-			FightView.pix_pattern(self, Vector2(0, r.position.y - 8), FightView.STAR if stun == 2 else FightView.STAR_HOLLOW, 2.0)
+
