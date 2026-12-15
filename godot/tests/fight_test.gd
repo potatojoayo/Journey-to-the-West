@@ -1,5 +1,5 @@
 extends SceneTree
-## 전투 규칙(fight.gd)을 작은 판에서 확인한다: 찌르기·늘어나라 여의봉!·밀기·충돌·줄줄이·등 치기·기절·요괴 판단·판 놓기.
+## 전투 규칙(fight.gd)을 작은 판에서 확인한다: 찌르기·늘어나라 여의봉!·밀기·충돌(부딪힌 요괴는 안 밀림)·등 치기·기절·요괴 판단·판 놓기.
 ## godot --headless --path . --script res://tests/fight_test.gd
 
 var fails := 0
@@ -68,12 +68,12 @@ func _run() -> void:
 	f.poke(f.hero(), g)
 	check("바위에 부딪힘: 충돌 2 · 기절 · 찌르기 2", [g.hp, g.cell, g.stun, f.events.map(func(e): return e.e)], [1, Vector2i(3, 3), 1, ["strike", "bump", "stun", "dmg", "dmg"]])
 
-	# 줄줄이: 밀린 요괴가 요괴에 부딪히면 둘 다 충돌 2·기절, 부딪힌 요괴는 같은 쪽으로 1칸
+	# 밀린 요괴가 요괴에 부딪히면 둘 다 충돌 2·기절, 부딪힌 요괴는 밀리지 않는다
 	f = _fight(Board.new(), Vector2i(2, 3), [["grunt", Vector2i(3, 3)], ["rock", Vector2i(4, 3)]])
 	var a: Fight.Unit = f.units[1]
 	var b: Fight.Unit = f.units[2]
 	f.poke(f.hero(), a)
-	check("줄줄이: 앞 요괴는 충돌+찌르기로 쓰러지고, 뒤 요괴는 충돌·기절에 1칸", [a.hp, a.cell, b.hp, b.cell, b.stun], [0, Vector2i(3, 3), 3, Vector2i(5, 3), 1])
+	check("요괴끼리 부딪힘: 앞 요괴는 충돌+찌르기로 쓰러지고, 뒤 요괴는 충돌·기절에 제자리", [a.hp, a.cell, b.hp, b.cell, b.stun], [0, Vector2i(3, 3), 3, Vector2i(4, 3), 1])
 
 	# 판 끝도 막힌다
 	f = _fight(Board.new(), Vector2i(8, 3), [["rock", Vector2i(9, 3)]])
@@ -89,6 +89,18 @@ func _run() -> void:
 	g = f.units[1]
 	f.stretch(f.hero(), Vector2i.RIGHT)
 	check("늘어나라 여의봉!: 가다가 바위에 막히면 충돌", [g.cell, g.hp, g.stun], [Vector2i(4, 3), 1, 1])
+	# 가다가 요괴에 부딪히면 둘 다 충돌·기절하고 거기서 멈춘다(뒤 요괴는 안 밀린다)
+	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(3, 3)], ["grunt", Vector2i(5, 3)]])
+	a = f.units[1]
+	b = f.units[2]
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("늘어나라 여의봉!: 요괴에 부딪히면 멈춘다(뒤 요괴는 제자리)", [a.cell, a.hp, a.stun, b.cell, b.hp, b.stun, f.events.filter(func(e): return e.e == "slide").size()], [Vector2i(4, 3), 1, 1, Vector2i(5, 3), 1, 1, 1])
+	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(3, 3)], ["grunt", Vector2i(4, 3)]])
+	a = f.units[1]
+	b = f.units[2]
+	var pv2 := f.preview("stretch", Vector2i.RIGHT)
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("늘어나라 여의봉!: 바로 뒤에 요괴면 그 자리에서 부딪히고 둘 다 안 움직인다(미리보기도 같다)", [a.cell, b.cell, b.hp, pv2[b.id].cell, f.events.filter(func(e): return e.e == "slide").size()], [Vector2i(3, 3), Vector2i(4, 3), 1, Vector2i(4, 3), 0])
 	f = _fight(Board.new(10, 7, [Vector2i(2, 3)]), Vector2i(1, 3), [["rock", Vector2i(3, 3)]])
 	check("여의봉은 나무·바위에서 멈춘다(그 너머 요괴는 못 맞힌다)", [f.stretch_target(f.hero(), Vector2i.RIGHT), f.stretch_line(Vector2i(1, 3), Vector2i.RIGHT)], [null, []])
 
