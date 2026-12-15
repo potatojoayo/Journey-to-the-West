@@ -638,6 +638,64 @@ func _run() -> void:
 		[fm_state, scrolled.x > 0.0 and scrolled.y > 0.0, room.player_cell == hero_at, clamped, [fm.visible, room.room_map.visible], room.room_map.span, room.room_map.scale],
 		[[true, false, true, true, true, Vector2(4, 4)], true, true, true, [false, true], Vector2i(2, 1), Vector2(2, 2)])
 	check("방 지도: 가 본 방(처음·오른쪽 옆 방)과 문으로 이어진 안 가 본 방, 지금 방은 가운데", [room.visited.has(Vector2i.ZERO), room.visited.has(Vector2i(1, 0)), um.has(Vector2i(-1, 0)), um.has(Vector2i(0, 1)), um.has(Vector2i(1, 0)), room.room_map.cell_rect(room.room_pos).get_center().round() == (Vector2(room.room_map.width(), room.room_map.height()) / 2.0).round(), room.room_map.cell_rect(Vector2i(9, 9)).size], [true, true, true, true, false, true, Vector2.ZERO])
+	# 방 안 물건(기획서 '방 유형'): 방 종류마다 하나, 막히고, 문에서 떨어져 있고, 빈 땅을 가두지 않는다. 부딪히면 살펴보고 궤짝은 연다
+	var obj_keep: Vector2i = room.room_pos
+	var obj_keep_doors: Array[int] = room.doors.duplicate()
+	room._save_fow()
+	var obj_seen := {}
+	var obj_bad := []
+	var chest_room := Vector2i(-99, -99)
+	for op in room.room_dist:
+		var kind: String = room.room_object(op)
+		if kind == "" or obj_seen.has(kind):
+			continue
+		obj_seen[kind] = true
+		room.room_pos = op
+		room.doors = room.doors_at(op)
+		room.regenerate(room.seed_at(op))
+		var fc: Array = room.obj_cells.keys()
+		var ok: bool = room.obj_sprite != null and fc.size() == (2 if room.OBJ_WIDE.has(kind) else 1) and fc.all(func(q): return not room.walkable(q))
+		ok = ok and room._doors_connected() and fc.all(func(q): return room.doors.all(func(od): return Vector2(room.door_in(od)).distance_to(Vector2(q)) >= 5.0))
+		ok = ok and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME[kind] * 32 and room.glyph_at.get(fc[0]) == room.obj_sprite
+		# 부딪히기: 물건 옆 걸을 수 있는 칸에서 물건 쪽으로
+		var hit := false
+		for q in fc:
+			for od4 in room.D4:
+				var n: Vector2i = q - od4
+				if not hit and room.walkable(n) and not fc.has(n):
+					room.place_player(n)
+					room.touched = room.NO_CELL
+					room.toast_t = 0.0
+					var moved: bool = room._start_hop(od4)
+					hit = true
+					ok = ok and not moved and room.player_cell == n and room.toast.visible and room.toast_t > 0.0
+					if kind == "chest":
+						ok = ok and not room.room_todo.has(op) and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32 and room.toast.text.contains("열었다")
+						chest_room = op
+					else:
+						ok = ok and room.toast.text.begins_with(room.OBJ_INFO[kind].substr(0, 4)) and room.room_todo.has(op)
+					room.toast_t = 0.0
+					room._start_hop(od4)   # 누른 채로는 다시 안 뜬다
+					ok = ok and room.toast_t == 0.0
+		if not (ok and hit):
+			obj_bad.append(kind)
+	var field_room: Variant = null
+	for op in room.room_dist:
+		if room.room_object(op) == "" and field_room == null:
+			field_room = op
+	room.room_pos = field_room
+	room.doors = room.doors_at(field_room)
+	room.regenerate(room.seed_at(field_room))
+	var field_none: bool = room.obj_sprite == null and room.obj_cells.is_empty()
+	room.room_pos = chest_room
+	room.doors = room.doors_at(chest_room)
+	room.regenerate(room.seed_at(chest_room))
+	var chest_stays: bool = room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32
+	room.room_pos = obj_keep
+	room.doors = obj_keep_doors
+	room.regenerate(room.seed_at(obj_keep))
+	check("방 안 물건: 종류마다(궤짝·상인·산신각·굴·사건 둘) 막히고 문에서 떨어져 있고 빈 땅을 가두지 않는다, 부딪히면 살펴본다(궤짝은 열려 할 일 끝, 다시 와도 열린 채), 들판엔 없다",
+		[obj_seen.keys().size(), obj_bad, field_none, chest_stays], [6, [], true, true])
 	# 던전(기획: 방 20~24개, 보스방까지 가장 짧게 가도 방 12개를 지난다, 지름길 없는 나무, 방 종류 자리)
 	var dg = RoomDesign.new()
 	var dbad := {}
@@ -708,6 +766,9 @@ func _dungeon_bad(r) -> Array:
 	for ty in [["merchant", 1], ["rest", 1], ["treasure", 2], ["event", 2], ["elite", 2]]:
 		if cnt.get(ty[0], 0) != ty[1]:
 			out.append("%s 수" % ty[0])
+	var evs: Array = r.room_event.values()
+	if evs.size() != 2 or evs[0] == evs[1] or not evs.all(func(e): return r.EVENTS.has(e)) or not r.room_event.keys().all(func(c): return r.room_type.get(c) == "event"):
+		out.append("사건")
 	lairs.sort()
 	if lairs.size() != 3 or lairs[0] < 2 or lairs[0] > 5 or lairs[1] < 6 or lairs[1] > 9 or lairs[2] < 10:
 		out.append("굴 자리")

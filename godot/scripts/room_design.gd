@@ -58,6 +58,21 @@ const LAMP_LIGHT_R := 3.2 * 32.0   # 석등 둘레 밝은 반경
 const LAMP_FLAME := Vector2(0, -17)   # 석등 그림에서 불꽃 자리(발 자리 기준)
 const LAMP_LIT := Rect2(Vector2(4, 5) * 16, Vector2(16, 16))     # 석등 불 켜짐(불창 금빛)
 const LAMP_UNLIT := Rect2(Vector2(6, 5) * 16, Vector2(16, 16))   # 석등 불 꺼짐(불창 어둠)
+## 방 안 물건(objects.png 32×32 한 줄, art/glyph_kit.py): 방 종류마다 하나(기획서 '방 유형')
+const OBJ_FRAME := {chest = 0, chest_open = 1, merchant = 2, shrine = 3, cave = 4, woman = 5, earthgod = 6, woodcutter = 7, buddha = 8}
+const OBJ_WIDE := ["shrine", "cave"]   # 두 칸 폭(발 칸 둘을 막는다)
+const EVENTS := ["woman", "earthgod", "woodcutter", "buddha"]   # 사건: 길가의 여인 · 토지신 · 묶인 나무꾼 · 버려진 절
+const OBJ_INFO := {
+	merchant = "떠돌이 상인: 엽전으로 장비를 사고, 주머니의 장비를 판다(상점은 아직 없다)",
+	shrine = "산신각: 체력 30% 회복, 또는 가진 스킬 하나 강화(아직 없다)",
+	cave = "중간보스 굴: 들어서면 보스 앞까지 걸어가 바로 싸움(굴 안은 아직 없다)",
+	woman = "길가의 여인: 밥을 지어 왔다며 바구니를 내민다(사건은 아직 없다)",
+	earthgod = "토지신: \"엽전 15닢만 주시면 이 산의 길을 일러 드리지요.\"(사건은 아직 없다)",
+	woodcutter = "묶인 나무꾼: 요괴들이 나무꾼을 나무에 묶어 두고 지킨다(사건은 아직 없다)",
+	buddha = "버려진 절: 부처님 상이 홀로 남았다. 시주함이 비어 있다(사건은 아직 없다)",
+}
+const TOAST_T := 3.0           # 살펴보기 글이 떠 있는 시간(끝 0.5초에 사라진다)
+const NO_CELL := Vector2i(-999, -999)
 const YOGI_TINT := Color(0.72, 0.66, 1.0)   # 요기 빛깔: 곱하면 빨강·초록이 줄고 파랑이 남아 보랏빛 어둠이 된다
 const ZOOMS := [1.0, 0.5]     # 0.5면 방 전체가 거의 다 보이고 도트 하나가 화면 한 점
 const WEAR_FREQ := 0.09      # 흙길 닳은 정도 노이즈(귀퉁이 단위)
@@ -148,6 +163,12 @@ var queued := Vector2i.ZERO      # 뛰는 동안 새로 누른 방향: 짧게 �
 var yogi := 0                 # 요기 단계(0 ~ YOGI_MAX)
 var lamps: Array[Glow] = []   # 석등 빛무리(불꽃 자리)
 var lantern_cells := {}       # 석등 칸(못 지나간다)
+var obj_cells := {}           # 방 안 물건 칸 → 종류(못 지나간다. 부딪히면 살펴본다)
+var obj_sprite: Sprite2D      # 이 방 물건 그림(없으면 null)
+var room_event := {}          # 사건방 자리 → 사건(EVENTS 하나, 방마다 다르다)
+var touched := NO_CELL        # 방향키를 누른 채 부딪힌 물건 칸(한 번 누름에 한 번만 살펴본다)
+var toast: Label              # 살펴보기 글(화면 아래 가운데)
+var toast_t := 0.0
 var lantern_sprites: Array[Sprite2D] = []   # 석등 그림(불 켜짐·꺼짐을 바꾼다)
 var tall := {}                # 긴풀 칸 → 모양(0·1). 지나갈 수 있다
 var sun: Node2D               # 낮 햇빛(빛줄기·먼지·눈부심). 요기가 짙어지면 사라진다
@@ -245,6 +266,7 @@ func _ready() -> void:
 	visited[room_pos] = true
 	super()               # room.gd: 방 짓기 → 그림 데이터 → 땅 → 나무·바위 → (손오공 대신) 카메라
 	_place_lanterns()
+	_place_room_object()
 	_apply_palette()
 	set_zoom(0)   # 가까이 보기로 시작(Z로 넓게)
 
@@ -327,6 +349,11 @@ func _process(delta: float) -> void:
 				v += Vector2(DIRS[i])
 		scroll_full_map(v, delta)
 	_reveal(delta)
+	if toast_t > 0.0:
+		toast_t -= delta
+		toast.add_theme_color_override("font_color", pcol(4))
+		toast.modulate.a = clampf(toast_t / 0.5, 0.0, 1.0)
+		toast.visible = toast_t > 0.0
 	if yogi > 0:
 		_update_lights()
 
@@ -362,6 +389,9 @@ func regenerate(seed_: int) -> void:
 	lantern_cells.clear()
 	lantern_sprites.clear()
 	tall_sprites.clear()
+	obj_cells.clear()
+	obj_sprite = null
+	touched = NO_CELL
 	glyph_at.clear()
 	xray_on.clear()
 	rng.seed = room_seed
@@ -371,6 +401,7 @@ func regenerate(seed_: int) -> void:
 	_build_props()
 	_spawn_player(door_in(doors[1] if doors.size() > 1 else doors[0]))
 	_place_lanterns()
+	_place_room_object()
 	_apply_palette()
 	set_zoom(zoom_i)
 
@@ -1482,6 +1513,8 @@ func _physics_process(delta: float) -> void:
 				queued = d
 		elif not on and held.has(d):
 			held.erase(d)
+	if held.is_empty():
+		touched = NO_CELL
 	tick(held.back() if held.size() > 0 and not sliding else Vector2i.ZERO, delta)
 
 
@@ -1544,6 +1577,9 @@ func place_player(c: Vector2i) -> void:
 func _start_hop(d: Vector2i) -> bool:
 	facing = DIRS.find(d)
 	var to := player_cell + d
+	if obj_cells.has(to):
+		_touch_object(to)
+		return false
 	if not walkable(to):
 		var x := exit_door(player_cell, d)
 		if x >= 0 and not sliding:
@@ -1580,11 +1616,11 @@ func _update_wading() -> void:
 	wading = in_map(c) and at(c) == WATER
 
 
-## 걸을 수 있는 칸: room.gd(빈 땅·얕은 물)에서 석등 자리는 뺀다(돌 석등이라 막힌다). 방 밖은 문 밖 숲길(다섯 칸 너비, 둘레 두께만큼)
+## 걸을 수 있는 칸: room.gd(빈 땅·얕은 물)에서 석등·방 안 물건 자리는 뺀다(막힌다). 방 밖은 문 밖 숲길(다섯 칸 너비, 둘레 두께만큼)
 func walkable(p: Vector2i) -> bool:
 	if not in_map(p):
 		return _corridor(p) and not cliff.has(p)
-	return super(p) and not lantern_cells.has(p)
+	return super(p) and not lantern_cells.has(p) and not obj_cells.has(p)
 
 
 ## 첫 문에서 걸어서 닿는 칸 수(block 칸은 막힌 셈 친다)
@@ -1638,6 +1674,122 @@ func _place_lanterns() -> void:
 			break
 
 
+# ---------- 방 안 물건 ----------
+## 이 방에 놓을 물건: 중간보스 굴이 있는 들판은 굴 입구, 보물방 붉은 궤짝, 상인방 떠돌이 상인, 쉼터 산신각, 사건방은 그 사건. 그 밖엔 없음("")
+func room_object(pos: Vector2i) -> String:
+	if room_lair.has(pos):
+		return "cave"
+	match room_type.get(pos, "field"):
+		"treasure":
+			return "chest"
+		"merchant":
+			return "merchant"
+		"rest":
+			return "shrine"
+		"event":
+			return room_event.get(pos, EVENTS[0])
+	return ""
+
+
+## 방 안 물건 놓기: 빈 땅(흙길·긴풀·꽃·석등·계단·물 아님)에서 문마다 여섯 칸 넘게, 손오공에게서 세 칸 넘게 떨어지고,
+## 둘레 여덟 칸이 모두 걸을 수 있는 자리(그래야 둘러 가고 다가가 부딪힐 수 있다) 중 방 가운데에 가까운 곳(조금 흔든다).
+## 그런 자리가 없으면 둘레 조건만 풀고 빈 땅이 갇히지 않는 자리. 열어 본 궤짝은 연 그림으로
+func _place_room_object() -> void:
+	obj_cells.clear()
+	obj_sprite = null
+	var kind := room_object(room_pos)
+	if kind == "":
+		return
+	var wide: bool = OBJ_WIDE.has(kind)
+	var pr := RandomNumberGenerator.new()
+	pr.seed = room_seed * 11 + 5
+	var mid := Vector2(MW / 2.0, MH / 2.0)
+	var reach0 := _reach_count()
+	var spots := []
+	for y in range(1, MH - 1):
+		for x in range(1, MW - (2 if wide else 1)):
+			var c := Vector2i(x, y)
+			var foot_cells: Array[Vector2i] = [c]
+			if wide:
+				foot_cells.append(c + Vector2i.RIGHT)
+			if not foot_cells.all(func(q): return _obj_ground(q)):
+				continue
+			if doors.any(func(dd): return Vector2(door_in(dd)).distance_to(Vector2(c)) < 6.0) or Vector2(player_cell).distance_to(Vector2(c)) < 3.0:
+				continue
+			spots.append([Vector2(c).distance_to(mid) + pr.randf() * 4.0, c, foot_cells, _ring_clear(foot_cells)])
+	spots.sort_custom(func(a, b): return a[0] < b[0])
+	for strict in [true, false]:
+		for sp in spots:
+			if strict and not sp[3]:
+				continue
+			for q in sp[2]:
+				obj_cells[q] = kind
+			if strict or _reach_count() == reach0 - sp[2].size():
+				_obj_sprite(kind, sp[1], wide)
+				return
+			obj_cells.clear()
+
+
+func _obj_ground(q: Vector2i) -> bool:
+	return in_map(q) and at(q) == FLOOR and not dirt.has(q) and not tall.has(q) and not tall_sprites.has(q) \
+		and not lantern_cells.has(q) and not stairs.has(q) and not pond.has(q)
+
+
+## 발 칸들 둘레 여덟 칸이 모두 걸을 수 있나(방 안)
+func _ring_clear(foot_cells: Array[Vector2i]) -> bool:
+	for q in foot_cells:
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var n: Vector2i = q + Vector2i(dx, dy)
+				if not foot_cells.has(n) and not (in_map(n) and walkable(n)):
+					return false
+	return true
+
+
+func _obj_sprite(kind: String, c: Vector2i, wide: bool) -> void:
+	var s := Sprite2D.new()
+	s.texture = load(GL + "objects.png")
+	s.centered = false
+	s.region_enabled = true
+	var f: int = OBJ_FRAME["chest_open" if kind == "chest" and not room_todo.has(room_pos) else kind]
+	s.region_rect = Rect2(f * 32, 0, 32, 32)
+	s.scale = Vector2(K, K)
+	s.offset = Vector2(-8 if wide else -16, -31)   # 두 칸 폭은 두 발 칸 사이가 가운데
+	s.position = foot(c)
+	world.add_child(s)
+	_reflect(s, c)
+	for q in obj_cells:
+		glyph_at[q] = s   # 손오공이 뒤로 가면 비쳐 보이게
+	obj_sprite = s
+	extras += 1
+
+
+## 물건에 부딪힘(방향키 한 번 누름에 한 번): 궤짝은 열고(할 일 끝, 지도에서 흐리게), 나머지는 무엇인지 글로만(아직 기능이 없다)
+func _touch_object(c: Vector2i) -> void:
+	if touched == c:
+		return
+	touched = c
+	var kind: String = obj_cells[c]
+	if kind == "chest":
+		if room_todo.has(room_pos):
+			room_todo.erase(room_pos)
+			obj_sprite.region_rect.position.x = OBJ_FRAME["chest_open"] * 32
+			show_toast("붉은 궤짝을 열었다: 장비 셋 중 하나를 고른다(장비는 아직 없다)")
+		else:
+			show_toast("빈 궤짝이다")
+		return
+	show_toast(OBJ_INFO[kind])
+
+
+func show_toast(text: String) -> void:
+	if toast == null:
+		return
+	toast.text = text
+	toast.visible = true
+	toast.modulate.a = 1.0
+	toast_t = TOAST_T
+
+
 # ---------- 던전(방 배치·방 종류) ----------
 ## 기획(걸어서 알아내는 방 지도)과 M6 프로토타입 genDungeon 그대로. DG×DG 격자 가운데 (0, 0)이 시작방:
 ## - 줄기: 한 칸씩 MAIN+1번 뻗고 끝이 보스방(가장 짧게 가도 방 MAIN개를 지난다)
@@ -1661,6 +1813,7 @@ func _try_dungeon(r: RandomNumberGenerator) -> bool:
 	room_type.clear()
 	room_todo.clear()
 	room_lair.clear()
+	room_event.clear()
 	room_dist[Vector2i.ZERO] = 0
 	var cur := Vector2i.ZERO
 	for i in MAIN + 1:   # 줄기
@@ -1707,6 +1860,15 @@ func _try_dungeon(r: RandomNumberGenerator) -> bool:
 		if c != null:
 			room_type[c] = "elite"
 			room_todo[c] = true
+	var evs: Array = EVENTS.duplicate()   # 사건방마다 다른 사건
+	for i in range(evs.size() - 1, 0, -1):
+		var j := r.randi_range(0, i)
+		var tmp: String = evs[i]
+		evs[i] = evs[j]
+		evs[j] = tmp
+	for c in room_type:
+		if room_type[c] == "event":
+			room_event[c] = evs[room_event.size() % evs.size()]
 	return true
 
 
@@ -2046,6 +2208,18 @@ func _build_hud() -> void:
 	full_map.scale = Vector2.ONE * MAP_SCALE
 	full_map.visible = false
 	layer.add_child(full_map)
+	toast = Label.new()
+	toast.anchor_right = 1.0
+	toast.anchor_top = 1.0
+	toast.anchor_bottom = 1.0
+	toast.offset_top = -34
+	toast.offset_bottom = -14
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.add_theme_font_size_override("font_size", 12)
+	toast.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	toast.add_theme_constant_override("outline_size", 5)
+	toast.visible = false
+	layer.add_child(toast)
 
 
 func _update_info() -> void:
