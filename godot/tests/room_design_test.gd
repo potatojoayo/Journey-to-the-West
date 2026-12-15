@@ -1106,10 +1106,18 @@ func _encounters(room) -> void:
 	var aimed: bool = fv.aim == "poke" and fv.aim_t == g.id and fv.preview.has(g.id)
 	fv._confirm()
 	t = 0.0
-	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
+	var hit_seen := {"stop": false, "kick": false, "burst": false, "white": false}   # 타격감: 멈칫 · 화면 툭 · 불꽃 · 흰 실루엣
+	var hit_wait := 0
+	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0 and hit_wait < 2000:
 		await process_frame
 		t += root.get_process_delta_time()
+		hit_wait += 1
+		hit_seen.stop = hit_seen.stop or Engine.time_scale == 0.0
+		hit_seen.kick = hit_seen.kick or room.position != Vector2.ZERO
+		hit_seen.burst = hit_seen.burst or not fv.top.bursts.is_empty()
+		hit_seen.white = hit_seen.white or (fv.arts.has(g.id) and fv.arts[g.id].white > 0.0)
 	check("1로 찌르기를 겨누고(미리보기) Space로 찌른다 → 요괴 차례 → 2턴, 스킬 자세는 풀린다", [aimed, g.hp < g.max_hp, f.turn, fv.busy, room.pose_row], [true, true, 2, false, -1])
+	check("타격감: 닿는 순간 멈칫·화면 툭·불꽃·흰 실루엣, 끝나면 시간 흐름과 방 자리가 제자리", [hit_seen.values(), Engine.time_scale, room.position], [[true, true, true, true], 1.0, Vector2.ZERO])
 
 	# 대기: Space → 방향키로 바라볼 쪽(제자리) → Space로 턴을 넘긴다. 다음 차례에도 그쪽을 본다
 	var cell_w: Vector2i = h.cell

@@ -2433,7 +2433,7 @@ func _slide_step(delta: float) -> void:
 func _follow_camera(delta: float) -> void:
 	if camera == null or not is_instance_valid(camera) or player == null:
 		return
-	cam_pos += (player.global_position - cam_pos) * minf(1.0, CAM_SPEED * delta)
+	cam_pos += (player.global_position - position - cam_pos) * minf(1.0, CAM_SPEED * delta)   # 방 노드 자리(전투 화면 툭)는 빼고 따라간다
 	_place_camera()
 
 
@@ -2466,7 +2466,7 @@ func _update_xray() -> void:
 func snap_camera() -> void:
 	if camera == null or player == null:
 		return
-	cam_pos = player.global_position
+	cam_pos = player.global_position - position
 	_place_camera()
 
 

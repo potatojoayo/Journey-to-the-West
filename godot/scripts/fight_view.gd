@@ -30,6 +30,14 @@ const SLIDE_T := 0.06          # 밀려 한 칸
 const LUNGE := 6.0             # 칠 때 내미는 거리(픽셀)
 ## 스킬 자세(RoomDesign.ROW_THRUST)에서 여의봉 끝 금빛 도트(그림 16×16 안, 열 순서 아래·위·왼·오른): 늘어나라 여의봉!은 여기서 늘어난다
 const STAFF_TIP := [Vector2i(7, 15), Vector2i(7, 0), Vector2i(0, 10), Vector2i(15, 10)]
+## 타격감: 맞는 순간 화면 전체가 멈칫(초, 시간 흐름 0) · 화면이 친 쪽으로 툭(픽셀) · 맞은 그림이 흰 실루엣(초) · 닿은 자리에 불꽃
+const STOP_POKE := 0.06
+const STOP_STRETCH := 0.09
+const STOP_FOE := 0.07          # 요괴가 손오공을 칠 때
+const STOP_KILL := 0.14
+const STOP_BUMP := 0.04         # 밀려 부딪힐 때
+const KICK_T := 0.12            # 화면 툭이 돌아오는 시간
+const WHITE_T := 0.07           # 흰 실루엣(멈칫 동안은 시간이 안 흘러 그대로 남는다)
 const NO := Vector2i(-999, -999)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # 그림 열 순서
 const SPARK := ["7...7", ".7.7.", "..4..", ".7.7.", "7...7"]
@@ -65,6 +73,14 @@ var face0 := 0                 # 겨누기 전에 보던 쪽(스킬 겨눔을 �
 var aim_t := -1                # 찌르기가 맞힐 요괴 id(겨눈 쪽에 붙은 요괴, 없으면 -1)
 var aim_dir := Vector2i.ZERO
 var staff_dir := Vector2i.ZERO   # 늘어나라 여의봉!이 뻗는 쪽(그리는 동안)
+var hit_kind := ""             # 지금 보여 주는 공격(_strike가 정한다): poke · stretch · 요괴 공격
+var hit_from := Vector2.ZERO   # 그 공격을 한 쪽 몸 가운데(월드)
+var kick_dir := Vector2.ZERO   # 화면 툭: 방향 · 세기(픽셀) · 남은 시간
+var kick_px := 0.0
+var kick_t := 0.0
+var hero_tex: Texture2D        # 손오공 그림(흰 실루엣에서 되돌릴 것)
+var _dying := {}               # 보여 주는 중인 사건들에서 쓰러질 쪽 id(닿는 순간 세기를 정하려고)
+var _struck := {}              # 이 행동에서 이미 타격감(닿음·부딪힘)을 보인 쪽 id: 그 뒤 피해 사건은 숫자·깜빡임만
 var hover := NO
 var preview := {}              # 미리보기(Fight.preview)
 var flee_t := 0.0              # F를 한 번 누르고 남은 시간(다시 누르면 도망)
@@ -114,6 +130,9 @@ func _ready() -> void:
 	keys = KeyCaps.new()
 	keys.view = self
 	layer.add_child(keys)
+	hero_tex = room.wk_sprite.texture
+	white_tex(hero_tex)          # 흰 실루엣 그림을 미리 만들어 둔다(첫 타격에 걸리지 않게)
+	white_tex(load(FoeArt.TEX))
 	_intro()
 
 
@@ -134,6 +153,10 @@ func _label(layer: CanvasLayer, t0: int, t1: int) -> Label:
 
 
 func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	room.position = Vector2.ZERO
+	if is_instance_valid(room.wk_sprite) and hero_tex != null:
+		room.wk_sprite.texture = hero_tex
 	for n in [marks, top] + hero_halo + wait_ring:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -240,6 +263,11 @@ func flee() -> void:
 
 # ---------- 일 보여 주기 ----------
 func _play(evs: Array) -> void:
+	_dying = {}
+	_struck = {}
+	for ev in evs:
+		if String(ev.e) == "die":
+			_dying[ev.u] = true
 	for ev in evs:
 		var u: Fight.Unit = fight.by_id(ev.u)
 		match String(ev.e):
@@ -254,12 +282,21 @@ func _play(evs: Array) -> void:
 				_shake(u)
 				if ev.o >= 0:
 					_shake(fight.by_id(ev.o))
+				for w in [u, fight.by_id(ev.o) if ev.o >= 0 else null]:
+					if w != null:
+						_struck[w.id] = true
+						_whiten(w)
+				_kick(Vector2(ev.at - u.cell), 2.0)
+				await _hit_stop(STOP_BUMP)
 				await _wait(0.12)
 			"stun":
 				if arts.has(u.id):
 					arts[u.id].stun = 2
 				await _wait(0.05)
 			"dmg":
+				if not _struck.has(u.id):   # 닿거나 부딪힌 쪽은 그때 이미 멈칫·불꽃을 보였다(규칙은 밀고 나서 피해)
+					_struck[u.id] = true
+					await _impact(u, _dying.has(u.id))
 				top.float_num(_head(u), str(ev.n), 6)
 				if arts.has(u.id):
 					arts[u.id].hp = maxi(0, arts[u.id].hp - int(ev.n))
@@ -304,6 +341,70 @@ func _sync() -> void:
 	room._refresh_hud()
 
 
+## 몸 가운데(월드)
+func _body(u: Fight.Unit) -> Vector2:
+	var p: Vector2 = arts[u.id].position if arts.has(u.id) else room.player.position
+	return p + Vector2(0, -14 - UP)
+
+
+## 맞는 순간: 흰 실루엣 · 닿은 자리 불꽃 · 화면 툭 · 멈칫. 세기는 공격 종류와 쓰러뜨리는지에 따라
+func _impact(u: Fight.Unit, kill: bool) -> void:
+	var big := kill or hit_kind == "stretch"
+	var tgt := _body(u)
+	var d := tgt - hit_from
+	var dir := Vector2(signf(d.x), 0.0) if absf(d.x) >= absf(d.y) else Vector2(0.0, signf(d.y))
+	var at: Vector2 = top.staff_from + Vector2(staff_dir) * floorf((top.staff_end - top.staff_from).dot(Vector2(staff_dir)) / 2.0) * 2.0 \
+		if top.staff_on else tgt - dir * 8.0
+	top.bursts.append({"p": at.round(), "t": 0.0, "big": big})
+	_whiten(u)
+	_kick(dir, 4.0 if kill else (3.0 if big else 2.0))
+	var stop := STOP_KILL if kill else (STOP_STRETCH if hit_kind == "stretch" else (STOP_FOE if hit_kind == "foe" else STOP_POKE))
+	await _hit_stop(stop)
+
+
+func _whiten(u: Fight.Unit) -> void:
+	if arts.has(u.id):
+		arts[u.id].white = WHITE_T
+	elif u.ally:
+		top.hero_white = WHITE_T
+
+
+## 멈칫: 시간 흐름을 0으로 두었다가(그림·트윈·화면 툭이 모두 그 자리에 선다) 진짜 시간으로 t초 뒤 되돌린다
+func _hit_stop(t: float) -> void:
+	Engine.time_scale = 0.0
+	await get_tree().create_timer(t, true, false, true).timeout
+	Engine.time_scale = 1.0
+
+
+## 화면 툭: 방 그림 전체(방 노드)를 dir 쪽으로 px픽셀 밀었다가 KICK_T 동안 정수 픽셀로 되돌린다(카메라는 그대로)
+func _kick(dir: Vector2, px: float) -> void:
+	kick_dir = dir
+	kick_px = px
+	kick_t = KICK_T
+	room.position = (kick_dir * kick_px).round()
+
+
+## 흰 실루엣 그림: 그림판에서 윤곽·눈(0번) 말고 모든 칠한 점을 4번(밝은 빛)으로. 그림판마다 한 번 만들어 둔다
+static var _whites := {}
+
+static func white_tex(t: Texture2D) -> Texture2D:
+	if _whites.has(t):
+		return _whites[t]
+	var img := t.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var w4 := RoomDesign.ix(4)
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5 and roundi(c.r * 7.0) != 0:
+				img.set_pixel(x, y, w4)
+	var out := ImageTexture.create_from_image(img)
+	_whites[t] = out
+	return out
+
+
 func _head(u: Fight.Unit) -> Vector2:
 	var p: Vector2 = arts[u.id].position if arts.has(u.id) else room.player.position
 	return p + Vector2(0, -36 - UP)
@@ -333,6 +434,8 @@ func _walk_foe(u: Fight.Unit, path: Array) -> void:
 
 func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 	var d: Vector2i = ev.dir
+	hit_kind = String(ev.kind) if u.ally else "foe"
+	hit_from = _body(u)
 	if u.ally:
 		if d != Vector2i.ZERO:
 			room.facing = DIRS.find(d)
@@ -344,8 +447,9 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 			if ev.t >= 0:
 				to = _staff_reach(from, ev.at)
 			await top.staff_out(from, to)
+			await _contact(ev)
 		else:
-			await _lunge(room.wk_sprite, d)
+			await _lunge(room.wk_sprite, d, ev)
 		return
 	var a: FoeArt = arts.get(u.id)
 	if a == null:
@@ -355,8 +459,18 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 	if ev.kind == "shoot":
 		var t: Fight.Unit = fight.by_id(ev.t)
 		await top.arrow(a.position + Vector2(0, -16 - UP), room.foot(t.cell) + Vector2(0, -16 - UP))
+		await _contact(ev)
 	else:
-		await _lunge(a.sprite, d)
+		await _lunge(a.sprite, d, ev)
+
+
+## 공격이 맞는 쪽에 닿은 순간 타격감(규칙에서 피해가 밀린 뒤에 오더라도 화면은 닿을 때 친다)
+func _contact(ev: Dictionary) -> void:
+	var t: Fight.Unit = fight.by_id(int(ev.get("t", -1)))
+	if t == null or _struck.has(t.id):
+		return
+	_struck[t.id] = true
+	await _impact(t, _dying.has(t.id))
 
 
 ## 손오공 스킬 자세 켜기·끄기(끄면 다음 tick부터 서 있는 그림·숨쉬기)
@@ -379,11 +493,16 @@ func _staff_reach(from: Vector2, cell: Vector2i) -> Vector2:
 	return from + dd * maxf(2.0, floorf(((c - from).dot(dd) - 10.0) / 2.0) * 2.0)
 
 
-func _lunge(s: Node2D, d: Vector2i) -> void:
+## 내밀었다 돌아온다. 가장 멀리 내민 순간 맞는 쪽에 닿는다(타격감, ev가 있으면)
+func _lunge(s: Node2D, d: Vector2i, ev := {}) -> void:
 	var tw := create_tween()
 	tw.tween_property(s, "position", Vector2(d) * LUNGE, 0.06)
 	tw.tween_property(s, "position", Vector2.ZERO, 0.09)
-	await tw.finished
+	if not ev.is_empty():
+		await _wait(0.06)
+		await _contact(ev)
+	if tw.is_running():
+		await tw.finished
 
 
 func _slide(u: Fight.Unit, from: Vector2i, to: Vector2i) -> void:
@@ -420,6 +539,9 @@ func _hero_walk(path: Array) -> void:
 
 func physics(delta: float) -> void:
 	room.tick(Vector2i.ZERO, delta)
+	if kick_t > 0.0:
+		kick_t = maxf(0.0, kick_t - delta)
+		room.position = (kick_dir * kick_px * kick_t / KICK_T).round()
 	if flee_t > 0.0:
 		flee_t -= delta
 	# 방향키를 누르고 있으면 다 걸은 뒤 그쪽으로 한 칸씩 계속 걷는다(첫 칸은 키를 누를 때 handle이).
@@ -819,6 +941,32 @@ static func draw_hp(ci: CanvasItem, cx: float, y: float, hp: int, mx: int) -> Re
 	return Rect2(x0, top, width, (rows - 1) * 4 + 2)
 
 
+## 타격 불꽃(도트 = 2픽셀, 둘레 0번). t = 지난 시간: 처음(멈칫 동안 그대로) 흰 마름모 → 작은 금빛 십자 + 여덟 줄기 흰 빛 →
+## 더 멀리 금빛 줄기만. big(늘어나라 여의봉!·쓰러뜨림)이면 줄기가 한 도트 더 멀리
+const BURST_CORE := ["..4..", ".444.", "44444", ".444.", "..4.."]
+const BURST_MID := [".7.", "777", ".7."]
+const RAYS := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
+
+static func draw_burst(ci: CanvasItem, p: Vector2, t: float, big: bool) -> void:
+	var o := p - Vector2(1, 1)
+	var far := 1 if big else 0
+	if t < 0.05:
+		pix_pattern(ci, p, BURST_CORE, 2.0)
+		return
+	var rs: Array = [3 + far, 4 + far] if t < 0.11 else [5 + far, 6 + far]
+	var col := 4 if t < 0.11 else 7
+	for pass_i in 2:
+		for v in RAYS:
+			for r in rs:
+				var q: Vector2 = o + v * r * 2.0
+				if pass_i == 0:
+					ci.draw_rect(Rect2(q - Vector2(2, 2), Vector2(6, 6)), RoomDesign.ix(0))
+				else:
+					ci.draw_rect(Rect2(q, Vector2(2, 2)), RoomDesign.ix(col))
+	if t < 0.11:
+		pix_pattern(ci, p, BURST_MID, 2.0)
+
+
 ## 체력 몫 색: 2/3 넘으면 3번(초록), 1/3 넘으면 7번(금빛 주황: 요기 어둠에도 바래지 않는다), 그 아래 6번(빨강)
 static func hp_slot(hp: int, mx: int) -> int:
 	if hp * 3 > mx * 2:
@@ -1122,6 +1270,8 @@ class Top extends Node2D:
 	var arrow_p := Vector2.ZERO
 	var arrow_on := false
 	var hero_flash := 0.0
+	var hero_white := 0.0
+	var bursts: Array = []        # 타격 불꽃 {p, t(지난 시간), big}
 
 	func float_num(p: Vector2, s: String, slot: int) -> void:
 		nums.append({"p": p, "s": s, "slot": slot, "t": 0.0})
@@ -1163,9 +1313,14 @@ class Top extends Node2D:
 		for s in sparks:
 			s.t -= delta
 		sparks = sparks.filter(func(s): return s.t > 0.0)
+		hero_white = maxf(0.0, hero_white - delta)
+		for b in bursts:
+			b.t += delta
+		bursts = bursts.filter(func(b): return b.t < (0.22 if b.big else 0.18))
 		if view != null and is_instance_valid(view.room.wk_sprite):
 			var ws: Sprite2D = view.room.wk_sprite
-			ws.visible = int(hero_flash * 25) % 2 == 0
+			ws.visible = hero_white > 0.0 or int(hero_flash * 25) % 2 == 0
+			ws.texture = FightView.white_tex(view.hero_tex) if hero_white > 0.0 and view.hero_tex != null else view.hero_tex
 			var h: Fight.Unit = view.fight.hero()
 			for hl in view.hero_halo:
 				hl.stun = 0 if view.done != "" else (2 if h.stun > 0 else (1 if h.hold > 0 else 0))
@@ -1204,6 +1359,8 @@ class Top extends Node2D:
 			draw_rect(Rect2(arrow_p.round() - Vector2(1, 1), Vector2(2, 2)), RoomDesign.ix(4))
 		for s in sparks:
 			FightView.pix_pattern(self, s.p, FightView.SPARK, 2.0)
+		for b in bursts:
+			FightView.draw_burst(self, b.p, b.t, b.big)
 		for n in nums:
 			var k: float = n.t / 0.8
 			FightView.pix_text(self, n.p + Vector2(0, -10.0 * minf(1.0, k * 2.0)).round(), n.s, n.slot, 2.0)
@@ -1327,6 +1484,7 @@ class FoeArt extends Node2D:
 	var row := 0
 	var idle_t := 0.0
 	var flash := 0.0
+	var white := 0.0           # 흰 실루엣 남은 시간(맞는 순간)
 	var wobble := 0.0
 	var hop_n := 0
 	var gone := false
@@ -1385,6 +1543,7 @@ class FoeArt extends Node2D:
 	func _process(delta: float) -> void:
 		idle_t += delta
 		flash = maxf(0.0, flash - delta)
+		white = maxf(0.0, white - delta)
 		wobble = maxf(0.0, wobble - delta)
 		if lift == 0.0 and row in [0, 4, 5]:
 			if stun > 0:
@@ -1403,7 +1562,9 @@ class FoeArt extends Node2D:
 		var wob := (1.0 if int(wobble * 40) % 2 == 0 else -1.0) * 2.0 if wobble > 0.0 else 0.0
 		sprite.position.x = wob if sprite.position.y == 0.0 else sprite.position.x
 		sprite.offset.y = -15 - RoomDesign.STAND_UP - roundi(lift) - roundi(drop * 30.0)
-		sprite.visible = int(flash * 25) % 2 == 0
+		sprite.visible = white > 0.0 or int(flash * 25) % 2 == 0
+		var base: Texture2D = load(TEX)
+		sprite.texture = FightView.white_tex(base) if white > 0.0 else base
 		modulate.a = minf(modulate.a, 1.0) if gone else (1.0 - drop * 0.6)
 		for hl in [halo_back, halo_front]:
 			hl.stun = 0 if gone or drop > 0.5 else stun
