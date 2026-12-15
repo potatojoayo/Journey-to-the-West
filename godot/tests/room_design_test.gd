@@ -1181,6 +1181,10 @@ func _encounters(room) -> void:
 	check("늑대 궁수 활 쏘기: 화살촉 도트가 ARROW_TIP 자리, 당기기 → 쏜 뒤 + 화살 → 서 있기, 끝나면 시간 흐름·그림 자리 제자리",
 		[atip_ok, sh_done[0], sh_rows.slice(0, 2), sh_rows[-1], sh_arrow, Engine.time_scale, fv.arts[wolf.id].sprite.position], [true, true, [FightView.ROW_WINDUP, FightView.ROW_SLASH], 0, true, 1.0, Vector2.ZERO])
 
+	# 기절 발밑 표시: 금빛 별 아이콘 + 한 도트 띄우고 남은 턴 숫자(금빛)
+	check("기절 발밑 표시: 별 아이콘과 남은 턴 2", FightView.stun_badge_rows(2), ["..7...777", "..7.....7", "77477.777", ".777..7..", ".7.7..777"])
+	check("기절 발밑 표시: 숫자가 없으면 그리지 않는다", FightView.stun_badge_rows(0).size() > 0 and FightView.stun_badge_rows(12).is_empty(), true)
+
 	# 부딪힘: 부딪힌 자리에서 '부딪힘!'이 떠올라 사라진다
 	var bw_done := [false]
 	var bw_seen := []

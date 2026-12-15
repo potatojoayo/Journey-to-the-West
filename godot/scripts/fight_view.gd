@@ -69,6 +69,11 @@ const NO := Vector2i(-999, -999)
 const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # 그림 열 순서
 const SPARK := ["7...7", ".7.7.", "..4..", ".7.7.", "7...7"]
 const BANG := ["7", "7", "7", ".", "7"]
+## 발밑 기절 표시: 작은 금빛 별 아이콘과 남은 턴 숫자(금빛), 0번 테두리.
+## 남은 턴은 턴이 바뀔 때마다 하나씩 준다: 요괴는 막 기절하면 2(다음 자기 차례를 쉬고 손오공의 다음 턴까지), 쉬고 나면 1(다음 자기 차례에 깨어난다).
+## 손오공은 1(다음 턴을 쉰다)
+const STUN_ICON := ["..7..", "..7..", "77477", ".777.", ".7.7."]   # 금빛 별(가운데 흰 점): 기절해 머리 위에 도는 별
+const STUN_DY := 3              # 발 자리에서 표시 가운데까지(아래로, 픽셀. 도트 격자에 맞춘 값)
 const KILL := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]
 ## 눈높이 바닥과 나란한 화살(비스듬히 내려다본 납작한 모양, 가까울수록 크게): 아래(앞쪽, 넓게)·위(안쪽, 작게)·
 ## 왼·오른(안쪽 날개는 짧게, 앞쪽 날개는 길게)
@@ -978,6 +983,21 @@ static func pix_text(ci: CanvasItem, at: Vector2, t: String, slot: int, dot := 2
 			x += 4
 
 
+## 발밑 기절 표시(STUN_ICON + 한 도트 띄우고 숫자). foot = 발 자리
+static func draw_stun_badge(ci: CanvasItem, foot: Vector2, turns: int) -> void:
+	var rows := stun_badge_rows(turns)
+	if not rows.is_empty():
+		pix_pattern(ci, foot.round() + Vector2(1, STUN_DY), rows, 2.0)   # 너비 9도트(홀수): 1픽셀 밀어 도트 격자에
+
+
+static func stun_badge_rows(turns: int) -> Array:
+	var g: Array = RoomDesign.HudArt.FONT.get(str(turns), [])
+	var rows := []
+	for j in (5 if not g.is_empty() else 0):
+		rows.append(STUN_ICON[j] + "." + (g[j] as String).replace("1", "7"))
+	return rows
+
+
 static func pix_pattern(ci: CanvasItem, at: Vector2, rows: Array, dot := 2.0, outline := true) -> void:
 	var h := rows.size()
 	var w := (rows[0] as String).length()
@@ -1609,6 +1629,13 @@ class Top extends Node2D:
 			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD - lift, int(m["hp"]), int(m["max"])).position.y
 		if bang > 0.0:
 			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.BANG, 2.0)
+		# 기절: 발밑에 기절 표시와 남은 턴(요괴 2·1, 손오공 1)
+		var hero_u: Fight.Unit = v.fight.hero()
+		if v.done == "" and hero_u.stun > 0:
+			FightView.draw_stun_badge(self, hp, hero_u.stun)
+		for a in v.arts.values():
+			if a.stun > 0 and not a.gone and a.drop <= 0.5:
+				FightView.draw_stun_badge(self, a.position, a.stun)
 		if staff_on:   # 늘어난 여의봉: 스킬 자세의 끝 도트에서 곧게, 그림과 같은 1도트 굵기(대 5번 · 끝 금빛 7번 · 양옆과 끝 둘레 0번)
 			var u := Vector2(v.staff_dir)
 			var n := maxi(0, int(floorf((staff_end - staff_from).dot(u) / 2.0)))
