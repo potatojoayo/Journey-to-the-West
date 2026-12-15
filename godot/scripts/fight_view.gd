@@ -40,6 +40,10 @@ const STOP_FOE := 0.07          # 요괴가 손오공을 칠 때
 const STOP_KILL := 0.14
 const STOP_BUMP := 0.04         # 밀려 부딪힐 때
 const KICK_T := 0.12            # 화면 툭이 돌아오는 시간
+## 부딪히면 그 자리(둘 사이·벽 앞, 몸 가운데 높이)에서 '부딪힘!'이 곧게 떠오르며 사라진다(알림 글과 같은 글꼴, 장면 팔레트 금빛 7번 · 0번 테두리)
+const WORD_T := 0.7            # 떠 있는 시간(멈칫 동안은 그대로 선다)
+const WORD_RISE := 24.0        # 떠오르는 높이(픽셀)
+const WORD_SIZE := 13
 const WHITE_T := 0.07           # 흰 실루엣(멈칫 동안은 시간이 안 흘러 그대로 남는다)
 ## HD-2D식 빛(더하기로 겹쳐 그려 검은 땅에도 번진다): 닿은 자리 섬광 · 튀는 불티 · 어둠 속 순간 조명 · 여의봉 빛과 잔광
 const FLASH_T := 0.24           # 섬광이 사그라드는 시간(큰 타격 × 1.3). 멈칫 동안은 가장 밝은 채로 선다
@@ -103,6 +107,7 @@ var kick_px := 0.0
 var kick_t := 0.0
 var hero_tex: Texture2D        # 손오공 그림(흰 실루엣에서 되돌릴 것)
 var shine: Shine               # 더하기 빛(섬광·불티 빛무리·여의봉 빛)
+var word_layer: Words          # 떠오르는 글('부딪힘!')
 var _dying := {}               # 보여 주는 중인 사건들에서 쓰러질 쪽 id(닿는 순간 세기를 정하려고)
 var _struck := {}              # 이 행동에서 이미 타격감(닿음·부딪힘)을 보인 쪽 id: 그 뒤 피해 사건은 숫자·깜빡임만
 var hover := NO
@@ -135,6 +140,9 @@ func _ready() -> void:
 	shine = Shine.new(room.light_tex)
 	shine.view = self
 	room.add_child(shine)
+	word_layer = Words.new()
+	word_layer.view = self
+	room.add_child(word_layer)
 	for front in [false, true]:
 		var hl := Halo.new()
 		hl.front = front
@@ -185,7 +193,7 @@ func _exit_tree() -> void:
 	room.flash_lights = []
 	if is_instance_valid(room.wk_sprite) and hero_tex != null:
 		room.wk_sprite.texture = hero_tex
-	for n in [marks, top, shine] + hero_halo + wait_ring:
+	for n in [marks, top, shine, word_layer] + hero_halo + wait_ring:
 		if is_instance_valid(n):
 			n.queue_free()
 	for a in arts.values() + ghosts.values():
@@ -309,6 +317,7 @@ func _play(evs: Array) -> void:
 				await _slide(u, ev.from, ev.to)
 			"bump":
 				top.sparks.append({"p": _mid(ev.at, ev.u), "t": 0.35})
+				word_layer.add(_mid(ev.at, ev.u), "부딪힘!")
 				_shake(u)
 				if ev.o >= 0:
 					_shake(fight.by_id(ev.o))
@@ -1338,6 +1347,43 @@ class Marks extends Node2D:
 ## 더하기 빛(HD-2D식, 석등 빛무리와 같은 그림·섞기): 팔레트를 거치지 않는 참색이라 검은 땅에도 번진다
 ## 닿은 자리 섬광(멈칫 동안 가장 밝게 서 있다가 사그라든다) · 어두운 방이면 그 자리가 잠깐 빛(room.flash_lights) ·
 ## 불티마다 작은 빛무리 · 늘어난 여의봉을 따라 금빛, 줄어들 때 빛 꼬리가 잠깐 남는다
+## 떠오르는 글('부딪힘!'): 팔레트 셰이더를 거치지 않고(글꼴 가장자리가 다른 번호 색으로 번지지 않게) 장면 팔레트의 실제 색으로,
+## 요기 어둠과 상관없이 또렷하게. 곧게 떠오르다 잦아들고(ease out), 뒤 절반에 사라진다
+class Words extends Node2D:
+	var view
+	var words: Array = []   # {p, s, t}
+	var font: FontVariation
+
+	func _init() -> void:
+		material = CanvasItemMaterial.new()   # 붙이기 전에 정해 두면 팔레트 셰이더를 물려받지 않는다
+		z_index = 7
+		font = FontVariation.new()   # 굵게(작은 글씨도 획이 금빛으로 또렷하게)
+		font.base_font = ThemeDB.fallback_font
+		font.variation_embolden = 1.0
+
+	func add(p: Vector2, s: String) -> void:
+		words.append({"p": p, "s": s, "t": 0.0})
+
+	func _process(delta: float) -> void:
+		for w in words:
+			w.t += delta
+		words = words.filter(func(w): return w.t < FightView.WORD_T)
+		queue_redraw()
+
+	func _draw() -> void:
+		for w in words:
+			var k: float = w.t / FightView.WORD_T
+			var a := clampf(2.0 - 2.0 * k, 0.0, 1.0)
+			var tw := font.get_string_size(w.s, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE).x
+			var at: Vector2 = (w.p + Vector2(-tw / 2.0, -2.0 - FightView.WORD_RISE * (1.0 - pow(1.0 - k, 2.0)))).round()
+			var ink: Color = view.room.pcol(0)
+			ink.a = a
+			draw_string_outline(font, at, w.s, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, 4, ink)
+			var gold: Color = view.room.pcol(7)
+			gold.a = a
+			draw_string(font, at, w.s, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, gold)
+
+
 class Shine extends Node2D:
 	var view
 	var tex: Texture2D

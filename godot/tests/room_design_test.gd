@@ -1181,6 +1181,22 @@ func _encounters(room) -> void:
 	check("늑대 궁수 활 쏘기: 화살촉 도트가 ARROW_TIP 자리, 당기기 → 쏜 뒤 + 화살 → 서 있기, 끝나면 시간 흐름·그림 자리 제자리",
 		[atip_ok, sh_done[0], sh_rows.slice(0, 2), sh_rows[-1], sh_arrow, Engine.time_scale, fv.arts[wolf.id].sprite.position], [true, true, [FightView.ROW_WINDUP, FightView.ROW_SLASH], 0, true, 1.0, Vector2.ZERO])
 
+	# 부딪힘: 부딪힌 자리에서 '부딪힘!'이 떠올라 사라진다
+	var bw_done := [false]
+	var bw_seen := []
+	var bw_run := func():
+		await fv._play([{"e": "bump", "u": wolf.id, "o": -1, "at": wolf.cell + Vector2i.RIGHT}])
+		bw_done[0] = true
+	bw_run.call()
+	var bw_t := 0.0
+	while bw_t < 1.2:
+		await process_frame
+		bw_t += get_root().get_process_delta_time()
+		for w in fv.word_layer.words:
+			if not bw_seen.has(w.s):
+				bw_seen.append(w.s)
+	check("부딪힘: '부딪힘!'이 떠오르고 사라진다", [bw_seen, fv.word_layer.words.size(), bw_done[0]], [["부딪힘!"], 0, true])
+
 	# 대기: Space → 방향키로 바라볼 쪽(제자리) → Space로 턴을 넘긴다. 다음 차례에도 그쪽을 본다
 	var cell_w: Vector2i = h.cell
 	var turn_w: int = f.turn
