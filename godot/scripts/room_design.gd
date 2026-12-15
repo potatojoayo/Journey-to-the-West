@@ -185,7 +185,7 @@ var room_type := {}             # 방 자리 → 종류(start 시작방 · field
 var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다·정예를 못 잡았다·사건을 지나쳤다): 지도에서 밝게, 아니면 흐리게
 var room_lair := {}             # 중간보스 굴이 있는 들판 방(나오면 '중' 표시)
 var room_met := {}              # 정예와 한 번이라도 싸운 방(그 전에는 들판처럼 보인다)
-var icon_known := {}            # 정체가 드러난 방(지도에 기호): 방 물건이 밝혀지거나, 물건 없는 방은 빈 땅을 FOUND_EMPTY 넘게 밝히면. 시작방은 나올 때, 보스방은 들어설 때
+var icon_known := {}            # 정체가 드러난 방(지도에 기호): 방 물건이 밝혀지거나, 물건 없는 방은 빈 땅을 FOUND_EMPTY 넘게 밝히면. 보스방은 들어설 때(시작방은 늘 안다: RoomMap.look)
 const FOUND_EMPTY := 0.75       # 물건 없는 방(들판·싸우기 전 정예)은 걸을 수 있는 칸의 이 몫을 밝히면 '눈에 띄는 것 없음'으로 확정
 var floor_fi := PackedInt32Array()   # 이 방 걸을 수 있는 칸마다 탐색 어둠 반 칸 번호(칸 가운데)
 var boss_pos := Vector2i.ZERO   # 보스방 자리(줄기 끝). 바로 옆 방에 들어서면 지도에 뜬다
@@ -1430,7 +1430,7 @@ func _index_floor() -> void:
 
 ## 방 정체 드러내기(기획: 들어가서 찾아야 안다): 방 물건(궤짝·상인·산신각·굴 입구·사건)의 발 칸이 밝혀지면 그 방 기호가 지도에 붙는다.
 ## 물건 없는 방(들판, 싸우기 전 정예)은 걸을 수 있는 칸의 FOUND_EMPTY 넘게 밝히면 '눈에 띄는 것 없음'으로 확정(지도 점 셋이 빈칸으로, 따로 알림은 없다).
-## 흙길만 지나가면 보통 절반쯤만 밝혀지니 확정하려면 돌아다녀야 한다. 시작방은 나올 때, 보스방은 들어설 때 드러난다
+## 흙길만 지나가면 보통 절반쯤만 밝혀지니 확정하려면 돌아다녀야 한다. 시작방은 처음부터 알고, 보스방은 들어설 때 드러난다
 func _check_found() -> void:
 	if icon_known.has(room_pos) or room_type.get(room_pos, "field") == "start" or fow_goal.is_empty():
 		return
@@ -2101,8 +2101,6 @@ func go_room(x: int, hop := true) -> void:
 	var k := player_cell - door_at(x)
 	var side := Vector2i(k.x * absi(D4[x].y), k.y * absi(D4[x].x))   # 숲길 가운데 줄에서 옆으로 어긋난 만큼
 	_save_fow()
-	if room_type.get(room_pos, "field") == "start":
-		icon_known[room_pos] = true   # 시작방은 나오는 순간 기호(나머지 방은 _check_found: 물건을 보거나 다 둘러봐야)
 	room_pos += D4[x]
 	visited[room_pos] = true
 	if room_type.get(room_pos, "field") == "boss":
@@ -2755,12 +2753,12 @@ class TallGrass extends Sprite2D:
 ## 방 지도(아이작식, 도트 기호 칸, 기획: 걸어서 알아내는 방 지도). 작은 지도는 화면 오른쪽 위에 지금 방을 가운데 두고 좌우 span.x칸·위아래 span.y칸(2·1),
 ## 두 배 도트(MAP_SCALE). 전체 지도(full, M)는 화면 대부분을 덮는 판(panel)에 네 배 도트로, 가운데(view)를 방향키로 민다(판 가장자리는 잘라 그린다).
 ##  - 처음엔 시작방만, 가 본 방에서 문으로 이어진 안 가 본 방은 짙은 1번 '?'
-##  - 방 정체가 드러나면(icon_known: 방 물건을 보거나 물건 없는 방을 다 둘러봄, 시작방은 나올 때·보스방은 들어설 때) 그 방 종류 기호(7×7 ICON)가 붙는다:
+##  - 방 정체가 드러나면(icon_known: 방 물건을 보거나 물건 없는 방을 다 둘러봄, 보스방은 들어설 때. 시작방은 처음부터) 그 방 종류 기호(7×7 ICON)가 붙는다:
 ##    시작방(절)·보물(상자)·상인(엽전)·쉼터(모닥불)·사건(두루마리)·정예(칼)·보스(요괴 탈). 가 봤지만 아직 정체를 모르는 방은 점 셋(덜 뒤짐, 2번).
 ##    들판은 기호 없는 빈칸, 정예방은 정예와 싸우기 전에는 들판처럼 보인다
 ##  - 할 일이 남은 방(room_todo)은 제 색 기호에 그늘 쪽 2번 테두리(밝게), 끝난 방은 기호·테두리 모두 짙은 1번(흐리게)
 ##  - 중간보스 굴이 있는 들판 방은 굴 입구를 보면 칸 오른쪽 위에 작은 굴 입구('중' 표시, 흙길 5번)
-##  - 지금 방: 흰 4번 테두리(지도에 하나뿐)로만 표시한다. 안은 다른 방과 같다(기호·점 셋·빈칸, 손오공 얼굴은 그리지 않는다)
+##  - 지금 방: 흰 4번 테두리(지도에 하나뿐). 안은 정체가 드러났으면 기호·빈 방이면 빈칸, 아직 모르면 '?'(탐색 중, 모른 채 나오면 점 셋). 손오공 얼굴은 그리지 않는다
 ##  - 보스방 바로 옆 방에 들어서면 보스방이 붉은 6번 테두리로 뜨고, 그 문 이음선은 붉은 봉인 문(두 줄 굵기에 금빛 점)
 ##  - 문: 가 본 방의 문마다 옆 칸으로 이음선(흙길 5번)
 ## 바탕은 검정, 바깥 테두리는 한 칸 건너 찍은 짙은 1번 점선. 색은 장면 팔레트(맑은 날 색)를 따른다
@@ -2780,6 +2778,7 @@ class RoomMap extends Control:
 		"elite": ["4.....4", ".4...4.", "..4.4..", "...4...", "..4.4..", ".5...5.", "5.....5"],
 		"boss": ["7.....7", "66...66", ".66666.", "6766676", "6666666", ".6.6.6.", "..666.."],
 		"unknown": [".......", ".......", ".......", ".2.2.2.", ".......", ".......", "......."],   # 가 봤지만 아직 정체 모름(덜 뒤짐)
+		"exploring": ["..222..", ".2...2.", "....2..", "...2...", ".......", "...2...", "......."],   # 지금 방, 아직 정체 모름(탐색 중): 안 가 본 방 '?'와 같은 꼴·같은 자리, 밝은 2번
 	}
 	const QUESTION := [".111.", "1...1", "...1.", "..1..", ".....", "..1.."]
 	const LAIR := ["555", "5.5"]
@@ -2836,12 +2835,13 @@ class RoomMap extends Control:
 				return {"icon": "boss", "frame": 6, "dim": false, "lair": false, "q": false}
 			return {"icon": "", "frame": -1, "dim": true, "lair": false, "q": unknown().has(p)}
 		var t: String = room.room_type.get(p, "field")
-		var shown: bool = room.icon_known.has(p) and t != "field" and (t != "elite" or room.room_met.has(p))
+		var known: bool = room.icon_known.has(p) or t == "start"   # 시작방은 처음부터 안다
+		var shown: bool = known and t != "field" and (t != "elite" or room.room_met.has(p))
 		var dim: bool = not room.room_todo.get(p, false)
 		var cur: bool = p == room.room_pos
-		var icon := t if shown else ("" if room.icon_known.has(p) else "unknown")   # 지금 방은 흰 테두리로만(손오공 얼굴은 그리지 않는다)
+		var icon := t if shown else ("" if known else ("exploring" if cur else "unknown"))   # 지금 방은 흰 테두리(손오공 얼굴은 그리지 않는다)
 		var frame := 4 if cur else (2 if shown and not dim else 1)
-		return {"icon": icon, "frame": frame, "dim": dim and icon != "unknown", "lair": room.room_lair.has(p) and room.icon_known.has(p), "q": false}
+		return {"icon": icon, "frame": frame, "dim": dim and icon != "unknown" and icon != "exploring", "lair": room.room_lair.has(p) and room.icon_known.has(p), "q": false}
 
 	func _pattern(at: Vector2, rows: Array, dim := false) -> void:
 		var clip := inner()

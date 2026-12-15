@@ -591,14 +591,14 @@ func _run() -> void:
 	check("돌아가면 처음 방 그대로", [room.room_pos, room.room_seed, room.t == t0, room.doors], [Vector2i.ZERO, seed0, true, [0, 1, 2]])
 	check("돌아가면 밝혀 둔 곳도 그대로(바로 밝게)", [room.fow_goal[ifar], room.fow_now[ifar], room.fow_goal[ih]], [0.0, 0.0, 0.0])
 	var um: Array = room.room_map.unknown()
-	# 방 지도 기호(기획: 정체가 드러난 방에 기호 — 시작방은 나올 때, 나머지는 찾아야. 가 봤지만 모르는 방은 점 셋, 들판은 빈칸,
-	# 할 일 남으면 밝게, 지금 방은 흰 테두리로만 — 안은 다른 방과 같다)
+	# 방 지도 기호(기획: 정체가 드러난 방에 기호 — 시작방은 처음부터, 나머지는 찾아야. 가 봤지만 모르는 방은 점 셋, 들판은 빈칸,
+	# 할 일 남으면 밝게, 지금 방은 흰 테두리 — 아직 모르면 '?'(탐색 중))
 	var mp = room.room_map
-	var lk_start: Dictionary = mp.look(Vector2i.ZERO)   # 시작방에 돌아와 있다: 나와 본 방이라 기호(흐리게, 할 일 없음) + 흰 테두리
+	var lk_start: Dictionary = mp.look(Vector2i.ZERO)   # 시작방에 돌아와 있다: 시작방은 늘 기호(흐리게, 할 일 없음) + 흰 테두리
 	var lk_unk: Dictionary = mp.look(Vector2i(1, 0))      # 가 봤지만 아직 아무것도 못 찾은 방: 점 셋
 	var cur_keep: Vector2i = room.room_pos
 	room.room_pos = Vector2i(1, 0)
-	var lk_cur_unk: Dictionary = mp.look(Vector2i(1, 0))  # 지금 방이 정체 모름: 흰 테두리 + 점 셋(얼굴 없음)
+	var lk_cur_unk: Dictionary = mp.look(Vector2i(1, 0))  # 지금 방이 정체 모름: 흰 테두리 + '?'(탐색 중, 얼굴 없음)
 	room.icon_known[Vector2i(1, 0)] = true
 	var lk_cur_empty: Dictionary = mp.look(Vector2i(1, 0))  # 지금 방이 다 둘러본 빈 방: 흰 테두리 + 빈칸
 	room.icon_known.erase(Vector2i(1, 0))
@@ -626,9 +626,9 @@ func _run() -> void:
 	var boss_in_unknown: bool = mp.unknown().has(room.boss_pos)
 	room.boss_pos = boss_keep
 	room.boss_seen = false
-	check("방 지도 기호: 돌아온 시작방(흰 테두리 + 흐린 기호) · 가 봤지만 모르는 방은 점 셋 · 지금 방은 흰 테두리만(얼굴 없음) · 할 일 남은 보물방(밝게) · 싸우기 전 정예는 들판 · 굴 표시 · 보스방 옆이면 보스방이 붉게 뜬다",
+	check("방 지도 기호: 돌아온 시작방(흰 테두리 + 흐린 기호) · 가 봤지만 모르는 방은 점 셋 · 지금 방은 흰 테두리(모르면 '?', 얼굴 없음) · 할 일 남은 보물방(밝게) · 싸우기 전 정예는 들판 · 굴 표시 · 보스방 옆이면 보스방이 붉게 뜬다",
 		[[lk_start["icon"], lk_start["frame"], lk_start["dim"]], [lk_unk["icon"], lk_unk["frame"], lk_unk["dim"]], [lk_cur_unk["icon"], lk_cur_unk["frame"]], [lk_cur_empty["icon"], lk_cur_empty["frame"]], [lk_tr["icon"], lk_tr["frame"], lk_tr["dim"]], lk_el["icon"], lk_el2["icon"], [lk_field["icon"], lk_field["lair"]], [lk_boss["icon"], lk_boss["frame"], boss_in_unknown]],
-		[["start", 4, true], ["unknown", 1, false], ["unknown", 4], ["", 4], ["treasure", 2, false], "", "elite", ["", true], ["boss", 6, false]])
+		[["start", 4, true], ["unknown", 1, false], ["exploring", 4], ["", 4], ["treasure", 2, false], "", "elite", ["", true], ["boss", 6, false]])
 	room.set_full_map(true)
 	var fm = room.full_map
 	var all_in: bool = room.visited.keys().all(func(v): return fm.cell_rect(v).size != Vector2.ZERO) and fm.unknown().all(func(u): return fm.cell_rect(u).size != Vector2.ZERO)
@@ -886,6 +886,8 @@ func _run() -> void:
 	check("N: 새 던전에서 시작방부터(가 본 방·기호·보스 봉인 지움, 첫 방 seed = 던전 seed, 문은 던전대로)",
 		[room.world_seed, room.room_pos, room.visited.keys(), room.boss_seen, room.icon_known.size(), room.room_seed, room.doors == room.doors_at(Vector2i.ZERO), room.links != old_links],
 		[1234, Vector2i.ZERO, [Vector2i.ZERO], false, 0, 1234, true, true])
+	var lk_first: Dictionary = room.room_map.look(Vector2i.ZERO)
+	check("막 시작한 시작방(아직 나간 적 없음)도 지도에 절 기호 + 흰 테두리('?' 아님)", [lk_first["icon"], lk_first["frame"]], ["start", 4])
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
 
