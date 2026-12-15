@@ -77,6 +77,14 @@ const BANG := ["7", "7", "7", ".", "7"]
 ## 손오공은 1(다음 턴을 쉰다)
 const STUN_ICON := ["..7..", "..7..", "77477", ".777.", ".7.7."]   # 금빛 별(가운데 흰 점): 기절해 머리 위에 도는 별
 const STUN_DY := 3              # 발 자리에서 표시 가운데까지(아래로, 픽셀. 도트 격자에 맞춘 값)
+## 깊은 물·낭떠러지(밀려서): 빠지면 몸 아래 SINK_PX(그림 도트)가 물에 잠기고(SINK_T) 둘레에 물결 고리(RoomDesign.Wade)·물방울·'풍덩!'.
+## 낭떠러지로 밀리면 '추락!'과 함께 FALL_T 동안 FALL_DY 픽셀 떨어지며(ease in) 사라진다
+const SINK_PX := 7
+const SINK_T := 0.18
+const FALL_T := 0.45
+const FALL_DY := 48.0
+## 발밑 젖음 표시: 청록 물방울(흰 빛 하나)과 남은 차례(청록). 물 밖에서만(물속은 물결 고리로 보인다)
+const WET_ICON := ["..2..", ".222.", "24222", "22222", ".222."]
 const BADGE_T := 0.25           # 발밑 기절 표시가 나타나고 사라지는 데 걸리는 시간: 옅게 아래에서 두 도트 올라오며 짙어진다(사라질 땐 거꾸로)
 ## 피해 숫자: '부딪힘!'처럼 곧게 떠오르며(ease out) 절반부터 옅어져 NUM_T에 사라진다
 const NUM_T := 0.6
@@ -350,6 +358,19 @@ func _play(evs: Array) -> void:
 				_kick(Vector2(ev.at - u.cell), 2.0)
 				await _hit_stop(STOP_BUMP)
 				await _wait(0.12)
+			"sink":   # 깊은 물에 빠진다: 물방울·'풍덩!', 몸 아래가 잠기고 물결 고리
+				if arts.has(u.id):
+					arts[u.id].deep = true
+					arts[u.id].wet = Fight.WET
+				top.splash(room.foot(ev.at) + Vector2(0, -UP))
+				word_layer.add(room.foot(ev.at) + Vector2(0, -12 - UP), "풍덩!", "", 4)
+				await _wait(0.3)
+			"fall":   # 낭떠러지로 떨어진다(뒤따르는 die는 그림이 이미 없어 건너뛴다)
+				word_layer.add(room.foot(ev.at) + Vector2(0, -12 - UP), "추락!")
+				if arts.has(u.id):
+					var fa: FoeArt = arts[u.id]
+					arts.erase(u.id)
+					await fa.fall()
 			"stun":
 				if arts.has(u.id):
 					arts[u.id].stun = 2
@@ -391,6 +412,8 @@ func _sync() -> void:
 		var a: FoeArt = arts[u.id]
 		a.hp = u.hp
 		a.stun = 2 if u.stun > 0 else (1 if u.hold > 0 else 0)
+		a.wet = u.wet
+		a.deep = fight.deep_at(u.cell)
 		a.cell = u.cell
 		a.position = room.foot(u.cell)
 		a.facing = DIRS.find(u.face)
@@ -487,6 +510,7 @@ func _walk_foe(u: Fight.Unit, path: Array) -> void:
 	for i in range(1, path.size()):
 		var d: Vector2i = path[i] - path[i - 1]
 		a.facing = DIRS.find(d)
+		a.deep = fight.deep_at(path[i])   # 물 밖으로 나오면 뛰는 동안 몸이 올라온다
 		await a.hop(room.foot(path[i - 1]), room.foot(path[i]))
 		a.cell = path[i]
 	await _wait(0.05)
@@ -978,7 +1002,11 @@ func _refresh() -> void:
 	var o := fight.unit_at(hover)
 	if o != null and not o.ally:
 		var st := " · 기절" if o.stun > 0 else (" · 기절(곧 깨어남)" if o.hold > 0 else "")
-		info.text = "%s  체력 %d/%d · 공격 %d · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, o.move + o.chase, " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
+		if fight.in_deep(o):
+			st += " · 깊은 물(행동 못 함, 한 칸만)"
+		elif o.wet > 0:
+			st += " · 젖음 %d" % o.wet
+		info.text = "%s  체력 %d/%d · 공격 %d · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, fight.move_of(o) + o.chase, " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
 	else:
 		info.text = ""
 	info.add_theme_color_override("font_color", room.pcol(4))
@@ -1004,6 +1032,7 @@ func _sync_ghosts() -> void:
 			ghosts[id] = g
 			room.world.add_child(g)
 		g.facing = arts[id].facing
+		g.sink = preview[id].get("sink", false) or fight.deep_at(want[id])
 		g.position = room.foot(want[id])
 		g.show_frame()
 
@@ -1060,6 +1089,31 @@ static func draw_stun_badge(ci: CanvasItem, foot: Vector2, turns: int, a := 1.0)
 		return
 	var dy := roundf((1.0 - a) * 2.0) * 2.0
 	pix_pattern(ci, foot.round() + Vector2(1, STUN_DY + dy), rows, 2.0, true, a)   # 너비 9도트(홀수): 1픽셀 밀어 도트 격자에
+
+
+static func wet_badge_rows(turns: int) -> Array:
+	var g: Array = RoomDesign.HudArt.FONT.get(str(turns), [])
+	var rows := []
+	for j in (5 if not g.is_empty() else 0):
+		rows.append(WET_ICON[j] + "." + (g[j] as String).replace("1", "2"))
+	return rows
+
+
+## 발밑 표시들([rows, a] 목록: 기절 ★·젖음 물방울)을 한 줄로, 한 도트씩 띄워 발 자리 가운데에. a = 나타난 몫(옅을수록 두 도트까지 아래)
+static func draw_badges(ci: CanvasItem, foot: Vector2, items: Array) -> void:
+	var shown := items.filter(func(it): return float(it[1]) > 0.0 and not (it[0] as Array).is_empty())
+	if shown.is_empty():
+		return
+	var total := -1
+	for it in shown:
+		total += (it[0][0] as String).length() + 1
+	var f := foot.round()
+	var x := f.x + 1.0 - total   # 왼쪽 끝(픽셀, 도트 2픽셀): 줄 가운데가 발 자리 + 1픽셀(홀수 너비를 도트 격자에)
+	for it in shown:
+		var w: int = (it[0][0] as String).length()
+		var a: float = it[1]
+		pix_pattern(ci, Vector2(x + w, f.y + STUN_DY + roundf((1.0 - a) * 2.0) * 2.0), it[0], 2.0, true, a)
+		x += (w + 1) * 2.0
 
 
 static func stun_badge_rows(turns: int) -> Array:
@@ -1450,12 +1504,12 @@ class Words extends Node2D:
 		font.base_font = ThemeDB.fallback_font
 		font.variation_embolden = 1.0
 
-	## n: 글 뒤에 한 칸 띄워 붙이는 피해 숫자(글과 같은 금빛). 떠 있는 숫자·글과 겹치면 위로 비켜 시작한다
-	func add(p: Vector2, s: String, n := "") -> void:
+	## n: 글 뒤에 한 칸 띄워 붙이는 피해 숫자(글과 같은 빛깔). slot = 팔레트 번호(금빛 7, 물은 4). 떠 있는 숫자·글과 겹치면 위로 비켜 시작한다
+	func add(p: Vector2, s: String, n := "", slot := 7) -> void:
 		var full: String = s + (" " + n if n != "" else "")
 		var taken: Array = pop_rects() + (view.top.pop_rects() if view != null and view.top != null else [])
 		p = FightView.clear_spot(p, func(q: Vector2) -> Rect2: return word_rect(q, full, 0.0), taken)
-		words.append({"p": p, "s": s, "n": n, "t": 0.0})
+		words.append({"p": p, "s": s, "n": n, "t": 0.0, "slot": slot})
 
 	## 글의 바탕선 왼쪽 자리(k = 지난 몫): 곧게 떠오르다 잦아든다(ease out)
 	func word_at(p: Vector2, full: String, k: float) -> Vector2:
@@ -1489,7 +1543,7 @@ class Words extends Node2D:
 			var ink: Color = view.room.pcol(0)
 			ink.a = a
 			draw_string_outline(font, at, full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, 4, ink)
-			var gold: Color = view.room.pcol(7)
+			var gold: Color = view.room.pcol(int(w.get("slot", 7)))
 			gold.a = a
 			draw_string(font, at, full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, gold)
 
@@ -1588,6 +1642,13 @@ class Top extends Node2D:
 	var bursts: Array = []        # 타격 불꽃 {p, t(지난 시간), big}
 	var embers: Array = []        # 튀는 불티 {p, v(픽셀/초), t, life}: 도트 칸에 맞춰 그리고, 빛무리는 Shine이 더한다
 	var slashes: Array = []       # 벤 빛 호 {c, a0, a1(라디안), t}
+	var drops: Array = []         # 물방울 {p, v, t, life}: 깊은 물에 빠질 때 위로 튀었다 떨어진다(흰빛 → 청록)
+
+	## 물방울: 빠진 자리(p, 물 위)에서 위로 부채꼴로 튀어 올랐다가 떨어진다
+	func splash(p: Vector2) -> void:
+		for i in 9:
+			var a := -PI / 2.0 + randf_range(-1.0, 1.0)
+			drops.append({"p": p + Vector2(randf_range(-8.0, 8.0), 0), "v": Vector2.from_angle(a) * randf_range(90.0, 160.0), "t": 0.0, "life": randf_range(0.35, 0.55)})
 
 	## 불티: 친 쪽(dir)으로 부채꼴로 튀어 올랐다가 중력으로 떨어진다
 	func spray(p: Vector2, dir: Vector2, big: bool) -> void:
@@ -1709,6 +1770,11 @@ class Top extends Node2D:
 			e.p += e.v * delta
 			e.t += delta
 		embers = embers.filter(func(e): return e.t < e.life)
+		for e in drops:
+			e.v.y += FightView.EMBER_G * delta
+			e.p += e.v * delta
+			e.t += delta
+		drops = drops.filter(func(e): return e.t < e.life)
 		for sl in slashes:
 			sl.t += delta
 		slashes = slashes.filter(func(sl): return sl.t < FightView.SLASH_T + FightView.SLASH_FADE)
@@ -1742,8 +1808,7 @@ class Top extends Node2D:
 		if hero_badge_a > 0.0:
 			FightView.draw_stun_badge(self, hp, hero_badge_n, hero_badge_a)
 		for a in v.arts.values():
-			if a.badge_a > 0.0:
-				FightView.draw_stun_badge(self, a.position, a.badge_n, a.badge_a)
+			FightView.draw_badges(self, a.position, a.badges())
 		if staff_on:   # 늘어난 여의봉: 스킬 자세의 끝 도트에서 곧게, 그림과 같은 1도트 굵기(대 5번 · 끝 금빛 7번 · 양옆과 끝 둘레 0번)
 			var u := Vector2(v.staff_dir)
 			var n := maxi(0, int(floorf((staff_end - staff_from).dot(u) / 2.0)))
@@ -1768,6 +1833,11 @@ class Top extends Node2D:
 		for sl in slashes:   # 벤 빛 호: 머리 쪽은 흰빛(4번), 꼬리 쪽은 금빛(7번)
 			for dd in FightView.Top.slash_dots(sl):
 				draw_rect(Rect2(dd[0], Vector2(2, 2)), RoomDesign.ix(4 if dd[1] > 0.45 else 7))
+		for e in drops:   # 처음엔 흰빛, 곧 청록, 끝에는 깜빡이며 사라진다
+			var k: float = e.t / e.life
+			if k > 0.7 and int(e.t * 30.0) % 2 == 1:
+				continue
+			draw_rect(Rect2((e.p / 2.0).floor() * 2.0, Vector2(2, 2)), RoomDesign.ix(4 if k < 0.4 else 2))
 		for e in embers:   # 처음엔 흰빛, 곧 금빛, 끝에는 깜빡이며 사라진다
 			var k: float = e.t / e.life
 			if k > 0.7 and int(e.t * 30.0) % 2 == 1:
@@ -1857,6 +1927,7 @@ class WaitRing extends Node2D:
 class Ghost extends Node2D:
 	var art := 0
 	var facing := 0
+	var sink := false          # 깊은 물에 빠질 자리: 아래가 잠긴 모습
 	var sprite: Sprite2D
 	var t := 0.0
 
@@ -1872,7 +1943,9 @@ class Ghost extends Node2D:
 
 	func show_frame() -> void:
 		if sprite != null:
-			sprite.region_rect = Rect2(art * 64 + facing * 16, 0, 16, 16)
+			var cut := FightView.SINK_PX if sink else 0
+			sprite.region_rect = Rect2(art * 64 + facing * 16, 0, 16, 16 - cut)
+			sprite.offset.y = -15 - RoomDesign.STAND_UP + cut
 
 	func _process(delta: float) -> void:
 		t += delta
@@ -1893,6 +1966,13 @@ class FoeArt extends Node2D:
 	var stun := 0              # 2 기절 · 1 쉬고 난 뒤 아직 기절 · 0
 	var badge_a := 0.0         # 발밑 기절 표시가 나타난 몫(BADGE_T 동안 0 ↔ 1)
 	var badge_n := 0           # 발밑에 보이는 남은 턴(사라지는 동안은 마지막 숫자)
+	var wet := 0               # 젖음 남은 차례
+	var wet_a := 0.0
+	var wet_n := 0
+	var deep := false          # 깊은 물에 있다
+	var sink := 0.0            # 물에 잠긴 몫(SINK_T 동안 0 ↔ 1)
+	var shadow: Node2D
+	var wade: Node2D
 	var lift := 0.0
 	var drop := 0.0            # 나타날 때 위에서 떨어지는 몫(1 → 0)
 	var row := 0
@@ -1907,9 +1987,9 @@ class FoeArt extends Node2D:
 
 	func _ready() -> void:
 		idle_t = randf() * 3.0
-		var sh := RoomDesign.FootShadow.new()
-		sh.position.y = -FightView.UP
-		add_child(sh)
+		shadow = RoomDesign.FootShadow.new()
+		shadow.position.y = -FightView.UP
+		add_child(shadow)
 		sprite = Sprite2D.new()
 		sprite.texture = load(TEX)
 		sprite.centered = false
@@ -1922,6 +2002,10 @@ class FoeArt extends Node2D:
 		halo_front = Halo.new()
 		halo_front.front = true
 		add_child(halo_front)
+		wade = RoomDesign.Wade.new()   # 물에 잠기면 둘레 물결 고리(손오공이 얕은 물에 설 때와 같은 그림)
+		wade.visible = false
+		wade.position.y = -FightView.UP
+		add_child(wade)
 		_frame()
 
 	func hop(from: Vector2, to: Vector2) -> void:
@@ -1954,6 +2038,21 @@ class FoeArt extends Node2D:
 		var tw := create_tween()
 		tw.tween_property(self, "modulate:a", 0.0, 0.3)
 
+	## 낭떠러지로 떨어진다: 그림자·물결 없이 아래로(ease in) 떨어지며 사라진다
+	func fall() -> void:
+		gone = true
+		shadow.visible = false
+		deep = false
+		var tw := create_tween().set_parallel()
+		tw.tween_property(sprite, "position:y", FightView.FALL_DY, FightView.FALL_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(self, "modulate:a", 0.0, FightView.FALL_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await tw.finished
+		queue_free()
+
+	## 발밑 표시: 기절 ★, 젖음 물방울
+	func badges() -> Array:
+		return [[FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a]]
+
 	func _process(delta: float) -> void:
 		idle_t += delta
 		flash = maxf(0.0, flash - delta)
@@ -1970,16 +2069,26 @@ class FoeArt extends Node2D:
 		if on:
 			badge_n = stun
 		badge_a = move_toward(badge_a, 1.0 if on else 0.0, delta / FightView.BADGE_T)
+		var w_on := wet > 0 and not deep and not gone and drop <= 0.5
+		if w_on:
+			wet_n = wet
+		wet_a = move_toward(wet_a, 1.0 if w_on else 0.0, delta / FightView.BADGE_T)
+		sink = move_toward(sink, 1.0 if deep and not gone else 0.0, delta / FightView.SINK_T)
 		_frame()
 		queue_redraw()
 
 	func _frame() -> void:
 		if sprite == null:
 			return
-		sprite.region_rect = Rect2(art * 64 + facing * 16, row * 16, 16, 16)
+		var cut := roundi(sink * FightView.SINK_PX)   # 물에 잠긴 아래 도트(몸이 그만큼 내려가고 물 밑은 안 보인다)
+		sprite.region_rect = Rect2(art * 64 + facing * 16, row * 16, 16, 16 - cut)
 		var wob := (1.0 if int(wobble * 40) % 2 == 0 else -1.0) * 2.0 if wobble > 0.0 else 0.0
 		sprite.position.x = wob if sprite.position.y == 0.0 else sprite.position.x
-		sprite.offset.y = -15 - RoomDesign.STAND_UP - roundi(lift) - roundi(drop * 30.0)
+		sprite.offset.y = -15 - RoomDesign.STAND_UP - roundi(lift) - roundi(drop * 30.0) + cut
+		if shadow != null and not gone:
+			shadow.visible = cut == 0
+		if wade != null:
+			wade.visible = cut > 0 and not gone
 		sprite.visible = white > 0.0 or int(flash * 25) % 2 == 0
 		var base: Texture2D = load(TEX)
 		sprite.texture = FightView.white_tex(base) if white > 0.0 else base
@@ -1992,7 +2101,7 @@ class FoeArt extends Node2D:
 		if gone or drop > 0.5:
 			return
 		# 체력 칸(반투명, 남은 칸은 몫에 따라 초록·금빛 주황·빨강 · 1번 잃은 칸, 칸 수가 많으면 여러 줄·작은 칸: FightView.draw_hp)
-		var y := FightView.HEAD - roundi(lift) * 2
+		var y := FightView.HEAD - roundi(lift) * 2 + roundi(sink * FightView.SINK_PX) * 2
 		var r := FightView.draw_hp(self, 0.0, y, hp, max_hp)
 		if elite:
 			draw_rect(Rect2(r.position.x - 6, y, 2, 2), RoomDesign.ix(7))

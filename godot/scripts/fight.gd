@@ -2,12 +2,16 @@ class_name Fight
 extends RefCounted
 ## 전투 규칙(화면 없이 계산만): M6 프로토타입(prototype/m6-rooms.html)과 공용 규칙.html을 손오공 혼자 싸우는 판으로 줄여 옮겼다.
 ## 화면(fight_view.gd)은 행동을 부르고, 그 행동이 남긴 일(events)을 차례로 보여 준다. 계산은 그 자리에서 다 끝난다.
-## - 판: 방 칸 그대로(map.fight_stand(칸)이 설 수 있는 칸, map.fight_shot(칸)이 화살·여의봉을 막는 칸). 판 밖·나무·바위·깊은 물·석등·물건은 막힌다
+## - 판: 방 칸 그대로(map.fight_stand(칸)이 설 수 있는 칸, map.fight_shot(칸)이 화살·여의봉을 막는 칸). 판 밖·나무·바위·깊은 물·석등·물건은 막힌다.
+##   map.fight_deep(칸)은 깊은 물, map.fight_drop(칸)은 낭떠러지(방보다 낮은 아래 변 절벽). 둘 다 걸어서는 못 들어간다
 ## - 아군 차례: 이번 턴 시작 칸에서 걸음 수(이동력) 안이면 몇 번이든 옮기고, 행동 하나(찌르기·늘어나라 여의봉!·대기)로 끝낸다
 ##   찌르기: 상하좌우로 붙은 요괴 하나에 공격(2) 피해, 1칸 민다. 늘어나라 여의봉!(쿨타임 3): 일직선 4칸(나무·바위에서 멈춤)에서
 ##   처음 맞은 요괴 하나에 2 피해, 손오공에게서 5칸째까지 밀어낸다
 ## - 밀기: 먼저 밀고(충돌·기절은 그때), 충돌 피해, 그다음 직접 피해(죽을 요괴도 밀리고 부딪힌다). 막히면 부딪힌 둘 다 충돌 2와 기절.
-##   밀린 요괴가 다른 요괴에 부딪히면 거기서 멈추고, 부딪힌 요괴는 밀리지 않는다(충돌 피해·기절만). 손오공 쪽으로 밀리면 그 앞에서 그냥 멈춘다
+##   밀린 요괴가 다른 요괴에 부딪히면 거기서 멈추고, 부딪힌 요괴는 밀리지 않는다(충돌 피해·기절만). 손오공 쪽으로 밀리면 그 앞에서 그냥 멈춘다.
+##   깊은 물로 밀리면 부딪히지 않고 빠져 그 칸에 멈추고 젖는다. 낭떠러지로 밀리면 떨어져 바로 쓰러진다(뒤따르는 피해는 없다)
+## - 깊은 물: 그 안에서 차례를 시작하면 행동(공격·스킬)은 못 하고, 상하좌우 한 칸(물 밖 땅이나 다른 깊은 물)만 옮길 수 있다.
+##   젖음(WET): 빠지면 2, 깊은 물에 있는 동안은 계속 2. 물에서 나온 뒤 자기 차례마다 하나씩 줄고, 젖어 있는 동안 이동 -1
 ## - 등 치기: 요괴가 바라보는 반대쪽(대각선까지 90도 부채꼴)에서 직접 피해를 주면 +1. 행동을 시작할 때의 방향으로 본다
 ## - 기절: 요괴는 다음 자기 차례를 쉬고, 손오공의 다음 턴에도 기절해 있다가(hold) 그다음 자기 차례가 시작될 때 깨어나 바로 움직인다.
 ##   기절해 있는 동안 다시 기절해도 늘지 않는다. 손오공은 다음 차례를 쉬고, 깨어난 차례에는 다시 기절하지 않는다
@@ -22,6 +26,7 @@ const CHASE_MAX := 2       # 추격: 못 친 요괴의 다음 이동 +1, 최대 
 const STRETCH_LEN := 4     # 늘어나라 여의봉! 사거리
 const STRETCH_DMG := 2
 const STRETCH_CD := 3      # 1턴에 쓰면 4턴에 다시
+const WET := 2             # 젖음: 깊은 물에 빠지면(그 안에 있는 동안 계속) 2. 물에서 나온 뒤 자기 차례 두 번 이동 -1
 const AREA := Vector2i(11, 9)   # 요괴가 나타나는 판(손오공 둘레)
 
 ## 잡요괴(M6 프로토타입 ENEMIES). art = 요괴 그림 칸(yokai_walk.png의 atlas_order: 0 늑대 졸개 · 1 늑대 궁수 · 2 독사 · 3 여우 술사 · 4 곰 문지기 · 5 바위 요괴 · 6 잿불 요괴)
@@ -66,6 +71,8 @@ class Unit:
 	var acted := false
 	var origin := Vector2i.ZERO   # 아군: 이번 턴 시작 칸
 	var elite := false
+	var wet := 0              # 젖음 남은 차례(이동 -1)
+	var soak := false         # 이번 차례를 깊은 물에서 시작했다(행동 못 하고 한 칸만)
 
 	func alive() -> bool:
 		return hp > 0
@@ -75,7 +82,7 @@ class Unit:
 
 	func copy() -> Unit:
 		var u := Unit.new()
-		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite"]:
+		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak"]:
 			u.set(p, get(p))
 		return u
 
@@ -153,6 +160,36 @@ func stand_ok(p: Vector2i) -> bool:
 
 func shot_blocked(p: Vector2i) -> bool:
 	return map.fight_shot(p)
+
+
+## 깊은 물 칸(밀리면 빠진다)
+func deep_at(p: Vector2i) -> bool:
+	return map != null and map.has_method("fight_deep") and map.fight_deep(p)
+
+
+## 낭떠러지 칸(밀리면 떨어져 쓰러진다)
+func drop_at(p: Vector2i) -> bool:
+	return map != null and map.has_method("fight_drop") and map.fight_drop(p)
+
+
+func in_deep(u: Unit) -> bool:
+	return deep_at(u.cell)
+
+
+## 깊은 물에서 c 둘레로 옮길 수 있는 칸: 상하좌우 빈 칸 가운데 설 수 있는 땅이나 다른 깊은 물
+func swim_cells(u: Unit, c: Vector2i) -> Array:
+	var out := []
+	for d in D4:
+		var n: Vector2i = c + d
+		var o := unit_at(n)
+		if (stand_ok(n) or deep_at(n)) and (o == null or o == u):
+			out.append(n)
+	return out
+
+
+## 이번 차례 이동력: 젖어 있으면 -1
+func move_of(u: Unit) -> int:
+	return maxi(0, u.move - (1 if u.wet > 0 else 0))
 
 
 func unit_at(p: Vector2i) -> Unit:
@@ -255,7 +292,12 @@ func reach(u: Unit) -> Dictionary:
 	var out := {}
 	if u.acted:
 		return out
-	var m := bfs(u, u.origin, u.move)
+	if u.soak:   # 깊은 물에서 시작한 차례: 한 칸만
+		out[u.origin] = 0
+		for c in swim_cells(u, u.origin):
+			out[c] = 1
+		return out
+	var m := bfs(u, u.origin, move_of(u))
 	for c in m:
 		var o := unit_at(c)
 		if o == null or o == u:
@@ -303,6 +345,8 @@ func move_to(u: Unit, to: Vector2i) -> bool:
 # ---------- 아군 행동 ----------
 func poke_targets(u: Unit) -> Array:
 	var out := []
+	if u.soak:
+		return out
 	for d in D4:
 		var o := unit_at(u.cell + d)
 		if o != null and not o.ally:
@@ -322,7 +366,7 @@ func stretch_line(from: Vector2i, d: Vector2i) -> Array:
 
 
 func stretch_ready(u: Unit) -> bool:
-	return u.cool <= 0 and not u.acted
+	return u.cool <= 0 and not u.acted and not u.soak
 
 
 ## 늘어나라 여의봉!가 d쪽으로 처음 맞힐 요괴(없으면 null)
@@ -335,7 +379,7 @@ func stretch_target(u: Unit, d: Vector2i) -> Unit:
 
 
 func poke(u: Unit, t: Unit) -> bool:
-	if phase != "player" or u.acted or t == null or man(u.cell, t.cell) != 1:
+	if phase != "player" or u.acted or u.soak or t == null or man(u.cell, t.cell) != 1:
 		return false
 	events.clear()
 	var back := back_of(t.cell, t.face, u.cell)
@@ -381,6 +425,7 @@ func wait(u: Unit) -> bool:
 
 
 func _act_done(u: Unit) -> void:
+	_wet_tick(u)
 	u.acted = true
 	u.origin = u.cell
 	_check_end()
@@ -388,6 +433,7 @@ func _act_done(u: Unit) -> void:
 
 # ---------- 밀기·충돌·피해 ----------
 ## t를 d쪽으로 n칸. 막히면 거기서 멈추고 부딪힌다(둘 다 충돌 피해와 기절, 부딪힌 요괴는 밀리지 않는다).
+## 깊은 물이면 빠져 그 칸에 멈추고(sink, 젖음), 낭떠러지면 떨어져 쓰러진다(fall · die).
 ## 충돌 피해는 later에 모아 둔다(아군이 민 것). 지나간 길은 slide, 부딪힘은 bump로 남긴다
 func _push(t: Unit, d: Vector2i, n: int, src: Unit, later: Array) -> void:
 	if t == null or not t.alive() or n <= 0:
@@ -395,21 +441,39 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, later: Array) -> void:
 	var start := t.cell
 	var hit_u: Unit = null
 	var hit_wall := false
+	var sank := false
+	var fell := false
 	for i in n:
 		var nx := t.cell + d
-		if not stand_ok(nx):
-			hit_wall = true
-			break
 		var b := unit_at(nx)
 		if b != null:
 			if not (b.ally and src != null and src.ally):
 				hit_u = b
+			break
+		if drop_at(nx):
+			t.cell = nx
+			fell = true
+			break
+		if deep_at(nx):
+			t.cell = nx
+			sank = not deep_at(start)   # 이미 물속이면 한 칸 옮겨 멈추기만
+			t.wet = WET
+			break
+		if not stand_ok(nx):
+			hit_wall = true
 			break
 		t.cell = nx
 	if t.cell != start:
 		events.append({"e": "slide", "u": t.id, "from": start, "to": t.cell})
 	if not t.ally:
 		t.face = -d   # 밀리면 민 쪽을 본다
+	if fell:
+		events.append({"e": "fall", "u": t.id, "at": t.cell, "dir": d})
+		t.hp = 0
+		events.append({"e": "die", "u": t.id})
+		return
+	if sank:
+		events.append({"e": "sink", "u": t.id, "at": t.cell})
 	if hit_wall or hit_u != null:
 		events.append({"e": "bump", "u": t.id, "o": hit_u.id if hit_u != null else -1, "at": t.cell + d, "n": BUMP})   # n: 부딪힌 쪽마다 받을 충돌 피해
 		_crash(t, src, later)
@@ -455,6 +519,30 @@ func _stun(u: Unit) -> void:
 	events.append({"e": "stun", "u": u.id})
 
 
+## 차례 끝 젖음: 깊은 물에서 시작했거나 지금 깊은 물이면 다시 WET, 아니면 하나 준다
+func _wet_tick(u: Unit) -> void:
+	if u.soak or in_deep(u):
+		u.wet = WET
+	elif u.wet > 0:
+		u.wet -= 1
+	u.soak = false
+
+
+## 깊은 물의 요괴가 옮길 칸: 지금 칸과 둘레 한 칸 가운데 물 밖 땅을 먼저, 그 가운데 가장 가까운 아군에게 가까운 칸
+func _swim_to(e: Unit) -> Vector2i:
+	var best := e.cell
+	var bs := 1e9
+	for c in [e.cell] + swim_cells(e, e.cell):
+		var dd := 999
+		for a in allies():
+			dd = mini(dd, man(a.cell, c))
+		var sc: float = dd + (3.0 if deep_at(c) else 0.0)   # 물 밖으로 나오는 것을 먼저(붙어 있어도 물속에서는 못 친다)
+		if sc < bs:
+			bs = sc
+			best = c
+	return best
+
+
 func _check_end() -> void:
 	if not hero().alive():
 		phase = "lost"
@@ -472,15 +560,25 @@ func end_player_turn() -> void:
 	for e in units.duplicate():
 		if e.ally or not e.alive():
 			continue
+		e.soak = in_deep(e)
 		if e.stun > 0:
 			e.stun -= 1
 			if e.stun == 0:
 				e.hold = 1
 			events.append({"e": "skip", "u": e.id})
+			_wet_tick(e)
 			continue
 		if e.hold > 0:
 			e.hold = 0
 			events.append({"e": "wake", "u": e.id})
+		if e.soak:   # 깊은 물: 행동 없이 한 칸만(물 밖 땅 쪽, 아군에게 가까운 칸)
+			var to := _swim_to(e)
+			if to != e.cell:
+				e.face = to - e.cell
+				events.append({"e": "move", "u": e.id, "path": [e.cell, to]})
+				e.cell = to
+			_wet_tick(e)
+			continue
 		var plan := plan_of(e)
 		var path: Array = plan.path
 		if not path.is_empty():
@@ -491,6 +589,7 @@ func end_player_turn() -> void:
 		if tg != null and tg.alive() and can_hit(e, e.cell, tg.cell):
 			_strike_foe(e, tg)
 		e.chase = 0 if tg != null else mini(CHASE_MAX, e.chase + 1)
+		_wet_tick(e)
 		_check_end()
 		if phase != "foe":
 			return
@@ -516,11 +615,13 @@ func _new_round() -> void:
 			a.imm -= 1
 		a.acted = false
 		a.origin = a.cell
+		a.soak = in_deep(a)
 		if a.stun > 0:
 			a.stun -= 1
 			if a.stun == 0:
 				a.imm = 1
 			a.acted = true   # 기절해서 이번 턴을 쉰다
+			_wet_tick(a)
 			events.append({"e": "skip", "u": a.id})
 
 
@@ -573,7 +674,7 @@ func plan_of(e: Unit) -> Dictionary:
 	var al := allies()
 	if al.is_empty():
 		return {"path": [], "target": null}
-	var mv := e.move + e.chase
+	var mv := move_of(e) + e.chase
 	var m := bfs(e, e.cell, 30)
 	var best = null
 	var far = null
@@ -790,4 +891,6 @@ func preview(kind: String, arg) -> Dictionary:
 	for ev in f.events:
 		if ev.e == "dmg" and ev.back and out.has(ev.u):
 			out[ev.u].back = true
+		if (ev.e == "sink" or ev.e == "fall") and out.has(ev.u):
+			out[ev.u][String(ev.e)] = true
 	return out

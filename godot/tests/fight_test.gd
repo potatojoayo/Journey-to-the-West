@@ -24,11 +24,20 @@ class Board:
 		for c in cells:
 			block[c] = true
 
+	var deep := {}   # 깊은 물(설 수 없고, 화살은 지나간다)
+	var drop := {}   # 낭떠러지
+
 	func fight_stand(p: Vector2i) -> bool:
-		return p.x >= 0 and p.y >= 0 and p.x < w and p.y < h and not block.has(p)
+		return p.x >= 0 and p.y >= 0 and p.x < w and p.y < h and not block.has(p) and not deep.has(p) and not drop.has(p)
 
 	func fight_shot(p: Vector2i) -> bool:
-		return not fight_stand(p)
+		return not fight_stand(p) and not deep.has(p)
+
+	func fight_deep(p: Vector2i) -> bool:
+		return deep.has(p)
+
+	func fight_drop(p: Vector2i) -> bool:
+		return drop.has(p)
 
 
 func _fight(board: Board, hero_at: Vector2i, foes: Array) -> Fight:
@@ -181,6 +190,68 @@ func _run() -> void:
 		ok = ok and ks.size() == 3 and ks.all(func(k): return k in ["grunt", "archer"]) and ks.has("grunt")
 	check("요기 1단계 무리", ok, true)
 	check("요기 5단계: 여섯, 곰 하나 / 폭주 +1", [f.pick_foes(5).size(), f.pick_foes(5)[0], f.pick_foes(7).size()], [6, "bearkin", 8])
+
+	# 깊은 물: 밀리면 부딪히지 않고 빠져 그 칸에 멈추고 젖는다(기절·충돌 없음, 직접 피해는 그대로)
+	var wb := Board.new()
+	wb.deep = {Vector2i(4, 3): true, Vector2i(5, 3): true}
+	f = _fight(wb, Vector2i(2, 3), [["grunt", Vector2i(3, 3)]])
+	g = f.units[1]
+	var pv_w := f.preview("poke", g.id)
+	f.poke(f.hero(), g)
+	var w_evs: Array = f.events.map(func(ev): return String(ev.e))
+	check("깊은 물로 밀림: 빠져 멈추고 젖는다, 부딪힘·기절 없음", [g.cell, g.hp, g.wet, g.stun, w_evs.has("sink"), w_evs.has("bump"), pv_w[g.id].get("sink", false)], [Vector2i(4, 3), 1, Fight.WET, 0, true, false, true])
+	f = _fight(wb, Vector2i(1, 3), [["grunt", Vector2i(2, 3)]])
+	g = f.units[1]
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("늘어나라 여의봉!: 첫 깊은 물 칸에서 멈춘다(물속으로 더 밀리지 않는다)", [g.cell, g.wet], [Vector2i(4, 3), Fight.WET])
+	# 깊은 물에서 시작한 차례: 붙어 있어도 못 치고, 물 밖으로 한 칸만. 나온 뒤 자기 차례 두 번 이동 -1
+	wb = Board.new()
+	wb.deep = {Vector2i(5, 3): true, Vector2i(6, 3): true}
+	f = _fight(wb, Vector2i(5, 2), [["wolfkin", Vector2i(5, 3)]])
+	g = f.units[1]
+	g.wet = Fight.WET
+	f.hero().acted = true
+	f.end_player_turn()
+	var sw_evs: Array = f.events.filter(func(ev): return int(ev.u) == g.id).map(func(ev): return String(ev.e))
+	check("깊은 물의 요괴: 못 치고 물 밖으로 한 칸, 젖음은 그대로", [f.hero().hp, Fight.man(g.cell, Vector2i(5, 3)), f.deep_at(g.cell), sw_evs, g.wet], [30, 1, false, ["move"], Fight.WET])
+	check("물에서 나온 다음 차례: 젖어서 이동 -1", f.move_of(g), 3)
+	f.hero().acted = true
+	f.end_player_turn()
+	var wet_a := g.wet
+	f.hero().acted = true
+	f.end_player_turn()
+	check("젖음은 물 밖에서 자기 차례마다 하나씩 준다", [wet_a, g.wet, f.move_of(g)], [1, 0, 4])
+	# 손오공이 깊은 물에서 차례를 시작하면: 행동 없이 한 칸만
+	wb = Board.new()
+	wb.deep = {Vector2i(2, 3): true, Vector2i(3, 3): true}
+	f = _fight(wb, Vector2i(2, 3), [["grunt", Vector2i(2, 4)]])
+	f.hero().acted = true
+	f.end_player_turn()
+	var hr: Dictionary = f.reach(f.hero())
+	var hr_keys: Array = hr.keys()
+	hr_keys.sort()
+	check("깊은 물의 손오공: 한 칸만(땅·깊은 물), 찌르기·여의봉 못 함", [f.hero().soak, hr_keys.size() <= 4, hr.values().all(func(v): return v <= 1), f.poke(f.hero(), f.unit_at(f.hero().cell + Vector2i.DOWN)), f.stretch_ready(f.hero())], [true, true, true, false, false])
+	# 깊은 물에 있는 요괴 쪽으로 밀면 그 요괴와 부딪힌다
+	wb = Board.new()
+	wb.deep = {Vector2i(4, 3): true}
+	f = _fight(wb, Vector2i(2, 3), [["grunt", Vector2i(3, 3)], ["rock", Vector2i(4, 3)]])
+	var ga: Fight.Unit = f.units[1]
+	var gb: Fight.Unit = f.units[2]
+	f.poke(f.hero(), ga)
+	check("물속 요괴에게 밀리면 부딪힌다", [ga.cell, gb.cell, ga.stun, gb.stun], [Vector2i(3, 3), Vector2i(4, 3), 1, 1])
+	# 낭떠러지: 밀리면 떨어져 바로 쓰러진다(뒤따르는 직접 피해 없음)
+	var db := Board.new()
+	db.drop = {Vector2i(5, 3): true, Vector2i(5, 2): true, Vector2i(5, 4): true}
+	f = _fight(db, Vector2i(3, 3), [["bearkin", Vector2i(4, 3)], ["grunt", Vector2i(1, 1)]])
+	g = f.units[1]
+	var pv_d := f.preview("poke", g.id)
+	f.poke(f.hero(), g)
+	var d_evs: Array = f.events.map(func(ev): return String(ev.e))
+	check("낭떠러지로 밀림: 떨어져 쓰러진다", [g.alive(), g.cell, d_evs, pv_d[g.id].hp, pv_d[g.id].get("fall", false)], [false, Vector2i(5, 3), ["strike", "slide", "fall", "die"], 0, true])
+	f = _fight(db, Vector2i(1, 3), [["bearkin", Vector2i(2, 3)]])
+	g = f.units[1]
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("늘어나라 여의봉!로 낭떠러지까지: 떨어지고 싸움이 끝난다", [g.alive(), g.cell, f.phase], [false, Vector2i(5, 3), "won"])
 
 	# 판 놓기: 요괴는 손오공에게서 4~7칸, 서로 한 칸 넘게 띄워, 판(11×9) 안
 	var bd := Board.new(32, 20, [Vector2i(10, 8), Vector2i(11, 8), Vector2i(12, 8)])

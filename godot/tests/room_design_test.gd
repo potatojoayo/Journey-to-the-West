@@ -1220,6 +1220,22 @@ func _encounters(room) -> void:
 	check("기절 발밑 표시: 별 아이콘과 남은 턴 2", FightView.stun_badge_rows(2), ["..7...777", "..7.....7", "77477.777", ".777..7..", ".7.7..777"])
 	check("기절 발밑 표시: 숫자가 없으면 그리지 않는다", FightView.stun_badge_rows(0).size() > 0 and FightView.stun_badge_rows(12).is_empty(), true)
 
+	# 젖음 발밑 표시: 청록 물방울(흰 빛 하나) + 한 도트 띄우고 남은 차례(청록). 기절과 함께면 한 줄로 나란히
+	check("젖음 발밑 표시: 물방울과 남은 차례 2", FightView.wet_badge_rows(2), ["..2...222", ".222....2", "24222.222", "22222.2..", ".222..222"])
+	# 전투 지형: 깊은 물은 못 서고, 낭떠러지는 아래 변(방보다 낮은) 절벽만
+	var deep_ok := true
+	var drop_ok := true
+	for y in room.MH:
+		for x in room.MW:
+			var c := Vector2i(x, y)
+			if room.fight_deep(c):
+				deep_ok = deep_ok and room.at(c) == room.DEEP and not room.fight_stand(c)
+			if room.fight_drop(c):
+				drop_ok = drop_ok and room.at(c) == room.CLIFF and room.cliff[c] == 2 and not room.fight_stand(c)
+			elif room.cliff.has(c) and room.in_map(c):
+				drop_ok = drop_ok and room.cliff[c] != 2
+	check("전투 지형: 깊은 물·낭떠러지(아래 변 절벽만)", [deep_ok, drop_ok], [true, true])
+
 	# 부딪힘: 부딪힌 자리에서 '부딪힘!'이 떠올라 사라진다
 	var bw_done := [false]
 	var bw_seen := []
