@@ -13,7 +13,7 @@ func check(name: String, got, want) -> void:
 
 
 func _initialize() -> void:
-	create_timer(30.0).timeout.connect(func(): print("TIMEOUT"); quit(2))
+	create_timer(45.0).timeout.connect(func(): print("TIMEOUT"); quit(2))
 	_run()
 
 
@@ -728,11 +728,17 @@ func _run() -> void:
 					room.toast_t = 0.0
 					var moved: bool = room._start_hop(od4)
 					hit = true
-					ok = ok and not moved and room.player_cell == n and room.toast.visible and room.toast_t > 0.0
-					if kind == "chest":
-						ok = ok and not room.room_todo.has(op) and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32 and room.toast.text.contains("열었다")
+					ok = ok and not moved and room.player_cell == n
+					if kind == "chest":   # 궤짝: 열리고 장비 셋 중 하나를 고르는 창
+						ok = ok and not room.room_todo.has(op) and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32
+						ok = ok and room.ui.mode == "pick" and room.ui.picks[0].opts.size() == 3
+						room.ui.close()
 						chest_room = op
+					elif kind == "merchant":   # 상인: 물건 여덟을 파는 창
+						ok = ok and room.ui.mode == "shop" and room.ui.stock.size() == Items.SHOP_N and room.shops.has(op)
+						room.ui.close()
 					else:
+						ok = ok and room.toast.visible and room.toast_t > 0.0
 						ok = ok and room.toast.text.begins_with(room.OBJ_INFO[kind].substr(0, 4)) and room.room_todo.has(op)
 					room.toast_t = 0.0
 					room._start_hop(od4)   # 누른 채로는 다시 안 뜬다
@@ -938,6 +944,7 @@ func _run() -> void:
 	var lk_first: Dictionary = room.room_map.look(Vector2i.ZERO)
 	check("막 시작한 시작방(아직 나간 적 없음)도 지도에 절 기호 + 흰 테두리('?' 아님)", [lk_first["icon"], lk_first["frame"]], ["start", 4])
 	await _encounters(room)
+	await _inventory(room)
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
 
@@ -1369,3 +1376,222 @@ func _wait_idle(fv) -> void:
 	while fv.busy and t < 3.0:
 		await process_frame
 		t += root.get_process_delta_time()
+
+
+## 키 하나 눌렀다 뗀 것처럼(방이 받는 순서 그대로: 창 → 살펴보기 → Tab·I → 전투 → 필드)
+func _key(room, k: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = k
+	e.pressed = true
+	room._unhandled_input(e)
+	var u := e.duplicate()
+	u.pressed = false
+	room._unhandled_input(u)
+
+
+## 장비·소모품(Items)과 살펴보기(Tab)·파티 창(I)·장비 고르기·상인·작은 함
+func _inventory(room) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	# 장비 만들기: 일반은 줄 하나(이름 = 앞말 + 바탕), 희귀는 둘(희귀 전용 줄이 하나 이상), 무기는 손오공 전용, 같은 줄·막는 줄은 함께 안 나온다
+	var ok := true
+	for i in 200:
+		var rar := "r" if i % 2 else "m"
+		var it := Items.make(rng, rar)
+		var ls: Array = it.lines
+		ok = ok and ls.size() == (2 if rar == "r" else 1) and ls.all(func(l): return Items.AFX[l].s == it.s)
+		ok = ok and (rar == "m" or ls.any(func(l): return Items.AFX[l].r == "r")) and (rar == "r" or Items.AFX[ls[0]].r == "m")
+		ok = ok and (it.s == "w") == (it.ch == "wukong") and (ls.size() < 2 or not Items._clash(ls[0], ls[1]))
+		ok = ok and (rar == "r" or String(it.name).begins_with(Items.AFX[ls[0]].a))
+	var stock: Array = Items.shop_stock(rng)
+	var nr := stock.filter(func(it): return it.rar == "r").size()
+	var drops := [0, 0]
+	for i in 400:
+		if not Items.drop(rng, 1, false).is_empty():
+			drops[0] += 1
+		if not Items.drop(rng, 1, true).is_empty():
+			drops[1] += 1
+	check("장비 만들기: 일반 줄 하나·희귀 둘(희귀 줄 하나 이상)·무기는 손오공 전용 / 상인 여덟(희귀 2~4) / 떨어질 몫 35%쯤, 정예는 꼭",
+		[ok, stock.size(), nr >= 2 and nr <= 4, drops[0] > 100 and drops[0] < 180, drops[1]], [true, 8, true, true, 400])
+	# 끼고 빼기: 잃은 체력은 그대로(최대 체력이 바뀌면 지금 체력도 같은 만큼, 1 아래로는 안 간다)
+	var m: Dictionary = room.new_member("wukong")
+	m.hp = 25
+	var vest := {"s": "b", "rar": "m", "ch": "", "name": "튼튼한 베옷", "lines": ["b_hp"]}
+	Items.wear(m, "b", vest)
+	var w1 := [Items.max_hp(m), m.hp]
+	Items.wear(m, "b", {"s": "b", "rar": "r", "ch": "", "name": "서리 누비옷", "lines": ["b_hp6", "b_def"]})
+	var w2 := [Items.max_hp(m), m.hp, Items.stats(m).def]
+	m.hp = 3
+	Items.wear(m, "b", null)
+	check("장비: 최대 체력 +3 → 33/28 · 바꿔 +6 → 36/31·방어 1 · 체력 3에서 빼면 1(쓰러지지 않는다)", [w1, w2, m.hp, Items.max_hp(m)], [[33, 28], [36, 31, 1], 1, 30])
+	# 소모품: 약초는 파티 전원 +5(가득하면 못 씀), 부적은 다음 전투 하나(같은 부적은 하나만)
+	var pt: Array = [room.new_member("wukong")]
+	var its := {"herb": 1, "geumgang": 2}
+	var u1 := Items.use(pt, its, "herb")
+	pt[0].hp = 20
+	var u2 := Items.use(pt, its, "herb")
+	var hp_herb: int = pt[0].hp
+	its["herb"] = 1
+	var u3 := Items.use(pt, its, "herb")
+	var u4 := Items.use(pt, its, "geumgang")
+	var u5 := Items.use(pt, its, "geumgang")
+	check("소모품: 가득하면 약초 못 씀 · 약초 +5 · 다 쓰면 없다 · 금강 부적은 하나만 붙는다", [u1, u2, hp_herb, u3, u4, u5, pt[0].buffs, its], ["모두 체력이 가득하다", "", 25, "", "", "같은 부적은 한 전투에 하나만", {"geumgang": 1}, {"geumgang": 1}])
+
+	# 떨어진 장비 받기: 빈 칸이면 바로 끼고 → 주머니 → 주머니가 가득 차면 고르기 창
+	room.party = [room.new_member("wukong")]
+	room.bag.clear()
+	room.items.clear()
+	var g1: String = room.give_gear({"s": "h", "rar": "m", "ch": "", "name": "날쌘 두건", "lines": ["h_move"]})
+	var g2: String = room.give_gear({"s": "h", "rar": "m", "ch": "", "name": "지혜로운 삿갓", "lines": ["h_xp"]})
+	for i in Items.BAG_N - 1:
+		room.bag.append(Items.make(rng, "m", "b"))
+	room.give_gear(Items.make(rng, "m", "h"))
+	check("떨어진 장비: 빈 칸이면 낀다 → 주머니 → 가득 차면 고르기 창(넣기 없이)",
+		[g1.ends_with("꼈다"), g2.ends_with("주머니에"), room.party[0].eq.h.name, room.bag.size(), room.ui.mode, room.ui.picks[0].full], [true, true, "날쌘 두건", Items.BAG_N, "pick", true])
+	_key(room, KEY_ENTER)   # 가득 차 못 넣는다
+	var full_msg: String = room.ui.msg
+	_key(room, KEY_SPACE)   # 끼면 낀 것은 버린다(주머니가 가득)
+	check("가득 찬 주머니: Enter는 못 넣고, Space로 끼면 원래 것은 버린다", [full_msg.contains("가득"), room.ui.mode, room.party[0].eq.h.name != "날쌘 두건", room.bag.size(), room.toast.text.contains("버렸다")], [true, "", true, Items.BAG_N, true])
+
+	# 파티 창(I): 주머니 → Space로 끼기(바꾼 것은 주머니로) · 장비 칸 Space로 빼기 · X 두 번 버리기 · 소모품 쓰기
+	room.bag.clear()
+	room.party[0].eq = {"w": null, "h": null, "b": null}
+	room.party[0].hp = 20
+	room.bag.append(vest)
+	room.items["herb"] = 1
+	_key(room, KEY_I)
+	var p0 := [room.ui.mode, room.ui.focus, room.party_hud.visible]
+	_key(room, KEY_SPACE)
+	var p1 := [room.party[0].eq.b == vest, room.bag.size(), room.party[0].hp, Items.max_hp(room.party[0])]
+	_key(room, KEY_A)   # 주머니 첫 칸에서 왼쪽 → 장비 칸(무기)
+	_key(room, KEY_S)
+	_key(room, KEY_S)   # 몸
+	_key(room, KEY_SPACE)
+	var p2 := [room.ui.focus, room.ui.idx, room.party[0].eq.b, room.bag.size(), room.party[0].hp]
+	_key(room, KEY_D)   # 몸 칸에서 오른쪽 → 소모품
+	var p3 := [room.ui.focus]
+	_key(room, KEY_SPACE)
+	p3 += [room.party[0].hp, room.items.has("herb")]
+	_key(room, KEY_W)   # 주머니로
+	_key(room, KEY_X)
+	var p4 := [room.ui.msg.begins_with("한 번 더"), room.bag.size()]
+	_key(room, KEY_X)
+	p4.append(room.bag.size())
+	_key(room, KEY_W)   # 걷지 않는다
+	var cell0: Vector2i = room.player_cell
+	room._physics_process(0.2)
+	_key(room, KEY_ESCAPE)
+	check("파티 창: I로 열고(HUD 숨김) Space로 끼기(체력 20→23) · 몸 칸 Space로 빼기(→20) · 소모품 약초 +5 · X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
+		[p0, p1, p2, p3, p4, room.player_cell == cell0, room.ui.mode, room.party_hud.visible],
+		[["party", "bag", false], [true, 0, 23, 33], ["eq", 2, null, 1, 20], ["cons", 25, false], [true, 1, 0], true, "", true])
+
+	# 살펴보기(Tab): 커서가 손오공 칸에서 시작, 방향키는 커서만 옮긴다, 정보 칸, Space는 손오공 칸이면 파티 창, Tab으로 돌아간다
+	_key(room, KEY_TAB)
+	var lk: LookMode = room.look
+	var l0 := [lk != null, lk.cell == room.player_cell, lk.panel.info.title, lk.panel.info.get("open", false)]
+	var pc: Vector2i = room.player_cell
+	var dd: int = room.DIRS.find(room.DIRS.filter(func(v): return room.in_map(pc + v))[0])
+	_key(room, room.DIR_KEYS[dd])
+	var l1 := [lk.cell == pc + room.DIRS[dd], room.player_cell == pc, lk.panel.info.has("title")]
+	_key(room, room.DIR_KEYS[[1, 0, 3, 2][dd]])
+	_key(room, KEY_SPACE)
+	var l2 := [room.ui.mode, room.look != null]
+	_key(room, KEY_ESCAPE)
+	var l3 := [room.ui.mode, room.look != null]
+	_key(room, KEY_TAB)
+	check("살펴보기: Tab → 커서는 손오공 칸(손오공 정보, Space 됨) · 방향키는 커서만 · Space로 파티 창 · Esc로 창만 닫힘 · Tab으로 돌아감",
+		[l0, l1, l2, l3, room.look == null], [[true, true, "손오공", true], [true, true, true], ["party", true], ["", true], true])
+	# 칸 정보: 땅마다 이름(나무·물·흙길·석등…)
+	var names := {}
+	for y in room.MH:
+		for x in room.MW:
+			names[room.look_info(Vector2i(x, y)).title] = true
+	room.fow_on = false
+	check("살펴보기 칸 이름: 풀밭·흙길·석등이 있다(어둠을 끄면)", [names.has("풀밭") or names.has("어둠"), room.look_info(room.lantern_cells.keys()[0]).title if not room.lantern_cells.is_empty() else "석등"], [true, "석등"])
+	room.fow_on = true
+
+	# 작은 함: 열면 엽전·약초·부적 중 하나, 연 뒤엔 빈 함, 소모품이 가득 차면 열지 않는다
+	var bx_room := Vector2i(-99, -99)
+	var bx_cell := Vector2i(-1, -1)
+	var keep: Vector2i = room.room_pos
+	var keep_doors: Array = room.doors.duplicate()
+	for op in room.room_dist:
+		room.room_pos = op
+		room.doors = room.doors_at(op)
+		room.regenerate(room.seed_at(op))
+		if not room.box_sprites.is_empty():
+			bx_room = op
+			bx_cell = room.box_sprites.keys()[0]
+			break
+	var bx_ok: bool = bx_room != Vector2i(-99, -99) and not room.walkable(bx_cell) and room._doors_connected()
+	room.items = {"herb": Items.ITEM_N}
+	var c0: int = room.coins
+	room.loot_rng.seed = 1
+	var tries := 0
+	while room.coins == c0 and tries < 20:   # 엽전이 나오는 seed를 찾지 않고, 가득 찬 채로 열면 엽전만 받고 그 밖은 닫힌 채
+		room._open_box(bx_cell)
+		tries += 1
+	var opened: bool = room.box_open.has(room._box_key(bx_cell))
+	var bx_frame: float = room.box_sprites[bx_cell].region_rect.position.x
+	room._open_box(bx_cell)
+	check("작은 함: 막히고 문은 이어진 채 · 소모품이 가득 차면 엽전만 받고 열림 · 연 함 그림 · 다시 열면 빈 함",
+		[bx_ok, room.coins > c0, opened, bx_frame, room.toast.text], [true, true, true, room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다"])
+	room.regenerate(room.seed_at(bx_room))
+	check("작은 함: 다시 와도 열린 채", room.box_sprites[bx_cell].region_rect.position.x, room.OBJ_FRAME["box_open"] * 32.0)
+	room.room_pos = keep
+	room.doors = keep_doors
+	room.regenerate(room.seed_at(keep))
+
+	# 상인: 사고(엽전, 빈 칸이면 바로 낀다) 판다(값의 25%)
+	room.coins = 100
+	room.bag.clear()
+	room.party[0].eq = {"w": null, "h": null, "b": null}
+	var st: Array = Items.shop_stock(rng)
+	st[0] = {"s": "h", "rar": "m", "ch": "", "name": "재빠른 두건", "lines": ["h_first"]}
+	room.ui.open_shop(st)
+	_key(room, KEY_SPACE)
+	var b1 := [room.coins, room.party[0].eq.h != null, room.ui.stock.size()]
+	room.bag.append({"s": "b", "rar": "r", "ch": "", "name": "흑풍 베옷", "lines": ["b_def", "b_move"]})
+	room.ui.idx = room.ui.stock.size()   # 판매 줄(주머니 첫 칸)
+	_key(room, KEY_SPACE)
+	var b2 := [room.coins, room.bag.size()]
+	room.coins = 5
+	room.ui.idx = 0
+	_key(room, KEY_SPACE)
+	var b3: String = room.ui.msg
+	_key(room, KEY_ESCAPE)
+	check("상인: 일반 30닢에 사서 빈 머리 칸에 낀다 · 희귀를 팔면 23닢 · 엽전이 모자라면 못 산다", [b1, b2, b3.contains("모자란다"), room.ui.mode], [[70, true, 7], [93, 0], true, ""])
+
+	# 전투: 장비·부적이 손오공 능력치에 들어가고 부적은 이 전투에 쓰고 떨어진다, 살펴보면 요괴가 닿는 곳
+	room.party = [room.new_member("wukong")]
+	room.party[0].eq = {"w": {"s": "w", "rar": "r", "ch": "wukong", "name": "금테 무쇠봉", "lines": ["w_atk", "w_bump"]}, "h": null,
+		"b": {"s": "b", "rar": "r", "ch": "", "name": "바위 누비옷", "lines": ["b_hp6", "b_move"]}}
+	room.party[0].hp = 30
+	room.party[0].buffs = {"cheolgap": 1, "chukji": 1}
+	room.enc_on = true
+	room.start_fight()
+	var fv = room.fight_view
+	var h: Fight.Unit = fv.fight.hero()
+	var f1 := [h.atk, h.def, h.move, h.max_hp, h.hp, h.f("bump"), room.party[0].buffs]
+	var t := 0.0
+	while fv.busy and t < 5.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	_key(room, KEY_TAB)
+	var foe: Fight.Unit = fv.fight.foes()[0]
+	room.look.cell = foe.cell
+	room.look._moved()
+	var f2 := [room.look.panel.info.title == foe.name, room.look.threat.is_empty() == fv.fight.threat(foe).is_empty(), fv.keys.visible]
+	_key(room, KEY_SPACE)
+	f2 += [room.ui.mode, room.ui.foe == foe]
+	_key(room, KEY_ESCAPE)
+	room.look.cell = h.cell
+	_key(room, KEY_SPACE)
+	_key(room, KEY_SPACE)   # 전투 중 파티 창은 볼 수만
+	f2 += [room.ui.msg.contains("볼 수만")]
+	_key(room, KEY_ESCAPE)
+	_key(room, KEY_TAB)
+	check("전투: 공격 3·방어 1(철갑)·이동 5(장비+축지)·체력 30/36(장비)·충돌 +1, 부적은 떨어진다 / 살펴보기: 요괴 정보·닿는 곳·키 상자 숨김, Space로 요괴 창, 손오공은 볼 수만",
+		[f1, f2, room.look == null], [[3, 1, 5, 36, 30, 1, {}], [true, true, false, "foe", true, true], true])
+	room.end_fight("won")
+	room.enc_on = false

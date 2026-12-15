@@ -1,0 +1,267 @@
+class_name Items
+extends RefCounted
+## 장비·소모품(기획서 '아이템'과 M6 프로토타입 AFX·makeGear·gearOpts·shopStock·CONS를 옮겼다). 화면 없이 데이터와 계산만.
+## - 장비 칸 셋: 무기(캐릭터 전용, 공격·스킬) · 머리(누구나, 스킬 운용·경험치) · 몸(누구나, 생존)
+## - 등급: 일반(줄 하나) · 희귀(줄 둘, 희귀 전용 줄이 하나 이상). 일반 이름은 '줄의 앞말 + 바탕', 희귀는 '고장 이름 + 바탕'
+## - 효과는 끼고 있는 동안만. 바꾸면 바로 바뀌고 잃는 것은 없다(잃은 체력은 그대로: 최대 체력이 바뀌면 지금 체력도 같은 만큼)
+## - 장비 주머니 BAG_N칸(파티 공용) · 소모품 ITEM_N개(필드에서만 쓴다): 약초(파티 전원 체력 +HERB), 부적 셋(다음 전투 하나 동안
+##   공격·방어·이동 +1, 같은 부적은 한 전투에 하나)
+## - 얻는 곳: 무리 처치 DROP%(정예는 꼭), 붉은 궤짝 셋 중 하나, 떠돌이 상인 SHOP_N개, 작은 함(엽전·약초·부적)
+## - 아직 없는 것: 유니크(스킬을 바꾸는 장비, 보스가 생기면), 전투에 아직 없는 규칙을 쓰는 줄(출혈·보호막·보스·쿨타임 4 이상·젖지 않음·
+##   기절 버팀), 아이템 레벨(챕터가 하나뿐)
+
+const BAG_N := 6
+const ITEM_N := 6
+const HERB := 5            # 약초: 파티 전원 체력 +5
+const DROP := 35           # 무리 처치: 장비가 떨어질 몫(%)
+const DROP_RARE := 3       # 무리 처치 장비가 희귀일 몫(%): 3 + 요기 단계마다 +RARE_YOGI(유니크 몫도 지금은 희귀로)
+const RARE_YOGI := 4
+const ELITE_RARE := 50     # 정예: 장비가 꼭 떨어지고 절반은 희귀
+const BOX_RARE := 25       # 붉은 궤짝: 셋 다 희귀일 몫(%)
+const SHOP_N := 8          # 떠돌이 상인: 물건 여덟(희귀 2~4)
+const PRICE := {"m": 30, "r": 90}
+const SELL_PCT := 25
+const SMALL_COIN := 50     # 작은 함: 엽전 50% · 약초 25% · 부적 25%
+const SMALL_HERB := 25
+
+const SLOTS := ["w", "h", "b"]
+const SLOT_NAME := {"w": "무기", "h": "머리", "b": "몸"}
+const RAR_NAME := {"m": "일반", "r": "희귀"}
+## 캐릭터 바탕 능력치(체력은 RoomDesign.CHAR_HP와 레벨). 기술은 출혈·독·화상과 회복에 더하는 몫(그 규칙이 생기면 쓴다)
+const CHARS := {"wukong": {"name": "손오공", "atk": 2, "move": 3, "def": 0, "tech": 1}}
+const BASE := {
+	"w": {"wukong": ["무쇠봉", "박달봉", "쇠테봉", "흑풍동 소나무봉", "대나무봉", "쇠몽둥이"]},
+	"h": ["두건", "쇠 머리띠", "관음원 승모", "늑대 이빨 머리띠", "삿갓", "가죽 두건"],
+	"b": ["베옷", "관음원 승복", "늑대 가죽 조끼", "뱀가죽 옷", "누비옷", "짚 도롱이"],
+}
+const PREFIX := ["검은 바람", "늑대 송곳니", "흰 꽃뱀", "관음", "흑풍", "금테", "바위", "달빛", "서리", "불탄 절"]
+
+## 장비 줄: s 칸 · r 등급(m 일반부터 · r 희귀만) · a 일반 이름 앞말 · t 설명 · fx 효과 이름(Fight가 읽는다) · v 크기(없으면 1)
+## · ch 주인(무기 스킬 줄) · no 함께 나오지 않는 줄
+const AFX := {
+	"w_vs": {"s": "w", "r": "m", "a": "매서운", "t": "이미 기절해 있던 요괴에게 피해 +1", "fx": "vs"},
+	"w_kill": {"s": "w", "r": "m", "a": "피 마시는", "t": "요괴를 쓰러뜨리면 체력 1 회복", "fx": "kill"},
+	"w_first": {"s": "w", "r": "m", "a": "첫수 좋은", "t": "전투마다 처음 쓴 스킬 피해 +2", "fx": "first_dmg", "v": 2},
+	"w_push": {"s": "w", "r": "m", "a": "묵직한", "t": "찌르기가 기절해 있던 요괴를 1칸 더 민다", "fx": "push_stun", "ch": "wukong"},
+	"w_stretch": {"s": "w", "r": "m", "a": "늘리기용", "t": "늘어나라 여의봉! 피해 +1", "fx": "stretch_dmg", "ch": "wukong"},
+	"w_atk": {"s": "w", "r": "r", "t": "기본 공격 피해 +1", "fx": "atk"},
+	"w_bump": {"s": "w", "r": "r", "t": "충돌 피해 +1(손오공이 밀어 부딪힐 때)", "fx": "bump"},
+	"w_stretch_cd": {"s": "w", "r": "r", "t": "늘어나라 여의봉! 쿨타임 -1(2 아래로는 안 내려간다)", "fx": "stretch_cd", "ch": "wukong"},
+	"h_first": {"s": "h", "r": "m", "a": "재빠른", "t": "전투마다 처음 쓴 스킬은 쿨타임 1 짧게", "fx": "first_cd"},
+	"h_xp": {"s": "h", "r": "m", "a": "지혜로운", "t": "경험치 +10%", "fx": "xp", "v": 10},
+	"h_lowhp": {"s": "h", "r": "m", "a": "독기 오른", "t": "체력이 절반 이하면 스킬 피해 +1", "fx": "lowhp"},
+	"h_move": {"s": "h", "r": "m", "a": "날쌘", "t": "전투 첫 턴 이동 +2", "fx": "first_move", "v": 2},
+	"h_killcd": {"s": "h", "r": "m", "a": "눈치 빠른", "t": "전투마다 처음 요괴를 쓰러뜨리면 쿨타임이 가장 많이 남은 스킬 -1", "fx": "kill_cd"},
+	"h_lvheal": {"s": "h", "r": "m", "a": "자라는", "t": "레벨업하면 체력 3 회복", "fx": "lv_heal", "v": 3},
+	"h_deep": {"s": "h", "r": "r", "t": "전투마다 처음 기절시킨 요괴는 한 턴 더 기절해 있다", "fx": "deep"},
+	"h_open": {"s": "h", "r": "r", "t": "전투 시작 때 가장 가까운 요괴 하나 기절", "fx": "open"},
+	"h_two": {"s": "h", "r": "r", "t": "한 행동으로 둘 이상 기절시키면 체력 2 회복", "fx": "two_stun", "v": 2},
+	"b_hp": {"s": "b", "r": "m", "a": "튼튼한", "t": "최대 체력 +3", "fx": "hp", "v": 3},
+	"b_rest": {"s": "b", "r": "m", "a": "숨 고르는", "t": "전투가 끝나면 체력 2 회복", "fx": "rest", "v": 2},
+	"b_ranged": {"s": "b", "r": "m", "a": "화살 막는", "t": "원거리 공격으로 받는 피해 -1(최소 1)", "fx": "ranged"},
+	"b_hp6": {"s": "b", "r": "r", "t": "최대 체력 +6", "fx": "hp", "v": 6, "no": "b_hp"},
+	"b_def": {"s": "b", "r": "r", "t": "방어 +1(요괴가 직접 친 피해 -1, 최소 1)", "fx": "def"},
+	"b_move": {"s": "b", "r": "r", "t": "이동 +1", "fx": "move"},
+	"b_last": {"s": "b", "r": "r", "t": "전투마다 한 번, 쓰러질 피해를 체력 1로 버틴다", "fx": "last"},
+}
+
+## 소모품(필드의 파티 창에서만 쓴다). 부적은 파티 모두에게 붙어 다음 전투 하나 동안
+const CONS := {
+	"herb": {"name": "약초", "desc": "파티 전원 체력 +%d" % HERB},
+	"geumgang": {"name": "금강 부적", "desc": "다음 전투 하나 동안 공격 +1(기본 공격과 스킬이 직접 주는 피해)"},
+	"cheolgap": {"name": "철갑 부적", "desc": "다음 전투 하나 동안 방어 +1(요괴가 직접 친 피해 -1, 최소 1)"},
+	"chukji": {"name": "축지 부적", "desc": "다음 전투 하나 동안 이동 +1"},
+}
+const CONS_ORDER := ["herb", "geumgang", "cheolgap", "chukji"]
+const CHARMS := ["geumgang", "cheolgap", "chukji"]
+
+
+# ---------- 장비 만들기 ----------
+## 장비 하나: {s 칸, rar 등급, ch 주인(무기만, 아니면 ""), name, lines: [AFX 키]}. slot이 ""면 칸도 무작위
+static func make(rng: RandomNumberGenerator, rar: String, slot := "", ch := "wukong") -> Dictionary:
+	var s: String = slot if slot != "" else String(SLOTS[rng.randi_range(0, SLOTS.size() - 1)])
+	var pool := []
+	for k in AFX:
+		var a: Dictionary = AFX[k]
+		if a.s == s and _for(a, ch) and (rar == "r" or a.r == "m"):
+			pool.append(k)
+	var lines := []
+	var want := 2 if rar == "r" else 1
+	while lines.size() < want and not pool.is_empty():
+		var k: String = pool.pop_at(rng.randi_range(0, pool.size() - 1))
+		if not lines.any(func(l): return _clash(l, k)):
+			lines.append(k)
+	if rar == "r" and not lines.any(func(l): return AFX[l].r == "r"):   # 희귀는 희귀 전용 줄을 하나 이상
+		var rr := []
+		for k in AFX:
+			var a: Dictionary = AFX[k]
+			if a.s == s and a.r == "r" and _for(a, ch) and not _clash(lines[0], k):
+				rr.append(k)
+		if not rr.is_empty():
+			var pick: String = rr[rng.randi_range(0, rr.size() - 1)]
+			if lines.size() > 1:
+				lines[1] = pick
+			else:
+				lines.append(pick)
+	var bases: Array = BASE.w[ch] if s == "w" else BASE[s]
+	var base: String = bases[rng.randi_range(0, bases.size() - 1)]
+	var name := "%s %s" % [PREFIX[rng.randi_range(0, PREFIX.size() - 1)], base] if rar == "r" else ("%s %s" % [AFX[lines[0]].get("a", ""), base]).strip_edges()
+	return {"s": s, "rar": rar, "ch": ch if s == "w" else "", "name": name, "lines": lines}
+
+
+static func _for(a: Dictionary, ch: String) -> bool:
+	return not a.has("ch") or a.ch == ch
+
+
+static func _clash(a: String, b: String) -> bool:
+	return a == b or AFX[a].get("no", "") == b or AFX[b].get("no", "") == a
+
+
+static func same(a: Dictionary, b: Dictionary) -> bool:
+	return a.name == b.name and a.lines == b.lines
+
+
+## n개를 서로 다르게(같은 이름·같은 줄이면 다시 뽑는다). rars: 칸마다 등급
+static func distinct(rng: RandomNumberGenerator, rars: Array) -> Array:
+	var out := []
+	for rar in rars:
+		var it := make(rng, rar)
+		for g in 20:
+			if not out.any(func(o): return same(o, it)):
+				break
+			it = make(rng, rar)
+		out.append(it)
+	return out
+
+
+## 붉은 궤짝: 셋 중 하나를 고른다. 등급은 한 번만 굴려 셋이 같다
+static func chest_opts(rng: RandomNumberGenerator) -> Array:
+	var rar := "r" if rng.randf() * 100.0 < BOX_RARE else "m"
+	return distinct(rng, [rar, rar, rar])
+
+
+## 무리를 물리친 뒤 떨어지는 장비({}면 없음). 정예는 꼭, 절반은 희귀. 요기가 짙을수록 희귀가 잘 나온다
+static func drop(rng: RandomNumberGenerator, stage: int, elite: bool) -> Dictionary:
+	if elite:
+		return make(rng, "r" if rng.randf() * 100.0 < ELITE_RARE else "m")
+	if rng.randf() * 100.0 >= DROP:
+		return {}
+	var rare := DROP_RARE + RARE_YOGI * (maxi(1, stage) - 1)
+	return make(rng, "r" if rng.randf() * 100.0 < rare else "m")
+
+
+## 떠돌이 상인의 물건(희귀 2~4, 나머지 일반, 섞어서)
+static func shop_stock(rng: RandomNumberGenerator) -> Array:
+	var nr := rng.randi_range(2, 4)
+	var rars := []
+	for i in SHOP_N:
+		rars.append("r" if i < nr else "m")
+	var out := distinct(rng, rars)
+	for i in range(out.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = out[i]
+		out[i] = out[j]
+		out[j] = t
+	return out
+
+
+static func price(it: Dictionary) -> int:
+	return PRICE[it.rar]
+
+
+static func sell_price(it: Dictionary) -> int:
+	return maxi(1, roundi(price(it) * SELL_PCT / 100.0))
+
+
+## 작은 함을 열면: "coin" · "herb" · 부적 하나
+static func small_box(rng: RandomNumberGenerator) -> String:
+	var x := rng.randf() * 100.0
+	if x < SMALL_COIN:
+		return "coin"
+	if x < SMALL_COIN + SMALL_HERB:
+		return "herb"
+	return CHARMS[rng.randi_range(0, CHARMS.size() - 1)]
+
+
+# ---------- 효과·능력치 ----------
+static func lines_of(it: Dictionary) -> Array:
+	return it.lines.map(func(l): return String(AFX[l].t))
+
+
+static func who(it: Dictionary) -> String:
+	return "%s 전용" % CHARS[it.ch].name if String(it.ch) != "" else "누구나"
+
+
+static func can_wear(m: Dictionary, it: Dictionary) -> bool:
+	return String(it.ch) == "" or it.ch == m.id
+
+
+## 끼고 있는 장비의 효과 합: {fx 이름: 크기}
+static func fx(m: Dictionary) -> Dictionary:
+	var g := {}
+	var eq: Dictionary = m.get("eq", {})
+	for s in SLOTS:
+		var it = eq.get(s)
+		if it == null:
+			continue
+		for l in it.lines:
+			var a: Dictionary = AFX[l]
+			g[a.fx] = int(g.get(a.fx, 0)) + int(a.get("v", 1))
+	return g
+
+
+## 능력치(바탕 + 장비): max 최대 체력 · atk 공격 · def 방어 · move 이동 · tech 기술
+static func stats(m: Dictionary) -> Dictionary:
+	var c: Dictionary = CHARS.get(m.id, CHARS.wukong)
+	var g := fx(m)
+	return {"max": int(m.max) + int(g.get("hp", 0)), "atk": int(c.atk) + int(g.get("atk", 0)), "def": int(c.def) + int(g.get("def", 0)),
+		"move": int(c.move) + int(g.get("move", 0)), "tech": int(c.tech)}
+
+
+static func max_hp(m: Dictionary) -> int:
+	return int(m.max) + int(fx(m).get("hp", 0))
+
+
+## m의 s칸에 it(null이면 뺀다)을 끼고 원래 낀 것을 돌려준다. 잃은 체력은 그대로(최대 체력이 바뀌면 지금 체력도 같은 만큼, 1 아래로는 안 간다)
+static func wear(m: Dictionary, s: String, it) -> Variant:
+	var lost := max_hp(m) - int(m.hp)
+	var old = m.eq.get(s)
+	m.eq[s] = it
+	var mx := max_hp(m)
+	m.hp = clampi(mx - lost, 1, mx)
+	return old
+
+
+## 체력 n 회복(최대 체력까지). 실제로 오른 만큼
+static func heal(m: Dictionary, n: int) -> int:
+	var b := int(m.hp)
+	m.hp = mini(max_hp(m), b + n)
+	return int(m.hp) - b
+
+
+static func count(items: Dictionary) -> int:
+	var n := 0
+	for k in items:
+		n += int(items[k])
+	return n
+
+
+## 소모품 k 쓰기(필드). 쓰면 "" 아니면 못 쓴 까닭. 약초는 파티 전원 체력 +HERB(모두 가득하면 못 쓴다), 부적은 파티 모두에게 다음 전투 하나
+static func use(party: Array, items: Dictionary, k: String) -> String:
+	if int(items.get(k, 0)) <= 0:
+		return "없다"
+	if k == "herb":
+		var g := 0
+		for m in party:
+			g += heal(m, HERB)
+		if g == 0:
+			return "모두 체력이 가득하다"
+	else:
+		if party.any(func(m): return m.buffs.has(k)):
+			return "같은 부적은 한 전투에 하나만"
+		for m in party:
+			m.buffs[k] = 1
+	items[k] = int(items[k]) - 1
+	if items[k] <= 0:
+		items.erase(k)
+	return ""

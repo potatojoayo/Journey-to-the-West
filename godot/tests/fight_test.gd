@@ -266,3 +266,141 @@ func _run() -> void:
 				ok = ok and (o == e or Fight.cheb(o.cell, e.cell) >= 2)
 		ok = ok and f.foes().size() == 4 and area.size == Vector2i(11, 9)
 	check("판 놓기: 넷 모두 4~7칸, 서로 띄워, 판 안", ok, true)
+
+	_gear_tests()
+
+
+## 요괴를 튼튼하게(장비 피해를 재려고)
+func _tough(f: Fight, hp := 20) -> void:
+	for e in f.foes():
+		e.hp = hp
+		e.max_hp = hp
+
+
+## 장비 효과(Items.AFX의 fx): 손오공 Unit.fx에 넣으면 전투가 읽는다
+func _gear_tests() -> void:
+	var b := Board.new()
+	# 기절한 요괴에게 피해 +1(vs) · 찌르기가 기절한 요괴를 1칸 더(push_stun). 기절 안 한 요괴는 그대로
+	var f := _fight(b, Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.LEFT]])
+	_tough(f)
+	var g: Fight.Unit = f.units[1]
+	f.hero().fx = {"vs": 1, "push_stun": 1}
+	g.stun = 1
+	f.poke(f.hero(), g)
+	var r1 := [g.hp, g.cell]
+	f = _fight(b, Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.LEFT]])
+	_tough(f)
+	g = f.units[1]
+	f.hero().fx = {"vs": 1, "push_stun": 1}
+	f.poke(f.hero(), g)
+	check("장비: 기절해 있던 요괴에게 피해 +1·찌르기 1칸 더 / 아니면 그대로", [r1, [g.hp, g.cell]], [[17, Vector2i(6, 3)], [18, Vector2i(5, 3)]])
+	# 쓰러뜨리면 체력 1(kill) · 첫 처치는 쿨타임 -1(kill_cd, 전투마다 한 번)
+	f = _fight(b, Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.LEFT], ["grunt", Vector2i(7, 5), Vector2i.LEFT]])
+	var h := f.hero()
+	h.hp = 10
+	h.cool = 2
+	h.fx = {"kill": 1, "kill_cd": 1}
+	g = f.units[1]
+	g.hp = 1
+	f.poke(h, g)
+	var heal_ev: Array = f.events.filter(func(ev): return ev.e == "heal")
+	var k1 := [g.alive(), h.hp, h.cool, heal_ev.size(), heal_ev[0].n if not heal_ev.is_empty() else 0]
+	h.acted = false
+	h.cool = 2
+	var g2: Fight.Unit = f.units[2]
+	g2.cell = Vector2i(5, 3)
+	g2.hp = 1
+	h.cell = Vector2i(4, 3)
+	f.poke(h, g2)
+	check("장비: 쓰러뜨리면 체력 +1, 첫 처치만 쿨타임 -1", k1 + [h.hp, h.cool], [false, 11, 1, 1, 1, 12, 2])
+	# 늘어나라 여의봉!: 첫 스킬 피해 +2(first_dmg) · 쿨타임 -1(stretch_cd, 2 아래로는 안 감) · 첫 스킬 쿨타임 1 짧게(first_cd) · 체력 절반 이하 +1(lowhp)
+	f = _fight(b, Vector2i(1, 3), [["grunt", Vector2i(3, 3), Vector2i.LEFT]])
+	_tough(f)
+	h = f.hero()
+	g = f.units[1]
+	h.fx = {"first_dmg": 2, "stretch_dmg": 1}
+	f.stretch(h, Vector2i.RIGHT)
+	var s1 := [g.hp, h.cool, f.stretch_dmg(h)]
+	h.fx = {"stretch_cd": 1}
+	h.used_skill = false
+	var c1 := f.stretch_cd(h)
+	h.fx = {"stretch_cd": 5}
+	var c2 := f.stretch_cd(h)
+	h.fx = {"stretch_cd": 1, "first_cd": 1}
+	var c3 := [f.stretch_cd(h)]
+	h.used_skill = true
+	c3.append(f.stretch_cd(h))
+	h.fx = {"lowhp": 1}
+	h.hp = 15
+	var l1 := f.stretch_dmg(h)
+	h.hp = 16
+	check("장비: 첫 스킬 피해 +2·여의봉 피해 +1 → 5, 다음은 3 / 쿨타임 -1은 2까지 / 첫 스킬 쿨타임 한 번 더 짧게 / 체력 절반 이하 +1",
+		[s1, c1, c2, c3, l1, f.stretch_dmg(h)], [[15, 3, 3], 2, 2, [1, 2], 3, 2])
+	# 처음 기절시킨 요괴는 한 턴 더(deep) · 한 행동으로 둘 기절이면 체력 2(two_stun) · 충돌 피해 +1(bump)
+	f = _fight(b, Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.LEFT], ["grunt", Vector2i(5, 3), Vector2i.LEFT]])
+	_tough(f)
+	h = f.hero()
+	h.hp = 20
+	h.fx = {"deep": 1, "two_stun": 2, "bump": 1}
+	var ga: Fight.Unit = f.units[1]
+	var gb: Fight.Unit = f.units[2]
+	f.poke(h, ga)
+	var bump_ev: Array = f.events.filter(func(ev): return ev.e == "bump")
+	check("장비: 처음 기절시킨 요괴 기절 +1턴 · 둘 기절이면 체력 +2 · 충돌 피해 3(부딪힘! 3)", [ga.stun, gb.stun, h.hp, gb.hp, ga.hp, bump_ev[0].n], [2, 1, 22, 17, 15, 3])
+	# 쓰러질 피해를 체력 1로 버틴다(last, 전투마다 한 번)
+	f = _fight(b, Vector2i(3, 3), [])
+	h = f.hero()
+	h.hp = 3
+	h.fx = {"last": 1}
+	f._hit(h, 5, false)
+	var e1: Array = f.events.map(func(ev): return String(ev.e))
+	var hp1 := h.hp
+	f.events.clear()
+	f._hit(h, 5, false)
+	check("장비: 쓰러질 피해를 한 번은 체력 1로 버틴다", [hp1, e1, h.hp], [1, ["endure", "dmg"], 0])
+	# 방어(def): 요괴가 직접 친 피해 -1(최소 1) · 화살 막는(ranged): 원거리로 쏜 피해만 -1
+	f = _fight(b, Vector2i(3, 3), [["bearkin", Vector2i(4, 3)], ["archer", Vector2i(3, 6)]])
+	h = f.hero()
+	var bear: Fight.Unit = f.units[1]
+	var arc: Fight.Unit = f.units[2]
+	var d0 := [f.est_dmg(bear, h, bear.cell), f.est_dmg(arc, h, arc.cell)]
+	h.def = 1
+	var d1 := [f.est_dmg(bear, h, bear.cell), f.est_dmg(arc, h, arc.cell)]
+	h.def = 0
+	h.fx = {"ranged": 1}
+	var d2 := [f.est_dmg(bear, h, bear.cell), f.est_dmg(arc, h, arc.cell), f.est_dmg(arc, h, Vector2i(3, 4))]
+	check("장비: 방어 +1은 모든 직접 피해 -1, 화살 막기는 쏜 피해만 -1(최소 1)", [d0, d1, d2], [[3, 2], [2, 1], [3, 1, 1]])
+	# 첫 턴 이동 +2(first_move)
+	f = _fight(b, Vector2i(3, 3), [])
+	h = f.hero()
+	h.fx = {"first_move": 2}
+	var mv := [f.move_of(h)]
+	f.turn = 2
+	mv.append(f.move_of(h))
+	check("장비: 전투 첫 턴만 이동 +2", mv, [5, 3])
+	# 전투 시작 때 가장 가까운 요괴 하나 기절(open)
+	var bd := Board.new(32, 20)
+	var opened := 0
+	for sd in 10:
+		f = Fight.new(bd, sd)
+		var hh := Fight.make_hero(30, 30, Vector2i(16, 10))
+		hh.fx = {"open": 1}
+		f.setup(hh, ["grunt", "grunt", "grunt"], Vector2i(32, 20))
+		var st: Array = f.foes().filter(func(e): return e.stun > 0)
+		var near: int = f.foes().map(func(e): return Fight.man(e.cell, hh.cell)).min()
+		if st.size() == 1 and Fight.man(st[0].cell, hh.cell) == near:
+			opened += 1
+	check("장비: 전투 시작 때 가장 가까운 요괴 하나만 기절", opened, 10)
+
+	# 살펴보기: 요괴가 다음 차례에 칠 수 있는 칸 = 걸어 설 수 있는 칸에서 사거리 안(원거리는 시야, 둘레에 아군이 붙으면 못 쏨). 기절하면 없다
+	f = _fight(Board.new(12, 9), Vector2i(1, 1), [["grunt", Vector2i(6, 4)], ["archer", Vector2i(10, 7)]])
+	g = f.units[1]
+	var th := f.threat(g)
+	var all_in := true
+	for c in th:
+		all_in = all_in and Fight.man(c, g.cell) <= f.move_of(g) + 1 and f.stand_ok(c)
+	var full := th.size() == 4 * 1 + 4 * 2 + 4 * 3 + 4 * 4 - 0 and th.has(Vector2i(6, 8)) and th.has(g.cell + Vector2i(4, 0)) and not th.has(g.cell)
+	var arc_th := f.threat(f.units[2])
+	g.stun = 1
+	check("살펴보기: 졸개 위협은 이동 3 + 한 칸(마름모, 제자리 빼고) · 궁수는 이동 2 + 사거리 3 · 기절하면 없다",
+		[all_in, full, arc_th.has(Vector2i(10, 2)), arc_th.has(Vector2i(5, 7)), f.threat(g).is_empty()], [true, true, true, true, true])

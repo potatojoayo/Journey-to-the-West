@@ -18,6 +18,11 @@ extends RefCounted
 ## - 요괴 차례: 칸마다 점수를 매겨(해치울 수 있는 아군·피해 큰 칸, 원거리 요괴는 붙지 않는 칸) 다가가 친다. 못 치면 다가가기만 하고
 ##   다음 턴 이동 +1(추격, 최대 +2). 원거리 요괴는 사거리에서 쏘고, 아군이 둘레 8칸에 붙어 있으면 못 쏘며 상하좌우로 붙은 아군만
 ##   근접으로 친다(공격 절반, 최소 1). 나무·바위가 화살을 막는다
+## - 장비·부적(Items): 손오공의 fx(효과 이름 → 크기)를 읽는다. 공격·이동·방어는 만들 때 넣고(atk·move·def), 나머지는 그때그때:
+##   dmg(부적, 직접 피해 +) · vs(이미 기절해 있던 요괴 +) · push_stun(찌르기가 기절해 있던 요괴를 더 민다) · stretch_dmg · stretch_cd ·
+##   first_dmg·first_cd(전투 첫 스킬) · lowhp(체력 절반 이하 스킬 피해 +) · bump(민 충돌 피해 +) · kill(쓰러뜨리면 회복) ·
+##   kill_cd(첫 처치에 쿨타임 -) · deep(첫 기절은 한 턴 더) · two_stun(한 행동에 둘 이상 기절이면 회복) · open(시작 때 가장 가까운 요괴 기절) ·
+##   first_move(첫 턴 이동 +) · ranged(쏜 피해 -) · last(한 번 체력 1로 버틴다)
 
 const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const BUMP := 2            # 충돌 피해(민 쪽 순수 스탯 공격. 손오공 2)
@@ -73,6 +78,15 @@ class Unit:
 	var elite := false
 	var wet := 0              # 젖음 남은 차례(이동 -1)
 	var soak := false         # 이번 차례를 깊은 물에서 시작했다(행동 못 하고 한 칸만)
+	var def := 0              # 방어: 요괴가 직접 친 피해 -def(최소 1)
+	var fx := {}              # 아군: 장비·부적 효과(Items.fx 이름 → 크기)
+	var used_skill := false   # 이 전투에서 스킬(늘어나라 여의봉!)을 썼다
+	var killed := false       # 이 전투에서 요괴를 쓰러뜨렸다
+	var stunned_one := false  # 이 전투에서 요괴를 기절시켰다
+	var lasted := false       # 쓰러질 피해를 버텼다(전투마다 한 번)
+
+	func f(k: String) -> int:
+		return int(fx.get(k, 0))
 
 	func alive() -> bool:
 		return hp > 0
@@ -82,8 +96,9 @@ class Unit:
 
 	func copy() -> Unit:
 		var u := Unit.new()
-		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak"]:
+		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "used_skill", "killed", "stunned_one", "lasted"]:
 			u.set(p, get(p))
+		u.fx = fx.duplicate()
 		return u
 
 
@@ -187,9 +202,9 @@ func swim_cells(u: Unit, c: Vector2i) -> Array:
 	return out
 
 
-## 이번 차례 이동력: 젖어 있으면 -1
+## 이번 차례 이동력: 젖어 있으면 -1, 장비(날쌘)는 첫 턴 +
 func move_of(u: Unit) -> int:
-	return maxi(0, u.move - (1 if u.wet > 0 else 0))
+	return maxi(0, u.move - (1 if u.wet > 0 else 0) + (u.f("first_move") if turn == 1 else 0))
 
 
 func unit_at(p: Vector2i) -> Unit:
@@ -382,15 +397,18 @@ func poke(u: Unit, t: Unit) -> bool:
 	if phase != "player" or u.acted or u.soak or t == null or man(u.cell, t.cell) != 1:
 		return false
 	events.clear()
+	var before := _foe_state()
 	var back := back_of(t.cell, t.face, u.cell)
+	var stun0 := t.stunned()
 	var d := away(u.cell, t.cell)
 	u.face = d
 	events.append({"e": "strike", "u": u.id, "t": t.id, "kind": "poke", "dir": d, "at": t.cell})
 	var later := []
-	_push(t, d, 1, u, later)
+	_push(t, d, 1 + (u.f("push_stun") if stun0 else 0), u, later)
 	_flush(later)
 	if t.alive():
-		_hit(t, u.atk + (BACK if back else 0), back)
+		_hit(t, u.atk + u.f("dmg") + (u.f("vs") if stun0 else 0) + (BACK if back else 0), back)
+	_after_hit(u, before)
 	_act_done(u)
 	return true
 
@@ -399,21 +417,85 @@ func stretch(u: Unit, d: Vector2i) -> bool:
 	if phase != "player" or not stretch_ready(u) or not D4.has(d):
 		return false
 	events.clear()
+	var before := _foe_state()
 	u.face = d
 	var line := stretch_line(u.cell, d)
 	var t := stretch_target(u, d)
 	events.append({"e": "strike", "u": u.id, "t": t.id if t != null else -1, "kind": "stretch", "dir": d, "len": line.size(), "at": t.cell if t != null else u.cell})
 	if t != null:
 		var back := back_of(t.cell, t.face, u.cell)
+		var stun0 := t.stunned()
 		var n := STRETCH_LEN + 1 - man(u.cell, t.cell)
 		var later := []
 		_push(t, d, n, u, later)
 		_flush(later)
 		if t.alive():
-			_hit(t, STRETCH_DMG + (BACK if back else 0), back)
-	u.cool = STRETCH_CD
+			_hit(t, stretch_dmg(u) + (u.f("vs") if stun0 else 0) + (BACK if back else 0), back)
+	u.cool = stretch_cd(u)
+	u.used_skill = true
+	_after_hit(u, before)
 	_act_done(u)
 	return true
+
+
+## 늘어나라 여의봉! 피해(장비·부적 더함, 등 치기·기절 요괴 몫은 빼고)
+func stretch_dmg(u: Unit) -> int:
+	var n := STRETCH_DMG + u.f("stretch_dmg") + u.f("dmg")
+	if u.hp * 2 <= u.max_hp:
+		n += u.f("lowhp")
+	if not u.used_skill:
+		n += u.f("first_dmg")
+	return n
+
+
+## 늘어나라 여의봉! 쿨타임(장비 줄은 2 아래로 안 내려가고, 전투 첫 스킬은 거기서 더 짧게)
+func stretch_cd(u: Unit) -> int:
+	var c := maxi(mini(2, STRETCH_CD), STRETCH_CD - u.f("stretch_cd"))
+	if not u.used_skill:
+		c = maxi(1, c - u.f("first_cd"))
+	return c
+
+
+## 요괴마다 [살았나, 기절했나](아군 행동 앞뒤를 견준다)
+func _foe_state() -> Dictionary:
+	var out := {}
+	for e in units:
+		if not e.ally:
+			out[e.id] = [e.alive(), e.stunned()]
+	return out
+
+
+## 아군 행동 뒤 장비 효과: 쓰러뜨린 수만큼 회복(kill)·첫 처치 쿨타임(kill_cd), 처음 기절시킨 요괴는 한 턴 더(deep), 둘 이상 기절이면 회복(two_stun)
+func _after_hit(u: Unit, before: Dictionary) -> void:
+	var kills := 0
+	var stuns := []
+	for e in units:
+		if e.ally or not before.has(e.id):
+			continue
+		var b: Array = before[e.id]
+		if b[0] and not e.alive():
+			kills += 1
+		elif e.alive() and e.stunned() and not b[1]:
+			stuns.append(e)
+	if kills > 0:
+		if not u.killed and u.f("kill_cd") > 0 and u.cool > 0:
+			u.cool = maxi(0, u.cool - u.f("kill_cd"))
+		u.killed = true
+		_heal(u, kills * u.f("kill"))
+	if not stuns.is_empty():
+		if not u.stunned_one and u.f("deep") > 0:
+			stuns[0].stun += u.f("deep")
+		u.stunned_one = true
+		if stuns.size() >= 2:
+			_heal(u, u.f("two_stun"))
+
+
+func _heal(u: Unit, n: int) -> void:
+	var g := mini(n, u.max_hp - u.hp)
+	if g <= 0 or not u.alive():
+		return
+	u.hp += g
+	events.append({"e": "heal", "u": u.id, "n": g})
 
 
 func wait(u: Unit) -> bool:
@@ -475,7 +557,7 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, later: Array) -> void:
 	if sank:
 		events.append({"e": "sink", "u": t.id, "at": t.cell})
 	if hit_wall or hit_u != null:
-		events.append({"e": "bump", "u": t.id, "o": hit_u.id if hit_u != null else -1, "at": t.cell + d, "n": BUMP})   # n: 부딪힌 쪽마다 받을 충돌 피해
+		events.append({"e": "bump", "u": t.id, "o": hit_u.id if hit_u != null else -1, "at": t.cell + d, "n": bump_of(src)})   # n: 부딪힌 쪽마다 받을 충돌 피해
 		_crash(t, src, later)
 		if hit_u != null:
 			_crash(hit_u, src, later)
@@ -483,10 +565,15 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, later: Array) -> void:
 
 func _crash(v: Unit, src: Unit, later: Array) -> void:
 	if src != null and src.ally and not v.ally:
-		later.append([v, BUMP])
+		later.append([v, bump_of(src)])
 	else:
-		_hit(v, BUMP, false, true)
+		_hit(v, bump_of(src), false, true)
 	_stun(v)
+
+
+## src가 밀어 부딪힐 때 충돌 피해(손오공 장비 bump 더함)
+func bump_of(src: Unit) -> int:
+	return BUMP + (src.f("bump") if src != null and src.ally else 0)
 
 
 func _flush(later: Array) -> void:
@@ -499,6 +586,12 @@ func _flush(later: Array) -> void:
 func _hit(t: Unit, n: int, back: bool, crash := false) -> void:
 	if not t.alive() or n <= 0:
 		return
+	if n >= t.hp and t.f("last") > 0 and not t.lasted:   # 장비: 전투마다 한 번 쓰러질 피해를 체력 1로 버틴다
+		t.lasted = true
+		n = t.hp - 1
+		events.append({"e": "endure", "u": t.id})
+		if n <= 0:
+			return
 	t.hp = maxi(0, t.hp - n)
 	events.append({"e": "dmg", "u": t.id, "n": n, "back": back, "crash": crash})
 	if not t.alive():
@@ -625,6 +718,28 @@ func _new_round() -> void:
 			events.append({"e": "skip", "u": a.id})
 
 
+## 요괴 e가 다음 차례에 칠 수 있는 칸(걸어서 설 수 있는 칸 어디서든 칠 수 있는 곳, 설 수 있는 칸만). 기절해 쉬거나 깊은 물에 있으면 없다
+func threat(e: Unit) -> Dictionary:
+	var out := {}
+	if e == null or e.ally or not e.alive() or e.stun > 0 or in_deep(e):
+		return out
+	var m := bfs(e, e.cell, move_of(e) + e.chase)
+	for k in m:
+		var o := unit_at(k)
+		if o != null and o != e:
+			continue
+		var pin := pinned_at(e, k)
+		for y in range(-e.reach_l, e.reach_l + 1):
+			for x in range(-e.reach_l, e.reach_l + 1):
+				var c: Vector2i = k + Vector2i(x, y)
+				var dd := absi(x) + absi(y)
+				if dd == 0 or dd > e.reach_l or out.has(c) or c == e.cell or not stand_ok(c):
+					continue
+				if dd == 1 or (not pin and los(k, c)):
+					out[c] = true
+	return out
+
+
 ## 원거리 요괴가 x에 서면 아군이 둘레 8칸에 붙어 있어 못 쏘는가
 func pinned_at(e: Unit, x: Vector2i) -> bool:
 	if e.reach_l <= 1:
@@ -644,11 +759,13 @@ func can_hit(e: Unit, from: Vector2i, to: Vector2i) -> bool:
 	return not pinned_at(e, from) and los(from, to)
 
 
-## 요괴 e가 x에서 아군 a를 치면 들어갈 피해(원거리 요괴가 붙어서 치면 절반, 최소 1)
+## 요괴 e가 x에서 아군 a를 치면 들어갈 피해(원거리 요괴가 붙어서 치면 절반, 최소 1). 아군의 방어와 화살 막는 장비를 뺀다(최소 1)
 func est_dmg(e: Unit, a: Unit, x: Vector2i) -> int:
 	var d := e.atk
-	if e.reach_l > 1 and man(x, a.cell) == 1:
+	var shot := e.reach_l > 1 and man(x, a.cell) > 1
+	if e.reach_l > 1 and not shot:
 		d = maxi(1, d / 2)
+	d -= a.def + (a.f("ranged") if shot else 0)
 	return maxi(1, d)
 
 
@@ -806,6 +923,12 @@ func setup(h: Unit, kinds: Array, room_size: Vector2i, elite := false) -> Rect2i
 	h.acted = false
 	h.origin = h.cell
 	h.cool = 0
+	if h.f("open") > 0 and not foes().is_empty():   # 장비: 전투 시작 때 가장 가까운 요괴 하나 기절
+		var near: Unit = foes()[0]
+		for o in foes():
+			if man(o.cell, h.cell) < man(near.cell, h.cell):
+				near = o
+		near.stun = 1
 	return area
 
 

@@ -63,11 +63,11 @@ const LAMP_GAP := 5.0               # 석등끼리 이만큼 넘게 떨어진다
 const LAMP_MAX := 10                # 방 하나에 석등 많아야(빛 목록 16칸 = 손오공 + 석등)
 const LIGHTS_MAX := 16              # 셰이더 빛 목록 칸 수(palette_light.gdshaderinc의 lights[])
 ## 방 안 물건(objects.png 32×32 한 줄, art/glyph_kit.py): 방 종류마다 하나(기획서 '방 유형')
-const OBJ_FRAME := {chest = 0, chest_open = 1, merchant = 2, shrine = 3, cave = 4, woman = 5, earthgod = 6, woodcutter = 7, buddha = 8}
+const OBJ_FRAME := {chest = 0, chest_open = 1, merchant = 2, shrine = 3, cave = 4, woman = 5, earthgod = 6, woodcutter = 7, buddha = 8, box = 9, box_open = 10}
 const OBJ_WIDE := ["shrine", "cave"]   # 두 칸 폭(발 칸 둘을 막는다)
 const EVENTS := ["woman", "earthgod", "woodcutter", "buddha"]   # 사건: 길가의 여인 · 토지신 · 묶인 나무꾼 · 버려진 절
 const OBJ_INFO := {
-	merchant = "떠돌이 상인: 엽전으로 장비를 사고, 주머니의 장비를 판다(상점은 아직 없다)",
+	merchant = "떠돌이 상인: 엽전으로 장비를 사고, 주머니의 장비를 판다",
 	shrine = "산신각: 체력 30% 회복, 또는 가진 스킬 하나 강화(아직 없다)",
 	cave = "중간보스 굴: 들어서면 보스 앞까지 걸어가 바로 싸움(굴 안은 아직 없다)",
 	woman = "길가의 여인: 밥을 지어 왔다며 바구니를 내민다(사건은 아직 없다)",
@@ -191,6 +191,7 @@ var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다�
 var room_lair := {}             # 중간보스 굴이 있는 들판 방(나오면 '중' 표시)
 var room_met := {}              # 정예와 한 번이라도 싸운 방(그 전에는 들판처럼 보인다)
 var icon_known := {}            # 정체가 드러난 방(지도에 기호): 방 물건이 밝혀지거나, 물건 없는 방은 빈 땅을 FOUND_EMPTY 넘게 밝히면. 보스방은 들어설 때(시작방은 늘 안다: RoomMap.look)
+const LOOK_EDGE := 2.5         # 살펴보기: 커서가 화면 가장자리 이만큼(칸) 안으로 오면 카메라가 민다
 const FOUND_EMPTY := 0.75       # 물건 없는 방(들판·싸우기 전 정예)은 걸을 수 있는 칸의 이 몫을 밝히면 '눈에 띄는 것 없음'으로 확정
 var floor_fi := PackedInt32Array()   # 이 방 걸을 수 있는 칸마다 탐색 어둠 반 칸 번호(칸 가운데)
 var boss_pos := Vector2i.ZERO   # 보스방 자리(줄기 끝). 바로 옆 방에 들어서면 지도에 뜬다
@@ -210,8 +211,17 @@ const CHAR_HP := {wukong = 30, bajie = 28, wujing = 30, sanzang = 20}   # 처음
 const XP_FIRST := 30            # 첫 레벨업(Lv 1 → 2) 경험치. 그다음은 XP_LEVEL + XP_GROW × (Lv - 1)
 const XP_LEVEL := 100
 const XP_GROW := 25
-var party: Array = []           # 파티(맨 앞이 손오공, 넷까지). 캐릭터마다 {id, lv, hp, max, xp, buffs: {효과: 남은 전투}}. 레벨은 캐릭터마다 따로
+var party: Array = []           # 파티(맨 앞이 손오공, 넷까지). 캐릭터마다 {id, lv, hp, max(레벨로 오른 바탕 최대 체력, 장비 몫은 Items.max_hp), xp,
+								# buffs: {효과: 남은 전투}, eq: {w 무기, h 머리, b 몸: 장비 또는 null}}. 레벨은 캐릭터마다 따로
 var coins := 0                  # 엽전(파티 전체)
+var bag: Array = []             # 장비 주머니(파티 공용, Items.BAG_N칸)
+var items := {}                 # 소모품 → 개수(모두 Items.ITEM_N개까지, 필드에서만 쓴다)
+var shops := {}                 # 상인방 자리 → 남은 물건(처음 말을 걸 때 정한다)
+var box_open := {}              # 연 작은 함: Vector3i(방 x, 방 y, 칸 번호)
+var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 부딪히면 연다)
+var loot_rng := RandomNumberGenerator.new()   # 장비·작은 함 굴리기
+var ui: PartyUI                 # 화면 가운데 창(파티 창·장비 고르기·상인·요괴 정보)
+var look: LookMode              # 살펴보기(Tab) 중이면 커서
 var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과
 var yogi_hud: Control           # 작은 지도 아래 요기 HUD(HudArt): 지금 방의 요기 단계
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
@@ -291,10 +301,12 @@ func _ready() -> void:
 	super()               # room.gd: 방 짓기 → 그림 데이터 → 땅 → 나무·바위 → (손오공 대신) 카메라
 	_place_lanterns()
 	_place_room_object()
+	_place_boxes()
 	_index_floor()
 	_apply_palette()
 	set_zoom(0)   # 가까이 보기로 시작(Z로 넓게)
 	enc_rng.randomize()
+	loot_rng.randomize()
 	_enc_plan(doors[1] if doors.size() > 1 else doors[0], player_cell)
 
 
@@ -420,6 +432,7 @@ func regenerate(seed_: int) -> void:
 	tall_sprites.clear()
 	obj_cells.clear()
 	obj_sprite = null
+	box_sprites.clear()
 	touched = NO_CELL
 	glyph_at.clear()
 	xray_on.clear()
@@ -431,6 +444,7 @@ func regenerate(seed_: int) -> void:
 	_spawn_player(door_in(doors[1] if doors.size() > 1 else doors[0]))
 	_place_lanterns()
 	_place_room_object()
+	_place_boxes()
 	_index_floor()
 	_apply_palette()
 	set_zoom(zoom_i)
@@ -1588,6 +1602,11 @@ func _show_frame() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
+	if ui_blocking() and fight_view == null:   # 창이 떠 있거나 살펴보는 동안 손오공은 뛰던 칸에 내려앉고 선다
+		held.clear()
+		queued = Vector2i.ZERO
+		tick(Vector2i.ZERO, delta)
+		return
 	if fight_view != null:   # 싸우는 동안은 전투 화면이 손오공을 움직인다(칸 고르기·찌르기)
 		held.clear()
 		queued = Vector2i.ZERO
@@ -1676,6 +1695,11 @@ func _start_hop(d: Vector2i) -> bool:
 	if obj_cells.has(to):
 		_touch_object(to)
 		return false
+	if box_sprites.has(to):
+		if touched != to:
+			touched = to
+			_open_box(to)
+		return false
 	if not walkable(to):
 		var x := exit_door(player_cell, d)
 		if x >= 0 and not sliding:
@@ -1716,7 +1740,7 @@ func _update_wading() -> void:
 func walkable(p: Vector2i) -> bool:
 	if not in_map(p):
 		return _corridor(p) and not cliff.has(p)
-	return super(p) and not lantern_cells.has(p) and not obj_cells.has(p)
+	return super(p) and not lantern_cells.has(p) and not obj_cells.has(p) and not box_sprites.has(p)
 
 
 ## 첫 문에서 걸어서 닿는 칸 수(block 칸은 막힌 셈 친다)
@@ -1926,11 +1950,100 @@ func _touch_object(c: Vector2i) -> void:
 		if room_todo.has(room_pos):
 			room_todo.erase(room_pos)
 			obj_sprite.region_rect.position.x = OBJ_FRAME["chest_open"] * 32
-			show_toast("붉은 궤짝을 열었다: 장비 셋 중 하나를 고른다(장비는 아직 없다)")
+			ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", Items.chest_opts(loot_rng))
+			_refresh_ui()
 		else:
 			show_toast("빈 궤짝이다")
 		return
+	if kind == "merchant":
+		if not shops.has(room_pos):
+			shops[room_pos] = Items.shop_stock(loot_rng)
+		ui.open_shop(shops[room_pos])
+		_refresh_ui()
+		return
 	show_toast(OBJ_INFO[kind])
+
+
+## 작은 함(어느 방에나 0~2개, 보스방엔 없다. 기획서 '곁가지'): 방 seed로 늘 같은 자리. 빈 땅(흙길·긴풀·물·계단 아님)에서 문마다 네 칸 넘게,
+## 손오공에게서 세 칸 넘게, 다른 물건과 세 칸 넘게 떨어지고, 놓아도 빈 땅이 갇히지 않는 자리. 숲 가장자리(막힌 이웃이 많은 칸)를 먼저.
+## 열어 봐야 안다: 엽전(3~6 × 요기) 50% · 약초 25% · 부적 25%. 소모품이 가득 차면 열지 않고 둔다. 연 함은 연 그림으로 남는다
+func _place_boxes() -> void:
+	box_sprites.clear()
+	if room_type.get(room_pos, "field") == "boss":
+		return
+	var br := RandomNumberGenerator.new()
+	br.seed = room_seed * 13 + 9
+	var n := br.randi_range(0, 2)
+	if n == 0:
+		return
+	var far := func(c: Vector2i) -> bool:
+		for q in obj_cells.keys() + box_sprites.keys():
+			if Vector2(q).distance_to(Vector2(c)) < 3.0:
+				return false
+		return true
+	var spots := []
+	for y in range(1, MH - 1):
+		for x in range(1, MW - 1):
+			var c := Vector2i(x, y)
+			if not _obj_ground(c) or not far.call(c):
+				continue
+			if doors.any(func(dd): return Vector2(door_in(dd)).distance_to(Vector2(c)) < 4.0) or Vector2(player_cell).distance_to(Vector2(c)) < 3.0:
+				continue
+			var shut := 0
+			for d in D4:
+				if not walkable(c + d):
+					shut += 1
+			spots.append([-shut * 2.0 - br.randf() * 3.0, c])
+	spots.sort_custom(func(a, b): return a[0] < b[0])
+	var reach0 := _reach_count()
+	for sp in spots:
+		if box_sprites.size() >= n:
+			break
+		var c: Vector2i = sp[1]
+		if not far.call(c):
+			continue
+		box_sprites[c] = null
+		if _reach_count() != reach0 - box_sprites.size():
+			box_sprites.erase(c)
+			continue
+		var s := Sprite2D.new()
+		s.texture = load(GL + "objects.png")
+		s.centered = false
+		s.region_enabled = true
+		s.region_rect = Rect2(OBJ_FRAME["box_open" if box_open.has(_box_key(c)) else "box"] * 32, 0, 32, 32)
+		s.scale = Vector2(K, K)
+		s.offset = Vector2(-16, -31)
+		s.position = foot(c)
+		world.add_child(s)
+		_reflect(s, c)
+		box_sprites[c] = s
+		extras += 1
+
+
+func _box_key(c: Vector2i) -> Vector3i:
+	return Vector3i(room_pos.x, room_pos.y, c.y * MW + c.x)
+
+
+func _open_box(c: Vector2i) -> void:
+	var key := _box_key(c)
+	if box_open.has(key):
+		show_toast("빈 함이다")
+		return
+	var k := Items.small_box(loot_rng)
+	if k == "coin":
+		var n := roundi(loot_rng.randi_range(3, 6) * yogi_mul(room_stage(room_pos), COIN_YOGI))
+		coins += n
+		show_toast("작은 함을 열었다: 엽전 +%d" % n)
+	else:
+		if Items.count(items) >= Items.ITEM_N:
+			show_toast("소모품이 가득 찼다(%d개). 비우고 다시 와서 연다" % Items.ITEM_N)
+			return
+		items[k] = int(items.get(k, 0)) + 1
+		show_toast("작은 함을 열었다: %s(%s)" % [Items.CONS[k].name, Items.CONS[k].desc])
+	box_open[key] = true
+	if box_sprites.has(c):
+		box_sprites[c].region_rect.position.x = OBJ_FRAME["box_open"] * 32
+	_refresh_hud()
 
 
 func show_toast(text: String) -> void:
@@ -2071,7 +2184,7 @@ static func xp_need(lv: int) -> int:
 ## 새 파티원(Lv 1, 체력 가득)
 static func new_member(id: String) -> Dictionary:
 	var mx: int = CHAR_HP[id]
-	return {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}}
+	return {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}}
 
 
 ## 방 p의 요기 단계: 시작방에서 YOGI_DIST 방마다 한 단계(1부터). 5를 넘으면 폭주(HUD에 +N). 숨은 요괴와 싸워 오르는 몫은 전투가 생기면 더한다
@@ -2088,6 +2201,8 @@ func new_dungeon(seed_: int) -> void:
 	room_met.clear()
 	room_fights.clear()
 	icon_known.clear()
+	shops.clear()
+	box_open.clear()
 	boss_seen = false
 	room_seeds.clear()
 	explored.clear()
@@ -2220,7 +2335,13 @@ func start_fight() -> void:
 		set_full_map(false)
 	var f := Fight.new(self, enc_rng.randi())
 	var m: Dictionary = party[0]
-	var h := Fight.make_hero(m["hp"], m["max"], player_cell)
+	var st := Items.stats(m)
+	var h := Fight.make_hero(m["hp"], st.max, player_cell)
+	h.atk = st.atk
+	h.move = st.move
+	h.def = st.def
+	h.fx = Items.fx(m)
+	_use_charms(h)
 	h.face = DIRS[facing]
 	var area := f.setup(h, f.pick_foes(fight_stage), Vector2i(MW, MH), elite)
 	reveal_rect(area)
@@ -2229,27 +2350,63 @@ func start_fight() -> void:
 	_refresh_hud()
 
 
-## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업)이나 대가를 치르고 방으로 돌아간다
+## 부적(파티 모두에게 붙어 다음 전투 하나): 금강 공격(직접 피해) +1 · 철갑 방어 +1 · 축지 이동 +1. 이 전투에 쓰고 떼어 낸다
+func _use_charms(h: Fight.Unit) -> void:
+	var b: Dictionary = party[0]["buffs"]
+	if b.has("geumgang"):
+		h.fx["dmg"] = int(h.fx.get("dmg", 0)) + 1
+	if b.has("cheolgap"):
+		h.def += 1
+	if b.has("chukji"):
+		h.move += 1
+	for m in party:
+		for k in Items.CHARMS:
+			if m["buffs"].has(k):
+				m["buffs"][k] -= 1
+				if m["buffs"][k] <= 0:
+					m["buffs"].erase(k)
+
+
+## 떨어진 장비 받기: 낄 수 있는 동료의 빈 칸이면 바로 끼고, 아니면 주머니, 주머니가 가득 차면 고르기 창(끼거나 두고 간다). 알림 글
+func give_gear(it: Dictionary) -> String:
+	for m in party:
+		if Items.can_wear(m, it) and m["eq"].get(it.s) == null:
+			Items.wear(m, it.s, it)
+			return "%s(%s) 꼈다" % [it.name, Items.RAR_NAME[it.rar]]
+	if bag.size() < Items.BAG_N:
+		bag.append(it)
+		return "%s(%s) 주머니에" % [it.name, Items.RAR_NAME[it.rar]]
+	ui.open_pick("주머니가 가득 찼다", "떨어진 장비를 끼거나(낀 것은 버린다) 두고 간다", [it], true)
+	return "%s(%s) 주머니가 가득 찼다" % [it.name, Items.RAR_NAME[it.rar]]
+
+
+## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업·장비)이나 대가를 치르고 방으로 돌아간다.
+## 장비: 경험치 +%(xp), 레벨업하면 회복(lv_heal), 끝나면 회복(rest, 이겨도 도망쳐도)
 func end_fight(how: String) -> void:
 	if fight_view == null:
 		return
 	var f: Fight = fight_view.fight
 	var m: Dictionary = party[0]
+	var g := Items.fx(m)
 	var msg := ""
+	var drop := {}
 	match how:
 		"won":
 			m["hp"] = f.hero().hp
-			var xp := roundi(XP_RANDOM * yogi_mul(fight_stage, XP_YOGI) * (1.5 if fight_elite else 1.0))
+			var xp := roundi(XP_RANDOM * yogi_mul(fight_stage, XP_YOGI) * (1.5 if fight_elite else 1.0) * (1.0 + int(g.get("xp", 0)) / 100.0))
 			var coin := roundi((COIN_RAND + enc_rng.randi_range(-2, 2)) * yogi_mul(fight_stage, COIN_YOGI) * (2.0 if fight_elite else 1.0))
 			coins += coin
 			var ups := gain_xp(m, xp)
 			msg = "%s 경험치 +%d · 엽전 +%d" % ["정예 무리를 물리쳤다!" if fight_elite else "이겼다!", xp, coin]
 			if ups > 0:
-				msg += " · 레벨 업! Lv %d (체력 +%d)" % [m["lv"], LV_HP * ups]
+				msg += " · 레벨 업! Lv %d (체력 +%d)" % [m["lv"], LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups)]
 			if fight_elite:
 				room_todo.erase(room_pos)
+			Items.heal(m, int(g.get("rest", 0)))
+			drop = Items.drop(loot_rng, fight_stage, fight_elite)
 		"fled":
 			m["hp"] = maxi(1, f.hero().hp - FLEE_HP)
+			Items.heal(m, int(g.get("rest", 0)))
 			msg = "도망치다 등을 맞았다: 체력 -%d" % FLEE_HP
 		_:
 			msg = "손오공이 쓰러졌다… 새 던전에서 다시 시작한다"
@@ -2260,11 +2417,15 @@ func end_fight(how: String) -> void:
 	if how == "lost":
 		party = [new_member("wukong")]
 		coins = 0
+		bag.clear()
+		items.clear()
 		steps = 0
 		last_fight = -1000000
 		new_dungeon(randi() % 100000)
 	elif not fight_elite and room_stage(room_pos) > fight_stage:
 		msg += " · 이 방의 요기가 짙어졌다"
+	if not drop.is_empty():
+		msg += " · 장비 " + give_gear(drop)
 	_refresh_hud()
 	show_toast(msg)
 
@@ -2459,8 +2620,25 @@ func _slide_step(delta: float) -> void:
 func _follow_camera(delta: float) -> void:
 	if camera == null or not is_instance_valid(camera) or player == null:
 		return
-	cam_pos += (player.global_position - position - cam_pos) * minf(1.0, CAM_SPEED * delta)   # 방 노드 자리(전투 화면 툭)는 빼고 따라간다
+	var goal: Vector2 = _look_cam() if look != null else player.global_position - position   # 방 노드 자리(전투 화면 툭)는 빼고 따라간다
+	cam_pos += (goal - cam_pos) * minf(1.0, CAM_SPEED * delta)
 	_place_camera()
+
+
+## 살펴보는 동안 카메라: 커서가 화면 가장자리 LOOK_EDGE칸 안으로 들어가면 그만큼 민다(가운데로 끌어오지 않는다)
+func _look_cam() -> Vector2:
+	var p := Vector2(look.cell) * CS + Vector2(CS, CS) / 2.0
+	var half := get_viewport().get_visible_rect().size / camera.zoom / 2.0 - Vector2(CS, CS) * LOOK_EDGE
+	var c := view_center(cam_pos)
+	var g := cam_pos
+	for i in 2:
+		if p[i] < c[i] - half[i]:
+			g[i] = c[i] - (c[i] - half[i] - p[i])
+		elif p[i] > c[i] + half[i]:
+			g[i] = c[i] + (p[i] - c[i] - half[i])
+		else:
+			g[i] = c[i]
+	return g
 
 
 ## 가린 손오공 비치기: 손오공 바로 아래 줄(발 칸 아래 칸과 그 양옆)의 솟은 기호(나무·대나무·바위)는 y 정렬로 손오공 앞에 그려진다.
@@ -2534,6 +2712,22 @@ func set_zoom(i: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if ui != null and ui.handle(event):   # 창이 떠 있으면 키는 모두 창으로
+		get_viewport().set_input_as_handled()
+		return
+	if look != null:   # 살펴보는 동안은 커서만 움직인다
+		if look.handle(event):
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_TAB, KEY_I] \
+			and not sliding and not full_map.visible and (fight_view == null or fight_view.can_act()):
+		if event.keycode == KEY_TAB:
+			set_look(true)
+		else:
+			ui.open_party(0)
+			_refresh_ui()
+		get_viewport().set_input_as_handled()
+		return
 	if fight_view != null:
 		if fight_view.handle(event):
 			get_viewport().set_input_as_handled()
@@ -2573,6 +2767,160 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				if in_map(player_cell) and hop_t < 0.0 and not full_map.visible:
 					start_fight()
+
+
+# ---------- 살펴보기(Tab) · 창 ----------
+## 창이 떠 있거나 살펴보는 중(걷기·전투 조작을 멈춘다)
+func ui_blocking() -> bool:
+	return look != null or (ui != null and ui.is_open())
+
+
+func set_look(on: bool) -> void:
+	if on == (look != null):
+		return
+	if on:
+		look = LookMode.new(self)
+		add_child(look)
+	else:
+		look.queue_free()
+		look = null
+	held.clear()
+	queued = Vector2i.ZERO
+	_refresh_ui()
+
+
+## 창이 닫혔다: 살펴보던 중이면 같은 칸을 다시 보인다
+func ui_closed() -> void:
+	if look != null:
+		look.refresh()
+	_refresh_ui()
+
+
+func _refresh_ui() -> void:
+	if look != null and look.panel != null:   # 창이 뜨면 살펴보기 정보 칸은 숨는다(커서는 남는다)
+		look.panel.visible = not ui.is_open()
+	if fight_view != null:
+		fight_view._refresh()
+	_refresh_hud()
+
+
+func look_start() -> Vector2i:
+	return player_cell
+
+
+func look_ok(c: Vector2i) -> bool:
+	return in_map(c)
+
+
+## 커서 아래 요괴가 다음 차례에 칠 수 있는 칸(전투 중에만)
+func look_threat(c: Vector2i) -> Dictionary:
+	if fight_view == null:
+		return {}
+	var u: Fight.Unit = fight_view.fight.unit_at(c)
+	return fight_view.fight.threat(u) if u != null and not u.ally else {}
+
+
+## Space: 커서 아래 캐릭터를 자세히(아군 → 파티 창, 요괴 → 요괴 정보)
+func look_open(c: Vector2i) -> void:
+	if fight_view != null:
+		var u: Fight.Unit = fight_view.fight.unit_at(c)
+		if u == null:
+			return
+		if u.ally:
+			ui.open_party(0)
+		else:
+			ui.open_foe(u, fight_view.fight)
+	elif c == player_cell:
+		ui.open_party(0)
+	_refresh_ui()
+
+
+## 칸 c가 무엇인지: {title, sub, slot(제목 색), hp: [지금, 최대], stats, lines, open(Space로 자세히 볼 수 있나)}
+func look_info(c: Vector2i) -> Dictionary:
+	if fight_view != null:
+		var u: Fight.Unit = fight_view.fight.unit_at(c)
+		if u != null:
+			return _unit_info(u, c)
+	elif c == player_cell:
+		var m: Dictionary = party[0]
+		var st := Items.stats(m)
+		var out := {"title": "손오공", "sub": "Lv %d" % m["lv"], "hp": [m["hp"], st.max], "open": true,
+			"stats": "공격 %d · 방어 %d · 이동 %d" % [st.atk, st.def, st.move], "lines": []}
+		var bs: Array = m["buffs"].keys().filter(func(k): return Items.CONS.has(k)).map(func(k): return Items.CONS[k].name)
+		if not bs.is_empty():
+			out.lines.append("다음 전투: " + ", ".join(bs))
+		return out
+	if fow_on and not fow_goal.is_empty() and fow_goal[_cell_fi(c)] > 0.5:
+		return {"title": "어둠", "lines": ["아직 밝히지 않은 곳이다"]}
+	if box_sprites.has(c):
+		var shut := not box_open.has(_box_key(c))
+		return {"title": "작은 함" if shut else "빈 함", "slot": 5 if shut else 4,
+			"lines": ["열어 봐야 안다(엽전·약초·부적). 다가가 부딪히면 연다" if shut else "이미 열었다"]}
+	if obj_cells.has(c):
+		var kind: String = obj_cells[c]
+		if kind == "chest":
+			return {"title": "붉은 궤짝" if room_todo.has(room_pos) else "빈 궤짝", "slot": 6 if room_todo.has(room_pos) else 4,
+				"lines": ["열면 장비 셋 중 하나를 고른다" if room_todo.has(room_pos) else "이미 열었다"]}
+		var t: String = OBJ_INFO.get(kind, kind)
+		var k := t.find(": ")
+		return {"title": t.substr(0, k) if k > 0 else t, "slot": 7, "lines": [t.substr(k + 2) if k > 0 else "", "다가가 부딪히면 살펴본다"]}
+	if lantern_cells.has(c):
+		return {"title": "석등", "lines": ["지나갈 수 없다. 화살·여의봉을 막는다", "요기가 짙어지면 불이 켜진다"]}
+	return _ground_info(c)
+
+
+## 땅 이름과 설명(전투에 쓰이는 규칙만)
+func _ground_info(c: Vector2i) -> Dictionary:
+	var block := "지나갈 수 없다. 화살·여의봉을 막고, 밀리면 부딪힌다"
+	if cliff.has(c) or at(c) == CLIFF:
+		if cliff_high(c):
+			return {"title": "절벽", "sub": "방보다 높은 바위벽", "lines": ["지나갈 수 없다. 밀리면 부딪힌다"]}
+		return {"title": "낭떠러지", "sub": "방보다 낮은 벼랑", "slot": 6, "lines": ["밀려 떨어지면 바로 쓰러진다"]}
+	match at(c):
+		DEEP:
+			return {"title": "깊은 물", "sub": "연못 가운데", "slot": 2,
+				"lines": ["걸어서는 못 들어간다. 화살·여의봉은 지나간다", "밀려 빠지면 젖고, 그 안에서는 행동 없이 한 칸씩만"]}
+		WATER:
+			return {"title": "물", "sub": "얕은 물", "slot": 2, "lines": ["발목까지 차는 물. 지나갈 수 있고 젖지 않는다"]}
+		TREE:
+			return {"title": "대나무" if is_bamboo(c) else "나무", "slot": 3, "lines": [block]}
+		ROCK:
+			return {"title": "바위", "lines": [block]}
+	if stairs.has(c):
+		return {"title": "돌계단", "lines": ["골짜기를 오르내리는 길"]}
+	if dirt.has(c):
+		return {"title": "흙길", "slot": 5, "lines": ["문과 문을 잇는 길. 석등이 길을 따라 선다"]}
+	if tall_sprites.has(c):
+		var path: String = tall_sprites[c].texture.resource_path
+		if path.contains("reeds"):
+			return {"title": "갈대", "slot": 3, "lines": ["물가 갈대. 지나갈 수 있다"]}
+		if path.contains("flowers"):
+			return {"title": "들꽃", "slot": 3, "lines": ["지나갈 수 있다"]}
+		return {"title": "긴풀", "slot": 3, "lines": ["지나갈 수 있다"]}
+	return {"title": "풀밭", "slot": 3, "lines": ["지나갈 수 있다"]}
+
+
+## 전투 중 캐릭터 정보(커서 아래)
+func _unit_info(u: Fight.Unit, c: Vector2i) -> Dictionary:
+	var f: Fight = fight_view.fight
+	var ground: String = _ground_info(c).title
+	var lines := []
+	if u.stun > 0:
+		lines.append("기절: 다음 차례를 쉰다")
+	elif u.hold > 0:
+		lines.append("기절: 다음 차례가 시작될 때 깨어난다")
+	if f.in_deep(u):
+		lines.append("깊은 물: 행동 못 하고 한 칸만 옮긴다")
+	elif u.wet > 0:
+		lines.append("젖음 %d: 이동 -1" % u.wet)
+	if u.ally:
+		return {"title": u.name, "sub": ground, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
+			"stats": "공격 %d · 방어 %d · 이동 %d" % [u.atk + u.f("dmg"), u.def, f.move_of(u)]}
+	if lines.is_empty() and u.chase > 0:
+		lines.append("치지 못해 쫓아오는 중: 이동 +%d" % u.chase)
+	lines.append("붉은 선: 다음 차례에 칠 수 있는 곳" if not f.threat(u).is_empty() else "다음 차례에 칠 수 있는 곳이 없다")
+	return {"title": u.name, "sub": ground, "slot": 6 if u.elite else 4, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
+		"stats": "공격 %d · 이동 %d · %s" % [u.atk, f.move_of(u) + u.chase, "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"]}
 
 
 # ---------- 화면 위 글 ----------
@@ -2623,6 +2971,11 @@ func _build_hud() -> void:
 	toast.add_theme_constant_override("outline_size", 5)
 	toast.visible = false
 	layer.add_child(toast)
+	var top := CanvasLayer.new()   # 창(파티 창·장비 고르기·상인·요괴 정보)은 HUD 위에
+	top.layer = 3
+	add_child(top)
+	ui = PartyUI.new(self)
+	top.add_child(ui)
 
 
 ## 화면 표시 새로 고침(지도·파티·요기). 왼쪽 위 안내 글은 없앴다(조작은 README).
@@ -2635,7 +2988,7 @@ func _refresh_hud() -> void:
 		yogi_hud.rebuild()
 		# 전투 동안: 파티·엽전 HUD를 숨기고(체력은 손오공 머리 위에), 알림 글은 화면 폭 가운데·스킬 칸 위로
 		var fighting := fight_view != null
-		party_hud.visible = not fighting and not full_map.visible
+		party_hud.visible = not fighting and not full_map.visible and not (ui != null and ui.is_open())
 		toast.offset_left = 0 if fighting else HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
 		toast.offset_top = -34 - (FightView.BAR_UP + 4 if fighting else 0)
 		toast.offset_bottom = -14 - (FightView.BAR_UP + 4 if fighting else 0)
@@ -3439,9 +3792,10 @@ class HudArt extends Control:
 			_pattern(0, y, FACES.get(m["id"], FACES["wukong"]))
 			var nx := _text(9, y + 1, "Lv", 4)
 			_text(nx + 1, y + 1, str(m["lv"]), 4)
-			_bar(27, y + 1, BAR_W, 4, float(m["hp"]) / m["max"], 6)
+			var mx := Items.max_hp(m)
+			_bar(27, y + 1, BAR_W, 4, float(m["hp"]) / mx, 6)
 			_bar(27, y + 6, BAR_W, 1, float(m["xp"]) / RoomDesign.xp_need(m["lv"]), 7)
-			_text(27 + BAR_W + 2, y, "%d/%d" % [m["hp"], m["max"]], 6 if m["hp"] * 10 <= m["max"] * 3 else 4)
+			_text(27 + BAR_W + 2, y, "%d/%d" % [m["hp"], mx], 6 if m["hp"] * 10 <= mx * 3 else 4)
 			var fx := 82
 			for b in m["buffs"]:
 				var bf: Array = BUFF.get(b, BUFF["geumgang"])

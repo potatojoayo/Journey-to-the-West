@@ -397,6 +397,14 @@ func _play(evs: Array) -> void:
 				if arts.has(u.id):
 					arts[u.id].stun = 0
 				await _wait(0.1)
+			"heal":   # 장비 효과로 회복: 초록 숫자
+				top.float_num(_head(u), "+%d" % ev.n, 3)
+				if u.ally:
+					room.party[0]["hp"] = mini(u.max_hp, int(room.party[0]["hp"]) + int(ev.n))
+				await _wait(0.15)
+			"endure":   # 장비 효과로 쓰러질 피해를 체력 1로 버틴다
+				word_layer.add(_head(u) + Vector2(0, -6), "버텼다!", "", 7)
+				await _wait(0.2)
 	if top.staff_on:
 		await top.staff_in()
 	if room.pose_row >= 0:
@@ -704,6 +712,11 @@ func physics(delta: float) -> void:
 		room.position = (kick_dir * kick_px * kick_t / KICK_T).round()
 	if flee_t > 0.0:
 		flee_t -= delta
+	if room.ui_blocking():   # 살펴보거나 창이 떠 있는 동안 방향키는 손오공을 움직이지 않는다
+		held.clear()
+		queued = Vector2i.ZERO
+		held_t = 0.0
+		return
 	# 방향키를 누르고 있으면 다 걸은 뒤 그쪽으로 한 칸씩 계속 걷는다(첫 칸은 키를 누를 때 handle이).
 	# 걷기만 한다: 요괴·이동 범위 끝에 막히면 선다(찌르기를 겨누려면 다시 누른다). 걷는 동안 새로 누른 방향은 다 걸은 뒤 한 번 누른 것처럼
 	for i in 4:
@@ -810,10 +823,10 @@ func skill_info(i: int) -> Dictionary:
 	var out := {"id": s.id, "name": s.name, "tag": s.get("tag", ""), "cd": 0, "left": 0}
 	match String(s.id):
 		"poke":
-			out.desc = String(s.desc) % h.atk
+			out.desc = String(s.desc) % (h.atk + h.f("dmg"))
 		"stretch":
-			out.desc = String(s.desc) % [Fight.STRETCH_LEN, Fight.STRETCH_DMG, Fight.STRETCH_LEN + 1]
-			out.cd = Fight.STRETCH_CD
+			out.desc = String(s.desc) % [Fight.STRETCH_LEN, fight.stretch_dmg(h), Fight.STRETCH_LEN + 1]
+			out.cd = fight.stretch_cd(h)
 			out.left = h.cool
 	return out
 
@@ -1000,7 +1013,7 @@ func _refresh() -> void:
 		bar.layout()
 		keys.layout()
 	var o := fight.unit_at(hover)
-	if o != null and not o.ally:
+	if o != null and not o.ally and not room.ui_blocking():
 		var st := " · 기절" if o.stun > 0 else (" · 기절(곧 깨어남)" if o.hold > 0 else "")
 		if fight.in_deep(o):
 			st += " · 깊은 물(행동 못 함, 한 칸만)"
@@ -1292,7 +1305,7 @@ class SkillBar extends Control:
 		offset_right = X0 + n * sw + (n - 1) * GAP
 		offset_top = -FightView.BAR_H - 4
 		offset_bottom = -4
-		visible = view.done == ""
+		visible = view.done == "" and view.room.look == null
 		queue_redraw()
 
 	func _slot_at(p: Vector2) -> int:
@@ -1373,7 +1386,7 @@ class KeyCaps extends Control:
 		offset_right = -6
 		offset_top = -FightView.BAR_H - 4
 		offset_bottom = -4
-		visible = v.done == "" and (not v.busy or v.walking)
+		visible = v.done == "" and (not v.busy or v.walking) and v.room.look == null
 		queue_redraw()
 
 	func _cap_at(p: Vector2) -> int:
@@ -1801,7 +1814,7 @@ class Top extends Node2D:
 		if v.done == "":   # 손오공 체력 칸(요괴와 같은 규칙, 몫에 따라 색). 대기 방향을 고르는 동안은 고리 안쪽 화살 위로 올린다. 맞는 동안 줄어드는 몫은 파티 체력을 따른다(기절은 머리 위 고리: Halo)
 			var m: Dictionary = room.party[0]
 			var lift := WaitRing.BAR_LIFT if v.aim == "wait" and not v.busy else 0
-			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD - lift, int(m["hp"]), int(m["max"])).position.y
+			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD - lift, int(m["hp"]), Items.max_hp(m)).position.y
 		if bang > 0.0:
 			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.BANG, 2.0)
 		# 기절: 발밑에 기절 표시와 남은 턴(요괴 2·1, 손오공 1)
