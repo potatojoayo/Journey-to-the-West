@@ -1429,7 +1429,7 @@ func _index_floor() -> void:
 
 
 ## 방 정체 드러내기(기획: 들어가서 찾아야 안다): 방 물건(궤짝·상인·산신각·굴 입구·사건)의 발 칸이 밝혀지면 그 방 기호가 지도에 붙는다.
-## 물건 없는 방(들판, 싸우기 전 정예)은 걸을 수 있는 칸의 FOUND_EMPTY 넘게 밝히면 '눈에 띄는 것 없음'으로 확정(지도는 빈칸, 화면 아래 글).
+## 물건 없는 방(들판, 싸우기 전 정예)은 걸을 수 있는 칸의 FOUND_EMPTY 넘게 밝히면 '눈에 띄는 것 없음'으로 확정(지도 점 셋이 빈칸으로, 따로 알림은 없다).
 ## 흙길만 지나가면 보통 절반쯤만 밝혀지니 확정하려면 돌아다녀야 한다. 시작방은 나올 때, 보스방은 들어설 때 드러난다
 func _check_found() -> void:
 	if icon_known.has(room_pos) or room_type.get(room_pos, "field") == "start" or fow_goal.is_empty():
@@ -1447,7 +1447,6 @@ func _check_found() -> void:
 			lit += 1
 	if not floor_fi.is_empty() and lit >= floor_fi.size() * FOUND_EMPTY:
 		icon_known[room_pos] = true
-		show_toast("다 둘러봤다: 눈에 띄는 것은 없다")
 		room_map.queue_redraw()
 
 
@@ -2761,7 +2760,7 @@ class TallGrass extends Sprite2D:
 ##    들판은 기호 없는 빈칸, 정예방은 정예와 싸우기 전에는 들판처럼 보인다
 ##  - 할 일이 남은 방(room_todo)은 제 색 기호에 그늘 쪽 2번 테두리(밝게), 끝난 방은 기호·테두리 모두 짙은 1번(흐리게)
 ##  - 중간보스 굴이 있는 들판 방은 굴 입구를 보면 칸 오른쪽 위에 작은 굴 입구('중' 표시, 흙길 5번)
-##  - 지금 방: 흰 4번 테두리(지도에 하나뿐). 안에는 그 방 기호가 붙어 있으면 기호(밝기 그대로), 없으면 손오공 얼굴
+##  - 지금 방: 흰 4번 테두리(지도에 하나뿐)로만 표시한다. 안은 다른 방과 같다(기호·점 셋·빈칸, 손오공 얼굴은 그리지 않는다)
 ##  - 보스방 바로 옆 방에 들어서면 보스방이 붉은 6번 테두리로 뜨고, 그 문 이음선은 붉은 봉인 문(두 줄 굵기에 금빛 점)
 ##  - 문: 가 본 방의 문마다 옆 칸으로 이음선(흙길 5번)
 ## 바탕은 검정, 바깥 테두리는 한 칸 건너 찍은 짙은 1번 점선. 색은 장면 팔레트(맑은 날 색)를 따른다
@@ -2782,7 +2781,6 @@ class RoomMap extends Control:
 		"boss": ["7.....7", "66...66", ".66666.", "6766676", "6666666", ".6.6.6.", "..666.."],
 		"unknown": [".......", ".......", ".......", ".2.2.2.", ".......", ".......", "......."],   # 가 봤지만 아직 정체 모름(덜 뒤짐)
 	}
-	const FACE := ["..5.5..", ".55555.", "5777775", "5444445", "54e4e45", "5544455", ".54445."]   # e = 눈(0번)
 	const QUESTION := [".111.", "1...1", "...1.", "..1..", ".....", "..1.."]
 	const LAIR := ["555", "5.5"]
 	var room
@@ -2841,9 +2839,9 @@ class RoomMap extends Control:
 		var shown: bool = room.icon_known.has(p) and t != "field" and (t != "elite" or room.room_met.has(p))
 		var dim: bool = not room.room_todo.get(p, false)
 		var cur: bool = p == room.room_pos
-		var icon := t if shown else ("face" if cur else ("" if room.icon_known.has(p) else "unknown"))
+		var icon := t if shown else ("" if room.icon_known.has(p) else "unknown")   # 지금 방은 흰 테두리로만(손오공 얼굴은 그리지 않는다)
 		var frame := 4 if cur else (2 if shown and not dim else 1)
-		return {"icon": icon, "frame": frame, "dim": dim and icon != "face" and icon != "unknown", "lair": room.room_lair.has(p) and room.icon_known.has(p), "q": false}
+		return {"icon": icon, "frame": frame, "dim": dim and icon != "unknown", "lair": room.room_lair.has(p) and room.icon_known.has(p), "q": false}
 
 	func _pattern(at: Vector2, rows: Array, dim := false) -> void:
 		var clip := inner()
@@ -2911,9 +2909,7 @@ class RoomMap extends Control:
 				continue
 			if lk["frame"] >= 0:
 				_frame(r, room.pcol(lk["frame"]))
-			if lk["icon"] == "face":
-				_pattern(r.position + Vector2(2, 2), FACE)
-			elif lk["icon"] != "":
+			if lk["icon"] != "":
 				_pattern(r.position + Vector2(2, 2), ICON[lk["icon"]], lk["dim"])
 			if lk["lair"]:
 				_pattern(r.position + Vector2(7, 1), LAIR, lk["dim"])
@@ -3108,7 +3104,7 @@ class HudArt extends Control:
 		"L": ["1..", "1..", "1..", "1..", "111"], "v": ["...", "...", "1.1", "1.1", ".1."],
 	}
 	const FACES := {   # 7×7, e = 눈(0번)
-		"wukong": ["..5.5..", ".55555.", "5777775", "5444445", "54e4e45", "5544455", ".54445."],    # 지도의 손오공 얼굴
+		"wukong": ["..5.5..", ".55555.", "5777775", "5444445", "54e4e45", "5544455", ".54445."],    # 손오공 얼굴
 		"bajie": ["55...55", "5544455", ".4e4e4.", "4455544", "45e5e54", "4455544", ".44444."],     # 저팔계: 처진 귀, 넓은 돼지 코
 		"wujing": [".44444.", "6444446", "64e4e46", "6444446", "6666666", ".66666.", "4.4.4.4"],    # 사오정: 민머리, 붉은 옆머리·수염, 해골 목걸이
 		"sanzang": [".7.7.7.", "7777777", ".44444.", ".4e4e4.", ".44444.", "..444..", ".66666."],  # 삼장법사: 비로관, 붉은 가사
