@@ -591,9 +591,12 @@ func _run() -> void:
 	check("돌아가면 처음 방 그대로", [room.room_pos, room.room_seed, room.t == t0, room.doors], [Vector2i.ZERO, seed0, true, [0, 1, 2]])
 	check("돌아가면 밝혀 둔 곳도 그대로(바로 밝게)", [room.fow_goal[ifar], room.fow_now[ifar], room.fow_goal[ih]], [0.0, 0.0, 0.0])
 	var um: Array = room.room_map.unknown()
-	# 방 지도 기호(기획: 방을 나오는 순간 기호, 들판은 빈칸, 할 일 남으면 밝게, 지금 방은 흰 테두리 + 기호 있으면 기호·없으면 얼굴)
+	# 방 지도 기호(기획: 정체가 드러난 방에 기호 — 시작방은 나올 때, 나머지는 찾아야. 가 봤지만 모르는 방은 점 셋, 들판은 빈칸,
+	# 할 일 남으면 밝게, 지금 방은 흰 테두리 + 기호 있으면 기호·없으면 얼굴)
 	var mp = room.room_map
 	var lk_start: Dictionary = mp.look(Vector2i.ZERO)   # 시작방에 돌아와 있다: 나와 본 방이라 기호(흐리게, 할 일 없음) + 흰 테두리
+	var lk_unk: Dictionary = mp.look(Vector2i(1, 0))      # 가 봤지만 아직 아무것도 못 찾은 방: 점 셋
+	room.icon_known[Vector2i(1, 0)] = true                 # 아래는 정체가 드러났다고 치고
 	room.room_type[Vector2i(1, 0)] = "treasure"
 	room.room_todo[Vector2i(1, 0)] = true
 	var lk_tr: Dictionary = mp.look(Vector2i(1, 0))       # 나와 본 보물방, 상자를 아직 못 찾음: 밝게
@@ -607,6 +610,7 @@ func _run() -> void:
 	room.room_lair[Vector2i(1, 0)] = true
 	var lk_field: Dictionary = mp.look(Vector2i(1, 0))    # 들판(굴 있음): 빈칸 + '중'
 	room.room_lair.erase(Vector2i(1, 0))
+	room.icon_known.erase(Vector2i(1, 0))
 	var boss_keep: Vector2i = room.boss_pos
 	var bdoor: int = room.doors_at(room.room_pos).filter(func(d): return not room.visited.has(room.room_pos + room.D4[d]))[0]
 	room.boss_pos = room.room_pos + room.D4[bdoor]
@@ -615,9 +619,9 @@ func _run() -> void:
 	var boss_in_unknown: bool = mp.unknown().has(room.boss_pos)
 	room.boss_pos = boss_keep
 	room.boss_seen = false
-	check("방 지도 기호: 돌아온 시작방(흰 테두리 + 흐린 기호) · 할 일 남은 보물방(밝게) · 싸우기 전 정예는 들판 · 굴 표시 · 보스방 옆이면 보스방이 붉게 뜬다",
-		[[lk_start["icon"], lk_start["frame"], lk_start["dim"]], [lk_tr["icon"], lk_tr["frame"], lk_tr["dim"]], lk_el["icon"], lk_el2["icon"], [lk_field["icon"], lk_field["lair"]], [lk_boss["icon"], lk_boss["frame"], boss_in_unknown]],
-		[["start", 4, true], ["treasure", 2, false], "", "elite", ["", true], ["boss", 6, false]])
+	check("방 지도 기호: 돌아온 시작방(흰 테두리 + 흐린 기호) · 가 봤지만 모르는 방은 점 셋 · 할 일 남은 보물방(밝게) · 싸우기 전 정예는 들판 · 굴 표시 · 보스방 옆이면 보스방이 붉게 뜬다",
+		[[lk_start["icon"], lk_start["frame"], lk_start["dim"]], [lk_unk["icon"], lk_unk["frame"], lk_unk["dim"]], [lk_tr["icon"], lk_tr["frame"], lk_tr["dim"]], lk_el["icon"], lk_el2["icon"], [lk_field["icon"], lk_field["lair"]], [lk_boss["icon"], lk_boss["frame"], boss_in_unknown]],
+		[["start", 4, true], ["unknown", 1, false], ["treasure", 2, false], "", "elite", ["", true], ["boss", 6, false]])
 	room.set_full_map(true)
 	var fm = room.full_map
 	var all_in: bool = room.visited.keys().all(func(v): return fm.cell_rect(v).size != Vector2.ZERO) and fm.unknown().all(func(u): return fm.cell_rect(u).size != Vector2.ZERO)
@@ -691,11 +695,89 @@ func _run() -> void:
 	room.doors = room.doors_at(chest_room)
 	room.regenerate(room.seed_at(chest_room))
 	var chest_stays: bool = room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32
+	# 궤짝은 길가에서 떨어진 깊은 곳: 흙길에서 걸어서 가장 먼 빈 땅에서 CHEST_JITTER(+1, 궤짝 칸이 막혀 옆 칸으로 잰다) 안
+	var cdeep: Dictionary = room._path_depth()
+	var cmax := 0
+	for dk in cdeep:
+		cmax = maxi(cmax, cdeep[dk])
+	var cc: Vector2i = room.obj_cells.keys()[0]
+	var cnear: Array = room.D4.filter(func(dv): return cdeep.has(cc + dv)).map(func(dv): return cdeep[cc + dv] + 1)
+	var chest_deep: bool = not cnear.is_empty() and cnear.min() >= cmax - room.CHEST_JITTER - 1 and cmax >= 10
 	room.room_pos = obj_keep
 	room.doors = obj_keep_doors
 	room.regenerate(room.seed_at(obj_keep))
-	check("방 안 물건: 종류마다(궤짝·상인·산신각·굴·사건 둘) 막히고 문에서 떨어져 있고 빈 땅을 가두지 않는다, 부딪히면 살펴본다(궤짝은 열려 할 일 끝, 다시 와도 열린 채), 들판엔 없다",
-		[obj_seen.keys().size(), obj_bad, field_none, chest_stays], [6, [], true, true])
+	check("방 안 물건: 종류마다(궤짝·상인·산신각·굴·사건 둘) 막히고 문에서 떨어져 있고 빈 땅을 가두지 않는다, 부딪히면 살펴본다(궤짝은 열려 할 일 끝, 다시 와도 열린 채), 들판엔 없다, 궤짝은 흙길에서 걸어서 가장 먼 곳",
+		[obj_seen.keys().size(), obj_bad, field_none, chest_stays, chest_deep], [6, [], true, true, true])
+	# 방 정체는 찾아야 드러난다: 문 앞에서는 모르고, 방 물건(궤짝)이 밝혀지면 드러난다. 물건 없는 방은 걸을 수 있는 칸의 75%를 밝히면
+	# '눈에 띄는 것 없음'(화면 아래 글). 보스방은 들어서면 바로
+	var fd_keep: Vector2i = room.room_pos
+	var fd_keep_doors: Array = room.doors
+	room.room_pos = chest_room
+	room.doors = room.doors_at(chest_room)
+	room.explored.erase(room._fow_key())
+	room.icon_known.erase(chest_room)
+	room.room_todo[chest_room] = true
+	room.regenerate(room.seed_at(chest_room))
+	room.place_player(room.door_in(room.doors[0]))
+	room._reveal(0.0)
+	var at_door: bool = room.icon_known.has(chest_room)
+	var fcc: Vector2i = room.obj_cells.keys()[0]
+	for dv in room.D4:
+		if room.walkable(fcc + dv):
+			room.place_player(fcc + dv)
+			break
+	room._reveal(0.0)
+	var chest_found: bool = room.icon_known.has(chest_room)
+	var empty_room: Variant = null
+	for ep in room.room_dist:
+		if empty_room == null and room.room_object(ep) == "" and room.room_type.get(ep, "field") == "field" and room.doors_at(ep).size() >= 2:
+			empty_room = ep
+	room.room_pos = empty_room
+	room.doors = room.doors_at(empty_room)
+	room.explored.erase(room._fow_key())
+	room.icon_known.erase(empty_room)
+	room.regenerate(room.seed_at(empty_room))
+	var nf: int = room.floor_fi.size()
+	for k in nf:
+		room.fow_goal[room.floor_fi[k]] = 0.0 if k < int(nf * 0.7) else 1.0
+	room._check_found()
+	var at70: bool = room.icon_known.has(empty_room)
+	room.toast_t = 0.0
+	for k in nf:
+		room.fow_goal[room.floor_fi[k]] = 0.0 if k < ceili(nf * 0.76) else 1.0
+	room._check_found()
+	var ev: bool = room.visited.has(empty_room)
+	room.visited[empty_room] = true
+	room.room_pos = fd_keep   # 지금 방이 아닌 칸으로 지도에서 본다
+	var lk_empty: String = room.room_map.look(empty_room)["icon"]
+	room.room_pos = empty_room
+	if not ev:
+		room.visited.erase(empty_room)
+	var at76 := [room.icon_known.has(empty_room), room.toast.visible and room.toast_t > 0.0, room.toast.text.contains("눈에 띄는 것은 없다"), lk_empty]
+	room.toast_t = 0.0
+	# 보스방: 들어서면 바로(옆 방을 보스방이라 치고 문으로 들어간다)
+	var bkeep: Vector2i = room.boss_pos
+	var bd: int = room.doors[0]
+	var bp: Vector2i = room.room_pos + room.D4[bd]
+	var bt: String = room.room_type.get(bp, "field")
+	var bvisited: bool = room.visited.has(bp)
+	room.room_type[bp] = "boss"
+	room.icon_known.erase(bp)
+	room.place_player(room.door_in(bd))
+	room.go_room(bd, false)
+	var boss_known: bool = room.icon_known.has(bp)
+	room.room_type[bp] = bt
+	room.icon_known.erase(bp)
+	room.boss_pos = bkeep
+	if not bvisited:
+		room.visited.erase(bp)
+	room.icon_known.erase(empty_room)
+	room.icon_known.erase(chest_room)
+	room.room_pos = fd_keep
+	room.doors = fd_keep_doors
+	room.regenerate(room.seed_at(fd_keep))
+	check("방 정체는 찾아야: 문 앞에선 모름, 궤짝이 밝혀지면 드러남, 물건 없는 방은 70% 밝혀도 모름·76%면 '눈에 띄는 것 없음'(지도 빈칸), 보스방은 들어서면",
+		[at_door, chest_found, at70, at76, boss_known], [false, true, false, [true, true, true, ""], true])
 	# HUD(칸 없이 그림만, 두 배 도트, 반투명 + 부드러운 그늘): 왼쪽 아래 파티(엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과, 손오공이 맨 아래),
 	# 작은 지도(맨 위) 아래 요기(지금 방 단계: 시작방에서 3방마다 한 단계, 넘으면 +N)
 	var ph = room.party_hud
@@ -746,7 +828,7 @@ func _run() -> void:
 	room.party = keep_party
 	room.coins = keep_coins
 	room._refresh_hud()
-	# 석등: 길가에 주로(흙길을 따라 6~9걸음마다, 길 양쪽 번갈아), 가끔 떨어진 빈 땅에(방마다 0~2). 석등끼리 LAMP_GAP 넘게, 방마다 많아야 LAMP_MAX,
+	# 석등: 흙길가에만(흙길을 따라 6~9걸음마다, 길 양쪽 번갈아). 석등끼리 LAMP_GAP 넘게, 방마다 많아야 LAMP_MAX,
 	# 빈 땅에만(흙길·긴풀·계단 아님). 흙길이 긴 방(40칸 이상)은 길가 석등이 넷 이상
 	var lamp_keep: Vector2i = room.room_pos
 	var lamp_keep_doors: Array = room.doors
@@ -768,15 +850,15 @@ func _run() -> void:
 			for lo in lcs:
 				if lo != lcc and Vector2(lo).distance_to(Vector2(lcc)) <= room.LAMP_GAP:
 					lamp_bad.append([lp, lcc, "간격"])
-		if lcs.size() > room.LAMP_MAX or lcs.size() - road > 2:
+		if lcs.size() > room.LAMP_MAX or road != lcs.size():
 			lamp_bad.append([lp, lcs.size(), road])
 		if room.dirt.keys().filter(func(dc): return room.in_map(dc)).size() >= 40:
 			long_min = mini(long_min, road)
 	room.room_pos = lamp_keep
 	room.doors = lamp_keep_doors
 	room.regenerate(room.seed_at(lamp_keep))
-	check("석등(던전 85 모든 방): 빈 땅에만, 서로 떨어지고, 길에서 떨어진 건 방마다 둘까지, 많아야 10, 흙길이 긴 방은 길가 석등 넷 이상",
-		[lamp_bad, long_min >= 4, lamp_total > room.room_dist.size() * 3], [[], true, true])
+	check("석등(던전 85 모든 방): 흙길 바로 옆 빈 땅에만, 서로 떨어지고, 많아야 10, 흙길이 긴 방은 넷 이상",
+		[lamp_bad, long_min >= 4, lamp_total > room.room_dist.size() * 2], [[], true, true])
 	# 던전(기획: 방 20~24개, 보스방까지 가장 짧게 가도 방 12개를 지난다, 지름길 없는 나무, 방 종류 자리)
 	var dg = RoomDesign.new()
 	var dbad := {}

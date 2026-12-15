@@ -60,7 +60,6 @@ const LAMP_LIT := Rect2(Vector2(4, 5) * 16, Vector2(16, 16))     # 석등 불 �
 const LAMP_UNLIT := Rect2(Vector2(6, 5) * 16, Vector2(16, 16))   # 석등 불 꺼짐(불창 어둠)
 const LAMP_STEP := Vector2i(6, 9)   # 길가 석등: 흙길을 따라 이만큼(사이 무작위) 걸을 때마다 하나, 길 양쪽을 번갈아
 const LAMP_GAP := 5.0               # 석등끼리 이만큼 넘게 떨어진다(칸)
-const LAMP_OFF := [0, 0, 1, 1, 1, 2]   # 길에서 떨어진 빈 땅에 흩어 놓는 석등 수(방마다 하나 고른다)
 const LAMP_MAX := 10                # 방 하나에 석등 많아야(빛 목록 16칸 = 손오공 + 석등)
 const LIGHTS_MAX := 16              # 셰이더 빛 목록 칸 수(palette_light.gdshaderinc의 lights[])
 ## 방 안 물건(objects.png 32×32 한 줄, art/glyph_kit.py): 방 종류마다 하나(기획서 '방 유형')
@@ -78,6 +77,7 @@ const OBJ_INFO := {
 }
 const TOAST_T := 3.0           # 살펴보기 글이 떠 있는 시간(끝 0.5초에 사라진다)
 const NO_CELL := Vector2i(-999, -999)
+const CHEST_JITTER := 3.0       # 궤짝 자리: 흙길에서 가장 먼 곳을 고르되 이 걸음 안의 차이는 무작위로
 const YOGI_TINT := Color(0.72, 0.66, 1.0)   # 요기 빛깔: 곱하면 빨강·초록이 줄고 파랑이 남아 보랏빛 어둠이 된다
 const ZOOMS := [1.0, 0.5]     # 0.5면 방 전체가 거의 다 보이고 도트 하나가 화면 한 점
 const WEAR_FREQ := 0.09      # 흙길 닳은 정도 노이즈(귀퉁이 단위)
@@ -185,7 +185,9 @@ var room_type := {}             # 방 자리 → 종류(start 시작방 · field
 var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다·정예를 못 잡았다·사건을 지나쳤다): 지도에서 밝게, 아니면 흐리게
 var room_lair := {}             # 중간보스 굴이 있는 들판 방(나오면 '중' 표시)
 var room_met := {}              # 정예와 한 번이라도 싸운 방(그 전에는 들판처럼 보인다)
-var icon_known := {}            # 나와 본 방: 방을 나오는 순간 그 방 기호가 지도에 붙는다
+var icon_known := {}            # 정체가 드러난 방(지도에 기호): 방 물건이 밝혀지거나, 물건 없는 방은 빈 땅을 FOUND_EMPTY 넘게 밝히면. 시작방은 나올 때, 보스방은 들어설 때
+const FOUND_EMPTY := 0.75       # 물건 없는 방(들판·싸우기 전 정예)은 걸을 수 있는 칸의 이 몫을 밝히면 '눈에 띄는 것 없음'으로 확정
+var floor_fi := PackedInt32Array()   # 이 방 걸을 수 있는 칸마다 탐색 어둠 반 칸 번호(칸 가운데)
 var boss_pos := Vector2i.ZERO   # 보스방 자리(줄기 끝). 바로 옆 방에 들어서면 지도에 뜬다
 var links := {}                 # 문이 난 변(_edge_key). 던전 밖이나 이어지지 않은 변에는 문이 없다
 var room_dist := {}             # 던전 방 자리 → 시작방에서 문을 따라 몇 방
@@ -284,6 +286,7 @@ func _ready() -> void:
 	super()               # room.gd: 방 짓기 → 그림 데이터 → 땅 → 나무·바위 → (손오공 대신) 카메라
 	_place_lanterns()
 	_place_room_object()
+	_index_floor()
 	_apply_palette()
 	set_zoom(0)   # 가까이 보기로 시작(Z로 넓게)
 
@@ -419,6 +422,7 @@ func regenerate(seed_: int) -> void:
 	_spawn_player(door_in(doors[1] if doors.size() > 1 else doors[0]))
 	_place_lanterns()
 	_place_room_object()
+	_index_floor()
 	_apply_palette()
 	set_zoom(zoom_i)
 
@@ -1386,6 +1390,7 @@ func _reveal(delta: float) -> void:
 		return
 	var c := (player.position + Vector2(0, 3 - CS / 2.0) + Vector2(BORDER, BORDER) * CS) / (CS / 2.0)   # 반 칸 단위
 	var reach := (SEE_R + SEE_SOFT) * 2.0
+	var grew := false
 	for y in range(maxi(0, floori(c.y - reach)), mini(fow_h - 1, ceili(c.y + reach)) + 1):
 		for x in range(maxi(0, floori(c.x - reach)), mini(fow_w - 1, ceili(c.x + reach)) + 1):
 			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) / 2.0
@@ -1394,6 +1399,9 @@ func _reveal(delta: float) -> void:
 			if g < fow_goal[i]:
 				fow_goal[i] = g
 				fading[i] = true
+				grew = true
+	if grew:
+		_check_found()
 	if fading.is_empty():
 		return
 	var step := delta / SEE_T
@@ -1404,6 +1412,43 @@ func _reveal(delta: float) -> void:
 		if v <= fow_goal[i]:
 			fading.erase(i)
 	fow_tex.update(fow_img)
+
+
+## 칸 c 가운데의 탐색 어둠 반 칸 번호
+func _cell_fi(c: Vector2i) -> int:
+	return ((c.y + BORDER) * 2 + 1) * ((MW + BORDER * 2) * 2) + (c.x + BORDER) * 2 + 1
+
+
+## 이 방 걸을 수 있는 칸 목록(탐색 어둠 번호로). 석등·물건을 놓은 뒤에
+func _index_floor() -> void:
+	floor_fi = PackedInt32Array()
+	for y in MH:
+		for x in MW:
+			if walkable(Vector2i(x, y)):
+				floor_fi.append(_cell_fi(Vector2i(x, y)))
+
+
+## 방 정체 드러내기(기획: 들어가서 찾아야 안다): 방 물건(궤짝·상인·산신각·굴 입구·사건)의 발 칸이 밝혀지면 그 방 기호가 지도에 붙는다.
+## 물건 없는 방(들판, 싸우기 전 정예)은 걸을 수 있는 칸의 FOUND_EMPTY 넘게 밝히면 '눈에 띄는 것 없음'으로 확정(지도는 빈칸, 화면 아래 글).
+## 흙길만 지나가면 보통 절반쯤만 밝혀지니 확정하려면 돌아다녀야 한다. 시작방은 나올 때, 보스방은 들어설 때 드러난다
+func _check_found() -> void:
+	if icon_known.has(room_pos) or room_type.get(room_pos, "field") == "start" or fow_goal.is_empty():
+		return
+	if not obj_cells.is_empty():
+		for q in obj_cells:
+			if fow_goal[_cell_fi(q)] < 0.5:
+				icon_known[room_pos] = true
+				room_map.queue_redraw()
+				return
+		return
+	var lit := 0
+	for i in floor_fi:
+		if fow_goal[i] < 0.5:
+			lit += 1
+	if not floor_fi.is_empty() and lit >= floor_fi.size() * FOUND_EMPTY:
+		icon_known[room_pos] = true
+		show_toast("다 둘러봤다: 눈에 띄는 것은 없다")
+		room_map.queue_redraw()
 
 
 ## M: 전체 지도를 펴고 접는다(Esc로도 접는다). 펴면 지금 방이 가운데, 펴 있는 동안 작은 지도는 숨고 방향키는 손오공 대신 지도를 민다
@@ -1657,11 +1702,11 @@ func _reach_count(block := Vector2i(-99, -99)) -> int:
 	return seen.size()
 
 
-## 석등(맑으면 꺼진 석등, 요기가 있으면 불이 켜진다: 둘레가 맑은 날 색으로 밝고, 빛무리·불티). 길가에 주로, 가끔 떨어진 빈 땅에도.
-##  ① 길가: 문마다 첫 문까지 흙길을 따라 걸으며 LAMP_STEP(6~9, 무작위) 걸음마다 길 옆 빈 땅에 하나. 길 양쪽을 번갈아(한쪽이 안 되면 반대쪽),
-##     문 가까이 첫 석등은 조금 일찍(문 앞을 밝힌다). 앞 길과 겹친 구간은 이미 놓인 석등 곁을 지나며 걸음을 다시 센다
-##  ② 흩어 놓기: 방마다 LAMP_OFF에서 고른 수(0~2)만큼, 흙길에서 두 칸 넘게·문에서 네 칸 넘게 떨어지고 둘레 여덟 칸이 트인 빈 땅에
-## 어디든 석등끼리 LAMP_GAP 넘게 떨어지고, 긴풀·계단·손오공 칸엔 없고, 좁은 목을 막아 빈 땅 한쪽을 가두는 자리엔 놓지 않는다. 방 하나에 많아야 LAMP_MAX
+## 석등(맑으면 꺼진 석등, 요기가 있으면 불이 켜진다: 둘레가 맑은 날 색으로 밝고, 빛무리·불티). 흙길가에만 놓아 문과 문을 잇는 길을 표시한다
+## (요괴를 덜 만나고 싶으면 석등 따라 흙길로 빨리 지나간다. 숨은 요괴는 그래도 다음 문 전에 한 번은 나온다 — 기획서 '숨은 요괴').
+## 문마다 첫 문까지 흙길을 따라 걸으며 LAMP_STEP(6~9, 무작위) 걸음마다 길 옆 빈 땅에 하나. 길 양쪽을 번갈아(한쪽이 안 되면 반대쪽),
+## 문 가까이 첫 석등은 조금 일찍(문 앞을 밝힌다). 앞 길과 겹친 구간은 이미 놓인 석등 곁을 지나며 걸음을 다시 센다.
+## 석등끼리 LAMP_GAP 넘게 떨어지고, 긴풀·계단·손오공 칸엔 없고, 좁은 목을 막아 빈 땅 한쪽을 가두는 자리엔 놓지 않는다. 방 하나에 많아야 LAMP_MAX
 func _place_lanterns() -> void:
 	var lr := RandomNumberGenerator.new()
 	lr.seed = room_seed * 7 + 3
@@ -1694,36 +1739,15 @@ func _place_lanterns() -> void:
 					break
 			if lantern_cells.size() >= LAMP_MAX:
 				return
-	var off: int = LAMP_OFF[lr.randi() % LAMP_OFF.size()]
-	if off == 0:
-		return
-	var cand: Array[Vector2i] = []
-	for y in MH:
-		for x in MW:
-			var c := Vector2i(x, y)
-			if _lamp_ok(c, false) and _ring_clear([c]) and not doors.any(func(dd): return Vector2(door_in(dd)).distance_to(Vector2(c)) < 4.0) \
-					and not dirt.keys().any(func(o): return maxi(absi(o.x - c.x), absi(o.y - c.y)) <= 2):
-				cand.append(c)
-	for i in range(cand.size() - 1, 0, -1):   # 섞기(방마다 같은 순서)
-		var j := lr.randi_range(0, i)
-		var t := cand[i]
-		cand[i] = cand[j]
-		cand[j] = t
-	for c in cand:
-		if off <= 0 or lantern_cells.size() >= LAMP_MAX:
-			break
-		if _lamp_ok(c):
-			_add_lantern(c)
-			off -= 1
 
 
-## 석등 자리: 방 안 빈 땅(흙길·긴풀·계단 아님), 손오공 칸 아님, 다른 석등과 LAMP_GAP 넘게. reach면 빈 땅 한쪽을 가두지 않는지도 본다
-func _lamp_ok(n: Vector2i, reach := true) -> bool:
+## 석등 자리: 방 안 빈 땅(흙길·긴풀·계단 아님), 손오공 칸 아님, 다른 석등과 LAMP_GAP 넘게, 빈 땅 한쪽을 가두지 않는다
+func _lamp_ok(n: Vector2i) -> bool:
 	if not in_map(n) or at(n) != FLOOR or dirt.has(n) or tall.has(n) or stairs.has(n) or lantern_cells.has(n) or n == player_cell:
 		return false
 	if lantern_cells.keys().any(func(o): return Vector2(o).distance_to(Vector2(n)) <= LAMP_GAP):
 		return false
-	return not reach or _reach_count(n) >= _reach_count() - 1
+	return _reach_count(n) >= _reach_count() - 1
 
 
 func _add_lantern(n: Vector2i) -> void:
@@ -1762,7 +1786,9 @@ func room_object(pos: Vector2i) -> String:
 
 ## 방 안 물건 놓기: 빈 땅(흙길·긴풀·꽃·석등·계단·물 아님)에서 문마다 여섯 칸 넘게, 손오공에게서 세 칸 넘게 떨어지고,
 ## 둘레 여덟 칸이 모두 걸을 수 있는 자리(그래야 둘러 가고 다가가 부딪힐 수 있다) 중 방 가운데에 가까운 곳(조금 흔든다).
-## 그런 자리가 없으면 둘레 조건만 풀고 빈 땅이 갇히지 않는 자리. 열어 본 궤짝은 연 그림으로
+## 그런 자리가 없으면 둘레 조건만 풀고 빈 땅이 갇히지 않는 자리. 열어 본 궤짝은 연 그림으로.
+## 보물방 궤짝만은 길가에서 떨어진 깊은 곳: 흙길에서 걸어서 가장 먼 빈 땅(깊이가 CHEST_JITTER 안으로 비슷하면 무작위), 빈 땅이 갇히지 않는 자리.
+## 숲 속 막다른 틈 끝 같은 곳이 많아, 궤짝을 가지러 가는 걸음만큼 숨은 요괴를 밟을 위험이 붙는다
 func _place_room_object() -> void:
 	obj_cells.clear()
 	obj_sprite = null
@@ -1774,6 +1800,7 @@ func _place_room_object() -> void:
 	pr.seed = room_seed * 11 + 5
 	var mid := Vector2(MW / 2.0, MH / 2.0)
 	var reach0 := _reach_count()
+	var deep := _path_depth() if kind == "chest" else {}
 	var spots := []
 	for y in range(1, MH - 1):
 		for x in range(1, MW - (2 if wide else 1)):
@@ -1784,6 +1811,10 @@ func _place_room_object() -> void:
 			if not foot_cells.all(func(q): return _obj_ground(q)):
 				continue
 			if doors.any(func(dd): return Vector2(door_in(dd)).distance_to(Vector2(c)) < 6.0) or Vector2(player_cell).distance_to(Vector2(c)) < 3.0:
+				continue
+			if kind == "chest":   # 궤짝: 흙길에서 걸어서 가장 먼 곳(가는 길에 숨은 요괴를 밟을 위험), 깊이가 비슷하면 무작위
+				if deep.has(c):
+					spots.append([-deep[c] - pr.randf() * CHEST_JITTER, c, foot_cells, false])
 				continue
 			spots.append([Vector2(c).distance_to(mid) + pr.randf() * 4.0, c, foot_cells, _ring_clear(foot_cells)])
 	spots.sort_custom(func(a, b): return a[0] < b[0])
@@ -1797,6 +1828,26 @@ func _place_room_object() -> void:
 				_obj_sprite(kind, sp[1], wide)
 				return
 			obj_cells.clear()
+
+
+## 흙길에서 걸어서 몇 걸음인지(방 안 걸을 수 있는 칸마다, 흙길 칸은 0). 흙길에서 닿지 않는 칸은 없다
+func _path_depth() -> Dictionary:
+	var dist := {}
+	var q: Array[Vector2i] = []
+	for c in dirt:
+		if in_map(c) and walkable(c):
+			dist[c] = 0
+			q.append(c)
+	var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]
+		i += 1
+		for d in D4:
+			var n: Vector2i = c + d
+			if in_map(n) and not dist.has(n) and walkable(n):
+				dist[n] = dist[c] + 1
+				q.append(n)
+	return dist
 
 
 func _obj_ground(q: Vector2i) -> bool:
@@ -2051,9 +2102,12 @@ func go_room(x: int, hop := true) -> void:
 	var k := player_cell - door_at(x)
 	var side := Vector2i(k.x * absi(D4[x].y), k.y * absi(D4[x].x))   # 숲길 가운데 줄에서 옆으로 어긋난 만큼
 	_save_fow()
-	icon_known[room_pos] = true   # 방을 나오는 순간 그 방 기호가 지도에 붙는다
+	if room_type.get(room_pos, "field") == "start":
+		icon_known[room_pos] = true   # 시작방은 나오는 순간 기호(나머지 방은 _check_found: 물건을 보거나 다 둘러봐야)
 	room_pos += D4[x]
 	visited[room_pos] = true
+	if room_type.get(room_pos, "field") == "boss":
+		icon_known[room_pos] = true   # 보스방은 들어서면 보스가 보인다
 	_check_boss()
 	doors = doors_at(room_pos)
 	regenerate(seed_at(room_pos))
@@ -2702,10 +2756,11 @@ class TallGrass extends Sprite2D:
 ## 방 지도(아이작식, 도트 기호 칸, 기획: 걸어서 알아내는 방 지도). 작은 지도는 화면 오른쪽 위에 지금 방을 가운데 두고 좌우 span.x칸·위아래 span.y칸(2·1),
 ## 두 배 도트(MAP_SCALE). 전체 지도(full, M)는 화면 대부분을 덮는 판(panel)에 네 배 도트로, 가운데(view)를 방향키로 민다(판 가장자리는 잘라 그린다).
 ##  - 처음엔 시작방만, 가 본 방에서 문으로 이어진 안 가 본 방은 짙은 1번 '?'
-##  - 방을 나오는 순간 그 방 종류 기호(7×7 ICON)가 붙는다: 시작방(절)·보물(상자)·상인(엽전)·쉼터(모닥불)·사건(두루마리)·정예(칼)·보스(요괴 탈).
+##  - 방 정체가 드러나면(icon_known: 방 물건을 보거나 물건 없는 방을 다 둘러봄, 시작방은 나올 때·보스방은 들어설 때) 그 방 종류 기호(7×7 ICON)가 붙는다:
+##    시작방(절)·보물(상자)·상인(엽전)·쉼터(모닥불)·사건(두루마리)·정예(칼)·보스(요괴 탈). 가 봤지만 아직 정체를 모르는 방은 점 셋(덜 뒤짐, 2번).
 ##    들판은 기호 없는 빈칸, 정예방은 정예와 싸우기 전에는 들판처럼 보인다
 ##  - 할 일이 남은 방(room_todo)은 제 색 기호에 그늘 쪽 2번 테두리(밝게), 끝난 방은 기호·테두리 모두 짙은 1번(흐리게)
-##  - 중간보스 굴이 있는 들판 방은 나오면 칸 오른쪽 위에 작은 굴 입구('중' 표시, 흙길 5번)
+##  - 중간보스 굴이 있는 들판 방은 굴 입구를 보면 칸 오른쪽 위에 작은 굴 입구('중' 표시, 흙길 5번)
 ##  - 지금 방: 흰 4번 테두리(지도에 하나뿐). 안에는 그 방 기호가 붙어 있으면 기호(밝기 그대로), 없으면 손오공 얼굴
 ##  - 보스방 바로 옆 방에 들어서면 보스방이 붉은 6번 테두리로 뜨고, 그 문 이음선은 붉은 봉인 문(두 줄 굵기에 금빛 점)
 ##  - 문: 가 본 방의 문마다 옆 칸으로 이음선(흙길 5번)
@@ -2725,6 +2780,7 @@ class RoomMap extends Control:
 		"event": ["5444445", ".41114.", ".44444.", ".41414.", ".44444.", ".41114.", "5444445"],
 		"elite": ["4.....4", ".4...4.", "..4.4..", "...4...", "..4.4..", ".5...5.", "5.....5"],
 		"boss": ["7.....7", "66...66", ".66666.", "6766676", "6666666", ".6.6.6.", "..666.."],
+		"unknown": [".......", ".......", ".......", ".2.2.2.", ".......", ".......", "......."],   # 가 봤지만 아직 정체 모름(덜 뒤짐)
 	}
 	const FACE := ["..5.5..", ".55555.", "5777775", "5444445", "54e4e45", "5544455", ".54445."]   # e = 눈(0번)
 	const QUESTION := [".111.", "1...1", "...1.", "..1..", ".....", "..1.."]
@@ -2785,9 +2841,9 @@ class RoomMap extends Control:
 		var shown: bool = room.icon_known.has(p) and t != "field" and (t != "elite" or room.room_met.has(p))
 		var dim: bool = not room.room_todo.get(p, false)
 		var cur: bool = p == room.room_pos
-		var icon := t if shown else ("face" if cur else "")
+		var icon := t if shown else ("face" if cur else ("" if room.icon_known.has(p) else "unknown"))
 		var frame := 4 if cur else (2 if shown and not dim else 1)
-		return {"icon": icon, "frame": frame, "dim": dim and icon != "face", "lair": room.room_lair.has(p) and room.icon_known.has(p), "q": false}
+		return {"icon": icon, "frame": frame, "dim": dim and icon != "face" and icon != "unknown", "lair": room.room_lair.has(p) and room.icon_known.has(p), "q": false}
 
 	func _pattern(at: Vector2, rows: Array, dim := false) -> void:
 		var clip := inner()
