@@ -1,0 +1,184 @@
+extends SceneTree
+## 전투 규칙(fight.gd)을 작은 판에서 확인한다: 찌르기·여의봉 늘리기·밀기·충돌·줄줄이·등 치기·기절·요괴 판단·판 놓기.
+## godot --headless --path . --script res://tests/fight_test.gd
+
+var fails := 0
+
+
+func check(name: String, got, want) -> void:
+	var ok: bool = got == want
+	if not ok:
+		fails += 1
+	print("%s %s  got=%s want=%s" % ["OK " if ok else "FAIL", name, str(got), str(want)])
+
+
+## 시험용 판: w×h, block 칸은 나무·바위(설 수 없고 화살도 막는다)
+class Board:
+	var w := 10
+	var h := 7
+	var block := {}
+
+	func _init(w_ := 10, h_ := 7, cells := []) -> void:
+		w = w_
+		h = h_
+		for c in cells:
+			block[c] = true
+
+	func fight_stand(p: Vector2i) -> bool:
+		return p.x >= 0 and p.y >= 0 and p.x < w and p.y < h and not block.has(p)
+
+	func fight_shot(p: Vector2i) -> bool:
+		return not fight_stand(p)
+
+
+func _fight(board: Board, hero_at: Vector2i, foes: Array) -> Fight:
+	var f := Fight.new(board, 1)
+	f.add_unit(Fight.make_hero(30, 30, hero_at))
+	for s in foes:
+		var u := f.add_unit(Fight.make_foe(s[0], s[1]))
+		u.face = s[2] if s.size() > 2 else Fight.away(u.cell, hero_at)
+	return f
+
+
+func _initialize() -> void:
+	_run()
+	print("FAILS %d" % fails)
+	quit(1 if fails > 0 else 0)
+
+
+func _run() -> void:
+	# 능력치: 흑풍산은 공격 -1 뒤 +1(최소 1) → 졸개·활·여우 2, 바위 2, 늑대 요괴·곰 3
+	check("흑풍산 요괴 공격", [Fight.make_foe("grunt", Vector2i.ZERO).atk, Fight.make_foe("archer", Vector2i.ZERO).atk, Fight.make_foe("rock", Vector2i.ZERO).atk, Fight.make_foe("bearkin", Vector2i.ZERO).atk], [2, 2, 2, 3])
+
+	# 찌르기: 2 피해, 1칸 민다. 밀린 요괴는 민 쪽을 본다
+	var f := _fight(Board.new(), Vector2i(2, 3), [["grunt", Vector2i(3, 3)]])
+	var g: Fight.Unit = f.units[1]
+	check("찌르기: 2 피해, 1칸 밀림, 민 쪽을 본다", [f.poke(f.hero(), g), g.hp, g.cell, g.face, f.hero().acted], [true, 1, Vector2i(4, 3), Vector2i.LEFT, true])
+
+	# 등 치기 +1: 요괴가 손오공 반대쪽을 보고 있으면
+	f = _fight(Board.new(), Vector2i(2, 3), [["rock", Vector2i(3, 3), Vector2i.RIGHT]])
+	g = f.units[1]
+	f.poke(f.hero(), g)
+	check("등 치기: 찌르기 3", [g.hp, f.events.filter(func(e): return e.e == "dmg")[0].back], [2, true])
+	check("등 뒤 부채꼴: 대각선 뒤는 등, 옆은 아니다", [Fight.back_of(Vector2i(5, 5), Vector2i.RIGHT, Vector2i(4, 4)), Fight.back_of(Vector2i(5, 5), Vector2i.RIGHT, Vector2i(5, 4)), Fight.back_of(Vector2i(5, 5), Vector2i.RIGHT, Vector2i(6, 5))], [true, false, false])
+
+	# 바위에 밀어 부딪히면: 충돌 2 + 기절, 그다음 찌르기 2(죽을 요괴도 먼저 밀리고 부딪힌다)
+	f = _fight(Board.new(10, 7, [Vector2i(4, 3)]), Vector2i(2, 3), [["rock", Vector2i(3, 3)]])
+	g = f.units[1]
+	f.poke(f.hero(), g)
+	check("바위에 부딪힘: 충돌 2 · 기절 · 찌르기 2", [g.hp, g.cell, g.stun, f.events.map(func(e): return e.e)], [1, Vector2i(3, 3), 1, ["strike", "bump", "stun", "dmg", "dmg"]])
+
+	# 줄줄이: 밀린 요괴가 요괴에 부딪히면 둘 다 충돌 2·기절, 부딪힌 요괴는 같은 쪽으로 1칸
+	f = _fight(Board.new(), Vector2i(2, 3), [["grunt", Vector2i(3, 3)], ["rock", Vector2i(4, 3)]])
+	var a: Fight.Unit = f.units[1]
+	var b: Fight.Unit = f.units[2]
+	f.poke(f.hero(), a)
+	check("줄줄이: 앞 요괴는 충돌+찌르기로 쓰러지고, 뒤 요괴는 충돌·기절에 1칸", [a.hp, a.cell, b.hp, b.cell, b.stun], [0, Vector2i(3, 3), 3, Vector2i(5, 3), 1])
+
+	# 판 끝도 막힌다
+	f = _fight(Board.new(), Vector2i(8, 3), [["rock", Vector2i(9, 3)]])
+	g = f.units[1]
+	f.poke(f.hero(), g)
+	check("판 끝에 부딪힘", [g.hp, g.cell, g.stun], [1, Vector2i(9, 3), 1])
+
+	# 여의봉 늘리기: 처음 맞은 요괴만 2 피해, 손오공에게서 5칸째까지
+	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(3, 3)], ["grunt", Vector2i(3, 1)]])
+	g = f.units[1]
+	check("여의봉 늘리기: 2 피해, 5칸째(6, 3)까지, 쿨타임 3", [f.stretch(f.hero(), Vector2i.RIGHT), g.hp, g.cell, f.hero().cool, g.stun], [true, 3, Vector2i(6, 3), 3, 0])
+	f = _fight(Board.new(10, 7, [Vector2i(5, 3)]), Vector2i(1, 3), [["rock", Vector2i(2, 3)]])
+	g = f.units[1]
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("여의봉 늘리기: 가다가 바위에 막히면 충돌", [g.cell, g.hp, g.stun], [Vector2i(4, 3), 1, 1])
+	f = _fight(Board.new(10, 7, [Vector2i(2, 3)]), Vector2i(1, 3), [["rock", Vector2i(3, 3)]])
+	check("여의봉은 나무·바위에서 멈춘다(그 너머 요괴는 못 맞힌다)", [f.stretch_target(f.hero(), Vector2i.RIGHT), f.stretch_line(Vector2i(1, 3), Vector2i.RIGHT)], [null, []])
+
+	# 기절: 다음 자기 차례를 쉬고(hold), 손오공의 다음 턴에도 기절, 그다음 자기 차례에 깨어나 바로 움직인다
+	f = _fight(Board.new(10, 7, [Vector2i(5, 3)]), Vector2i(3, 3), [["rock", Vector2i(4, 3)]])
+	g = f.units[1]
+	g.hp = 20
+	f.poke(f.hero(), g)
+	f.end_player_turn()
+	check("기절한 요괴: 첫 차례는 쉰다(이어서 기절해 있다)", [f.events.filter(func(e): return e.u == g.id).map(func(e): return e.e), g.stun, g.hold, g.stunned(), f.phase, f.turn], [["skip"], 0, 1, true, "player", 2])
+	# 쉬고 난 뒤 다시 부딪혀도 늘지 않는다
+	f.hero().cell = Vector2i(3, 3)
+	f.hero().origin = f.hero().cell
+	f.poke(f.hero(), g)
+	check("이미 기절해 있으면 다시 기절해도 늘지 않는다", [g.stun, g.hold, f.events.filter(func(e): return e.e == "stun").size()], [0, 1, 0])
+	f.end_player_turn()
+	check("그다음 자기 차례가 시작될 때 깨어나 바로 친다", [f.events.filter(func(e): return e.u == g.id).map(func(e): return e.e).slice(0, 2), f.hero().hp], [["wake", "strike"], 28])
+
+	# 요괴 판단: 근접 요괴는 다가와 친다
+	f = _fight(Board.new(), Vector2i(1, 3), [["grunt", Vector2i(5, 3)]])
+	f.hero().acted = true
+	f.end_player_turn()
+	g = f.units[1]
+	check("근접 요괴: 다가와 친다(공격 2)", [Fight.man(g.cell, Vector2i(1, 3)), f.hero().hp, g.chase], [1, 28, 0])
+	# 못 닿으면 다가가기만 하고 추격 +1
+	f = _fight(Board.new(14, 7), Vector2i(0, 3), [["rock", Vector2i(13, 3)]])
+	f.end_player_turn()
+	g = f.units[1]
+	check("못 닿으면 다가가기만, 추격 +1", [g.cell, f.hero().hp, g.chase], [Vector2i(11, 3), 30, 1])
+	f.end_player_turn()
+	check("추격: 다음 턴 이동 +1", [g.cell, g.chase], [Vector2i(8, 3), 2])
+
+	# 원거리 요괴: 사거리에서 쏜다. 붙지 않는다
+	f = _fight(Board.new(), Vector2i(1, 3), [["archer", Vector2i(6, 3)]])
+	f.end_player_turn()
+	g = f.units[1]
+	check("활: 사거리 3에서 쏜다(붙으러 오지 않는다)", [Fight.man(g.cell, Vector2i(1, 3)) > 1, Fight.man(g.cell, Vector2i(1, 3)) <= 3, f.hero().hp], [true, true, 28])
+	# 둘레 8칸에 붙어 있으면 못 쏘고, 상하좌우로 붙었으면 근접(절반)
+	f = _fight(Board.new(), Vector2i(3, 3), [["archer", Vector2i(4, 4)]])
+	g = f.units[1]
+	check("붙으면 못 쏜다(대각선)", [f.pinned_at(g, g.cell), f.can_hit(g, g.cell, Vector2i(3, 3))], [true, false])
+	f = _fight(Board.new(), Vector2i(3, 3), [["archer", Vector2i(4, 3)]])
+	g = f.units[1]
+	check("상하좌우로 붙으면 근접 절반(1)", [f.can_hit(g, g.cell, Vector2i(3, 3)), f.est_dmg(g, f.hero(), g.cell)], [true, 1])
+	# 바위가 화살을 막는다
+	f = _fight(Board.new(10, 7, [Vector2i(3, 3)]), Vector2i(1, 3), [["archer", Vector2i(4, 3)]])
+	check("바위 너머는 못 쏜다", [f.los(Vector2i(4, 3), Vector2i(1, 3)), f.los(Vector2i(4, 2), Vector2i(1, 2))], [false, true])
+
+	# 아군 이동: 시작 칸에서 이동력(3) 안이면 몇 번이든, 요괴 칸은 못 지나간다
+	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(2, 3)]])
+	var h := f.hero()
+	var r := f.reach(h)
+	check("이동 범위: 3걸음, 요괴 칸은 못 지나 돌아간다", [r.has(Vector2i(3, 2)), r.has(Vector2i(3, 3)), r.has(Vector2i(2, 3)), r.has(Vector2i(1, 0)), r.has(Vector2i(4, 3))], [true, false, false, true, false])
+	f.move_to(h, Vector2i(1, 0))
+	check("옮긴 뒤에도 시작 칸 기준으로 다시 옮긴다", [h.cell, f.move_to(h, Vector2i(1, 5)), h.cell], [Vector2i(1, 0), true, Vector2i(1, 5)])
+
+	# 이기고 지기
+	f = _fight(Board.new(), Vector2i(2, 3), [["fox", Vector2i(3, 3)]])
+	f.poke(f.hero(), f.units[1])
+	check("마지막 요괴를 쓰러뜨리면 이긴다", f.phase, "won")
+	f = _fight(Board.new(), Vector2i(1, 3), [["bearkin", Vector2i(2, 3)]])
+	f.hero().hp = 3
+	f.hero().acted = true
+	f.end_player_turn()
+	check("손오공 체력이 바닥나면 진다", [f.phase, f.hero().hp], ["lost", 0])
+
+	# 미리보기: 복사본에서 해 본 결과(실제 판은 그대로)
+	f = _fight(Board.new(10, 7, [Vector2i(5, 3)]), Vector2i(2, 3), [["grunt", Vector2i(3, 3)], ["rock", Vector2i(4, 3)]])
+	var pv := f.preview("poke", f.units[1].id)
+	check("미리보기: 찌르기", [pv.keys().size(), pv[f.units[1].id].hp, pv[f.units[2].id].cell, pv[f.units[2].id].stun, f.units[1].hp, f.units[2].cell], [2, 0, Vector2i(4, 3), true, 3, Vector2i(4, 3)])
+
+	# 무리: 요기 1단계는 셋(졸개·활), 근접이 하나는 있다
+	f = Fight.new(Board.new(), 3)
+	var ok := true
+	for i in 50:
+		var ks := f.pick_foes(1)
+		ok = ok and ks.size() == 3 and ks.all(func(k): return k in ["grunt", "archer"]) and ks.has("grunt")
+	check("요기 1단계 무리", ok, true)
+	check("요기 5단계: 여섯, 곰 하나 / 폭주 +1", [f.pick_foes(5).size(), f.pick_foes(5)[0], f.pick_foes(7).size()], [6, "bearkin", 8])
+
+	# 판 놓기: 요괴는 손오공에게서 4~7칸, 서로 한 칸 넘게 띄워, 판(11×9) 안
+	var bd := Board.new(32, 20, [Vector2i(10, 8), Vector2i(11, 8), Vector2i(12, 8)])
+	ok = true
+	for s in 20:
+		f = Fight.new(bd, s)
+		var area := f.setup(Fight.make_hero(30, 30, Vector2i(16, 10)), f.pick_foes(3), Vector2i(32, 20))
+		for e in f.foes():
+			var dd := Fight.man(e.cell, Vector2i(16, 10))
+			ok = ok and area.has_point(e.cell) and dd >= 4 and dd <= 7 and bd.fight_stand(e.cell)
+			for o in f.foes():
+				ok = ok and (o == e or Fight.cheb(o.cell, e.cell) >= 2)
+		ok = ok and f.foes().size() == 4 and area.size == Vector2i(11, 9)
+	check("판 놓기: 넷 모두 4~7칸, 서로 띄워, 판 안", ok, true)

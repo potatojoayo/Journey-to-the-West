@@ -289,6 +289,8 @@ func _ready() -> void:
 	_index_floor()
 	_apply_palette()
 	set_zoom(0)   # 가까이 보기로 시작(Z로 넓게)
+	enc_rng.randomize()
+	_enc_plan(doors[1] if doors.size() > 1 else doors[0], player_cell)
 
 
 ## 방 아래 그림은 모두 방의 팔레트 셰이더를 물려받는다(화면 위 글은 CanvasLayer라 빠진다)
@@ -425,6 +427,7 @@ func regenerate(seed_: int) -> void:
 	_index_floor()
 	_apply_palette()
 	set_zoom(zoom_i)
+	_enc_plan(doors[1] if doors.size() > 1 else doors[0], player_cell)
 
 
 # ---------- 방 짓기(방 디자인용) ----------
@@ -1563,6 +1566,11 @@ func _show_frame() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
+	if fight_view != null:   # 싸우는 동안은 전투 화면이 손오공을 움직인다(칸 고르기·찌르기)
+		held.clear()
+		queued = Vector2i.ZERO
+		fight_view.physics(delta)
+		return
 	if full_map != null and full_map.visible:   # 전체 지도가 펴 있으면 방향키는 지도를 민다: 손오공은 뛰던 칸에 내려앉고 선다
 		queued = Vector2i.ZERO
 		tick(Vector2i.ZERO, delta)
@@ -1595,6 +1603,9 @@ func tick(d: Vector2i, delta: float) -> void:
 			hop_t = -1.0          # 내려앉음
 			land_t = LAND_T
 			_rustle_land(player_cell, DIRS[facing])
+			_landed()
+			if fight_view != null:
+				d = Vector2i.ZERO   # 숨은 요괴가 나왔다: 누르고 있어도 더 걷지 않는다
 		elif land_t > 0.0:
 			var u := minf(left, land_t)
 			land_t -= u
@@ -2043,7 +2054,7 @@ static func new_member(id: String) -> Dictionary:
 
 ## 방 p의 요기 단계: 시작방에서 YOGI_DIST 방마다 한 단계(1부터). 5를 넘으면 폭주(HUD에 +N). 숨은 요괴와 싸워 오르는 몫은 전투가 생기면 더한다
 func room_stage(p: Vector2i) -> int:
-	return 1 + floori(float(room_dist.get(p, 0)) / YOGI_DIST)
+	return 1 + floori(float(room_dist.get(p, 0)) / YOGI_DIST) + floori(float(room_fights.get(p, 0)) / YOGI_ENC_N)
 
 
 func new_dungeon(seed_: int) -> void:
@@ -2053,6 +2064,7 @@ func new_dungeon(seed_: int) -> void:
 	visited.clear()
 	visited[room_pos] = true
 	room_met.clear()
+	room_fights.clear()
 	icon_known.clear()
 	boss_seen = false
 	room_seeds.clear()
@@ -2062,6 +2074,216 @@ func new_dungeon(seed_: int) -> void:
 		set_full_map(false)
 	regenerate(world_seed)
 	_refresh_hud()
+
+
+# ---------- 숨은 요괴(전투) ----------
+## 기획(공용 규칙 · M6 프로토타입 encPlan): 방에 들어선 뒤 걸음 수로 나온다. 쉼터·보스방에는 없다(시작방에는 있다).
+## 첫 번째는 다음 문에 닿기 전에 꼭: 들어온 자리에서 다른 문까지 가장 짧은 걸음(문을 나서는 걸음 빼고) hi 안에서
+## max(ENC_MIN, hi/2, 조용한 걸음) ~ hi걸음째. 막다른 방은 ENC_DEAD걸음 안에서. 그다음은 앞 간격 + ENC_MORE(±2)걸음, ENC_LATER보다 짧지 않게.
+## 전투 뒤 ENC_QUIET걸음은 나오지 않는다(방을 옮겨도 이어서 센다). 다시 들어간 방은 처음부터 센다. 걸음은 방 안 칸에 내려앉을 때만 센다
+const ENC_MIN := 5
+const ENC_MORE := 10
+const ENC_DEAD := 16
+const ENC_QUIET := 40
+const ENC_LATER := 60
+const YOGI_ENC_N := 3     # 한 방에서 숨은 요괴가 이만큼 나올 때마다 그 방 요기 +1단계(나갔다 와도 그대로)
+const ELITE_UP := 2       # 정예 무리: 그 방 요기 +2단계짜리 무리(정예 방의 첫 숨은 요괴. 이기면 할 일 끝)
+const FLEE_HP := 3        # 도망: 체력 -3(1 아래로는 안 내려간다), 경험치 없음
+const XP_RANDOM := 30     # 무리 처치 경험치(정예 ×1.5)
+const XP_YOGI := 25       # 요기 단계마다 경험치 +25%
+const COIN_RAND := 6      # 무리 처치 엽전 6±2(정예 ×2)
+const COIN_YOGI := 25     # 요기 단계마다 엽전 +25%
+const LV_HP := 3          # 레벨 업: 최대 체력 +3, 지금 체력도 +3
+var enc_rng := RandomNumberGenerator.new()
+var enc_on := true        # E로 끄고 켠다(방 둘러보기)
+var steps := 0            # 던전에서 걸은 걸음
+var room_steps := 0       # 이 방에 들어선 뒤 걸음
+var enc_next := -1        # 이 방에서 다음 숨은 요괴가 나올 걸음(-1 없음)
+var enc_gap := 0          # 앞 숨은 요괴와의 간격
+var last_fight := -1000000   # 마지막 전투가 끝난 걸음
+var room_fights := {}     # 방 자리 → 숨은 요괴가 나온 수
+var fight_view: FightView # 싸우는 중이면 전투 화면
+var fight_elite := false
+var fight_stage := 1
+
+
+## 방에 들어섰다(ent: 들어온 문, from: 처음 디딜 방 안 칸): 이 방 첫 숨은 요괴 걸음을 정한다
+func _enc_plan(ent: int, from: Vector2i) -> void:
+	room_steps = 0
+	enc_gap = 0
+	enc_next = -1
+	if room_type.get(room_pos, "field") in ["rest", "boss"]:
+		return
+	var dmin := _exit_dist(ent, from)
+	var hi := maxi(2, (ENC_DEAD + 1 if dmin < 0 else dmin) - 1)
+	var quiet := maxi(0, last_fight + ENC_QUIET - steps)
+	if quiet > hi:   # 조용한 걸음이 문까지 이어지면 그 뒤 조금 지나서(문을 지나면 다음 방에서 다시 정한다)
+		enc_next = quiet + enc_rng.randi_range(2, 8)
+	else:
+		enc_next = enc_rng.randi_range(mini(hi, maxi(maxi(ENC_MIN, roundi(hi * 0.5)), quiet)), hi)
+	enc_gap = enc_next
+
+
+## from(방 안, 이 칸을 디디는 것이 첫걸음)에서 들어온 문이 아닌 문 어귀(방 가장자리 다섯 칸)까지 걸음 수. 없으면 -1(막다른 방)
+func _exit_dist(ent: int, from: Vector2i) -> int:
+	var goal := {}
+	for d in doors:
+		if d == ent:
+			continue
+		var side := Vector2i(absi(D4[d].y), absi(D4[d].x))
+		for k in range(-2, 3):
+			goal[door_at(d) + side * k] = true
+	if goal.is_empty() or not walkable(from):
+		return -1
+	var dist := {from: 1}
+	var q: Array[Vector2i] = [from]
+	var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]
+		i += 1
+		if goal.has(c):
+			return dist[c] + 1
+		for dd in D4:
+			var n: Vector2i = c + dd
+			if not dist.has(n) and in_map(n) and walkable(n):
+				dist[n] = dist[c] + 1
+				q.append(n)
+	return -1
+
+
+## 숨은 요괴가 나왔다: 같은 방 다음 것은 앞 간격보다 ENC_MORE걸음쯤(±2) 길게, ENC_QUIET·ENC_LATER보다 짧지 않게
+func _enc_fire() -> void:
+	enc_gap = maxi(maxi(ENC_QUIET, ENC_LATER), enc_gap + ENC_MORE + enc_rng.randi_range(-2, 2))
+	enc_next = room_steps + enc_gap
+
+
+## 마지막 전투 뒤 ENC_QUIET걸음이 아직 안 지났으면 다음 숨은 요괴를 그 뒤로 미룬다
+func _enc_quiet_now() -> void:
+	var q := last_fight + ENC_QUIET - steps
+	if q <= 0 or enc_next < 0:
+		return
+	enc_next = maxi(enc_next, room_steps + q)
+
+
+## 손오공이 칸에 내려앉았다: 방 안이면 한 걸음 세고, 숨은 요괴 걸음이 되면 싸운다
+func _landed() -> void:
+	if fight_view != null or sliding or not in_map(player_cell):
+		return
+	steps += 1
+	room_steps += 1
+	if enc_on and enc_next >= 0 and room_steps >= enc_next:
+		start_fight()
+
+
+## 요기가 짙을수록 경험치·엽전도 많이: 단계마다 +pct%(1단계 ×1)
+static func yogi_mul(st: int, pct: int) -> float:
+	return 1.0 + pct / 100.0 * (maxi(1, st) - 1)
+
+
+## 숨은 요괴와 싸운다(그 자리에서). 정예 방에서 아직 정예를 못 잡았으면 정예 무리(요기 +ELITE_UP, 이 방 요기는 안 올린다)
+func start_fight() -> void:
+	if fight_view != null:
+		return
+	var elite: bool = room_type.get(room_pos, "field") == "elite" and room_todo.has(room_pos)
+	_enc_fire()
+	fight_elite = elite
+	fight_stage = room_stage(room_pos) + (ELITE_UP if elite else 0)
+	if elite:
+		room_met[room_pos] = true
+	else:
+		room_fights[room_pos] = room_fights.get(room_pos, 0) + 1
+	held.clear()
+	queued = Vector2i.ZERO
+	if full_map.visible:
+		set_full_map(false)
+	var f := Fight.new(self, enc_rng.randi())
+	var m: Dictionary = party[0]
+	var h := Fight.make_hero(m["hp"], m["max"], player_cell)
+	h.face = DIRS[facing]
+	var area := f.setup(h, f.pick_foes(fight_stage), Vector2i(MW, MH), elite)
+	reveal_rect(area)
+	fight_view = FightView.new(self, f, area)
+	add_child(fight_view)
+	_refresh_hud()
+
+
+## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업)이나 대가를 치르고 방으로 돌아간다
+func end_fight(how: String) -> void:
+	if fight_view == null:
+		return
+	var f: Fight = fight_view.fight
+	var m: Dictionary = party[0]
+	var msg := ""
+	match how:
+		"won":
+			m["hp"] = f.hero().hp
+			var xp := roundi(XP_RANDOM * yogi_mul(fight_stage, XP_YOGI) * (1.5 if fight_elite else 1.0))
+			var coin := roundi((COIN_RAND + enc_rng.randi_range(-2, 2)) * yogi_mul(fight_stage, COIN_YOGI) * (2.0 if fight_elite else 1.0))
+			coins += coin
+			var ups := gain_xp(m, xp)
+			msg = "%s 경험치 +%d · 엽전 +%d" % ["정예 무리를 물리쳤다!" if fight_elite else "이겼다!", xp, coin]
+			if ups > 0:
+				msg += " · 레벨 업! Lv %d (체력 +%d)" % [m["lv"], LV_HP * ups]
+			if fight_elite:
+				room_todo.erase(room_pos)
+		"fled":
+			m["hp"] = maxi(1, f.hero().hp - FLEE_HP)
+			msg = "도망치다 등을 맞았다: 체력 -%d" % FLEE_HP
+		_:
+			msg = "손오공이 쓰러졌다… 새 던전에서 다시 시작한다"
+	fight_view.queue_free()
+	fight_view = null
+	last_fight = steps
+	_enc_quiet_now()
+	if how == "lost":
+		party = [new_member("wukong")]
+		coins = 0
+		steps = 0
+		last_fight = -1000000
+		new_dungeon(randi() % 100000)
+	elif not fight_elite and room_stage(room_pos) > fight_stage:
+		msg += " · 이 방의 요기가 짙어졌다"
+	_refresh_hud()
+	show_toast(msg)
+
+
+## 경험치를 받고 넘치는 만큼 레벨 업(최대 체력 +LV_HP, 지금 체력도). 오른 레벨 수
+static func gain_xp(m: Dictionary, xp: int) -> int:
+	m["xp"] += xp
+	var n := 0
+	while m["xp"] >= xp_need(m["lv"]):
+		m["xp"] -= xp_need(m["lv"])
+		m["lv"] += 1
+		m["max"] += LV_HP
+		m["hp"] += LV_HP
+		n += 1
+	return n
+
+
+## 전투: 설 수 있는 칸(방 안 걸을 수 있는 칸. 문 밖 숲길에는 서지 않는다)
+func fight_stand(p: Vector2i) -> bool:
+	return in_map(p) and walkable(p)
+
+
+## 전투: 화살·여의봉을 막는 칸(방 밖·나무·바위·절벽·석등·물건). 물은 깊어도 막지 않는다
+func fight_shot(p: Vector2i) -> bool:
+	if not in_map(p) or lantern_cells.has(p) or obj_cells.has(p):
+		return true
+	var v := at(p)
+	return v == TREE or v == ROCK or v == CLIFF
+
+
+## 판(r, 방 칸)을 탐색 어둠에서 모두 밝힌다(싸우는 곳은 다 보여야 한다)
+func reveal_rect(r: Rect2i) -> void:
+	if fow_goal.is_empty():
+		return
+	for y in range((r.position.y + BORDER) * 2, (r.end.y + BORDER) * 2):
+		for x in range((r.position.x + BORDER) * 2, (r.end.x + BORDER) * 2):
+			var i := y * fow_w + x
+			if i >= 0 and i < fow_goal.size() and fow_goal[i] > 0.0:
+				fow_goal[i] = 0.0
+				fading[i] = true
+	_check_found()
 
 
 # ---------- 옆 방으로 넘어가기 ----------
@@ -2111,6 +2333,7 @@ func go_room(x: int, hop := true) -> void:
 	place_player(door_at(e) + D4[e] * (BORDER + 1) + side)
 	facing = DIRS.find(D4[x])   # 가던 쪽을 보고 선다
 	_show_frame()
+	_enc_plan(e, door_at(e) + side)
 	if hop:
 		_start_hop(D4[x])
 
@@ -2279,6 +2502,12 @@ func set_zoom(i: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if fight_view != null:
+		if fight_view.handle(event):
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventKey and event.keycode in [KEY_R, KEY_N, KEY_M, KEY_B, KEY_ESCAPE]:
+			return   # 싸우는 동안은 다시 짓기·새 던전·지도를 막는다
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			set_zoom(zoom_i - 1)
@@ -2306,6 +2535,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_fullscreen()
 			KEY_Y:
 				set_yogi(posmod(yogi + (-1 if event.shift_pressed else 1), YOGI_MAX + 1))
+			KEY_E:
+				enc_on = not enc_on
+				show_toast("숨은 요괴: " + ("나온다" if enc_on else "안 나온다(방 둘러보기)"))
+			KEY_B:
+				if in_map(player_cell) and hop_t < 0.0 and not full_map.visible:
+					start_fight()
 
 
 # ---------- 화면 위 글 ----------

@@ -43,6 +43,7 @@ func _fi(room, c: Vector2i) -> int:   # 탐색 어둠: 칸 가운데 반 칸 번
 func _run() -> void:
 	var room = load("res://scenes/room_design.tscn").instantiate()
 	room.dungeon_seed = 85   # 시험용 던전: 첫 방 문이 오른쪽·왼쪽·아래(첫 방은 room_seed 7 그대로)
+	room.enc_on = false      # 걷기·방 시험 중에는 숨은 요괴가 나오지 않게(숨은 요괴는 맨 끝에서 따로 본다)
 	root.add_child(room)
 	await process_frame
 	check("손오공 하나, 카메라가 따라간다, 가까이 보기로 시작", [room.player != null, room.camera.get_parent() == room.player, room.player_cell, room.camera.zoom], [true, true, room.door_in(1), Vector2.ONE])
@@ -888,6 +889,7 @@ func _run() -> void:
 		[1234, Vector2i.ZERO, [Vector2i.ZERO], false, 0, 1234, true, true])
 	var lk_first: Dictionary = room.room_map.look(Vector2i.ZERO)
 	check("막 시작한 시작방(아직 나간 적 없음)도 지도에 절 기호 + 흰 테두리('?' 아님)", [lk_first["icon"], lk_first["frame"]], ["start", 4])
+	await _encounters(room)
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
 
@@ -945,3 +947,131 @@ func _dungeon_bad(r) -> Array:
 	if lairs.size() != 3 or lairs[0] < 2 or lairs[0] > 5 or lairs[1] < 6 or lairs[1] > 9 or lairs[2] < 10:
 		out.append("굴 자리")
 	return out
+
+
+## 숨은 요괴: 걸음 정하기 · 걸어서 나오기 · 전투 판 · 이기면 보상 · 도망 · 정예 · 쓰러지면 새 던전
+func _encounters(room) -> void:
+	room.enc_rng.seed = 5
+	var ent: int = room.doors[1] if room.doors.size() > 1 else room.doors[0]
+	var hi: int = maxi(2, (room.ENC_DEAD + 1 if room._exit_dist(ent, room.player_cell) < 0 else room._exit_dist(ent, room.player_cell)) - 1)
+	var ok := true
+	for i in 30:
+		room._enc_plan(ent, room.player_cell)
+		ok = ok and room.enc_next >= mini(hi, maxi(room.ENC_MIN, roundi(hi * 0.5))) and room.enc_next <= hi and room.room_steps == 0
+	check("첫 숨은 요괴: 다른 문에 닿기 전(hi=%d) 안에서" % hi, ok, true)
+	room.room_type[room.room_pos] = "rest"
+	room._enc_plan(ent, room.player_cell)
+	var rest_none: int = room.enc_next
+	room.room_type[room.room_pos] = "start"
+	room.last_fight = room.steps
+	room._enc_plan(ent, room.player_cell)
+	check("쉼터에는 없다 / 전투 뒤 40걸음은 조용하다", [rest_none, room.enc_next >= room.ENC_QUIET], [-1, true])
+	room.last_fight = -1000000
+	room.enc_gap = 12
+	room.room_steps = 3
+	room._enc_fire()
+	check("같은 방 다음 숨은 요괴는 60걸음보다 짧지 않다", [room.enc_next - 3 >= 60, room.enc_gap >= 60], [true, true])
+	check("전투 칸: 나무·바위는 화살을 막고 물은 막지 않는다", [room.fight_shot(Vector2i(-1, 0)), room.fight_stand(Vector2i(-1, 0))], [true, false])
+
+	# 걸어서 나온다: 다음 걸음이 숨은 요괴 걸음
+	room.enc_on = true
+	room.place_player(room.player_cell)
+	var dir := Vector2i.ZERO
+	for d in room.D4:
+		if room.walkable(room.player_cell + d) and room.in_map(room.player_cell + d):
+			dir = d
+			break
+	room.enc_next = room.room_steps + 1
+	var st0: int = room.steps
+	room.tick(dir, room.HOP_T + 0.001)
+	var fv = room.fight_view
+	check("걸어서 숨은 요괴 걸음에 내려앉으면 싸운다(걸음 +1, 누르고 있어도 멈춘다)", [fv != null, room.steps - st0, room.hop_t < 0.0], [true, 1, true])
+	if fv == null:
+		return
+	var f: Fight = fv.fight
+	var h: Fight.Unit = f.hero()
+	var far_ok := true
+	for e in f.foes():
+		var dd := Fight.man(e.cell, h.cell)
+		far_ok = far_ok and dd >= 3 and room.fight_stand(e.cell) and room.fow_goal[_fi(room, e.cell)] == 0.0
+	check("요기 1단계 무리 셋, 손오공에게서 떨어져, 판은 밝혀진다, 이 방 숨은 요괴 1번", [f.foes().size(), far_ok, room.room_fights.get(room.room_pos, 0), h.hp, h.max_hp], [3, true, 1, 30, 30])
+	var t := 0.0
+	while fv.busy and t < 5.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	check("요괴가 다 나타나면 손오공 차례", [fv.busy, f.phase, fv.arts.size()], [false, "player", 3])
+
+	# 찌르기: 붙은 요괴 쪽으로 두 번 누르면 찌르고, 요괴 차례가 지나 다시 손오공 차례
+	var g: Fight.Unit = f.foes()[0]
+	var pd := Vector2i.ZERO
+	for d in room.D4:
+		if f.stand_ok(h.cell + d) and f.unit_at(h.cell + d) == null:
+			pd = d
+			break
+	g.cell = h.cell + pd
+	g.face = -pd
+	fv.arts[g.id].cell = g.cell
+	fv.arts[g.id].position = room.foot(g.cell)
+	fv._press_dir(pd)
+	var aimed: bool = fv.aim == "poke" and fv.aim_t == g.id and fv.preview.has(g.id)
+	fv._press_dir(pd)
+	t = 0.0
+	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	check("붙은 요괴 쪽으로 누르면 겨누고(미리보기) 한 번 더 누르면 찌른다 → 요괴 차례 → 2턴", [aimed, g.hp < g.max_hp, f.turn, fv.busy], [true, true, 2, false])
+
+	# 이기면: 경험치 30(첫 레벨 업: 최대 체력 +3) · 엽전 4~8 · 조용한 걸음
+	var m: Dictionary = room.party[0]
+	var hp_before: int = h.hp
+	var c0: int = room.coins
+	room.end_fight("won")
+	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 다음 숨은 요괴는 40걸음 뒤로",
+		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next >= room.room_steps + room.ENC_QUIET],
+		[true, 2, 0, 33, hp_before + 3, true, true])
+
+	# 도망: 체력 -3
+	room.start_fight()
+	fv = room.fight_view
+	t = 0.0
+	while fv.busy and t < 5.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	var hp0: int = fv.fight.hero().hp
+	fv.flee()
+	t = 0.0
+	while room.fight_view != null and t < 3.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	check("도망: 체력 -3, 경험치 없음", [room.fight_view == null, m["hp"], m["xp"]], [true, hp0 - 3, 0])
+
+	# 숨은 요괴 셋마다 그 방 요기 +1
+	room.room_fights[room.room_pos] = 2
+	var y0: int = room.room_stage(room.room_pos)
+	room.room_fights[room.room_pos] = 3
+	check("숨은 요괴가 세 번 나오면 그 방 요기 +1단계", room.room_stage(room.room_pos) - y0, 1)
+	room.room_fights[room.room_pos] = 0
+
+	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 +2 → 3단계 넷), 이기면 할 일 끝, 경험치 ×1.5
+	room.room_type[room.room_pos] = "elite"
+	room.room_todo[room.room_pos] = true
+	room.start_fight()
+	fv = room.fight_view
+	var el := [room.fight_elite, room.fight_stage, fv.fight.foes().size(), fv.fight.foes()[0].name.begins_with("정예"), room.room_met.has(room.room_pos), room.room_fights.get(room.room_pos, 0)]
+	t = 0.0
+	while fv.busy and t < 5.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	var xp0: int = m["xp"]
+	var lv0: int = m["lv"]
+	room.end_fight("won")
+	check("정예 무리: 요기 +2, 넷, 이름에 정예, 지도에 드러남, 이 방 요기는 안 올린다 / 이기면 할 일 끝, 경험치 ×1.5", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1], [true, 3, 4, true, true, 0, false, 68])
+	room.room_type[room.room_pos] = "start"
+
+	# 쓰러지면: 새 던전, 파티 처음부터
+	var ws: int = room.world_seed
+	room.start_fight()
+	room.end_fight("lost")
+	await process_frame
+	check("쓰러지면 새 던전·파티 처음부터(Lv 1, 체력 30, 엽전 0)", [room.fight_view == null, room.world_seed != ws, room.party[0]["lv"], room.party[0]["hp"], room.coins, room.room_pos], [true, true, 1, 30, 0, Vector2i.ZERO])
+	room.enc_on = false

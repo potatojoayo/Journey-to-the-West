@@ -107,55 +107,60 @@ def paint(im, rows, ox, oy, z=1, outline=None):
                 dr.rectangle([ox + x * z, oy + y * z, ox + x * z + z - 1, oy + y * z + z - 1], fill=PAL[ch])
 
 
-order = D['atlas_order']
-sps = {s['id']: s for s in D['sprites']}
-for s in D['sprites']:
-    for d in ('down', 'up', 'left'):
-        assert len(s[d]) == T and all(len(r) == T for r in s[d]), (s['id'], d)
-        assert set(''.join(s[d])) <= set(PAL), (s['id'], d)
-FR = {i: frames(sps[i]) for i in order}
+def main():
+    order = D['atlas_order']
+    sps = {s['id']: s for s in D['sprites']}
+    for s in D['sprites']:
+        for d in ('down', 'up', 'left'):
+            assert len(s[d]) == T and all(len(r) == T for r in s[d]), (s['id'], d)
+            assert set(''.join(s[d])) <= set(PAL), (s['id'], d)
+    FR = {i: frames(sps[i]) for i in order}
 
-atlas = Image.new('RGBA', (T * 4, T * ROWS * len(order)), (0, 0, 0, 0))
-for n, i in enumerate(order):
-    sheet = Image.new('RGBA', (T * 4, T * ROWS), (0, 0, 0, 0))
-    for row in range(ROWS):
-        for col in range(4):
-            paint(sheet, FR[i][row][col], col * T, row * T)
-    sheet.save(os.path.join(HERE, '%s-sheet-16.png' % i))
-    atlas.alpha_composite(sheet, (0, n * T * ROWS))
-atlas.save(os.path.join(HERE, 'blackwind-atlas-16.png'))
-
-# 미리보기: 요괴마다 한 줄, 방향마다 걷기 0·1·3 · 숨 내쉼 · 깜빡임(걷기 2는 0과 같아 뺀다), 4배
-SHOW = (0, 1, 3, 4, 5)
-Z = 4; cw = T * Z + 4; gap = 16
-prev = Image.new('RGBA', (8 + 4 * (len(SHOW) * cw + gap), 8 + len(order) * (T * Z + 8)), (8, 10, 11, 255))
-pd = ImageDraw.Draw(prev)
-for n, i in enumerate(order):
-    for col in range(4):
-        for k, row in enumerate(SHOW):
-            x = 8 + col * (len(SHOW) * cw + gap) + k * cw; y = 8 + n * (T * Z + 8)
-            pd.rectangle([x, y, x + T * Z - 1, y + T * Z - 1], fill=(16, 27, 27, 255))
-            paint(prev, FR[i][row][col], x, y, Z)
-prev.save(os.path.join(HERE, 'preview.png'))
-
-
-def gif(name, seq, lift=False):
-    """seq = [(행, 밀리초)], 4배, 둘레에 0번 윤곽(게임처럼). lift면 걷기 1·3에서 그림 전체를 1도트 띄운다(게임에서 칸을 뛸 때처럼)"""
-    Z = 4; cw = T * Z + 12
-    ims = []
-    for row, ms in seq:
-        im = Image.new('RGB', (8 + 4 * cw, 8 + len(order) * (T * Z + 12)), (16, 27, 27))
-        up = Z if lift and row in (1, 3) else 0
-        for n, i in enumerate(order):
+    atlas = Image.new('RGBA', (T * 4, T * ROWS * len(order)), (0, 0, 0, 0))
+    for n, i in enumerate(order):
+        sheet = Image.new('RGBA', (T * 4, T * ROWS), (0, 0, 0, 0))
+        for row in range(ROWS):
             for col in range(4):
-                paint(im, FR[i][row][col], 8 + col * cw, 8 + n * (T * Z + 12) - up, Z, outline=PAL['k'])
-        ims.append(im)
-    ims[0].save(os.path.join(HERE, name), save_all=True, append_images=ims[1:],
-                duration=[ms for _, ms in seq], loop=0, disposal=1)
+                paint(sheet, FR[i][row][col], col * T, row * T)
+        sheet.save(os.path.join(HERE, '%s-sheet-16.png' % i))
+        atlas.alpha_composite(sheet, (0, n * T * ROWS))
+    atlas.save(os.path.join(HERE, 'blackwind-atlas-16.png'))
+
+    # 미리보기: 요괴마다 한 줄, 방향마다 걷기 0·1·3 · 숨 내쉼 · 깜빡임(걷기 2는 0과 같아 뺀다), 4배
+    SHOW = (0, 1, 3, 4, 5)
+    Z = 4; cw = T * Z + 4; gap = 16
+    prev = Image.new('RGBA', (8 + 4 * (len(SHOW) * cw + gap), 8 + len(order) * (T * Z + 8)), (8, 10, 11, 255))
+    pd = ImageDraw.Draw(prev)
+    for n, i in enumerate(order):
+        for col in range(4):
+            for k, row in enumerate(SHOW):
+                x = 8 + col * (len(SHOW) * cw + gap) + k * cw; y = 8 + n * (T * Z + 8)
+                pd.rectangle([x, y, x + T * Z - 1, y + T * Z - 1], fill=(16, 27, 27, 255))
+                paint(prev, FR[i][row][col], x, y, Z)
+    prev.save(os.path.join(HERE, 'preview.png'))
 
 
-# 게임 걸음: 한 칸 뛰는 0.12초는 걷기 1(다음 칸은 3), 내려앉아 디디는 0.05초는 서 있기
-gif('walk.gif', [(1, 120), (0, 50), (3, 120), (0, 50)], lift=True)
-gif('walk-slow.gif', [(0, 400), (1, 400), (2, 400), (3, 400)])
-gif('idle.gif', [(0, 600), (4, 600), (0, 600), (4, 600), (0, 480), (5, 120)])
-print('rendered %d yokai: sheets, atlas, preview, walk.gif, walk-slow.gif, idle.gif' % len(order))
+    def gif(name, seq, lift=False):
+        """seq = [(행, 밀리초)], 4배, 둘레에 0번 윤곽(게임처럼). lift면 걷기 1·3에서 그림 전체를 1도트 띄운다(게임에서 칸을 뛸 때처럼)"""
+        Z = 4; cw = T * Z + 12
+        ims = []
+        for row, ms in seq:
+            im = Image.new('RGB', (8 + 4 * cw, 8 + len(order) * (T * Z + 12)), (16, 27, 27))
+            up = Z if lift and row in (1, 3) else 0
+            for n, i in enumerate(order):
+                for col in range(4):
+                    paint(im, FR[i][row][col], 8 + col * cw, 8 + n * (T * Z + 12) - up, Z, outline=PAL['k'])
+            ims.append(im)
+        ims[0].save(os.path.join(HERE, name), save_all=True, append_images=ims[1:],
+                    duration=[ms for _, ms in seq], loop=0, disposal=1)
+
+
+    # 게임 걸음: 한 칸 뛰는 0.12초는 걷기 1(다음 칸은 3), 내려앉아 디디는 0.05초는 서 있기
+    gif('walk.gif', [(1, 120), (0, 50), (3, 120), (0, 50)], lift=True)
+    gif('walk-slow.gif', [(0, 400), (1, 400), (2, 400), (3, 400)])
+    gif('idle.gif', [(0, 600), (4, 600), (0, 600), (4, 600), (0, 480), (5, 120)])
+    print('rendered %d yokai: sheets, atlas, preview, walk.gif, walk-slow.gif, idle.gif' % len(order))
+
+
+if __name__ == '__main__':
+    main()
