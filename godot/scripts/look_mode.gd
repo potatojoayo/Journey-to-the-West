@@ -116,7 +116,7 @@ func _draw() -> void:
 		draw_rect(Rect2(p.x if sx > 0 else p.x - 2, p.y if sy > 0 else p.y - L, 2, L), gold)
 
 
-## 화면 아래 정보 칸 + 위 가운데 '살펴보기' + 오른쪽 아래 키 상자
+## 화면 아래 정보 칸 + 위 가운데 '살펴보기' + 오른쪽 아래 키 칸
 class InfoPanel extends Control:
 	const W_FIELD := 380
 	const H := 58
@@ -146,7 +146,7 @@ class InfoPanel extends Control:
 			x = maxf(x, room.HUD_MARGIN + room.party_hud.size_d.x * room.MAP_SCALE + 8)
 			x = minf(x, vs.x - cw - 18 - w)
 		var r := Rect2(x, vs.y - H - 4, w, H)
-		FightView.draw_box(self, r, Color(room.pcol(0), 0.9), room.pcol(2), false)
+		FightView.draw_box(self, r, Color(room.pcol(0), 0.9), room.pcol(3))
 		if info.is_empty():
 			return
 		var tx := r.position.x + 10

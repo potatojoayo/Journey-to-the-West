@@ -3386,12 +3386,12 @@ class TallGrass extends Sprite2D:
 ##  - 지금 방: 흰 4번 테두리(지도에 하나뿐). 안은 정체가 드러났으면 기호·빈 방이면 빈칸, 아직 모르면 '?'(탐색 중, 모른 채 나오면 점 셋). 손오공 얼굴은 그리지 않는다
 ##  - 보스방 바로 옆 방에 들어서면 보스방이 붉은 6번 테두리로 뜨고, 그 문 이음선은 붉은 봉인 문(두 줄 굵기에 금빛 점)
 ##  - 문: 가 본 방의 문마다 옆 칸으로 이음선(흙길 5번)
-## 바탕은 검정, 바깥 테두리는 한 칸 건너 찍은 짙은 1번 점선. 색은 장면 팔레트(맑은 날 색)를 따른다
+## 바탕은 검정, 바깥 테두리는 짙은 1번 실선(다른 창과 같은 FightView.draw_box). 색은 장면 팔레트(맑은 날 색)를 따른다
 class RoomMap extends Control:
 	const CW := 11                # 방 한 칸(픽셀)
 	const CH := 11
 	const GAP := 3                # 칸 사이(문 이음선이 지나간다)
-	const EDGE := 1               # 바깥 점선 테두리
+	const EDGE := 1               # 바깥 테두리
 	const BG_ALPHA := 0.6           # 작은 지도 바탕 불투명도(방 칸 안은 다 까맣게)
 	const FULL_BG_ALPHA := 0.8      # 전체 지도는 화면 대부분을 덮으니 더 진하게
 	const ICON := {   # 7×7. 숫자는 팔레트 번호
@@ -3492,13 +3492,7 @@ class RoomMap extends Control:
 		var clip := inner()
 		var bg: Color = room.pcol(0)
 		bg.a = FULL_BG_ALPHA if full else BG_ALPHA
-		draw_rect(Rect2(0, 0, W, Hh), bg)   # 바탕은 반투명(뒤 방이 비친다)
-		for x in range(0, W, 2):   # 바깥 점선
-			draw_rect(Rect2(x, 0, 1, 1), room.pcol(1))
-			draw_rect(Rect2(x, Hh - 1, 1, 1), room.pcol(1))
-		for y in range(0, Hh, 2):
-			draw_rect(Rect2(0, y, 1, 1), room.pcol(1))
-			draw_rect(Rect2(W - 1, y, 1, 1), room.pcol(1))
+		FightView.draw_box(self, Rect2(0, 0, W, Hh), bg, room.pcol(1), 1.0)   # 바탕은 반투명(뒤 방이 비친다) + 바깥 실선
 		for v in room.visited:   # 문 이음선(보스방으로 가는 문은 붉은 봉인 문)
 			var r := cell_rect(v)
 			if r.size == Vector2.ZERO:

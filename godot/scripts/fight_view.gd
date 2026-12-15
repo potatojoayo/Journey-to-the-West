@@ -7,8 +7,8 @@ extends Node2D
 ##   기절하면 머리 위에 금빛 고리(7번)가 걸리고 작은 별 둘(4번)이 돈다(Halo, 고리 뒤쪽 반은 그림 뒤·앞쪽 반은 그림 앞).
 ##   쉬고 난 뒤 아직 기절(곧 깨어남)이면 점을 하나 걸러 찍은 고리만
 ## - 전투 HUD(화면 아래): 왼쪽부터 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브만). 칸마다 번호·이름·쿨타임·두 줄 설명,
-##   바탕은 반투명 0번, 테두리 2번 점선(고른 칸은 실선 + 바탕 1번), 쿨타임 중이면 한 단계 어둡게 + 남은 턴.
-##   오른쪽 아래에 키 상자(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소, 대기 방향을 고르는 중이면 Space 대기 · Esc 취소).
+##   보통은 검은 바탕에 초록 3번 실선·크림 글, 고른 칸은 초록 3번으로 채운 칸(FightView.draw_tile)에 검은 글, 쿨타임 중이면 어두운 1번 선 + 남은 턴.
+##   오른쪽 아래에 초록 키보드 키와 그 아래 하는 일(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소, 대기 방향을 고르는 중이면 Space 대기 · Esc 취소).
 ##   파티·엽전 HUD는 전투 동안 숨긴다
 ## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 1번 바탕 + 2번 경계, 마우스를 올린 칸은 4번 귀퉁이.
 ##   겨누면 이동 범위 대신 스킬이 닿는 칸을 붉은(6번) 칸 모양으로, 맞을 요괴에 4번 귀퉁이, 밀려날 길은 점선(4번),
@@ -21,7 +21,7 @@ extends Node2D
 ##   겨누는 중 방향키는 방향만 바꾸고 Space로 확정, Esc 겨눔 취소(스킬은 보던 쪽으로 돌아가고, 대기 방향은 고른 쪽 그대로.
 ##   겨누지 않았으면 시작 칸으로),
 ##   F 두 번 도망(체력 -3). 마우스: 칸을 누르면 그리로 걷고, 겨누는 중이면 마우스 쪽으로 방향, 누르면 확정.
-##   스킬 칸·키 상자를 누르면 그 키를 누른 것과 같다
+##   스킬 칸·키 칸을 누르면 그 키를 누른 것과 같다
 
 const HOP_T := 0.12
 const LAND_T := 0.05
@@ -1246,25 +1246,55 @@ static func draw_halo(ci: CanvasItem, c: Vector2, front: bool, spin: float, star
 			ci.draw_rect(Rect2(p + o, Vector2(2, 2)), RoomDesign.ix(4))
 
 
-## 반투명 칸 + 테두리(1도트 = 2픽셀). solid면 실선, 아니면 1도트 찍고 1도트 띄운 점선
-static func draw_box(ci: CanvasItem, r: Rect2, bg: Color, edge: Color, solid: bool, thick_bottom := false) -> void:
-	ci.draw_rect(r, bg)
+## 창: 반투명 바탕 + 실선 테두리(굵기 u픽셀 = 1도트, 보통 2. 두 배로 그리는 작은 지도는 1). 네 귀퉁이는 도트 계단 둘로 둥글게
+static func draw_box(ci: CanvasItem, r: Rect2, bg: Color, edge: Color, u := 2.0) -> void:
+	fill_round(ci, r, bg, u)
+	frame_round(ci, r, edge, u)
+
+
+## 둥근 네모 안을 칠한다(귀퉁이 계단 한 칸 = u). 겹쳐 칠하지 않아 반투명 색도 고르다
+static func fill_round(ci: CanvasItem, r: Rect2, col: Color, u := 2.0) -> void:
 	var x := r.position.x
 	var y := r.position.y
 	var w := r.size.x
 	var h := r.size.y
-	if solid:
-		ci.draw_rect(Rect2(x, y, w, 2), edge)
-		ci.draw_rect(Rect2(x, y + h - (4 if thick_bottom else 2), w, 4 if thick_bottom else 2), edge)
-		ci.draw_rect(Rect2(x, y, 2, h), edge)
-		ci.draw_rect(Rect2(x + w - 2, y, 2, h), edge)
-		return
-	for k in range(0, int(w), 4):
-		ci.draw_rect(Rect2(x + k, y, 2, 2), edge)
-		ci.draw_rect(Rect2(x + k, y + h - 2, 2, 2), edge)
-	for k in range(0, int(h), 4):
-		ci.draw_rect(Rect2(x, y + k, 2, 2), edge)
-		ci.draw_rect(Rect2(x + w - 2, y + k, 2, 2), edge)
+	ci.draw_rect(Rect2(x + u * 2, y, w - u * 4, u), col)
+	ci.draw_rect(Rect2(x + u, y + u, w - u * 2, u), col)
+	ci.draw_rect(Rect2(x, y + u * 2, w, h - u * 4), col)
+	ci.draw_rect(Rect2(x + u, y + h - u * 2, w - u * 2, u), col)
+	ci.draw_rect(Rect2(x + u * 2, y + h - u, w - u * 4, u), col)
+
+
+## 둥근 네모 테두리(굵기 u, 귀퉁이는 비스듬한 도트 하나)
+static func frame_round(ci: CanvasItem, r: Rect2, col: Color, u := 2.0) -> void:
+	var x := r.position.x
+	var y := r.position.y
+	var w := r.size.x
+	var h := r.size.y
+	ci.draw_rect(Rect2(x + u * 2, y, w - u * 4, u), col)
+	ci.draw_rect(Rect2(x + u * 2, y + h - u, w - u * 4, u), col)
+	ci.draw_rect(Rect2(x, y + u * 2, u, h - u * 4), col)
+	ci.draw_rect(Rect2(x + w - u, y + u * 2, u, h - u * 4), col)
+	for c in [Vector2(x + u, y + u), Vector2(x + w - u * 2, y + u), Vector2(x + u, y + h - u * 2), Vector2(x + w - u * 2, y + h - u * 2)]:
+		ci.draw_rect(Rect2(c, Vector2(u, u)), col)
+
+
+## 채운 칸(고른 스킬 칸·물건 칸): col로 채우고 아래 u픽셀만 어둡게(두께). 귀퉁이는 둥글게
+static func draw_tile(ci: CanvasItem, r: Rect2, col: Color, u := 2.0) -> void:
+	fill_round(ci, r, col, u)
+	ci.draw_rect(Rect2(r.position.x + u * 2, r.end.y - u, r.size.x - u * 4, u), col.darkened(0.55))
+
+
+## 키보드 키 하나(1도트 = u픽셀, 각진 귀퉁이): 어두운 몸통 위에 윗면(col, 맨 윗줄은 밝게)이 앉고 아래 2도트는 옆면.
+## down이면 눌린 키: 윗면이 1도트 내려앉아 옆면이 1도트만 보인다. 키 이름은 윗면 가운데에 ink 글
+static func draw_key(ci: CanvasItem, r: Rect2, col: Color, label: String, font: Font, size: int, ink: Color, down := false, u := 2.0) -> void:
+	var sink := u if down else 0.0
+	ci.draw_rect(Rect2(r.position.x, r.position.y + sink, r.size.x, r.size.y - sink), col.darkened(0.55))
+	var face := Rect2(r.position.x, r.position.y + sink, r.size.x, r.size.y - u * 2)
+	ci.draw_rect(face, col)
+	ci.draw_rect(Rect2(face.position.x, face.position.y, face.size.x, 1), col.lightened(0.4))
+	var base := face.position.y + (face.size.y + font.get_ascent(size) - font.get_descent(size)) / 2.0
+	PartyUI.text(ci, font, Vector2(face.get_center().x, base), label, size, ink, 1)
 
 
 ## 검은 테두리를 두른 글(화면 위 HUD용). align 0 왼쪽 · 1 가운데 · 2 오른쪽(x가 그 끝)
@@ -1275,7 +1305,7 @@ static func hud_text(ci: CanvasItem, font: Font, at: Vector2, t: String, size: i
 	ci.draw_string(font, p.round(), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
-## 화면 아래 왼쪽부터 스킬 칸: 배운 스킬만, 옆으로 넓은 칸(오른쪽 키 상자 자리를 남기고 칸 수에 맞춰 좁아진다)
+## 화면 아래 왼쪽부터 스킬 칸: 배운 스킬만, 옆으로 넓은 칸(오른쪽 키 칸 자리를 남기고 칸 수에 맞춰 좁아진다)
 class SkillBar extends Control:
 	const W_MAX := 128
 	const GAP := 4
@@ -1334,24 +1364,29 @@ class SkillBar extends Control:
 			var x := float(i * (sw + GAP))
 			var cool: bool = s.left > 0
 			var sel: bool = v.can_act() and (v.aim == s.id or hot == i)
-			var bg: Color = Color(v.room.pcol(1), 0.78) if sel else Color(v.room.pcol(0), 0.6)
-			FightView.draw_box(self, Rect2(x, 0, sw, FightView.BAR_H), bg, v.room.pcol(1 if cool else 2), sel)
-			var ink: Color = v.room.pcol(2 if cool else 4)
-			FightView.hud_text(self, bold, Vector2(x + 8, 15), "%d  %s" % [i + 1, s.name], 11, ink)
+			var r := Rect2(x, 0, sw, FightView.BAR_H)
+			if sel:   # 고른 칸: 초록 3번으로 채우고 검은 글
+				FightView.draw_tile(self, r, v.room.pcol(3))
+			else:   # 보통은 검은 바탕에 초록 3번 실선, 쿨타임 중이면 어두운 1번 선
+				FightView.draw_box(self, r, Color(v.room.pcol(0), 0.85), v.room.pcol(1 if cool else 3))
+			var ink: Color = v.room.pcol(0 if sel else (2 if cool else 4))
+			var big: Color = v.room.pcol(0 if sel else 4)
+			PartyUI.text(self, bold, Vector2(x + 8, 15), "%d  %s" % [i + 1, s.name], 11, ink)
 			if cool:
-				FightView.hud_text(self, bold, Vector2(x + sw - 15, 18), str(s.left), 17, v.room.pcol(4), 2)
-				FightView.hud_text(self, bold, Vector2(x + sw - 5, 17), "턴", 9, v.room.pcol(4), 2)
+				PartyUI.text(self, bold, Vector2(x + sw - 15, 18), str(s.left), 17, big, 2)
+				PartyUI.text(self, bold, Vector2(x + sw - 5, 17), "턴", 9, big, 2)
 			else:
-				FightView.hud_text(self, font, Vector2(x + sw - 6, 14), "쿨 %d" % s.cd if s.cd > 0 else String(s.tag), 8, ink, 2)
+				PartyUI.text(self, font, Vector2(x + sw - 6, 14), "쿨 %d" % s.cd if s.cd > 0 else String(s.tag), 8, ink, 2)
 			var lines: PackedStringArray = String(s.desc).split("\n")
 			for k in lines.size():
-				FightView.hud_text(self, font, Vector2(x + 8, 31 + k * 11), lines[k], 9, ink)
+				PartyUI.text(self, font, Vector2(x + 8, 31 + k * 11), lines[k], 9, ink)
 
 
-## 화면 오른쪽 아래 키 상자: 키보드 키 모양(아래 테두리만 두껍게) + 아래에 하는 일. 누르면 그 키를 누른 것과 같다
+## 화면 오른쪽 아래 키: 창 안 키와 같은 작은 초록 키보드 키(PartyUI.draw_caps 크기) + 그 아래에 하는 일. 누르면 그 키를 누른 것과 같다
 class KeyCaps extends Control:
-	const ROOM := 76        # 스킬 칸이 남겨 두는 폭(키 상자 + 사이)
-	const H := 16
+	const KEY_H := PartyUI.KeyCapsH
+	const GAP := 6
+	const ROOM := 6 + 40 + GAP + 24 + 8   # 스킬 칸이 남겨 두는 폭(오른쪽 여백 + Space·한 글자 키 + 사이)
 	var view
 	var caps: Array = []    # [키, 하는 일, Rect2]
 	var hot := -1
@@ -1377,11 +1412,10 @@ class KeyCaps extends Control:
 		caps.clear()
 		var x := 0.0
 		for p in pairs:
-			var w := maxi(18, int(font.get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x) + 12)
-			w += w % 2
-			caps.append([p[0], p[1], Rect2(x, 8, w, H)])
-			x += w + 6
-		var total := x - 6
+			var w := PartyUI._cap_w(font, p[0])
+			caps.append([p[0], p[1], Rect2(x, FightView.BAR_H - KEY_H - 16, w, KEY_H)])   # 아래 글이 스킬 칸 바닥에 맞게
+			x += w + GAP
+		var total := x - GAP
 		offset_left = -6 - total
 		offset_right = -6
 		offset_top = -FightView.BAR_H - 4
@@ -1392,7 +1426,7 @@ class KeyCaps extends Control:
 	func _cap_at(p: Vector2) -> int:
 		for i in caps.size():
 			var r: Rect2 = caps[i][2]
-			if r.grow(3).has_point(p) or Rect2(r.position.x, r.end.y, r.size.x, 16).has_point(p):
+			if Rect2(r.position.x, 0, r.size.x, FightView.BAR_H).has_point(p):   # 키와 그 아래 글
 				return i
 		return -1
 
@@ -1419,10 +1453,8 @@ class KeyCaps extends Control:
 		var font := get_theme_default_font()
 		for i in caps.size():
 			var r: Rect2 = caps[i][2]
-			var on: bool = (hot == i and v.can_act()) or (caps[i][0] == "F" and v.flee_t > 0.0)
-			var bg: Color = Color(v.room.pcol(1), 0.78) if on else Color(v.room.pcol(0), 0.6)
-			FightView.draw_box(self, r, bg, v.room.pcol(2), true, true)
-			FightView.hud_text(self, font, Vector2(r.get_center().x, r.position.y + 11), caps[i][0], 9, v.room.pcol(4), 1)
+			var on: bool = (hot == i and v.can_act()) or (caps[i][0] == "F" and v.flee_t > 0.0)   # 마우스를 올렸거나 도망을 한 번 눌렀으면 눌린 밝은 4번 키
+			FightView.draw_key(self, r, v.room.pcol(4 if on else 3), caps[i][0], font, 9, v.room.pcol(0), on)
 			FightView.hud_text(self, font, Vector2(r.get_center().x, r.end.y + 13), caps[i][1], 9, v.room.pcol(4), 1)
 
 
