@@ -74,7 +74,8 @@ func _run() -> void:
 				best = [c, -d, e]
 	if best != null:
 		await fv._move_hero(best[0])
-		fv._press_dir(best[1])
+		fv._press_dir(best[1])   # 요괴 쪽으로 돌아서기만
+		fv._toggle_poke()        # 1: 찌르기 겨눔
 		for i in 10:
 			await process_frame
 		await _snap("3_poke_aim")
@@ -99,6 +100,7 @@ func _run() -> void:
 			if Fight.man(e.cell, h.cell) == 1:
 				adj = e
 		if adj != null:
+			fv._toggle_poke()
 			fv._press_dir(adj.cell - h.cell)
 			for i in 10:
 				await process_frame

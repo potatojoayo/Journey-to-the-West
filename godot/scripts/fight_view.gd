@@ -7,14 +7,15 @@ extends Node2D
 ## - 전투 HUD(화면 아래): 왼쪽부터 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브만). 칸마다 번호·이름·쿨타임·두 줄 설명,
 ##   바탕은 반투명 0번, 테두리 2번 점선(고른 칸은 실선 + 바탕 1번), 쿨타임 중이면 한 단계 어둡게 + 남은 턴.
 ##   오른쪽 아래에 키 상자(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소). 파티·엽전 HUD는 전투 동안 숨긴다
-## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 모서리 점, 마우스를 올린 칸은 4번 모서리.
-##   겨누면 맞을 요괴에 붉은 모서리(6번), 밀려날 길은 점선(4번), 멈출 칸은 네모, 부딪힐 자리에 금빛 불꽃(7번).
+## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 1번 바탕 + 2번 경계, 마우스를 올린 칸은 4번 귀퉁이.
+##   겨누면 이동 범위 대신 스킬이 닿는 칸을 붉은(6번) 칸 모양으로, 맞을 요괴에 4번 귀퉁이, 밀려날 길은 점선(4번),
+##   설 자리에는 그 요괴가 반투명하게(멈춘 모습, 천천히 옅어졌다 짙어진다).
 ##   위에는 들어갈 피해 숫자(쓰러지면 X)와 기절할 요괴의 빈 별
-## - 조작(손오공 차례): 방향키·WASD 한 칸씩(이번 턴 시작 칸에서 3걸음 안), 요괴 쪽으로 누르면 찌르기를 겨누고 한 번 더 누르면 찌른다.
-##   보는 쪽과 다른 방향 키는 한 번 누르면 돌아서기만 하고, 누르고 있으면 돌아선 뒤 그쪽으로 계속 걷는다.
-##   1 찌르기 겨눔(바라보는 쪽 요괴 먼저, 방향키로 바꾼다), 2 또는 Q 늘어나라 여의봉! 겨눔(방향키로 방향, 같은 쪽 한 번 더나 Space로),
-##   Space 확정(겨누지 않았으면 대기 = 턴 끝), Esc 겨눔 취소(겨누지 않았으면 시작 칸으로), F 두 번 도망(체력 -3).
-##   마우스: 칸을 누르면 그리로 걷고, 붙은 요괴에 올리면 찌르기 미리보기 · 누르면 찌른다. 떨어진 요괴를 누르면 등 뒤 칸부터 다가가 겨눈다.
+## - 조작(손오공 차례): 방향키·WASD 한 칸씩(이번 턴 시작 칸에서 3걸음 안). 보는 쪽과 다른 방향 키는 한 번 누르면 돌아서기만 하고,
+##   누르고 있으면 돌아선 뒤 그쪽으로 계속 걷는다. 요괴 쪽으로 눌러도 돌아서기만 한다(스킬은 숫자 키·스킬 칸으로만 고른다).
+##   1 찌르기 겨눔(바라보는 쪽 먼저, 그쪽에 요괴가 없으면 요괴가 붙은 쪽), 2 또는 Q 늘어나라 여의봉! 겨눔(맞힐 요괴가 있는 쪽 먼저).
+##   겨누는 중 방향키는 방향만 바꾸고 Space로 확정(겨누지 않았으면 Space는 대기 = 턴 끝), Esc 겨눔 취소(겨누지 않았으면 시작 칸으로),
+##   F 두 번 도망(체력 -3). 마우스: 칸을 누르면 그리로 걷고, 겨누는 중이면 마우스 쪽으로 방향, 누르면 확정.
 ##   스킬 칸·키 상자를 누르면 그 키를 누른 것과 같다
 
 const HOP_T := 0.12
@@ -46,10 +47,11 @@ var area := Rect2i()
 var marks: Marks               # 바닥 표시
 var top: Top                   # 위 표시(숫자·별·여의봉)
 var arts := {}                 # 요괴 id → FoeArt
+var ghosts := {}               # 요괴 id → Ghost(겨눔 미리보기: 밀려나 설 자리의 반투명 요괴)
 var busy := true               # 보여 주는 중(조작을 받지 않는다)
 var walking := false           # 손오공이 고른 칸으로 걷는 중(조작은 막고, 바닥 표시·안내 글은 그대로)
 var aim := ""                  # "" · poke · stretch
-var aim_t := -1                # 찌르기 겨눈 요괴 id
+var aim_t := -1                # 찌르기가 맞힐 요괴 id(겨눈 쪽에 붙은 요괴, 없으면 -1)
 var aim_dir := Vector2i.ZERO
 var hover := NO
 var preview := {}              # 미리보기(Fight.preview)
@@ -58,7 +60,6 @@ var info: Label               # 마우스를 올린 요괴의 체력·공격·�
 var bar: SkillBar
 var keys: KeyCaps
 var done := ""                 # won · lost · fled (끝나면 room.end_fight로 알린다)
-var aim_from_mouse := true     # 찌르기 겨눔을 마우스로 했나(마우스가 떠나면 푼다)
 var held: Array[Vector2i] = [] # 누르고 있는 방향(나중에 누른 것이 끝)
 var held_t := 0.0              # 마지막으로 누른 방향을 누르고 있은 시간
 var queued := Vector2i.ZERO    # 걷는 동안 새로 누른 방향(짧게 눌렀다 놓아도 다 걸은 뒤 한 칸 더)
@@ -112,7 +113,7 @@ func _exit_tree() -> void:
 	for n in [marks, top]:
 		if is_instance_valid(n):
 			n.queue_free()
-	for a in arts.values():
+	for a in arts.values() + ghosts.values():
 		if is_instance_valid(a):
 			a.queue_free()
 
@@ -504,25 +505,12 @@ func _set_hover(c: Vector2i) -> void:
 	if c == hover:
 		return
 	hover = c
-	if not busy and done == "":
-		if aim == "stretch":
-			var d := _dir_to(c)
-			if d != Vector2i.ZERO and d != aim_dir:
-				aim_dir = d
-				preview = fight.preview("stretch", d)
-		elif aim == "" or aim == "poke":
-			var o := fight.unit_at(c)
-			var h := fight.hero()
-			if o != null and not o.ally and Fight.man(o.cell, h.cell) == 1:
-				aim = "poke"
-				aim_t = o.id
-				preview = fight.preview("poke", o.id)
-			elif aim == "poke" and aim_from_mouse:
-				aim = ""
-				aim_t = -1
-				preview = {}
+	# 겨누는 중이면 마우스 쪽으로 방향을 바꾼다(겨누지 않았을 때 요괴에 올려도 겨누지 않는다: 스킬은 숫자 키·스킬 칸으로만 고른다)
+	if not busy and done == "" and aim != "" and c != NO:
+		var d := _dir_to(c)
+		if d != Vector2i.ZERO and d != aim_dir:
+			_set_aim(aim, d)
 	_refresh()
-
 
 
 ## 손오공에서 c쪽(같은 줄이면 그 방향, 아니면 가로·세로 중 큰 쪽)
@@ -530,36 +518,34 @@ func _dir_to(c: Vector2i) -> Vector2i:
 	return Fight.away(fight.hero().cell, c)
 
 
-func _press_dir(d: Vector2i) -> void:
+## 겨눔: kind(poke · stretch)를 d쪽으로. 손오공이 그쪽을 보고, 맞을 요괴와 미리보기를 새로 한다
+func _set_aim(kind: String, d: Vector2i) -> void:
 	var h := fight.hero()
-	aim_from_mouse = false
-	if aim == "stretch":
-		if aim_dir == d:
-			_confirm()
-		else:
-			aim_dir = d
-			preview = fight.preview("stretch", d)
-			room.facing = DIRS.find(d)
-			room._show_frame()
-			_refresh()
-		return
-	var to := h.cell + d
-	var o := fight.unit_at(to)
-	if o != null and not o.ally:
-		if aim == "poke" and aim_t == o.id:
-			_confirm()
-		else:
-			aim = "poke"
+	aim = kind
+	aim_dir = d
+	room.facing = DIRS.find(d)
+	room._show_frame()
+	aim_t = -1
+	if kind == "poke":
+		var o := fight.unit_at(h.cell + d)
+		if o != null and not o.ally:
 			aim_t = o.id
-			preview = fight.preview("poke", o.id)
-			room.facing = DIRS.find(d)
-			room._show_frame()
-			_refresh()
+		preview = fight.preview("poke", aim_t) if aim_t >= 0 else {}
+	else:
+		preview = fight.preview("stretch", d)
+	_refresh()
+
+
+## 방향키. 겨누는 중이면 방향만 고른다(확정은 Space·클릭). 아니면 보는 쪽이면 한 칸 걷고, 다른 쪽이거나 막혔으면 돌아서기만
+## (요괴 쪽으로 눌러도 찌르지 않는다: 찌르기는 1로 고른다)
+func _press_dir(d: Vector2i) -> void:
+	if aim != "":
+		if d != aim_dir:
+			_set_aim(aim, d)
 		return
-	aim = ""
-	preview = {}
-	# 다른 쪽을 보고 있으면 먼저 돌아서기만 한다(누르고 있으면 HOLD_DELAY 뒤에 physics가 그쪽으로 걷는다)
-	if DIRS[room.facing] != d or not fight.reach(h).has(to):
+	var h := fight.hero()
+	var to := h.cell + d
+	if DIRS[room.facing] != d or fight.unit_at(to) != null or not fight.reach(h).has(to):
 		room.facing = DIRS.find(d)
 		room._show_frame()
 		_refresh()
@@ -582,75 +568,38 @@ func _move_hero(to: Vector2i) -> void:
 	_refresh()
 
 
+## 클릭: 겨누는 중이면 그쪽으로 확정, 아니면 이동 범위 안 빈 칸으로 걷는다(요괴를 눌러도 겨누지 않는다)
 func _click(c: Vector2i) -> void:
 	var h := fight.hero()
-	aim_from_mouse = true
-	if aim == "stretch":
+	if aim != "":
 		var d := _dir_to(c)
 		if d != Vector2i.ZERO:
-			aim_dir = d
+			if d != aim_dir:
+				_set_aim(aim, d)
 			_confirm()
 		return
-	var o := fight.unit_at(c)
-	if o != null and not o.ally:
-		if Fight.man(o.cell, h.cell) == 1:
-			aim = "poke"
-			aim_t = o.id
-			_confirm()
-			return
-		# 떨어진 요괴: 등 뒤 칸부터, 그다음 가까운 붙은 칸으로 다가가 겨눈다
-		var r := fight.reach(h)
-		var best := NO
-		var bs := 1e9
-		for d in Fight.D4:
-			var n: Vector2i = o.cell + d
-			if not r.has(n):
-				continue
-			var sc: float = r[n] - (10.0 if Fight.back_of(o.cell, o.face, n) else 0.0)
-			if sc < bs:
-				bs = sc
-				best = n
-		if best != NO:
-			await _move_hero(best)
-			aim = "poke"
-			aim_t = o.id
-			preview = fight.preview("poke", o.id)
-			room.facing = DIRS.find(o.cell - h.cell)
-			room._show_frame()
-			_refresh()
-		return
-	if c == h.cell:
+	if c == h.cell or fight.unit_at(c) != null:
 		return
 	if fight.reach(h).has(c):
-		aim = ""
-		preview = {}
 		_move_hero(c)
 
 
-## 1: 찌르기 겨눔. 바라보는 쪽에 붙은 요괴 먼저, 없으면 붙은 요괴 아무나. 겨누는 중에 다시 누르면 푼다
+## 1: 찌르기 겨눔. 바라보는 쪽 먼저, 그쪽에 붙은 요괴가 없으면 요괴가 붙은 쪽으로. 겨누는 중에 다시 누르면 푼다
 func _toggle_poke() -> void:
 	if aim == "poke":
 		_cancel()
 		return
 	var h := fight.hero()
-	var t: Fight.Unit = null
-	for d in [DIRS[room.facing]] + DIRS:
-		var o := fight.unit_at(h.cell + d)
+	var d: Vector2i = DIRS[room.facing]
+	for dd in [d] + DIRS:
+		var o := fight.unit_at(h.cell + dd)
 		if o != null and not o.ally:
-			t = o
+			d = dd
 			break
-	if t == null:
-		room.show_toast("찌를 요괴가 붙어 있지 않다")
-		return
-	aim_from_mouse = false
-	aim = "poke"
-	aim_t = t.id
-	preview = fight.preview("poke", t.id)
-	room.facing = DIRS.find(t.cell - h.cell)
-	room._show_frame()
-	_refresh()
+	_set_aim("poke", d)
 
 
+## 2·Q: 늘어나라 여의봉! 겨눔. 바라보는 쪽 먼저, 그쪽에 맞힐 요괴가 없으면 맞힐 요괴가 있는 쪽으로
 func _toggle_stretch() -> void:
 	var h := fight.hero()
 	if aim == "stretch":
@@ -659,13 +608,12 @@ func _toggle_stretch() -> void:
 	if not fight.stretch_ready(h):
 		room.show_toast("늘어나라 여의봉!: %d턴 뒤에 다시 쓴다" % h.cool)
 		return
-	aim = "stretch"
-	aim_dir = DIRS[room.facing]
-	for d in DIRS:   # 맞힐 요괴가 있는 쪽을 먼저
-		if fight.stretch_target(h, d) != null and fight.stretch_target(h, aim_dir) == null:
-			aim_dir = d
-	preview = fight.preview("stretch", aim_dir)
-	_refresh()
+	var d: Vector2i = DIRS[room.facing]
+	for dd in [d] + DIRS:
+		if fight.stretch_target(h, dd) != null:
+			d = dd
+			break
+	_set_aim("stretch", d)
 
 
 func _confirm() -> void:
@@ -676,7 +624,9 @@ func _confirm() -> void:
 		return
 	if aim == "poke":
 		var t := fight.by_id(aim_t)
-		if t != null and fight.poke(h, t):
+		if t == null:
+			room.show_toast("그쪽에 붙은 요괴가 없다")
+		elif fight.poke(h, t):
 			_after_act()
 		return
 	if fight.wait(h):
@@ -700,6 +650,7 @@ func _cancel() -> void:
 func _refresh() -> void:
 	marks.queue_redraw()
 	top.queue_redraw()
+	_sync_ghosts()
 	if bar != null:
 		bar.layout()
 		keys.layout()
@@ -710,6 +661,30 @@ func _refresh() -> void:
 	else:
 		info.text = ""
 	info.add_theme_color_override("font_color", room.pcol(4))
+
+
+## 미리보기에서 밀려나는 요괴마다 설 자리에 반투명 요괴(멈춘 모습, 같은 방향)를 세운다. 미리보기가 없으면 걷는다
+func _sync_ghosts() -> void:
+	var want := {}
+	if not busy:
+		for id in preview:
+			var u := fight.by_id(id)
+			if u != null and not u.ally and arts.has(id) and preview[id].cell != u.cell:
+				want[id] = preview[id].cell
+	for id in ghosts.keys():
+		if not want.has(id):
+			ghosts[id].queue_free()
+			ghosts.erase(id)
+	for id in want:
+		var g: Ghost = ghosts.get(id)
+		if g == null:
+			g = Ghost.new()
+			g.art = arts[id].art
+			ghosts[id] = g
+			room.world.add_child(g)
+		g.facing = arts[id].facing
+		g.position = room.foot(want[id])
+		g.show_frame()
 
 
 ## 3×5 도트 글자(HUD 글꼴)를 dot 픽셀 크기로, 둘레 0번 테두리
@@ -964,48 +939,50 @@ class Marks extends Node2D:
 			draw_rect(Rect2(hx, p.y, len, 2), col)
 			draw_rect(Rect2(p.x, vy, 2, len), col)
 
+	## 칸 모양 영역: 칸마다 fill을 깔고, 경계는 모두 같은 격자선 위에(경계 바로 오른쪽·아래 2픽셀 = 1도트).
+	## 바깥과 맞닿은 경계는 이어진 선, 안쪽 칸끼리 맞닿은 경계는 점선(1도트 칠하고 1도트 비움, 옆 칸으로 끊김 없이 이어진다)
+	func _area(cells: Dictionary, fill: Color, edge: Color) -> void:
+		for c in cells:
+			draw_rect(Rect2(Vector2(c) * 32, Vector2(32, 32)), fill)
+		for c in cells:
+			var o := Vector2(c) * 32
+			for side in 4:
+				var n: Vector2i = c + [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT][side]
+				var inner := cells.has(n)
+				if inner and (side == 0 or side == 2):
+					continue   # 안쪽 경계는 위·왼쪽 칸이 그린다(한 번만)
+				var horiz := side < 2
+				var at := o + Vector2(0, 32 if side == 1 else 0) if horiz else o + Vector2(32 if side == 3 else 0, 0)
+				if not inner:
+					draw_rect(Rect2(at, Vector2(34, 2) if horiz else Vector2(2, 34)), edge)
+				else:
+					for k in range(0, 32, 4):
+						draw_rect(Rect2(at + (Vector2(k, 0) if horiz else Vector2(0, k)), Vector2(2, 2)), edge)
+
 	func _draw() -> void:
 		var v = view
 		if v == null or v.done != "":
 			return
 		var f: Fight = v.fight
 		var h := f.hero()
-		if not v.busy or v.walking:   # 걷는 동안에도 이번 턴 이동 범위(시작 칸 기준이라 그대로)를 깔아 둔다
-			# 이번 턴에 설 수 있는 칸: 칸을 짙은 1번으로 깔고 둘레(바깥과 맞닿은 변)에 2번 선(시작 칸은 따로 표시하지 않는다)
+		if (not v.busy or v.walking) and v.aim == "":   # 걷는 동안에도 이번 턴 이동 범위(시작 칸 기준이라 그대로)를 깔아 둔다
+			# 이번 턴에 설 수 있는 칸: 짙은 1번 바탕 + 2번 경계(시작 칸은 따로 표시하지 않는다)
 			var r := f.reach(h)
-			for c in r:
-				draw_rect(Rect2(Vector2(c) * 32, Vector2(32, 32)), RoomDesign.ix(1, 0.55))
-			# 칸 경계선은 모두 같은 격자선 위에: 경계 바로 오른쪽·아래 2픽셀(1도트). 바깥과 맞닿은 경계는 이어진 선,
-			# 안쪽 칸끼리 맞닿은 경계는 점선(1도트 칠하고 1도트 비움, 격자 교차점에서 시작해 옆 칸으로 끊김 없이 이어진다)
-			for c in r:
-				var o := Vector2(c) * 32
-				for side in 4:
-					var n: Vector2i = c + [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT][side]
-					var inner := r.has(n)
-					if inner and (side == 0 or side == 2):
-						continue   # 안쪽 경계는 위·왼쪽 칸이 그린다(한 번만)
-					var horiz := side < 2
-					var at := o + Vector2(0, 32 if side == 1 else 0) if horiz else o + Vector2(32 if side == 3 else 0, 0)
-					if not inner:
-						draw_rect(Rect2(at, Vector2(34, 2) if horiz else Vector2(2, 34)), RoomDesign.ix(2))
-					else:
-						for k in range(0, 32, 4):
-							draw_rect(Rect2(at + (Vector2(k, 0) if horiz else Vector2(0, k)), Vector2(2, 2)), RoomDesign.ix(2))
-			if r.has(v.hover) and v.hover != h.cell and v.aim == "" and not v.walking:
+			_area(r, RoomDesign.ix(1, 0.55), RoomDesign.ix(2))
+			if r.has(v.hover) and v.hover != h.cell and not v.walking:
 				_corners(v.hover, 4, 8.0, 0.0)
-		if v.aim == "stretch":
-			var line: Array = f.stretch_line(h.cell, v.aim_dir)
-			for c in line:
-				for k in range(4, 30, 4):
-					var p := Vector2(c) * 32 + (Vector2(k, 16) if v.aim_dir.y == 0 else Vector2(16, k))
-					draw_rect(Rect2(p, Vector2(2, 2)), RoomDesign.ix(7))
-			var t := f.stretch_target(h, v.aim_dir)
+		if v.aim != "" and not v.busy:
+			# 겨눈 스킬이 닿는 칸: 붉은(6번) 칸 모양(이동 범위와 같은 경계 규칙), 맞을 요괴는 4번 귀퉁이
+			var cells := {}
+			if v.aim == "stretch":
+				for c in f.stretch_line(h.cell, v.aim_dir):
+					cells[c] = true
+			elif not f.shot_blocked(h.cell + v.aim_dir):
+				cells[h.cell + v.aim_dir] = true
+			_area(cells, RoomDesign.ix(6, 0.3), RoomDesign.ix(6))
+			var t: Fight.Unit = f.stretch_target(h, v.aim_dir) if v.aim == "stretch" else f.by_id(v.aim_t)
 			if t != null:
-				_corners(t.cell, 6, 8.0, 0.0)
-		elif v.aim == "poke":
-			var t := f.by_id(v.aim_t)
-			if t != null:
-				_corners(t.cell, 6, 8.0, 0.0)
+				_corners(t.cell, 4, 8.0, 0.0)
 		for id in v.preview:
 			var u := f.by_id(id)
 			var p: Dictionary = v.preview[id]
@@ -1014,11 +991,8 @@ class Marks extends Node2D:
 			var a := Vector2(u.cell) * 32 + Vector2(16, 16)
 			var b := Vector2(p.cell) * 32 + Vector2(16, 16)
 			var n := int(a.distance_to(b) / 6.0)
-			for k in range(1, n):
+			for k in range(1, n):   # 밀려날 길 점선(설 자리에는 반투명 요괴: FightView.Ghost)
 				draw_rect(Rect2((a.lerp(b, float(k) / n) / 2.0).floor() * 2.0, Vector2(2, 2)), RoomDesign.ix(4))
-			var q := Vector2(p.cell) * 32
-			for e in [Rect2(8, 8, 18, 2), Rect2(8, 24, 18, 2), Rect2(8, 8, 2, 18), Rect2(24, 8, 2, 18)]:   # 멈출 칸 네모(도트 격자에 맞춰)
-				draw_rect(Rect2(q + e.position, e.size), RoomDesign.ix(4))
 
 
 ## 위 표시: "!" · 피해 숫자 · 불꽃 · 여의봉 · 화살 · 미리보기 숫자
@@ -1125,6 +1099,32 @@ class Top extends Node2D:
 				FightView.pix_text(self, at, str(dmg), 7, 2.0)
 			if p.stun and int(p.hp) > 0:
 				FightView.pix_pattern(self, at + Vector2(14, 0), FightView.STAR_HOLLOW, 2.0)
+
+
+## 밀려나 설 자리의 반투명 요괴: 숨쉬기 없이 멈춘 모습(행 0), 천천히 옅어졌다 짙어진다(진짜 요괴와 헷갈리지 않게)
+class Ghost extends Node2D:
+	var art := 0
+	var facing := 0
+	var sprite: Sprite2D
+	var t := 0.0
+
+	func _ready() -> void:
+		sprite = Sprite2D.new()
+		sprite.texture = load(FoeArt.TEX)
+		sprite.centered = false
+		sprite.region_enabled = true
+		sprite.scale = Vector2(2, 2)
+		sprite.offset = Vector2(-8, -15 - RoomDesign.STAND_UP)
+		add_child(sprite)
+		show_frame()
+
+	func show_frame() -> void:
+		if sprite != null:
+			sprite.region_rect = Rect2(art * 64 + facing * 16, 0, 16, 16)
+
+	func _process(delta: float) -> void:
+		t += delta
+		modulate.a = 0.42 + 0.12 * sin(t * TAU / 1.2)
 
 
 ## 요괴 그림 하나: 칸칸이 뛰기, 숨쉬기·깜빡임, 체력 칸, 기절 별

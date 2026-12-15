@@ -1061,26 +1061,37 @@ func _encounters(room) -> void:
 	k1.pressed = true
 	var k2 := k1.duplicate()
 	k2.keycode = KEY_2
+	# 요괴 쪽 방향키는 돌아서기만(두 번 눌러도 찌르지 않는다)
+	fv._press_dir(pd)
+	fv._press_dir(pd)
+	var no_poke := [fv.aim, g.hp == g.max_hp, h.cell, room.facing == room.DIRS.find(pd), fv.busy]
+	fv._press_dir(-pd)
 	fv.handle(k1)
 	var a1 := [fv.aim, fv.aim_t == g.id, fv.preview.has(g.id), room.facing == room.DIRS.find(pd)]
 	fv.handle(k1)
 	var a1b: String = fv.aim
 	fv.handle(k2)
-	var a2: String = fv.aim
+	var a2 := [fv.aim, fv.aim_dir, room.facing == room.DIRS.find(fv.aim_dir)]
 	var caps2 := []
 	for c in fv.keys.caps:
 		caps2.append(c[0] + " " + c[1])
+	fv._press_dir(-pd)
+	var a2d := [fv.aim, fv.aim_dir, h.cell]
+	fv._press_dir(-pd)
+	var a2e := [fv.aim, fv.busy, h.cool]
 	fv.handle(k2)
-	check("1 찌르기 겨눔(붙은 요괴, 그쪽을 본다) · 1 다시 풀림 · 2 늘어나라 여의봉! 겨눔(Space 확정 · Esc 취소) · 2 다시 풀림",
-		[a1, a1b, a2, caps2, fv.aim], [["poke", true, true, true], "", "stretch", ["Space 확정", "Esc 취소"], ""])
-	fv._press_dir(pd)
+	check("요괴 쪽 방향키 두 번: 돌아서기만, 찌르지 않는다", no_poke, ["", true, g.cell - pd, true, false])
+	check("1 찌르기 겨눔(요괴가 붙은 쪽으로 돌아선다) · 1 다시 풀림 · 2 늘어나라 여의봉! 겨눔(Space 확정 · Esc 취소) · 방향키는 방향만(두 번 눌러도 안 나간다) · 2 다시 풀림",
+		[a1, a1b, a2[0], a2[2], caps2, a2d, a2e, fv.aim], [["poke", true, true, true], "", "stretch", true, ["Space 확정", "Esc 취소"], ["stretch", -pd, g.cell - pd], ["stretch", false, 0], ""])
+	# 찌르기: 1로 겨누고 Space(확정) → 요괴 차례가 지나 다시 손오공 차례
+	fv._toggle_poke()
 	var aimed: bool = fv.aim == "poke" and fv.aim_t == g.id and fv.preview.has(g.id)
-	fv._press_dir(pd)
+	fv._confirm()
 	t = 0.0
 	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
 		await process_frame
 		t += root.get_process_delta_time()
-	check("붙은 요괴 쪽으로 누르면 겨누고(미리보기) 한 번 더 누르면 찌른다 → 요괴 차례 → 2턴", [aimed, g.hp < g.max_hp, f.turn, fv.busy], [true, true, 2, false])
+	check("1로 찌르기를 겨누고(미리보기) Space로 찌른다 → 요괴 차례 → 2턴", [aimed, g.hp < g.max_hp, f.turn, fv.busy], [true, true, 2, false])
 
 	# 이기면: 경험치 30(첫 레벨 업: 최대 체력 +3) · 엽전 4~8 · 조용한 걸음
 	var m: Dictionary = room.party[0]
