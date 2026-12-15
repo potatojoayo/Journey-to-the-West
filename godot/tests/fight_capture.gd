@@ -115,6 +115,7 @@ func _run() -> void:
 			break
 		if fv.done != "":
 			break
-		fv._confirm()
+		fv._confirm()   # 대기: 바라볼 쪽 고르기
+		fv._confirm()   # 그대로 넘긴다
 		await _until(func(): return not fv.busy or fv.done != "", 10.0)
 	quit()

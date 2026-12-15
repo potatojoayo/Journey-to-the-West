@@ -8,15 +8,18 @@ extends Node2D
 ##   쉬고 난 뒤 아직 기절(곧 깨어남)이면 점을 하나 걸러 찍은 고리만
 ## - 전투 HUD(화면 아래): 왼쪽부터 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브만). 칸마다 번호·이름·쿨타임·두 줄 설명,
 ##   바탕은 반투명 0번, 테두리 2번 점선(고른 칸은 실선 + 바탕 1번), 쿨타임 중이면 한 단계 어둡게 + 남은 턴.
-##   오른쪽 아래에 키 상자(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소). 파티·엽전 HUD는 전투 동안 숨긴다
+##   오른쪽 아래에 키 상자(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소, 대기 방향을 고르는 중이면 Space 대기 · Esc 취소).
+##   파티·엽전 HUD는 전투 동안 숨긴다
 ## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 1번 바탕 + 2번 경계, 마우스를 올린 칸은 4번 귀퉁이.
 ##   겨누면 이동 범위 대신 스킬이 닿는 칸을 붉은(6번) 칸 모양으로, 맞을 요괴에 4번 귀퉁이, 밀려날 길은 점선(4번),
 ##   설 자리에는 그 요괴가 반투명하게(멈춘 모습, 천천히 옅어졌다 짙어진다).
 ##   위에는 들어갈 피해 숫자(쓰러지면 X), 기절할 요괴는 설 자리 머리 위에 옅은 고리(별 없이)
-## - 조작(손오공 차례): 방향키·WASD 한 칸씩(이번 턴 시작 칸에서 3걸음 안). 보는 쪽과 다른 방향 키는 한 번 누르면 돌아서기만 하고,
-##   누르고 있으면 돌아선 뒤 그쪽으로 계속 걷는다. 요괴 쪽으로 눌러도 돌아서기만 한다(스킬은 숫자 키·스킬 칸으로만 고른다).
+## - 조작(손오공 차례): 방향키·WASD 그쪽으로 한 칸씩(이번 턴 시작 칸에서 3걸음 안), 누르고 있으면 계속 걷는다. 못 가는 쪽(요괴·나무·바위·
+##   이동 범위 끝)이면 그쪽으로 돌아서기만 한다(요괴 쪽이어도 찌르지 않는다: 스킬은 숫자 키·스킬 칸으로만 고른다).
+##   갈 수 있는 쪽을 보고 제자리에 서려면 대기에서 고른다: Space → 방향키·마우스로 바라볼 쪽(눈높이에 바닥과 나란한 고리 위 네 화살, 고른 쪽 밝게) → Space.
 ##   1 찌르기 겨눔(바라보는 쪽 먼저, 그쪽에 요괴가 없으면 요괴가 붙은 쪽), 2 또는 Q 늘어나라 여의봉! 겨눔(맞힐 요괴가 있는 쪽 먼저).
-##   겨누는 중 방향키는 방향만 바꾸고 Space로 확정(겨누지 않았으면 Space는 대기 = 턴 끝), Esc 겨눔 취소(겨누지 않았으면 시작 칸으로),
+##   겨누는 중 방향키는 방향만 바꾸고 Space로 확정, Esc 겨눔 취소(스킬은 보던 쪽으로 돌아가고, 대기 방향은 고른 쪽 그대로.
+##   겨누지 않았으면 시작 칸으로),
 ##   F 두 번 도망(체력 -3). 마우스: 칸을 누르면 그리로 걷고, 겨누는 중이면 마우스 쪽으로 방향, 누르면 확정.
 ##   스킬 칸·키 상자를 누르면 그 키를 누른 것과 같다
 
@@ -30,6 +33,9 @@ const DIRS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]   # �
 const SPARK := ["7...7", ".7.7.", "..4..", ".7.7.", "7...7"]
 const BANG := ["7", "7", "7", ".", "7"]
 const KILL := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]
+## 눈높이 바닥과 나란한 화살(비스듬히 내려다본 납작한 모양, 가까울수록 크게): 아래(앞쪽, 넓게)·위(안쪽, 작게)·
+## 왼·오른(안쪽 날개는 짧게, 앞쪽 날개는 길게)
+const CHEVRON := [["44....44", "..4444.."], [".44.", "4..4"], ["..44.", "44...", "..444"], [".44..", "...44", "444.."]]
 const HOLD_DELAY := 0.22      # 방향키를 이만큼 넘게 누르고 있어야 계속 걷는다(짧게 누르면 한 칸)
 const UP := RoomDesign.STAND_UP * 2   # 캐릭터를 발 자리에서 올려 그린 만큼(픽셀): 머리 위 표시·여의봉·화살도 같이 올린다
 const HEAD := -38 - UP        # 머리 위 체력 칸 맨 아래 줄(발 자리에서)
@@ -49,9 +55,11 @@ var top: Top                   # 위 표시(숫자·별·여의봉)
 var arts := {}                 # 요괴 id → FoeArt
 var ghosts := {}               # 요괴 id → Ghost(겨눔 미리보기: 밀려나 설 자리의 반투명 요괴)
 var hero_halo: Array[Halo] = []   # 손오공 기절 고리(뒤 · 앞): room.player 아래, 그림 앞뒤에
+var wait_ring: Array[WaitRing] = []   # 대기 방향 고리(뒤 · 앞): 같은 자리
 var busy := true               # 보여 주는 중(조작을 받지 않는다)
 var walking := false           # 손오공이 고른 칸으로 걷는 중(조작은 막고, 바닥 표시·안내 글은 그대로)
-var aim := ""                  # "" · poke · stretch
+var aim := ""                  # "" · poke · stretch · wait(대기: 바라볼 쪽을 고른다)
+var face0 := 0                 # 겨누기 전에 보던 쪽(스킬 겨눔을 취소하면 돌아간다. 대기 방향 고르기는 취소해도 고른 쪽 그대로)
 var aim_t := -1                # 찌르기가 맞힐 요괴 id(겨눈 쪽에 붙은 요괴, 없으면 -1)
 var aim_dir := Vector2i.ZERO
 var hover := NO
@@ -87,6 +95,12 @@ func _ready() -> void:
 		room.player.add_child(hl)
 		room.player.move_child(hl, room.wk_sprite.get_index() + (1 if front else 0))
 		hero_halo.append(hl)
+		var wr := WaitRing.new()
+		wr.front = front
+		wr.view = self
+		room.player.add_child(wr)
+		room.player.move_child(wr, room.wk_sprite.get_index() + (1 if front else 0))
+		wait_ring.append(wr)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
@@ -117,7 +131,7 @@ func _label(layer: CanvasLayer, t0: int, t1: int) -> Label:
 
 
 func _exit_tree() -> void:
-	for n in [marks, top] + hero_halo:
+	for n in [marks, top] + hero_halo + wait_ring:
 		if is_instance_valid(n):
 			n.queue_free()
 	for a in arts.values() + ghosts.values():
@@ -382,7 +396,7 @@ func physics(delta: float) -> void:
 	room.tick(Vector2i.ZERO, delta)
 	if flee_t > 0.0:
 		flee_t -= delta
-	# 방향키를 누르고 있으면 다 걸은 뒤 그쪽으로 한 칸씩 계속 걷는다(첫 누름은 handle이: 보는 쪽이면 한 칸, 아니면 돌아서기만).
+	# 방향키를 누르고 있으면 다 걸은 뒤 그쪽으로 한 칸씩 계속 걷는다(첫 칸은 키를 누를 때 handle이).
 	# 걷기만 한다: 요괴·이동 범위 끝에 막히면 선다(찌르기를 겨누려면 다시 누른다). 걷는 동안 새로 누른 방향은 다 걸은 뒤 한 번 누른 것처럼
 	for i in 4:
 		var d: Vector2i = DIRS[i]
@@ -399,7 +413,7 @@ func physics(delta: float) -> void:
 		return
 	var nxt := queued
 	queued = Vector2i.ZERO
-	if nxt != Vector2i.ZERO:   # 걷는 동안 새로 누른 방향: 다 걸은 뒤 한 번 누른 것처럼(다른 쪽이면 돌아서기만)
+	if nxt != Vector2i.ZERO:   # 걷는 동안 새로 누른 방향: 다 걸은 뒤 한 번 누른 것처럼
 		_press_dir(nxt)
 		return
 	if not held.is_empty() and held_t >= HOLD_DELAY:
@@ -528,6 +542,8 @@ func _dir_to(c: Vector2i) -> Vector2i:
 ## 겨눔: kind(poke · stretch)를 d쪽으로. 손오공이 그쪽을 보고, 맞을 요괴와 미리보기를 새로 한다
 func _set_aim(kind: String, d: Vector2i) -> void:
 	var h := fight.hero()
+	if aim == "":
+		face0 = room.facing
 	aim = kind
 	aim_dir = d
 	room.facing = DIRS.find(d)
@@ -538,13 +554,15 @@ func _set_aim(kind: String, d: Vector2i) -> void:
 		if o != null and not o.ally:
 			aim_t = o.id
 		preview = fight.preview("poke", aim_t) if aim_t >= 0 else {}
-	else:
+	elif kind == "stretch":
 		preview = fight.preview("stretch", d)
+	else:
+		preview = {}
 	_refresh()
 
 
-## 방향키. 겨누는 중이면 방향만 고른다(확정은 Space·클릭). 아니면 보는 쪽이면 한 칸 걷고, 다른 쪽이거나 막혔으면 돌아서기만
-## (요괴 쪽으로 눌러도 찌르지 않는다: 찌르기는 1로 고른다)
+## 방향키. 겨누는 중(대기 포함)이면 방향만 고른다(확정은 Space·클릭). 아니면 그쪽으로 한 칸 걷고, 못 가면(요괴·나무·바위·
+## 이동 범위 끝) 그쪽으로 돌아서기만 한다. 요괴 쪽으로 눌러도 찌르지 않는다 — 찌르기는 1로 고른다
 func _press_dir(d: Vector2i) -> void:
 	if aim != "":
 		if d != aim_dir:
@@ -552,12 +570,13 @@ func _press_dir(d: Vector2i) -> void:
 		return
 	var h := fight.hero()
 	var to := h.cell + d
-	if DIRS[room.facing] != d or fight.unit_at(to) != null or not fight.reach(h).has(to):
-		room.facing = DIRS.find(d)
-		room._show_frame()
-		_refresh()
+	if fight.unit_at(to) == null and fight.reach(h).has(to):
+		_move_hero(to)
 		return
-	_move_hero(to)
+	h.face = d
+	room.facing = DIRS.find(d)
+	room._show_frame()
+	_refresh()
 
 
 func _move_hero(to: Vector2i) -> void:
@@ -636,13 +655,24 @@ func _confirm() -> void:
 		elif fight.poke(h, t):
 			_after_act()
 		return
-	if fight.wait(h):
-		room.show_toast("대기")
-		_after_act()
+	if aim == "wait":   # 고른 쪽을 보고 턴을 넘긴다
+		h.face = aim_dir
+		if fight.wait(h):
+			room.show_toast("대기")
+			_after_act()
+		return
+	_set_aim("wait", DIRS[room.facing])   # 겨누지 않았으면 대기: 먼저 바라볼 쪽을 고른다(방향키·마우스), 한 번 더 Space로 넘긴다
 
 
+## 겨눔을 풀면 겨누기 전에 보던 쪽으로 돌아간다. 대기 방향 고르기를 풀면 마지막으로 고른 쪽을 그대로 본다
+## (다시 Space를 누르면 그쪽에서 시작). 겨누지 않았으면 시작 칸으로
 func _cancel() -> void:
 	if aim != "":
+		if aim == "wait":
+			fight.hero().face = aim_dir
+		else:
+			room.facing = face0
+			room._show_frame()
 		aim = ""
 		aim_t = -1
 		preview = {}
@@ -901,7 +931,11 @@ class KeyCaps extends Control:
 
 	func layout() -> void:
 		var v = view
-		var pairs := [["Space", "확정"], ["Esc", "취소"]] if v.aim != "" else [["Space", "대기"], ["F", "도망"]]
+		var pairs := [["Space", "대기"], ["F", "도망"]]
+		if v.aim == "wait":
+			pairs = [["Space", "대기"], ["Esc", "취소"]]
+		elif v.aim != "":
+			pairs = [["Space", "확정"], ["Esc", "취소"]]
 		var font := get_theme_default_font()
 		caps.clear()
 		var x := 0.0
@@ -1004,7 +1038,7 @@ class Marks extends Node2D:
 			_area(r, RoomDesign.ix(1, 0.55), RoomDesign.ix(2))
 			if r.has(v.hover) and v.hover != h.cell and not v.walking:
 				_corners(v.hover, 4, 8.0, 0.0)
-		if v.aim != "" and not v.busy:
+		if v.aim != "" and v.aim != "wait" and not v.busy:
 			# 겨눈 스킬이 닿는 칸: 붉은(6번) 칸 모양(이동 범위와 같은 경계 규칙), 맞을 요괴는 4번 귀퉁이
 			var cells := {}
 			if v.aim == "stretch":
@@ -1088,6 +1122,9 @@ class Top extends Node2D:
 			for hl in view.hero_halo:
 				hl.stun = 0 if view.done != "" else (2 if h.stun > 0 else (1 if h.hold > 0 else 0))
 				hl.position = Vector2(ws.position.x, ws.offset.y * ws.scale.y)
+			for wr in view.wait_ring:
+				wr.position = Vector2(ws.position.x, ws.offset.y * ws.scale.y)
+				wr.queue_redraw()
 		queue_redraw()
 
 	func _draw() -> void:
@@ -1097,9 +1134,10 @@ class Top extends Node2D:
 		var room = v.room
 		var hp: Vector2 = room.player.position
 		var head_top := hp.y + FightView.HEAD
-		if v.done == "":   # 손오공 체력 칸(3번). 맞는 동안 줄어드는 몫은 파티 체력을 따른다(기절은 머리 위 고리: Halo)
+		if v.done == "":   # 손오공 체력 칸(3번). 대기 방향을 고르는 동안은 고리 안쪽 화살 위로 올린다. 맞는 동안 줄어드는 몫은 파티 체력을 따른다(기절은 머리 위 고리: Halo)
 			var m: Dictionary = room.party[0]
-			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD, int(m["hp"]), int(m["max"]), 3).position.y
+			var lift := WaitRing.BAR_LIFT if v.aim == "wait" and not v.busy else 0
+			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD - lift, int(m["hp"]), int(m["max"]), 3).position.y
 		if bang > 0.0:
 			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.BANG, 2.0)
 		if staff_on:
@@ -1157,6 +1195,44 @@ class Halo extends Node2D:
 	func _draw() -> void:
 		if stun > 0:
 			FightView.draw_halo(self, Vector2.ZERO, front, t * SPIN, 2 if stun == 2 else 0, stun == 1)
+
+
+## 대기 방향 고리: 손오공 눈높이에 바닥과 나란한 납작한 점 고리(가로 반지름 14도트 · 세로 7도트, 2번)와 네 방향 화살(고른 쪽 4번,
+## 나머지 2번). 고리 뒤쪽 반과 안쪽(위) 화살은 그림 뒤, 앞쪽 반과 나머지 화살은 그림 앞. 고르는 동안 손오공 체력 칸은 안쪽 화살 위로 올린다.
+## position = 그림 맨 위 도트(Top이 맞춘다)
+class WaitRing extends Node2D:
+	const EYE := 10        # 그림 맨 위에서 눈높이까지(픽셀)
+	const RX := 14
+	const RY := 7
+	const BAR_LIFT := 6    # 고르는 동안 손오공 체력 칸을 이만큼 올린다(안쪽 화살과 안 겹치게)
+	var view
+	var front := false
+
+	func _draw() -> void:
+		var v = view
+		if v == null or v.aim != "wait" or v.busy:
+			return
+		var c := Vector2(0, EYE)
+		var seen := {}
+		var n := 0
+		for k in 64:
+			var a := TAU * k / 64.0
+			var d := Vector2i(roundi(cos(a) * RX), roundi(sin(a) * RY))
+			if seen.has(d):
+				continue
+			seen[d] = true
+			n += 1
+			if n % 2 == 0 or (d.y >= 0) != front:
+				continue
+			draw_rect(Rect2(c + Vector2(d) * 2.0, Vector2(2, 2)), RoomDesign.ix(2))
+		# 화살: 아래(앞) · 위(안쪽) · 왼 · 오른, 고리 위 네 점에(도트 격자에 맞춘 자리). 안쪽 화살만 그림 뒤에
+		var at := [c + Vector2(0, 2 * RY), c + Vector2(0, -2 * RY), c + Vector2(-2 * RX - 1, 1), c + Vector2(2 * RX + 1, 1)]
+		for i in 4:
+			if (i == 1) == front:
+				continue
+			var on: bool = FightView.DIRS[i] == v.aim_dir
+			var pat: Array = FightView.CHEVRON[i] if on else FightView.CHEVRON[i].map(func(r): return r.replace("4", "2"))
+			FightView.pix_pattern(self, at[i], pat, 2.0)
 
 
 ## 밀려나 설 자리의 반투명 요괴: 숨쉬기 없이 멈춘 모습(행 0), 천천히 옅어졌다 짙어진다(진짜 요괴와 헷갈리지 않게)

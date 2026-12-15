@@ -1034,13 +1034,11 @@ func _encounters(room) -> void:
 	fv._cancel()
 	await _wait_idle(fv)
 	check("Esc: 시작 칸으로 돌아간다", h.cell, start)
-	# 방향키를 한 번 짧게(0.1초) 누르면: 보는 쪽과 다르면 돌아서기만, 보는 쪽이면 한 칸만
+	# 방향키를 한 번 짧게(0.1초) 누르면 보던 쪽과 달라도 그쪽으로 한 칸만(돌아서기만 하지 않는다)
 	var f0: int = room.facing
 	await _tap_dir(room, fv, best_i)
-	var turned := [h.cell, room.facing, f0 != best_i]
-	await _tap_dir(room, fv, best_i)
-	check("다른 쪽 방향키를 한 번 짧게 누르면 돌아서기만 한다(Esc로 돌아와 반대쪽을 보던 참)", turned, [start, best_i, true])
-	check("보는 쪽 방향키를 한 번 짧게 누르면 한 칸만 간다", h.cell, start + room.DIRS[best_i])
+	check("다른 쪽을 보던 참(Esc로 돌아와)이어도 방향키를 한 번 짧게 누르면 그쪽으로 한 칸", [f0 != best_i, room.facing], [true, best_i])
+	check("방향키를 한 번 짧게 누르면 한 칸만 간다", h.cell, start + room.DIRS[best_i])
 	fv._cancel()
 	await _wait_idle(fv)
 
@@ -1061,11 +1059,12 @@ func _encounters(room) -> void:
 	k1.pressed = true
 	var k2 := k1.duplicate()
 	k2.keycode = KEY_2
-	# 요괴 쪽 방향키는 돌아서기만(두 번 눌러도 찌르지 않는다)
+	# 요괴 쪽(막힌 쪽) 방향키는 그쪽으로 돌아서기만(두 번 눌러도 찌르지 않는다)
+	room.facing = room.DIRS.find(-pd)
 	fv._press_dir(pd)
 	fv._press_dir(pd)
-	var no_poke := [fv.aim, g.hp == g.max_hp, h.cell, room.facing == room.DIRS.find(pd), fv.busy]
-	fv._press_dir(-pd)
+	var no_poke := [fv.aim, g.hp == g.max_hp, h.cell, room.facing == room.DIRS.find(pd), h.face == pd, fv.busy]
+	room.facing = room.DIRS.find(-pd)   # 1이 요괴 쪽을 찾아 돌아서는지 보려고 반대쪽을 보게 둔다
 	fv.handle(k1)
 	var a1 := [fv.aim, fv.aim_t == g.id, fv.preview.has(g.id), room.facing == room.DIRS.find(pd)]
 	fv.handle(k1)
@@ -1079,10 +1078,13 @@ func _encounters(room) -> void:
 	var a2d := [fv.aim, fv.aim_dir, h.cell]
 	fv._press_dir(-pd)
 	var a2e := [fv.aim, fv.busy, h.cool]
+	fv._press_dir(pd)
+	var face_before_cancel: int = room.facing
 	fv.handle(k2)
-	check("요괴 쪽 방향키 두 번: 돌아서기만, 찌르지 않는다", no_poke, ["", true, g.cell - pd, true, false])
-	check("1 찌르기 겨눔(요괴가 붙은 쪽으로 돌아선다) · 1 다시 풀림 · 2 늘어나라 여의봉! 겨눔(Space 확정 · Esc 취소) · 방향키는 방향만(두 번 눌러도 안 나간다) · 2 다시 풀림",
-		[a1, a1b, a2[0], a2[2], caps2, a2d, a2e, fv.aim], [["poke", true, true, true], "", "stretch", true, ["Space 확정", "Esc 취소"], ["stretch", -pd, g.cell - pd], ["stretch", false, 0], ""])
+	var back_face := [face_before_cancel == room.DIRS.find(pd), room.facing == room.DIRS.find(-pd)]
+	check("요괴 쪽(막힌 쪽) 방향키 두 번: 그쪽으로 돌아서기만, 찌르지 않는다", no_poke, ["", true, g.cell - pd, true, true, false])
+	check("1 찌르기 겨눔(요괴가 붙은 쪽으로 돌아선다) · 1 다시 풀림 · 2 늘어나라 여의봉! 겨눔(Space 확정 · Esc 취소) · 방향키는 방향만(두 번 눌러도 안 나간다) · 2 다시 풀림(겨누기 전 보던 쪽으로)",
+		[a1, a1b, a2[0], a2[2], caps2, a2d, a2e, fv.aim, back_face], [["poke", true, true, true], "", "stretch", true, ["Space 확정", "Esc 취소"], ["stretch", -pd, g.cell - pd], ["stretch", false, 0], "", [true, true]])
 	# 찌르기: 1로 겨누고 Space(확정) → 요괴 차례가 지나 다시 손오공 차례
 	fv._toggle_poke()
 	var aimed: bool = fv.aim == "poke" and fv.aim_t == g.id and fv.preview.has(g.id)
@@ -1092,6 +1094,26 @@ func _encounters(room) -> void:
 		await process_frame
 		t += root.get_process_delta_time()
 	check("1로 찌르기를 겨누고(미리보기) Space로 찌른다 → 요괴 차례 → 2턴", [aimed, g.hp < g.max_hp, f.turn, fv.busy], [true, true, 2, false])
+
+	# 대기: Space → 방향키로 바라볼 쪽(제자리) → Space로 턴을 넘긴다. 다음 차례에도 그쪽을 본다
+	var cell_w: Vector2i = h.cell
+	var turn_w: int = f.turn
+	fv._confirm()
+	var w1 := [fv.aim, fv.keys.caps.map(func(c): return c[0] + " " + c[1])]
+	var wd: Vector2i = room.DIRS[(room.facing + 1) % 4]
+	fv._press_dir(wd)
+	var w2 := [h.cell, room.facing == room.DIRS.find(wd), fv.busy]
+	fv._cancel()   # 고르다 취소해도 고른 쪽 그대로, 다시 Space면 그쪽에서
+	var w3 := [fv.aim, room.facing == room.DIRS.find(wd), h.face == wd]
+	fv._confirm()
+	w3.append(fv.aim_dir == wd)
+	fv._confirm()
+	t = 0.0
+	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	check("대기: Space로 바라볼 쪽 고르기(Space 대기 · Esc 취소) → 방향키는 제자리에서 돌아서기 → Esc여도 고른 쪽 그대로, 다시 Space면 그쪽에서 → Space로 턴 넘김, 그쪽을 본 채로",
+		[w1, w2, w3, f.turn, h.face == wd, room.facing == room.DIRS.find(wd)], [["wait", ["Space 대기", "Esc 취소"]], [cell_w, true, false], ["", true, true, true], turn_w + 1, true, true])
 
 	# 이기면: 경험치 30(첫 레벨 업: 최대 체력 +3) · 엽전 4~8 · 조용한 걸음
 	var m: Dictionary = room.party[0]
