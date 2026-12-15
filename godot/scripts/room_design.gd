@@ -770,19 +770,32 @@ func edge_cliff(a: Vector2i, d: int) -> Vector2:
 ## 돌계단: 양옆(서·동)이 절벽인 골짜기의 열린 칸. 위·아래 변 절벽은 아래 방에서는 솟은 벽, 위 방에서는 내려다보는 벼랑이라
 ## 두 방 사이에 높이 차가 있다. 그 사이를 지나는 골짜기 숲길에 계단을 그려 '여기서 오르내린다'가 보이게 한다.
 ## 골짜기(_narrow_gorges로 세 칸) 바닥 전체에 깐다: 위·아래 문 숲길이나 그 문 앞 방 가장자리(CLIFF_IN칸 안, 문 두 칸 옆까지)의 열린 칸 가운데,
-## 옆으로 다섯 칸 안에서 처음 만나는 막힌 칸이 양쪽 모두 절벽인 것(숲·물 등이면 아니다). 방 안 절벽 틈에는 깔지 않는다
+## 옆으로 다섯 칸 안에서 처음 만나는 막힌 칸이 양쪽 모두 절벽인 것(숲·물 등이면 아니다). 방 안 절벽 틈에는 깔지 않는다.
+## 한 덩이로: 숲길 끝(바깥)에서 방 쪽으로 줄마다 문 가운데 칸부터 옆으로 이어진 칸만, 가운데 칸이 안 되는 줄에서 멈춘다
+## (방 가장자리 넓은 땅에서 멀리 절벽 둘을 보고 따로 떨어진 계단 칸이 생기지 않게)
 func _place_stairs() -> void:
 	for d in [2, 3]:
 		if not doors.has(d) or not gorge_door(d):
 			continue
 		var a := door_at(d)
-		for i in range(-CLIFF_IN, BORDER + 1):
-			for sx in range(-2, 3):
-				var p: Vector2i = a + D4[d] * i + Vector2i(sx, 0)
-				if cliff.has(p) or is_tree(p) or (in_map(p) and at(p) != FLOOR) or (not in_map(p) and not walkable(p)):
-					continue
-				if _cliff_side(p, -1) and _cliff_side(p, 1):
+		for i in range(BORDER, -CLIFF_IN - 1, -1):
+			var c: Vector2i = a + D4[d] * i
+			if not _stair_ok(c):
+				break
+			stairs[c] = true
+			for dx in [-1, 1]:
+				for k in range(1, 3):
+					var p: Vector2i = c + Vector2i(dx * k, 0)
+					if not _stair_ok(p):
+						break
 					stairs[p] = true
+
+
+## 계단을 깔 수 있는 칸: 열린 칸(절벽·나무·막힌 땅 아님)이고 옆으로 처음 만나는 막힌 칸이 양쪽 모두 절벽
+func _stair_ok(p: Vector2i) -> bool:
+	if cliff.has(p) or is_tree(p) or (in_map(p) and at(p) != FLOOR) or (not in_map(p) and not walkable(p)):
+		return false
+	return _cliff_side(p, -1) and _cliff_side(p, 1)
 
 
 func _cliff_side(p: Vector2i, dx: int) -> bool:

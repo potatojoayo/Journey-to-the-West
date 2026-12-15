@@ -77,6 +77,10 @@ const BANG := ["7", "7", "7", ".", "7"]
 ## 손오공은 1(다음 턴을 쉰다)
 const STUN_ICON := ["..7..", "..7..", "77477", ".777.", ".7.7."]   # 금빛 별(가운데 흰 점): 기절해 머리 위에 도는 별
 const STUN_DY := 3              # 발 자리에서 표시 가운데까지(아래로, 픽셀. 도트 격자에 맞춘 값)
+const BADGE_T := 0.25           # 발밑 기절 표시가 나타나고 사라지는 데 걸리는 시간: 옅게 아래에서 두 도트 올라오며 짙어진다(사라질 땐 거꾸로)
+## 피해 숫자: '부딪힘!'처럼 곧게 떠오르며(ease out) 절반부터 옅어져 NUM_T에 사라진다
+const NUM_T := 0.6
+const NUM_RISE := 16.0
 const KILL := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]
 ## 눈높이 바닥과 나란한 화살(비스듬히 내려다본 납작한 모양, 가까울수록 크게): 아래(앞쪽, 넓게)·위(안쪽, 작게)·
 ## 왼·오른(안쪽 날개는 짧게, 앞쪽 날개는 길게)
@@ -349,6 +353,8 @@ func _play(evs: Array) -> void:
 			"stun":
 				if arts.has(u.id):
 					arts[u.id].stun = 2
+				elif u.ally:
+					top.hero_stun = maxi(1, u.stun)
 				await _wait(0.05)
 			"dmg":
 				if not _done.has(i):   # 닿거나 부딪힌 순간에 앞당겨 보인 피해는 건너뛴다(규칙은 밀고 나서 피해)
@@ -389,6 +395,7 @@ func _sync() -> void:
 		a.position = room.foot(u.cell)
 		a.facing = DIRS.find(u.face)
 	room.party[0]["hp"] = fight.hero().hp
+	top.hero_stun = fight.hero().stun
 	room._refresh_hud()
 
 
@@ -1002,23 +1009,36 @@ func _sync_ghosts() -> void:
 
 
 ## 3×5 도트 글자(HUD 글꼴)를 dot 픽셀 크기로, 둘레 0번 테두리
-static func pix_text(ci: CanvasItem, at: Vector2, t: String, slot: int, dot := 2.0) -> void:
+static func pix_text(ci: CanvasItem, at: Vector2, t: String, slot: int, dot := 2.0, a := 1.0) -> void:
 	var font: Dictionary = RoomDesign.HudArt.FONT
 	var w := t.length() * 4 - 1
 	var o := at - Vector2(w * dot / 2.0, 5 * dot)
-	for pass_i in 2:
-		var x := 0
-		for ch in t:
-			var g: Array = font.get(ch, [])
-			for j in g.size():
-				for k in (g[j] as String).length():
-					if g[j][k] == "1":
-						var p := o + Vector2(x + k, j) * dot
-						if pass_i == 0:
-							ci.draw_rect(Rect2(p - Vector2(dot, dot), Vector2(dot * 3, dot * 3)), RoomDesign.ix(0))
-						else:
-							ci.draw_rect(Rect2(p, Vector2(dot, dot)), RoomDesign.ix(slot))
-			x += 4
+	var dots := {}
+	var x := 0
+	for ch in t:
+		var g: Array = font.get(ch, [])
+		for j in g.size():
+			for k in (g[j] as String).length():
+				if g[j][k] == "1":
+					dots[Vector2i(x + k, j)] = slot
+		x += 4
+	_draw_dots(ci, o, dots, dot, true, a)
+
+
+## 도트들(칸 → 팔레트 번호)을 0번 테두리와 함께. 도트마다 한 번만 칠해 옅게 그려도 겹친 곳이 짙어지지 않는다
+static func _draw_dots(ci: CanvasItem, o: Vector2, dots: Dictionary, dot: float, outline: bool, a: float) -> void:
+	if outline:
+		var edge := {}
+		for q in dots:
+			for oy in range(-1, 2):
+				for ox in range(-1, 2):
+					var e: Vector2i = q + Vector2i(ox, oy)
+					if not dots.has(e):
+						edge[e] = true
+		for e in edge:
+			ci.draw_rect(Rect2(o + Vector2(e) * dot, Vector2(dot, dot)), RoomDesign.ix(0, a))
+	for q in dots:
+		ci.draw_rect(Rect2(o + Vector2(q) * dot, Vector2(dot, dot)), RoomDesign.ix(int(dots[q]), a))
 
 
 ## p에서 시작하면 rect_at(p)가 taken(떠 있는 것들의 지금 자리)과 겹치는가 보고, 겹치면 POP_STEP씩 올린 자리
@@ -1033,10 +1053,13 @@ static func clear_spot(p: Vector2, rect_at: Callable, taken: Array) -> Vector2:
 
 
 ## 발밑 기절 표시(STUN_ICON + 한 도트 띄우고 숫자). foot = 발 자리
-static func draw_stun_badge(ci: CanvasItem, foot: Vector2, turns: int) -> void:
+## a: 나타난 몫(0~1, BADGE_T 동안). 옅을수록 아래(두 도트까지)
+static func draw_stun_badge(ci: CanvasItem, foot: Vector2, turns: int, a := 1.0) -> void:
 	var rows := stun_badge_rows(turns)
-	if not rows.is_empty():
-		pix_pattern(ci, foot.round() + Vector2(1, STUN_DY), rows, 2.0)   # 너비 9도트(홀수): 1픽셀 밀어 도트 격자에
+	if rows.is_empty() or a <= 0.0:
+		return
+	var dy := roundf((1.0 - a) * 2.0) * 2.0
+	pix_pattern(ci, foot.round() + Vector2(1, STUN_DY + dy), rows, 2.0, true, a)   # 너비 9도트(홀수): 1픽셀 밀어 도트 격자에
 
 
 static func stun_badge_rows(turns: int) -> Array:
@@ -1047,21 +1070,17 @@ static func stun_badge_rows(turns: int) -> Array:
 	return rows
 
 
-static func pix_pattern(ci: CanvasItem, at: Vector2, rows: Array, dot := 2.0, outline := true) -> void:
+static func pix_pattern(ci: CanvasItem, at: Vector2, rows: Array, dot := 2.0, outline := true, a := 1.0) -> void:
 	var h := rows.size()
 	var w := (rows[0] as String).length()
 	var o := at - Vector2(w, h) * dot / 2.0
-	for pass_i in (2 if outline else 1):
-		for j in h:
-			for k in w:
-				var ch: String = rows[j][k]
-				if ch == ".":
-					continue
-				var p := o + Vector2(k, j) * dot
-				if outline and pass_i == 0:
-					ci.draw_rect(Rect2(p - Vector2(dot, dot), Vector2(dot * 3, dot * 3)), RoomDesign.ix(0))
-				elif not outline or pass_i == 1:
-					ci.draw_rect(Rect2(p, Vector2(dot, dot)), RoomDesign.ix(int(ch)))
+	var dots := {}
+	for j in h:
+		for k in w:
+			var ch: String = rows[j][k]
+			if ch != ".":
+				dots[Vector2i(k, j)] = int(ch)
+	_draw_dots(ci, o, dots, dot, outline, a)
 
 
 ## 머리 위 체력 칸(반투명: 칸 HP_ALPHA, 둘레 HP_EDGE_ALPHA). 8칸까지 한 줄, 24칸까지 줄마다 8칸씩 여러 줄, 넘으면 칸을 1도트로 줄여 줄마다 12칸(폭은 늘 23도트).
@@ -1561,6 +1580,9 @@ class Top extends Node2D:
 	var arrow_p := Vector2.ZERO
 	var arrow_dir := Vector2.RIGHT   # 날아가는 쪽(화살촉 · 대 두 도트로 그린다)
 	var arrow_on := false
+	var hero_stun := 0         # 화면의 손오공 기절(기절 사건을 보일 때 켜고, 다 보이면 규칙에 맞춘다: 맞기 전에 미리 뜨지 않게)
+	var hero_badge_a := 0.0
+	var hero_badge_n := 0
 	var hero_flash := 0.0
 	var hero_white := 0.0
 	var bursts: Array = []        # 타격 불꽃 {p, t(지난 시간), big}
@@ -1610,9 +1632,9 @@ class Top extends Node2D:
 		p = FightView.clear_spot(p, func(q: Vector2) -> Rect2: return num_rect(q, s, 0.0), taken)
 		nums.append({"p": p, "s": s, "slot": slot, "t": 0.0})
 
-	## 피해 숫자 자리(k = 지난 몫, 0.8초): 처음 0.4초에 10픽셀 떠오른다. 테두리까지
+	## 피해 숫자 자리(k = 지난 몫, NUM_T): 곧게 NUM_RISE 떠오르며 잦아든다(ease out, '부딪힘!'과 같은 꼴)
 	static func num_at(p: Vector2, k: float) -> Vector2:
-		return (p + Vector2(0, -10.0 * minf(1.0, k * 2.0))).round()
+		return (p + Vector2(0, -FightView.NUM_RISE * (1.0 - pow(1.0 - minf(k, 1.0), 2.0)))).round()
 
 	static func num_rect(p: Vector2, s: String, k: float) -> Rect2:
 		var at := num_at(p, k)
@@ -1620,7 +1642,7 @@ class Top extends Node2D:
 		return Rect2(at.x - w / 2.0 - 2.0, at.y - 12.0, w + 4.0, 14.0)
 
 	func pop_rects() -> Array:
-		return nums.map(func(n): return num_rect(n.p, n.s, n.t / 0.8))
+		return nums.map(func(n): return num_rect(n.p, n.s, n.t / FightView.NUM_T))
 
 	## 여의봉이 스킬 자세의 여의봉 끝(from)에서 to까지 늘어난다(밀리는 요괴를 따라 더 늘어나고, staff_in으로 줄어든다)
 	func staff_out(from: Vector2, to: Vector2) -> void:
@@ -1670,7 +1692,11 @@ class Top extends Node2D:
 		hero_flash = maxf(0.0, hero_flash - delta)
 		for n in nums:
 			n.t += delta
-		nums = nums.filter(func(n): return n.t < 0.8)
+		nums = nums.filter(func(n): return n.t < FightView.NUM_T)
+		var hs := 0 if view == null or view.done != "" else hero_stun
+		if hs > 0:
+			hero_badge_n = hs
+		hero_badge_a = move_toward(hero_badge_a, 1.0 if hs > 0 else 0.0, delta / FightView.BADGE_T)
 		for s in sparks:
 			s.t -= delta
 		sparks = sparks.filter(func(s): return s.t > 0.0)
@@ -1692,7 +1718,7 @@ class Top extends Node2D:
 			ws.texture = FightView.white_tex(view.hero_tex) if hero_white > 0.0 and view.hero_tex != null else view.hero_tex
 			var h: Fight.Unit = view.fight.hero()
 			for hl in view.hero_halo:
-				hl.stun = 0 if view.done != "" else (2 if h.stun > 0 else (1 if h.hold > 0 else 0))
+				hl.stun = 0 if view.done != "" else (2 if hero_stun > 0 else (1 if h.hold > 0 else 0))
 				hl.position = Vector2(ws.position.x, ws.offset.y * ws.scale.y)
 			for wr in view.wait_ring:
 				wr.position = Vector2(ws.position.x, ws.offset.y * ws.scale.y)
@@ -1713,12 +1739,11 @@ class Top extends Node2D:
 		if bang > 0.0:
 			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.BANG, 2.0)
 		# 기절: 발밑에 기절 표시와 남은 턴(요괴 2·1, 손오공 1)
-		var hero_u: Fight.Unit = v.fight.hero()
-		if v.done == "" and hero_u.stun > 0:
-			FightView.draw_stun_badge(self, hp, hero_u.stun)
+		if hero_badge_a > 0.0:
+			FightView.draw_stun_badge(self, hp, hero_badge_n, hero_badge_a)
 		for a in v.arts.values():
-			if a.stun > 0 and not a.gone and a.drop <= 0.5:
-				FightView.draw_stun_badge(self, a.position, a.stun)
+			if a.badge_a > 0.0:
+				FightView.draw_stun_badge(self, a.position, a.badge_n, a.badge_a)
 		if staff_on:   # 늘어난 여의봉: 스킬 자세의 끝 도트에서 곧게, 그림과 같은 1도트 굵기(대 5번 · 끝 금빛 7번 · 양옆과 끝 둘레 0번)
 			var u := Vector2(v.staff_dir)
 			var n := maxi(0, int(floorf((staff_end - staff_from).dot(u) / 2.0)))
@@ -1748,9 +1773,9 @@ class Top extends Node2D:
 			if k > 0.7 and int(e.t * 30.0) % 2 == 1:
 				continue
 			draw_rect(Rect2((e.p / 2.0).floor() * 2.0, Vector2(2, 2)), RoomDesign.ix(4 if k < 0.3 else 7))
-		for n in nums:
-			var k: float = n.t / 0.8
-			FightView.pix_text(self, num_at(n.p, k), n.s, n.slot, 2.0)
+		for n in nums:   # 절반부터 옅어진다
+			var k: float = n.t / FightView.NUM_T
+			FightView.pix_text(self, num_at(n.p, k), n.s, n.slot, 2.0, clampf(2.0 - 2.0 * k, 0.0, 1.0))
 		# 미리보기: 들어갈 피해(쓰러지면 X), 기절할 요괴는 옅은 고리
 		for id in v.preview:
 			var u: Fight.Unit = v.fight.by_id(id)
@@ -1866,6 +1891,8 @@ class FoeArt extends Node2D:
 	var max_hp := 1
 	var elite := false
 	var stun := 0              # 2 기절 · 1 쉬고 난 뒤 아직 기절 · 0
+	var badge_a := 0.0         # 발밑 기절 표시가 나타난 몫(BADGE_T 동안 0 ↔ 1)
+	var badge_n := 0           # 발밑에 보이는 남은 턴(사라지는 동안은 마지막 숫자)
 	var lift := 0.0
 	var drop := 0.0            # 나타날 때 위에서 떨어지는 몫(1 → 0)
 	var row := 0
@@ -1939,6 +1966,10 @@ class FoeArt extends Node2D:
 				row = 5
 			else:
 				row = 4 if int(idle_t / 0.6) % 2 == 1 else 0
+		var on := stun > 0 and not gone and drop <= 0.5
+		if on:
+			badge_n = stun
+		badge_a = move_toward(badge_a, 1.0 if on else 0.0, delta / FightView.BADGE_T)
 		_frame()
 		queue_redraw()
 

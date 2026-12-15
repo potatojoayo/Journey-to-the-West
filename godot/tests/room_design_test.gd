@@ -36,6 +36,27 @@ func _expected(room) -> int:
 	return n
 
 
+## 계단이 한 덩이가 아닌 칸 수: 위·아래 골짜기 문마다 그 문 쪽 계단(문 x ±2, 방 가장자리 CLIFF_IN줄 ~ 숲길 끝) 가운데
+## 같은 줄 문 가운데 칸까지 이어지지 않거나, 바깥쪽 바로 옆 줄 가운데 칸이 계단이 아닌 것
+func _stairs_bad(room) -> int:
+	var bad := 0
+	for gd in [2, 3]:
+		if not (room.doors.has(gd) and room.gorge_door(gd)):
+			continue
+		var a: Vector2i = room.door_at(gd)
+		for c in room.stairs:
+			var i: int = (c.y - a.y) * room.D4[gd].y
+			if absi(c.x - a.x) > 2 or i < -room.CLIFF_IN or i > room.BORDER:
+				continue
+			for x in range(mini(c.x, a.x), maxi(c.x, a.x) + 1):
+				if not room.stairs.has(Vector2i(x, c.y)):
+					bad += 1
+					break
+			if i < room.BORDER and not room.stairs.has(a + room.D4[gd] * (i + 1)):
+				bad += 1
+	return bad
+
+
 func _fi(room, c: Vector2i) -> int:   # 탐색 어둠: 칸 가운데 반 칸 번호
 	return ((c.y + room.BORDER) * 2 + 1) * room.fow_w + (c.x + room.BORDER) * 2 + 1
 
@@ -569,6 +590,20 @@ func _run() -> void:
 				var gmid: Vector2i = room.door_at(gd) + room.D4[gd] * 3
 				gz.append([room.walkable(gmid + Vector2i(-1, 0)), room.walkable(gmid + Vector2i(1, 0)), room.walkable(gmid + Vector2i(-2, 0)), room.walkable(gmid + Vector2i(2, 0)), room.stairs.has(gmid)])
 	check("계단 골짜기는 세 칸(양 끝 한 칸씩 절벽, 못 걷는다)", [gz.size() > 0, gz.all(func(g): return g == [true, true, false, false, true])], [true, true])
+	# 계단은 한 덩이: 줄마다 문 가운데 칸부터 옆으로 이어지고, 줄도 숲길 끝부터 이어진다(던전 51의 (3, -4) 방은 전에 방 가장자리에 따로 떨어진 계단 두 칸이 있었다)
+	var keep_ws: int = room.world_seed
+	var keep_seeds: Dictionary = room.room_seeds.duplicate()
+	room.gen_dungeon(51)
+	room.world_seed = 51
+	room.room_seeds = {}
+	room.room_pos = Vector2i(3, -4)
+	room.doors = room.doors_at(room.room_pos)
+	room.regenerate(room.seed_at(room.room_pos))
+	var st_n: int = room.stairs.size()
+	check("계단은 한 덩이(따로 떨어진 칸 없음)", [room.gorge_door(3), st_n > 0, _stairs_bad(room), room.stairs.has(Vector2i(14, 3)) or room.stairs.has(Vector2i(15, 3))], [true, true, 0, false])
+	room.gen_dungeon(keep_ws)
+	room.world_seed = keep_ws
+	room.room_seeds = keep_seeds
 	room.room_pos = keep_pos
 	room.doors = keep_doors
 	room.regenerate(room.seed_at(keep_pos))
