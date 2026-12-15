@@ -74,6 +74,7 @@ func _run() -> void:
 	var b: Fight.Unit = f.units[2]
 	f.poke(f.hero(), a)
 	check("요괴끼리 부딪힘: 앞 요괴는 충돌+찌르기로 쓰러지고, 뒤 요괴는 충돌·기절에 제자리", [a.hp, a.cell, b.hp, b.cell, b.stun], [0, Vector2i(3, 3), 3, Vector2i(4, 3), 1])
+	check("충돌 피해는 crash로 표시(부딪힘 사건에 n), 찌르기 피해는 아니다", [f.events.filter(func(e): return e.e == "bump")[0].n, f.events.filter(func(e): return e.e == "dmg").map(func(e): return e.crash)], [2, [true, true, false]])
 
 	# 판 끝도 막힌다
 	f = _fight(Board.new(), Vector2i(8, 3), [["rock", Vector2i(9, 3)]])

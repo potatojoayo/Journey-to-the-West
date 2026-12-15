@@ -317,7 +317,7 @@ func _play(evs: Array) -> void:
 				await _slide(u, ev.from, ev.to)
 			"bump":
 				top.sparks.append({"p": _mid(ev.at, ev.u), "t": 0.35})
-				word_layer.add(_mid(ev.at, ev.u), "부딪힘!")
+				word_layer.add(_mid(ev.at, ev.u), "부딪힘!", str(ev.n) if ev.has("n") else "")   # 충돌 피해도 이 글에(따로 숫자를 띄우지 않는다)
 				_shake(u)
 				if ev.o >= 0:
 					_shake(fight.by_id(ev.o))
@@ -336,7 +336,8 @@ func _play(evs: Array) -> void:
 				if not _struck.has(u.id):   # 닿거나 부딪힌 쪽은 그때 이미 멈칫·불꽃을 보였다(규칙은 밀고 나서 피해)
 					_struck[u.id] = true
 					await _impact(u, _dying.has(u.id))
-				top.float_num(_head(u), str(ev.n), 6)
+				if not ev.get("crash", false):   # 충돌 피해는 '부딪힘! n'으로 이미 보였다
+					top.float_num(_head(u), str(ev.n), 6)
 				if arts.has(u.id):
 					arts[u.id].hp = maxi(0, arts[u.id].hp - int(ev.n))
 					arts[u.id].flash = 0.24
@@ -1361,8 +1362,9 @@ class Words extends Node2D:
 		font.base_font = ThemeDB.fallback_font
 		font.variation_embolden = 1.0
 
-	func add(p: Vector2, s: String) -> void:
-		words.append({"p": p, "s": s, "t": 0.0})
+	## n: 글 뒤에 한 칸 띄워 붙이는 피해 숫자(글과 같은 금빛)
+	func add(p: Vector2, s: String, n := "") -> void:
+		words.append({"p": p, "s": s, "n": n, "t": 0.0})
 
 	func _process(delta: float) -> void:
 		for w in words:
@@ -1374,14 +1376,15 @@ class Words extends Node2D:
 		for w in words:
 			var k: float = w.t / FightView.WORD_T
 			var a := clampf(2.0 - 2.0 * k, 0.0, 1.0)
-			var tw := font.get_string_size(w.s, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE).x
+			var full: String = w.s + (" " + w.n if w.n != "" else "")
+			var tw := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE).x
 			var at: Vector2 = (w.p + Vector2(-tw / 2.0, -2.0 - FightView.WORD_RISE * (1.0 - pow(1.0 - k, 2.0)))).round()
 			var ink: Color = view.room.pcol(0)
 			ink.a = a
-			draw_string_outline(font, at, w.s, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, 4, ink)
+			draw_string_outline(font, at, full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, 4, ink)
 			var gold: Color = view.room.pcol(7)
 			gold.a = a
-			draw_string(font, at, w.s, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, gold)
+			draw_string(font, at, full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, gold)
 
 
 class Shine extends Node2D:

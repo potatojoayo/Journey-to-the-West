@@ -411,7 +411,7 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, later: Array) -> void:
 	if not t.ally:
 		t.face = -d   # 밀리면 민 쪽을 본다
 	if hit_wall or hit_u != null:
-		events.append({"e": "bump", "u": t.id, "o": hit_u.id if hit_u != null else -1, "at": t.cell + d})
+		events.append({"e": "bump", "u": t.id, "o": hit_u.id if hit_u != null else -1, "at": t.cell + d, "n": BUMP})   # n: 부딪힌 쪽마다 받을 충돌 피해
 		_crash(t, src, later)
 		if hit_u != null:
 			_crash(hit_u, src, later)
@@ -421,21 +421,22 @@ func _crash(v: Unit, src: Unit, later: Array) -> void:
 	if src != null and src.ally and not v.ally:
 		later.append([v, BUMP])
 	else:
-		_hit(v, BUMP, false)
+		_hit(v, BUMP, false, true)
 	_stun(v)
 
 
 func _flush(later: Array) -> void:
 	for p in later:
 		if p[0].alive():
-			_hit(p[0], p[1], false)
+			_hit(p[0], p[1], false, true)   # later에는 충돌 피해만 모인다
 
 
-func _hit(t: Unit, n: int, back: bool) -> void:
+## crash: 충돌 피해(화면은 따로 숫자를 띄우지 않고 '부딪힘! n'으로 보인다)
+func _hit(t: Unit, n: int, back: bool, crash := false) -> void:
 	if not t.alive() or n <= 0:
 		return
 	t.hp = maxi(0, t.hp - n)
-	events.append({"e": "dmg", "u": t.id, "n": n, "back": back})
+	events.append({"e": "dmg", "u": t.id, "n": n, "back": back, "crash": crash})
 	if not t.alive():
 		events.append({"e": "die", "u": t.id})
 

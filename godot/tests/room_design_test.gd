@@ -1185,17 +1185,19 @@ func _encounters(room) -> void:
 	var bw_done := [false]
 	var bw_seen := []
 	var bw_run := func():
-		await fv._play([{"e": "bump", "u": wolf.id, "o": -1, "at": wolf.cell + Vector2i.RIGHT}])
+		await fv._play([{"e": "bump", "u": wolf.id, "o": -1, "at": wolf.cell + Vector2i.RIGHT, "n": 2}, {"e": "dmg", "u": wolf.id, "n": 1, "back": false, "crash": true}])
 		bw_done[0] = true
 	bw_run.call()
 	var bw_t := 0.0
+	var bw_num := false
 	while bw_t < 1.2:
 		await process_frame
 		bw_t += get_root().get_process_delta_time()
 		for w in fv.word_layer.words:
-			if not bw_seen.has(w.s):
-				bw_seen.append(w.s)
-	check("부딪힘: '부딪힘!'이 떠오르고 사라진다", [bw_seen, fv.word_layer.words.size(), bw_done[0]], [["부딪힘!"], 0, true])
+			if not bw_seen.has(w.s + " " + w.n):
+				bw_seen.append(w.s + " " + w.n)
+		bw_num = bw_num or not fv.top.nums.is_empty()
+	check("부딪힘: '부딪힘! 2'(충돌 피해를 같은 글에)가 떠오르고 사라진다, 충돌 피해는 따로 숫자를 띄우지 않는다", [bw_seen, bw_num, fv.word_layer.words.size(), bw_done[0]], [["부딪힘! 2"], false, 0, true])
 
 	# 대기: Space → 방향키로 바라볼 쪽(제자리) → Space로 턴을 넘긴다. 다음 차례에도 그쪽을 본다
 	var cell_w: Vector2i = h.cell
