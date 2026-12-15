@@ -405,7 +405,7 @@ func _run() -> void:
 	await create_timer(room.SEE_T + 0.2).timeout
 	check("탐색 어둠: 걸어간 곳이 밝혀지고 밝힌 곳은 그대로", [room.fow_now[ifar], room.fow_now[ih]], [0.0, 0.0])
 	room.set_fow(false)
-	check("V: 탐색 어둠 끄기(글에도)", [room.unseen.visible, room.info.text.contains("탐색 어둠 끔")], [false, true])
+	check("V: 탐색 어둠 끄기", room.unseen.visible, false)
 	room.set_fow(true)
 	# 옆 방으로 넘어가기: 이웃한 두 방은 같은 문을 갖는다(첫 방은 처음 문 그대로)
 	room.set_yogi(0)
@@ -581,7 +581,7 @@ func _run() -> void:
 	check("옆 방은 처음이라 까맣고 들어온 자리는 밝힌다", [room.fow_goal[_fi(room, Vector2i(room.MW / 2, room.MH / 2))], room.fow_goal[_fi(room, room.player_cell)]], [1.0, 0.0])
 	var ce: Vector2i = room.door_at(1) + Vector2i(-room.BORDER, 1)
 	check("옆 방에 들어옴: 자리·문·손오공(나간 줄 그대로)", [room.room_pos, room.doors.has(1), room.player_cell, room.hop_t < 0.0], [Vector2i(1, 0), true, ce, true])
-	check("밀기가 끝나면 손오공 카메라·글이 돌아온다", [room.sliding, room.slide_cam == null, room.camera.is_current(), room.info.visible, room.shot.visible], [false, true, true, true, false])
+	check("밀기가 끝나면 손오공 카메라가 돌아온다", [room.sliding, room.slide_cam == null, room.camera.is_current(), room.shot.visible], [false, true, true, false])
 	check("밀기 끝 화면 = 손오공 카메라 화면", room.slide_to.distance_to(room.camera.get_screen_center_position()) < 1.0, true)
 	var span: Vector2 = Vector2(room.MW + room.BORDER * 2, room.MH + room.BORDER * 2) * room.CS
 	check("햇빛 무늬는 세계 자리(옆 방은 방 사이만큼 옮겨 이어진다)", (room.sun.material as ShaderMaterial).get_shader_parameter("origin"), Vector2(1, 0) * span)
@@ -621,7 +621,7 @@ func _run() -> void:
 	room.set_full_map(true)
 	var fm = room.full_map
 	var all_in: bool = room.visited.keys().all(func(v): return fm.cell_rect(v).size != Vector2.ZERO) and fm.unknown().all(func(u): return fm.cell_rect(u).size != Vector2.ZERO)
-	var fm_state := [fm.visible, room.room_map.visible, all_in, room.info.text.contains("지도 밀기"), fm.view == Vector2(room.room_pos), fm.scale]
+	var fm_state := [fm.visible, room.room_map.visible, all_in, fm.view == Vector2(room.room_pos), fm.scale]
 	var hero_at: Vector2i = room.player_cell
 	Input.action_press("ui_right")
 	Input.action_press("ui_down")
@@ -636,7 +636,7 @@ func _run() -> void:
 	room.set_full_map(false)
 	check("M: 전체 지도(네 배)는 지금 방이 가운데, 방향키로 밀린다(대각선), 그동안 손오공은 서 있고 범위 밖으로 안 나간다 · 작은 지도는 두 배 도트에 둘레 5×3칸",
 		[fm_state, scrolled.x > 0.0 and scrolled.y > 0.0, room.player_cell == hero_at, clamped, [fm.visible, room.room_map.visible], room.room_map.span, room.room_map.scale],
-		[[true, false, true, true, true, Vector2(4, 4)], true, true, true, [false, true], Vector2i(2, 1), Vector2(2, 2)])
+		[[true, false, true, true, Vector2(4, 4)], true, true, true, [false, true], Vector2i(2, 1), Vector2(2, 2)])
 	check("방 지도: 가 본 방(처음·오른쪽 옆 방)과 문으로 이어진 안 가 본 방, 지금 방은 가운데", [room.visited.has(Vector2i.ZERO), room.visited.has(Vector2i(1, 0)), um.has(Vector2i(-1, 0)), um.has(Vector2i(0, 1)), um.has(Vector2i(1, 0)), room.room_map.cell_rect(room.room_pos).get_center().round() == (Vector2(room.room_map.width(), room.room_map.height()) / 2.0).round(), room.room_map.cell_rect(Vector2i(9, 9)).size], [true, true, true, true, false, true, Vector2.ZERO])
 	# 방 안 물건(기획서 '방 유형'): 방 종류마다 하나, 막히고, 문에서 떨어져 있고, 빈 땅을 가두지 않는다. 부딪히면 살펴보고 궤짝은 연다
 	var obj_keep: Vector2i = room.room_pos
@@ -696,6 +696,56 @@ func _run() -> void:
 	room.regenerate(room.seed_at(obj_keep))
 	check("방 안 물건: 종류마다(궤짝·상인·산신각·굴·사건 둘) 막히고 문에서 떨어져 있고 빈 땅을 가두지 않는다, 부딪히면 살펴본다(궤짝은 열려 할 일 끝, 다시 와도 열린 채), 들판엔 없다",
 		[obj_seen.keys().size(), obj_bad, field_none, chest_stays], [6, [], true, true])
+	# HUD(칸 없이 그림만, 두 배 도트, 반투명 + 부드러운 그늘): 왼쪽 아래 파티(엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과, 손오공이 맨 아래),
+	# 작은 지도(맨 위) 아래 요기(지금 방 단계: 시작방에서 3방마다 한 단계, 넘으면 +N)
+	var ph = room.party_hud
+	var yh = room.yogi_hud
+	var vp: Vector2 = room.get_viewport().get_visible_rect().size
+	var hk: int = room.MAP_SCALE
+	var keep_party: Array = room.party.duplicate(true)
+	var keep_coins: int = room.coins
+	var p_top: Vector2 = ph.position + Vector2(ph.PAD, ph.PAD) * hk
+	var y_top: Vector2 = yh.position + Vector2(yh.PAD, yh.PAD) * hk
+	var rmp: Vector2 = room.room_map.position
+	check("HUD 처음: 손오공 혼자 Lv 1 체력 가득·엽전 0, 파티는 왼쪽 아래 구석(가장자리 6), 지도는 맨 위, 요기는 지도 아래, 반투명",
+		[room.party.size(), room.party[0]["id"], room.party[0]["lv"], room.party[0]["hp"] == room.party[0]["max"], room.coins, ph.size_d.y,
+			p_top.x, vp.y - (p_top.y + ph.size_d.y * hk), rmp.y, y_top - rmp, is_equal_approx(ph.modulate.a, room.HUD_ALPHA), ph.dots.get(Vector2i(2, 0)), ph.dots.get(Vector2i(2, 11))],
+		[1, "wukong", 1, true, 0, 18, 6.0, 6.0, 6.0, Vector2(6, room.room_map.height() * hk + 10), true, 7, 5])
+	var segs := func(): return range(5).map(func(sk): return yh.dots.get(Vector2i(10 + sk * 10, 2)))
+	var st_here: int = room.room_stage(room.room_pos)
+	var seg_here: Array = segs.call()
+	var dist_keep = room.room_dist[room.room_pos]
+	room.room_dist[room.room_pos] = 16
+	room._refresh_hud()
+	var over_red: bool = yh.dots.get(Vector2i(66, 3)) == 6   # 5 다음 "+1"의 + 가운데
+	var seg_over: Array = segs.call()
+	room.room_dist[room.room_pos] = dist_keep
+	check("요기 단계: 시작방 1, 보스방(거리 13) 5, 칸은 단계만큼 1~2 초록·3 금빛·4~5 붉음, 폭주(거리 16)면 다섯 칸 모두 차고 붉은 +1",
+		[room.room_stage(Vector2i.ZERO), room.room_stage(room.boss_pos), seg_here == range(5).map(func(sk): return [3, 3, 7, 6, 6][sk] if sk < st_here else 1), seg_over, over_red],
+		[1, 5, true, [3, 3, 7, 6, 6], true])
+	room.party = [keep_party[0].merged({"lv": 9, "hp": 31, "max": 42, "xp": 270, "buffs": {"geumgang": 1}}, true),
+		{"id": "bajie", "lv": 7, "hp": 38, "max": 45, "xp": 140, "buffs": {"cheolgap": 1}},
+		{"id": "wujing", "lv": 6, "hp": 7, "max": 30, "xp": 50, "buffs": {"bless": 3}},
+		{"id": "sanzang", "lv": 5, "hp": 20, "max": 26, "xp": 140, "buffs": {}}]
+	room.coins = 186
+	room._refresh_hud()
+	p_top = ph.position + Vector2(ph.PAD, ph.PAD) * hk
+	var sh_img: Image = ph.shade.get_image()
+	check("파티 넷: 위로 쌓인다(맨 위 삼장법사·맨 아래 손오공), 아래 가장자리 그대로, 사오정 체력 7/30은 붉은 숫자·막대 7칸, 축복 연꽃, 알림 글은 파티 오른쪽 남은 폭",
+		[ph.size_d.y, vp.y - (p_top.y + ph.size_d.y * hk), ph.dots.get(Vector2i(1, 11)), ph.dots.get(Vector2i(2, 41)), ph.dots.get(Vector2i(59, 21)), ph.dots.get(Vector2i(59, 11)),
+			[ph.dots.get(Vector2i(33, 22)), ph.dots.get(Vector2i(34, 22))], ph.dots.get(Vector2i(84, 21)), room.toast.offset_left],
+		[48, 6.0, 7, 5, 6, 4, [6, 1], 7, 6.0 + ph.size_d.x * hk + 6.0])
+	check("HUD 그늘: 그림 둘레 여백까지 덮는 그림, 그림 한가운데는 짙고 구석은 비었다, 그림 둘레 1도트 검은 테두리",
+		[sh_img.get_size() == ph.size_d + Vector2i(ph.PAD, ph.PAD) * 2, sh_img.get_pixelv(ph.size_d / 2 + Vector2i(ph.PAD, ph.PAD)).a > 0.5, sh_img.get_pixel(0, 0).a < 0.05,
+			ph.edge.has(Vector2i(1, 0)), ph.edge.has(Vector2i(2, 0))],
+		[true, true, true, true, false])
+	room.set_full_map(true)
+	var hud_full := [ph.visible, yh.visible]
+	room.set_full_map(false)
+	check("전체 지도를 펴면 HUD도 숨고, 접으면 돌아온다", [hud_full, [ph.visible, yh.visible]], [[false, false], [true, true]])
+	room.party = keep_party
+	room.coins = keep_coins
+	room._refresh_hud()
 	# 던전(기획: 방 20~24개, 보스방까지 가장 짧게 가도 방 12개를 지난다, 지름길 없는 나무, 방 종류 자리)
 	var dg = RoomDesign.new()
 	var dbad := {}
@@ -714,8 +764,8 @@ func _run() -> void:
 	room.new_dungeon(1234)
 	await process_frame
 	check("N: 새 던전에서 시작방부터(가 본 방·기호·보스 봉인 지움, 첫 방 seed = 던전 seed, 문은 던전대로)",
-		[room.world_seed, room.room_pos, room.visited.keys(), room.boss_seen, room.icon_known.size(), room.room_seed, room.doors == room.doors_at(Vector2i.ZERO), room.links != old_links, room.info.text.contains("던전 1234")],
-		[1234, Vector2i.ZERO, [Vector2i.ZERO], false, 0, 1234, true, true, true])
+		[room.world_seed, room.room_pos, room.visited.keys(), room.boss_seen, room.icon_known.size(), room.room_seed, room.doors == room.doors_at(Vector2i.ZERO), room.links != old_links],
+		[1234, Vector2i.ZERO, [Vector2i.ZERO], false, 0, 1234, true, true])
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
 

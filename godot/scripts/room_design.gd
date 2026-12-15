@@ -174,7 +174,6 @@ var tall := {}                # 긴풀 칸 → 모양(0·1). 지나갈 수 있�
 var sun: Node2D               # 낮 햇빛(빛줄기·먼지·눈부심). 요기가 짙어지면 사라진다
 var tall_sprites := {}        # 긴풀 칸 → 그림(TallGrass)
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
-var info: Label
 var room_pos := Vector2i.ZERO   # 세계 격자에서 이 방 자리(옆 방은 문 쪽으로 한 칸)
 var visited := {}               # 가 본 방 자리(방 지도에 칸으로 남는다)
 var room_type := {}             # 방 자리 → 종류(start 시작방 · field 들판 · treasure 보물 · merchant 상인 · rest 쉼터 · event 사건 · elite 정예 · boss 보스). 없으면 들판
@@ -192,6 +191,17 @@ const MAP_SCALE := 2            # 지도 도트 하나 = 화면 픽셀 둘(기�
 const FULL_MAP_SCALE := 4       # 전체 지도 도트 하나 = 화면 픽셀 넷
 const FULL_MAP_FILL := Vector2(0.9, 0.85)   # 전체 지도 판이 덮는 화면 몫
 const MAP_SCROLL := 6.0         # 전체 지도를 방향키로 미는 빠르기(방/초)
+const HUD_MARGIN := 6           # HUD·작은 지도와 화면 가장자리 사이(픽셀)
+const HUD_ALPHA := 0.8          # HUD(파티·요기) 불투명도: 칸 없이 그림만 반투명하게, 둘레에 부드러운 그늘
+const YOGI_DIST := 3            # 방의 요기: 시작방에서 몇 방마다 한 단계(1단계부터, 보스방 거리 13 = 5단계, 넘으면 폭주)
+const CHAR_HP := {wukong = 30, bajie = 28, wujing = 30, sanzang = 20}   # 처음 최대 체력(M6 프로토타입)
+const XP_FIRST := 30            # 첫 레벨업(Lv 1 → 2) 경험치. 그다음은 XP_LEVEL + XP_GROW × (Lv - 1)
+const XP_LEVEL := 100
+const XP_GROW := 25
+var party: Array = []           # 파티(맨 앞이 손오공, 넷까지). 캐릭터마다 {id, lv, hp, max, xp, buffs: {효과: 남은 전투}}. 레벨은 캐릭터마다 따로
+var coins := 0                  # 엽전(파티 전체)
+var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과
+var yogi_hud: Control           # 작은 지도 아래 요기 HUD(HudArt): 지금 방의 요기 단계
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
@@ -262,6 +272,8 @@ func _ready() -> void:
 		world_seed = dungeon_seed
 	gen_dungeon(world_seed)
 	doors = doors_at(room_pos)
+	if party.is_empty():
+		party = [new_member("wukong")]
 	room_seeds[room_pos] = room_seed
 	visited[room_pos] = true
 	super()               # room.gd: 방 짓기 → 그림 데이터 → 땅 → 나무·바위 → (손오공 대신) 카메라
@@ -319,7 +331,7 @@ func _apply_palette() -> void:
 		wk_light.visible = a > 0.0
 		wk_light.strength = 0.5 * a
 	_update_lights()
-	_update_info()
+	_refresh_hud()
 
 
 ## 빛 반경(손오공·석등)을 셰이더에 넣는다. 요기가 없으면 빛도 없다(어둠이 없으니). 손오공이 움직이니 매 프레임
@@ -1393,10 +1405,12 @@ func _reveal(delta: float) -> void:
 func set_full_map(on: bool) -> void:
 	full_map.visible = on
 	room_map.visible = not on
+	party_hud.visible = not on
+	yogi_hud.visible = not on
 	if on:
 		full_map.view = Vector2(room_pos)
 		_fit_full_map()
-	_update_info()
+	_refresh_hud()
 
 
 ## 전체 지도 판: 화면의 FULL_MAP_FILL 몫을 덮는 판을 FULL_MAP_SCALE 배로 화면 가운데에
@@ -1423,7 +1437,7 @@ func set_fow(on: bool) -> void:
 	fow_on = on
 	if unseen != null and is_instance_valid(unseen):
 		unseen.visible = on
-	_update_info()
+	_refresh_hud()
 
 
 ## 손오공: 그림(칸 그림 region), 물에 비친 그림, 발밑 물결 고리, 어둠 속 빛, 따라가는 카메라
@@ -1911,6 +1925,22 @@ func _edge_key(a: Vector2i, d: int) -> Vector3i:
 
 
 ## N: 새 던전(seed_)을 뽑아 시작방부터 다시(가 본 방·밝힌 곳·지도 모두 지운다). 첫 방 seed = 던전 seed
+## 레벨 lv에서 다음 레벨까지 경험치(M6 프로토타입 xpNeed)
+static func xp_need(lv: int) -> int:
+	return XP_FIRST if lv <= 1 else XP_LEVEL + XP_GROW * (lv - 1)
+
+
+## 새 파티원(Lv 1, 체력 가득)
+static func new_member(id: String) -> Dictionary:
+	var mx: int = CHAR_HP[id]
+	return {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}}
+
+
+## 방 p의 요기 단계: 시작방에서 YOGI_DIST 방마다 한 단계(1부터). 5를 넘으면 폭주(HUD에 +N). 숨은 요괴와 싸워 오르는 몫은 전투가 생기면 더한다
+func room_stage(p: Vector2i) -> int:
+	return 1 + floori(float(room_dist.get(p, 0)) / YOGI_DIST)
+
+
 func new_dungeon(seed_: int) -> void:
 	world_seed = seed_
 	gen_dungeon(world_seed)
@@ -1926,7 +1956,7 @@ func new_dungeon(seed_: int) -> void:
 	if full_map.visible:
 		set_full_map(false)
 	regenerate(world_seed)
-	_update_info()
+	_refresh_hud()
 
 
 # ---------- 옆 방으로 넘어가기 ----------
@@ -2139,7 +2169,7 @@ func set_zoom(i: int) -> void:
 	zoom_i = clampi(i, 0, ZOOMS.size() - 1)
 	camera.zoom = Vector2.ONE * ZOOMS[zoom_i]
 	_place_camera()
-	_update_info()
+	_refresh_hud()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -2184,13 +2214,6 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
-	info = Label.new()
-	info.position = Vector2(6, 4)
-	info.size = Vector2(628, 14)
-	info.add_theme_font_size_override("font_size", 10)
-	info.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	info.add_theme_constant_override("outline_size", 4)
-	layer.add_child(info)
 	room_map = RoomMap.new()
 	room_map.room = self
 	room_map.span = Vector2i(2, 1)
@@ -2199,9 +2222,16 @@ func _build_hud() -> void:
 	room_map.anchor_right = 1.0
 	room_map.offset_left = -room_map.width() * MAP_SCALE - 6
 	room_map.offset_right = room_map.offset_left + room_map.width()
-	room_map.offset_top = 22
-	room_map.offset_bottom = 22 + room_map.height()
+	room_map.offset_top = HUD_MARGIN
+	room_map.offset_bottom = HUD_MARGIN + room_map.height()
 	layer.add_child(room_map)
+	yogi_hud = HudArt.new()
+	yogi_hud.room = self
+	yogi_hud.kind = "yogi"
+	layer.add_child(yogi_hud)
+	party_hud = HudArt.new()
+	party_hud.room = self
+	layer.add_child(party_hud)
 	full_map = RoomMap.new()
 	full_map.room = self
 	full_map.full = true
@@ -2222,15 +2252,15 @@ func _build_hud() -> void:
 	layer.add_child(toast)
 
 
-func _update_info() -> void:
-	if info == null:
-		return
-	info.text = "던전 %d · 방 %d (%d, %d) · %s · 요기 %d %s   방향키 이동(숲길 끝에서 옆 방) · R 다시 짓기 · N 새 던전 · P 색 · Y 요기 · V 탐색 어둠 %s · M 지도 · Z 넓게 · F11 전체 화면" % [world_seed, room_seed, room_pos.x, room_pos.y, PALETTES[pal_i].name, yogi, YOGI_NAMES[yogi], "켬" if fow_on else "끔"]
-	if full_map != null and full_map.visible:
-		info.text = "방 %d (%d, %d) · 전체 지도   방향키 지도 밀기(두 키면 대각선) · M/Esc 접기" % [room_seed, room_pos.x, room_pos.y]
-	info.add_theme_color_override("font_color", pcol(4))
+## 화면 표시 새로 고침(지도·파티·요기). 왼쪽 위 안내 글은 없앴다(조작은 README).
+## 파티·엽전·요기가 바뀌면 부른다. 알림 글은 파티 HUD 오른쪽 남은 폭의 가운데에(파티가 넷이 되어도 겹치지 않게)
+func _refresh_hud() -> void:
 	if room_map != null:
 		room_map.queue_redraw()
+	if party_hud != null:
+		party_hud.rebuild()
+		yogi_hud.rebuild()
+		toast.offset_left = HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
 	if full_map != null and full_map.visible:
 		_fit_full_map()
 
@@ -2941,3 +2971,195 @@ class Ripples extends Node2D:
 					_dash(c, 0, 0, -1, hi)
 				4:
 					_dash(c, -4, 4, 0, dim)
+
+
+## HUD 그림(칸 없이 그림만, 지도와 같은 두 배 도트, 기획: 파티는 왼쪽 아래, 방 정보는 작은 지도 곁).
+##  - party(왼쪽 아래): 맨 위 엽전(지도의 상인 기호 + 금빛 숫자), 그 아래 캐릭터마다 한 줄 — 얼굴 7×7, Lv, 체력 막대(붉은 6번, 잃은 만큼 1번)와
+##    그 밑 경험치 한 줄(금빛 7번), 체력 숫자(30% 아래면 붉게), 걸린 효과(부적: 누런 종이에 표시 색 / 연꽃: 절 축복·업보)와 남은 전투 수.
+##    손오공(party[0])이 맨 아래, 동료는 위로 한 줄씩 쌓인다
+##  - yogi(작은 지도 아래): 붉은 눈의 기운 기호, 다섯 칸(1~2 초록·3 금빛·4~5 붉음, 빈 칸 1번), 단계 숫자, 폭주면 붉은 +N
+## 숫자·Lv는 3×5 도트 글자(글꼴 없이). 밝은 땅 위에서도 읽히게 그림 둘레에 1도트 검은 테두리와,
+## 그림을 GROW도트 부풀려 흐린(상자 흐림 세 번) 부드러운 검은 그늘을 깐다(가장자리 없이 사라져 칸처럼 보이지 않는다). 전체는 HUD_ALPHA로 반투명
+class HudArt extends Control:
+	const PAD := 14               # 그늘이 퍼질 여백(도트)
+	const GROW := 5               # 그늘: 그림을 이만큼 부풀린 뒤
+	const BLUR := 4               # 이 반지름으로 세 번 흐린다
+	const SHADE_GAIN := 1.6       # 흐린 값 × GAIN(1에서 자름) × SHADE_ALPHA = 그늘 불투명도
+	const SHADE_ALPHA := 0.75
+	const ROW := 10               # 파티 줄 간격(도트)
+	const BAR_W := 30
+	const SEG := [3, 3, 7, 6, 6]   # 요기 다섯 칸 색
+	const FONT := {
+		"0": ["111", "1.1", "1.1", "1.1", "111"], "1": [".1.", "11.", ".1.", ".1.", "111"], "2": ["111", "..1", "111", "1..", "111"],
+		"3": ["111", "..1", ".11", "..1", "111"], "4": ["1.1", "1.1", "111", "..1", "..1"], "5": ["111", "1..", "111", "..1", "111"],
+		"6": ["111", "1..", "111", "1.1", "111"], "7": ["111", "..1", ".1.", ".1.", ".1."], "8": ["111", "1.1", "111", "1.1", "111"],
+		"9": ["111", "1.1", "111", "..1", "111"], "/": ["..1", "..1", ".1.", "1..", "1.."], "+": ["...", ".1.", "111", ".1.", "..."],
+		"L": ["1..", "1..", "1..", "1..", "111"], "v": ["...", "...", "1.1", "1.1", ".1."],
+	}
+	const FACES := {   # 7×7, e = 눈(0번)
+		"wukong": ["..5.5..", ".55555.", "5777775", "5444445", "54e4e45", "5544455", ".54445."],    # 지도의 손오공 얼굴
+		"bajie": ["55...55", "5544455", ".4e4e4.", "4455544", "45e5e54", "4455544", ".44444."],     # 저팔계: 처진 귀, 넓은 돼지 코
+		"wujing": [".44444.", "6444446", "64e4e46", "6444446", "6666666", ".66666.", "4.4.4.4"],    # 사오정: 민머리, 붉은 옆머리·수염, 해골 목걸이
+		"sanzang": [".7.7.7.", "7777777", ".44444.", ".4e4e4.", ".44444.", "..444..", ".66666."],  # 삼장법사: 비로관, 붉은 가사
+	}
+	const COIN := ["..777..", ".77777.", "777.777", "77...77", "777.777", ".77777.", "..777.."]   # 지도의 상인 기호(엽전)
+	const WISP := ["...2...", "..22.2.", ".2222..", "2262622", "2222222", ".22222.", "..2.2.."]   # 요기: 붉은 눈의 기운
+	const TALISMAN := ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."]            # 부적(m = 표시 색)
+	const LOTUS := ["..m..", ".mmm.", "m.m.m", "mmmmm", ".mmm."]                                   # 절 축복·업보
+	const BUFF := {   # 효과 → [그림, 표시 색]
+		"geumgang": [TALISMAN, 6], "cheolgap": [TALISMAN, 2], "chukji": [TALISMAN, 3], "bless": [LOTUS, 7], "curse": [LOTUS, 6],
+	}
+	var room
+	var kind := "party"
+	var dots := {}                # 도트 자리 → 팔레트 번호(그림)
+	var edge := {}                # 그림 둘레 1도트(검은 테두리)
+	var size_d := Vector2i.ZERO   # 그림 크기(도트)
+	var shade: ImageTexture
+
+	func _init() -> void:
+		scale = Vector2.ONE * RoomDesign.MAP_SCALE
+		modulate.a = RoomDesign.HUD_ALPHA
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # 그늘 그림만 매끈하게 늘린다(도트는 칠한 네모라 그대로)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _put(x: int, y: int, i: int) -> void:
+		dots[Vector2i(x, y)] = i
+
+	func _pattern(x: int, y: int, rows: Array, mark := 0) -> void:
+		for j in rows.size():
+			var row: String = rows[j]
+			for k in row.length():
+				var ch := row[k]
+				if ch != ".":
+					_put(x + k, y + j, 0 if ch == "e" else (mark if ch == "m" else int(ch)))
+
+	## 3×5 도트 글자. 다음 글자 자리를 돌려준다
+	func _text(x: int, y: int, t: String, i: int) -> int:
+		for ch in t:
+			var g: Array = FONT[ch]
+			for j in g.size():
+				for k in (g[j] as String).length():
+					if g[j][k] == "1":
+						_put(x + k, y + j, i)
+			x += (g[0] as String).length() + 1
+		return x
+
+	func _bar(x: int, y: int, w: int, h: int, frac: float, fill: int) -> void:
+		var n := roundi(w * clampf(frac, 0.0, 1.0))
+		for k in w:
+			for j in h:
+				_put(x + k, y + j, fill if k < n else 1)
+
+	func _build_party() -> void:
+		var rows: Array = room.party.duplicate()
+		rows.reverse()   # 손오공(맨 앞)이 맨 아래
+		_pattern(0, 0, COIN)
+		_text(9, 1, str(room.coins), 7)
+		var y := 11
+		for m in rows:
+			_pattern(0, y, FACES.get(m["id"], FACES["wukong"]))
+			var nx := _text(9, y + 1, "Lv", 4)
+			_text(nx + 1, y + 1, str(m["lv"]), 4)
+			_bar(27, y + 1, BAR_W, 4, float(m["hp"]) / m["max"], 6)
+			_bar(27, y + 6, BAR_W, 1, float(m["xp"]) / RoomDesign.xp_need(m["lv"]), 7)
+			_text(27 + BAR_W + 2, y, "%d/%d" % [m["hp"], m["max"]], 6 if m["hp"] * 10 <= m["max"] * 3 else 4)
+			var fx := 82
+			for b in m["buffs"]:
+				var bf: Array = BUFF.get(b, BUFF["geumgang"])
+				_pattern(fx, y, bf[0], bf[1])
+				fx = _text(fx + 6, y + 1, str(m["buffs"][b]), 4) + 2
+			y += ROW
+
+	func _build_yogi() -> void:
+		var st: int = room.room_stage(room.room_pos)
+		_pattern(0, 0, WISP)
+		for k in 5:
+			_bar(10 + k * 10, 2, 8, 3, 1.0, SEG[k] if k < st else 1)
+		var x := _text(61, 1, str(mini(st, 5)), SEG[mini(st, 5) - 1])
+		if st > 5:
+			_text(x + 1, 1, "+%d" % (st - 5), 6)
+
+	## 값이 바뀌면 그림·테두리·그늘을 다시 짓고 자리를 잡는다
+	func rebuild() -> void:
+		dots.clear()
+		edge.clear()
+		if kind == "party":
+			_build_party()
+		else:
+			_build_yogi()
+		size_d = Vector2i.ZERO
+		for p in dots:
+			size_d = Vector2i(maxi(size_d.x, p.x + 1), maxi(size_d.y, p.y + 1))
+		for p in dots:
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var q: Vector2i = p + Vector2i(dx, dy)
+					if not dots.has(q):
+						edge[q] = true
+		_build_shade()
+		var k: int = RoomDesign.MAP_SCALE
+		var m: int = RoomDesign.HUD_MARGIN
+		if kind == "party":   # 왼쪽 아래
+			anchor_left = 0.0
+			anchor_right = 0.0
+			anchor_top = 1.0
+			anchor_bottom = 1.0
+			offset_left = m - PAD * k
+			offset_top = -m - (size_d.y + PAD) * k
+		else:                 # 작은 지도 아래, 지도 왼쪽 안쪽에 맞춘다
+			var rm = room.room_map
+			anchor_left = 1.0
+			anchor_right = 1.0
+			anchor_top = 0.0
+			anchor_bottom = 0.0
+			offset_left = rm.offset_left + 3 * k - PAD * k
+			offset_top = rm.offset_top + rm.height() * k + 5 * k - PAD * k
+		offset_right = offset_left + size_d.x + PAD * 2
+		offset_bottom = offset_top + size_d.y + PAD * 2
+		queue_redraw()
+
+	## 그늘: 그림 칸 1 → GROW만큼 부풀림 → BLUR로 세 번 흐림(가로·세로, 누적합이라 칸 수에 비례). 도트 하나 = 그늘 그림 한 칸
+	func _build_shade() -> void:
+		var w := size_d.x + PAD * 2
+		var h := size_d.y + PAD * 2
+		var a := PackedFloat32Array()
+		a.resize(w * h)
+		for p in dots:
+			a[(p.y + PAD) * w + p.x + PAD] = 1.0
+		a = _pass(a, w, h, GROW, true, true)
+		a = _pass(a, w, h, GROW, false, true)
+		for n in 3:
+			a = _pass(a, w, h, BLUR, true, false)
+			a = _pass(a, w, h, BLUR, false, false)
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var c: Color = room.pcol(0)
+		for y in h:
+			for x in w:
+				img.set_pixel(x, y, Color(c.r, c.g, c.b, minf(1.0, a[y * w + x] * SHADE_GAIN) * SHADE_ALPHA))
+		shade = ImageTexture.create_from_image(img)
+
+	## 한 줄씩 창(반지름 r) 합: grow면 창 안에 하나라도 있으면 1, 아니면 평균(상자 흐림). 판 밖은 0
+	static func _pass(a: PackedFloat32Array, w: int, h: int, r: int, horiz: bool, grow: bool) -> PackedFloat32Array:
+		var out := PackedFloat32Array()
+		out.resize(w * h)
+		var n := w if horiz else h
+		var lines := h if horiz else w
+		var pre := PackedFloat32Array()
+		pre.resize(n + 1)
+		for l in lines:
+			for i in n:
+				pre[i + 1] = pre[i] + a[(l * w + i) if horiz else (i * w + l)]
+			for i in n:
+				var s := pre[mini(n, i + r + 1)] - pre[maxi(0, i - r)]
+				out[(l * w + i) if horiz else (i * w + l)] = (1.0 if s > 0.0001 else 0.0) if grow else s / (2 * r + 1)
+		return out
+
+	func _draw() -> void:
+		if shade != null:
+			draw_texture(shade, Vector2.ZERO)
+		var o := Vector2(PAD, PAD)
+		var black: Color = room.pcol(0)
+		for q in edge:
+			draw_rect(Rect2(o + Vector2(q), Vector2.ONE), black)
+		for q in dots:
+			draw_rect(Rect2(o + Vector2(q), Vector2.ONE), room.pcol(dots[q]))
