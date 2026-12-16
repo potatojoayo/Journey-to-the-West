@@ -7,8 +7,8 @@ extends Node2D
 ##   기절하면 머리 위에 금빛 고리(7번)가 걸리고 작은 별 둘(4번)이 돈다(Halo, 고리 뒤쪽 반은 그림 뒤·앞쪽 반은 그림 앞).
 ##   쉬고 난 뒤 아직 기절(곧 깨어남)이면 점을 하나 걸러 찍은 고리만
 ## - 전투 HUD(화면 아래): 왼쪽부터 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브만). 칸마다 번호·이름·쿨타임·두 줄 설명,
-##   보통은 검은 바탕에 초록 3번 실선·크림 글, 고른 칸은 초록 3번으로 채운 칸(FightView.draw_tile)에 검은 글, 쿨타임 중이면 어두운 1번 선 + 남은 턴.
-##   오른쪽 아래에 초록 키보드 키와 그 아래 하는 일(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소, 대기 방향을 고르는 중이면 Space 대기 · Esc 취소).
+##   보통은 검은 바탕에 회색 실선(FightView.line_col)·크림 글, 고른 칸은 크림 4번으로 채운 칸(FightView.draw_tile)에 검은 글, 쿨타임 중이면 더 어두운 회색 선 + 남은 턴.
+##   오른쪽 아래에 밝은 회색 키보드 키와 그 아래 하는 일(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소, 대기 방향을 고르는 중이면 Space 대기 · Esc 취소).
 ##   파티·엽전 HUD는 전투 동안 숨긴다
 ## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 1번 바탕 + 2번 경계, 마우스를 올린 칸은 4번 귀퉁이.
 ##   겨누면 이동 범위 대신 스킬이 닿는 칸을 붉은(6번) 칸 모양으로, 맞을 요괴에 4번 귀퉁이, 밀려날 길은 점선(4번),
@@ -1246,6 +1246,38 @@ static func draw_halo(ci: CanvasItem, c: Vector2, front: bool, spin: float, star
 			ci.draw_rect(Rect2(p + o, Vector2(2, 2)), RoomDesign.ix(4))
 
 
+## 창 회색: 장면 팔레트의 크림(4번)을 회색 쪽으로 바래 k만큼 어둡게(0 밝은 회색 … 1 검정). 장면 색을 살짝 따른다
+static func gray(room, k: float) -> Color:
+	var c: Color = room.pcol(4)
+	var g := c.get_luminance()
+	return c.lerp(Color(g, g, g), 0.7).darkened(k)
+
+
+## 창 테두리 회색. dark면 칸 나눔·쿨타임·얼굴 틀 같은 흐린 줄
+static func line_col(room, dark := false) -> Color:
+	return FightView.gray(room, 0.72 if dark else 0.5)
+
+
+## 창 안 제목(장비 · 스킬 · 소모품 …) 글 색: 크림 글보다 한 단 흐린 회색
+static func head_col(room) -> Color:
+	return FightView.gray(room, 0.28)
+
+
+## 창 안 물건 칸 · 막대 빈 몫 · 고른 줄 바탕: 어두운 회색
+static func slot_col(room) -> Color:
+	return FightView.gray(room, 0.74)
+
+
+## 창 안 커서(고른 칸을 감싸는 꺾쇠) 색: 연한 회색
+static func cursor_col(room) -> Color:
+	return FightView.gray(room, 0.08)
+
+
+## 키보드 키 얼굴 색: 밝은 회색(누른 키는 크림)
+static func key_col(room) -> Color:
+	return FightView.gray(room, 0.12)
+
+
 ## 창: 반투명 바탕 + 실선 테두리(굵기 u픽셀 = 1도트, 보통 2. 두 배로 그리는 작은 지도는 1). 네 귀퉁이는 도트 계단 둘로 둥글게
 static func draw_box(ci: CanvasItem, r: Rect2, bg: Color, edge: Color, u := 2.0) -> void:
 	fill_round(ci, r, bg, u)
@@ -1365,10 +1397,10 @@ class SkillBar extends Control:
 			var cool: bool = s.left > 0
 			var sel: bool = v.can_act() and (v.aim == s.id or hot == i)
 			var r := Rect2(x, 0, sw, FightView.BAR_H)
-			if sel:   # 고른 칸: 초록 3번으로 채우고 검은 글
-				FightView.draw_tile(self, r, v.room.pcol(3))
-			else:   # 보통은 검은 바탕에 초록 3번 실선, 쿨타임 중이면 어두운 1번 선
-				FightView.draw_box(self, r, Color(v.room.pcol(0), 0.85), v.room.pcol(1 if cool else 3))
+			if sel:   # 고른 칸: 크림 4번으로 채우고 검은 글
+				FightView.draw_tile(self, r, v.room.pcol(4))
+			else:   # 보통은 검은 바탕에 회색 실선, 쿨타임 중이면 더 어두운 회색
+				FightView.draw_box(self, r, Color(v.room.pcol(0), 0.85), FightView.line_col(v.room, cool))
 			var ink: Color = v.room.pcol(0 if sel else (2 if cool else 4))
 			var big: Color = v.room.pcol(0 if sel else 4)
 			PartyUI.text(self, bold, Vector2(x + 8, 15), "%d  %s" % [i + 1, s.name], 11, ink)
@@ -1382,7 +1414,7 @@ class SkillBar extends Control:
 				PartyUI.text(self, font, Vector2(x + 8, 31 + k * 11), lines[k], 9, ink)
 
 
-## 화면 오른쪽 아래 키: 창 안 키와 같은 작은 초록 키보드 키(PartyUI.draw_caps 크기) + 그 아래에 하는 일. 누르면 그 키를 누른 것과 같다
+## 화면 오른쪽 아래 키: 창 안 키와 같은 작은 밝은 회색 키보드 키(FightView.key_col · PartyUI.draw_caps 크기) + 그 아래에 하는 일. 누르면 그 키를 누른 것과 같다
 class KeyCaps extends Control:
 	const KEY_H := PartyUI.KeyCapsH
 	const GAP := 6
@@ -1454,7 +1486,7 @@ class KeyCaps extends Control:
 		for i in caps.size():
 			var r: Rect2 = caps[i][2]
 			var on: bool = (hot == i and v.can_act()) or (caps[i][0] == "F" and v.flee_t > 0.0)   # 마우스를 올렸거나 도망을 한 번 눌렀으면 눌린 밝은 4번 키
-			FightView.draw_key(self, r, v.room.pcol(4 if on else 3), caps[i][0], font, 9, v.room.pcol(0), on)
+			FightView.draw_key(self, r, v.room.pcol(4) if on else FightView.key_col(v.room), caps[i][0], font, 9, v.room.pcol(0), on)
 			FightView.hud_text(self, font, Vector2(r.get_center().x, r.end.y + 13), caps[i][1], 9, v.room.pcol(4), 1)
 
 

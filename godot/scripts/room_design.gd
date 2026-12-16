@@ -3386,7 +3386,7 @@ class TallGrass extends Sprite2D:
 ##  - 지금 방: 흰 4번 테두리(지도에 하나뿐). 안은 정체가 드러났으면 기호·빈 방이면 빈칸, 아직 모르면 '?'(탐색 중, 모른 채 나오면 점 셋). 손오공 얼굴은 그리지 않는다
 ##  - 보스방 바로 옆 방에 들어서면 보스방이 붉은 6번 테두리로 뜨고, 그 문 이음선은 붉은 봉인 문(두 줄 굵기에 금빛 점)
 ##  - 문: 가 본 방의 문마다 옆 칸으로 이음선(흙길 5번)
-## 바탕은 검정, 바깥 테두리는 짙은 1번 실선(다른 창과 같은 FightView.draw_box). 색은 장면 팔레트(맑은 날 색)를 따른다
+## 바탕은 검정, 바깥 테두리는 어두운 회색 실선(다른 창과 같은 FightView.draw_box · line_col). 색은 장면 팔레트(맑은 날 색)를 따른다
 class RoomMap extends Control:
 	const CW := 11                # 방 한 칸(픽셀)
 	const CH := 11
@@ -3492,7 +3492,7 @@ class RoomMap extends Control:
 		var clip := inner()
 		var bg: Color = room.pcol(0)
 		bg.a = FULL_BG_ALPHA if full else BG_ALPHA
-		FightView.draw_box(self, Rect2(0, 0, W, Hh), bg, room.pcol(1), 1.0)   # 바탕은 반투명(뒤 방이 비친다) + 바깥 실선
+		FightView.draw_box(self, Rect2(0, 0, W, Hh), bg, FightView.line_col(room, true), 1.0)   # 바탕은 반투명(뒤 방이 비친다) + 바깥 회색 실선
 		for v in room.visited:   # 문 이음선(보스방으로 가는 문은 붉은 봉인 문)
 			var r := cell_rect(v)
 			if r.size == Vector2.ZERO:

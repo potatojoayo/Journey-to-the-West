@@ -1,8 +1,9 @@
 class_name PartyUI
 extends Control
 ## 화면 가운데에 뜨는 창들(키보드로만 다룬다. 떠 있는 동안 걷기·전투 조작은 멈춘다):
-## - party 파티 창(I, 또는 살펴보기에서 아군에 Space): 왼쪽은 캐릭터(얼굴·Lv·체력·경험치, 공격·방어·이동·기술, 장비 세 칸, 스킬, 효과),
-##   오른쪽은 파티 공용 장비 주머니(6칸)·소모품(6개)과 고른 것의 설명. 방향키로 고르고 Space로 끼기·빼기·쓰기, X 두 번으로 버리기,
+## - party 파티 창(I, 또는 살펴보기에서 아군에 Space): 왼쪽은 캐릭터를 한 줄 목록으로(얼굴·Lv·체력·경험치·붙은 부적, 공격·방어·이동·기술,
+##   장비 세 줄, 스킬 네 줄: 기본 공격·고유 기술·액티브 둘, 패시브 이름 세 줄로), 오른쪽은 파티 공용 장비 주머니(6칸)·소모품(6개)과
+##   고른 것(장비·스킬·패시브·물건)의 설명. 방향키로 고르고 Space로 끼기·빼기·쓰기, X 두 번으로 버리기,
 ##   Q/E로 동료 바꾸기. 전투 중에는 볼 수만 있다(장비·소모품은 필드에서만)
 ## - pick 장비 고르기(붉은 궤짝 셋 중 하나, 주머니가 가득 찼을 때 떨어진 장비): Space 끼기(낀 것은 주머니로) · Enter 주머니에 · Esc 두고 가기
 ## - shop 떠돌이 상인: 위는 상인의 물건(사기), 아래는 주머니의 장비(팔기, 값의 25%)
@@ -15,6 +16,8 @@ const HALF := 360
 const SLOT := 44             # 주머니 칸
 const SLOT_GAP := 12
 const DROP_T := 2.0          # 버리기: 한 번 누르고 이 안에 한 번 더
+const ACTIVE_N := 2          # 액티브 칸(기본 공격 · 고유 기술 다음 3~4번 · 스킬 칸은 모두 넷, 써 보는 중)
+const PASSIVE_COLS := 3      # 패시브 이름을 세 줄로 나눠 적는다
 const ICON := {
 	"w": ["......7", ".....5.", "....5..", "...7...", "..5....", ".5.....", "7......"],
 	"h": ["...7...", "..777..", ".7.7.7.", "7777777", "7.....7", "7777777", "......."],
@@ -36,7 +39,7 @@ const FOE_DESC := {
 var room                     # RoomDesign
 var mode := ""               # "" 닫힘 · party · pick · shop · foe
 var mi := 0                  # 파티 창: 보고 있는 동료
-var focus := "bag"           # 파티 창: eq 장비 칸 · bag 장비 주머니 · cons 소모품
+var focus := "bag"           # 파티 창: eq 장비 칸 · skill 스킬 칸 · pas 패시브 · bag 장비 주머니 · cons 소모품
 var idx := 0
 var msg := ""                # 창 아래 알림(못 한 까닭·한 일)
 var drop_t := 0.0
@@ -176,13 +179,54 @@ func _party_key(e: InputEventKey, d: Vector2i) -> void:
 
 
 func _nav(d: Vector2i) -> void:
+	var pn: int = room.party[mi].get("passives", []).size()
 	match focus:
 		"eq":
-			if d.y != 0:
-				idx = clampi(idx + d.y, 0, 2)
+			if d.y < 0:
+				idx = maxi(idx - 1, 0)
+			elif d.y > 0:
+				if idx < 2:
+					idx += 1
+				else:
+					focus = "skill"
+					idx = 0
 			elif d.x > 0:
 				focus = "bag" if idx < 2 else "cons"
 				idx = 0
+		"skill":
+			if d.y < 0:
+				if idx > 0:
+					idx -= 1
+				else:
+					focus = "eq"
+					idx = 2
+			elif d.y > 0:
+				if idx < 1 + ACTIVE_N:
+					idx += 1
+				elif pn > 0:
+					focus = "pas"
+					idx = 0
+			elif d.x > 0:
+				focus = "cons"
+				idx = 0
+		"pas":
+			var col := idx % PASSIVE_COLS
+			if d.x < 0 and col > 0:
+				idx -= 1
+			elif d.x > 0:
+				if col < PASSIVE_COLS - 1 and idx + 1 < pn:
+					idx += 1
+				else:
+					focus = "cons"
+					idx = 0
+			elif d.y < 0:
+				if idx >= PASSIVE_COLS:
+					idx -= PASSIVE_COLS
+				else:
+					focus = "skill"
+					idx = 1 + ACTIVE_N
+			elif d.y > 0 and idx + PASSIVE_COLS < pn:
+				idx += PASSIVE_COLS
 		"bag":
 			if d.x < 0 and idx == 0:
 				focus = "eq"
@@ -202,11 +246,32 @@ func _nav(d: Vector2i) -> void:
 				focus = "bag"
 
 
+## 스킬 칸 넷: 1 기본 공격 · 2 고유 기술 · 3~4 액티브(빈 칸은 null).
+## 칸마다 {name, kind, lv(0이면 레벨 없음), cd(0이면 매 턴), desc, up: 고른 강화 글들}
+func _skills(m: Dictionary) -> Array:
+	var st := Items.stats(m)
+	var g := Items.fx(m)
+	var out: Array = [
+		{"name": "찌르기", "kind": "기본 공격", "lv": 0, "cd": 0, "desc": "붙은 요괴 하나 %d 피해, 1칸 민다" % st.atk, "up": []},
+		{"name": "늘어나라 여의봉!", "kind": "고유 기술", "lv": int(m.get("sig_lv", 1)),
+			"cd": maxi(mini(2, Fight.STRETCH_CD), Fight.STRETCH_CD - int(g.get("stretch_cd", 0))),
+			"desc": "일직선 %d칸, 처음 맞은 요괴 %d 피해, %d칸째까지 민다" % [Fight.STRETCH_LEN, Fight.STRETCH_DMG + int(g.get("stretch_dmg", 0)), Fight.STRETCH_LEN + 1],
+			"up": m.get("sig_up", [])},
+	]
+	var acts: Array = m.get("actives", [])
+	for i in ACTIVE_N:
+		out.append(acts[i] if i < acts.size() else null)
+	return out
+
+
 func _cons_list() -> Array:
 	return Items.CONS_ORDER.filter(func(k): return int(room.items.get(k, 0)) > 0)
 
 
 func _party_act() -> void:
+	if focus in ["skill", "pas"]:
+		msg = "스킬은 레벨업 때 고른다"
+		return
 	if read_only():
 		msg = "전투 중에는 볼 수만 있다"
 		return
@@ -249,6 +314,9 @@ func _party_act() -> void:
 
 
 func _party_drop() -> void:
+	if focus in ["skill", "pas"]:
+		msg = "스킬은 버릴 수 없다"
+		return
 	if read_only():
 		msg = "전투 중에는 볼 수만 있다"
 		return
@@ -431,14 +499,14 @@ static func _cap_w(font: Font, k: String) -> int:
 	return w + w % 2
 
 
-## 키 줄(전투 키와 같은 초록 키보드 키 + 아래에 하는 일): [키, 하는 일]
+## 키 줄(전투 키와 같은 밝은 회색 키보드 키 + 아래에 하는 일): [키, 하는 일]
 static func draw_caps(ci: CanvasItem, at: Vector2, caps: Array, rm) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var x := at.x
 	for p in caps:
 		var w := _cap_w(font, p[0])
 		var r := Rect2(x, at.y, w, KeyCapsH)
-		FightView.draw_key(ci, r, rm.pcol(3), p[0], font, 9, rm.pcol(0))
+		FightView.draw_key(ci, r, FightView.key_col(rm), p[0], font, 9, rm.pcol(0))
 		text(ci, font, Vector2(r.get_center().x, r.end.y + 13), p[1], 9, rm.pcol(4), 1)
 		x += w + 6
 
@@ -469,19 +537,19 @@ func _bracket(r: Rect2, col: Color) -> void:
 
 
 func _box(r: Rect2) -> void:
-	FightView.draw_box(self, r, Color(room.pcol(0), 0.94), room.pcol(3))
+	FightView.draw_box(self, r, Color(room.pcol(0), 0.94), FightView.line_col(room))
 
 
-## 물건 칸: 어두운 1번으로 채운 칸, 희귀 장비면 금빛 테두리(둘 다 둥근 귀퉁이)
+## 물건 칸: 어두운 회색으로 채운 칸(FightView.slot_col), 희귀 장비면 금빛 테두리(둘 다 둥근 귀퉁이)
 func _slot(r: Rect2, it) -> void:
 	var u := 2.0 if r.size.x >= 24.0 else 1.0   # 작은 칸(장비 아이콘)은 귀퉁이 계단도 작게
-	FightView.draw_tile(self, r, room.pcol(1), u)
+	FightView.draw_tile(self, r, FightView.slot_col(room), u)
 	if it != null and it.rar == "r":
 		FightView.frame_round(self, r, room.pcol(7), u)
 
 
 func _rule(x0: float, x1: float, y: float) -> void:
-	draw_rect(Rect2(x0, y, x1 - x0, 1), room.pcol(1))
+	draw_rect(Rect2(x0, y, x1 - x0, 1), FightView.line_col(room, true))
 
 
 func _rar_col(it: Dictionary) -> Color:
@@ -565,27 +633,34 @@ func _draw_party() -> void:
 	if room.party.size() > 1:
 		draw_caps(self, Vector2(L.end.x - 58, ly + 5), [["Q", ""], ["E", ""]], room)
 	_rule(L.position.x + 6, L.end.x - 6, ly + 28)
-	# 얼굴 · 이름 · Lv · 체력 · 경험치
+	# 얼굴 · 이름 · Lv · 체력 · 경험치 · 붙은 부적(이름 줄 오른쪽)
 	var st := Items.stats(m)
-	var pr := Rect2(lx, ly + 36, 64, 64)
-	FightView.frame_round(self, pr, room.pcol(1), 1.0)
+	var pr := Rect2(lx, ly + 36, 48, 48)
+	FightView.frame_round(self, pr, FightView.line_col(room, true), 1.0)
 	var tex := _portrait(m.id)
 	if tex != null:
 		draw_texture_rect(tex, pr, false)
 	else:
-		icon(self, pr.position + Vector2(4, 4), room.party_hud.FACES.get(m.id, room.party_hud.FACES.wukong), 8, room)
-	var hx := lx + 76
-	text(self, bold, Vector2(hx, ly + 52), NAMES.get(m.id, m.id), 15, room.pcol(4))
-	text(self, bold, Vector2(hx + bold.get_string_size(NAMES.get(m.id, m.id), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 10, ly + 52), "Lv %d" % m.lv, 11, room.pcol(7))
-	text(self, font, Vector2(hx, ly + 72), "체력", 9, dim)
-	bar(self, Rect2(hx + 34, ly + 66, 120, 5), float(m.hp) / st.max, room.pcol(6), room.pcol(1))
-	text(self, bold, Vector2(hx + 162, ly + 72), "%d/%d" % [m.hp, st.max], 9, room.pcol(4))
-	text(self, font, Vector2(hx, ly + 88), "경험치", 9, dim)
-	bar(self, Rect2(hx + 34, ly + 84, 120, 3), float(m.xp) / RoomDesign.xp_need(m.lv), room.pcol(3), room.pcol(1))
-	text(self, bold, Vector2(hx + 162, ly + 88), "%d/%d" % [m.xp, RoomDesign.xp_need(m.lv)], 9, room.pcol(4))
+		icon(self, pr.position + Vector2(4, 4), room.party_hud.FACES.get(m.id, room.party_hud.FACES.wukong), 6, room)
+	var hx := lx + 60
+	text(self, bold, Vector2(hx, ly + 50), NAMES.get(m.id, m.id), 15, room.pcol(4))
+	text(self, bold, Vector2(hx + bold.get_string_size(NAMES.get(m.id, m.id), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 10, ly + 50), "Lv %d" % m.lv, 11, room.pcol(7))
+	text(self, font, Vector2(hx, ly + 67), "체력", 9, dim)
+	bar(self, Rect2(hx + 34, ly + 61, 120, 5), float(m.hp) / st.max, room.pcol(6), FightView.slot_col(room))
+	text(self, bold, Vector2(hx + 162, ly + 67), "%d/%d" % [m.hp, st.max], 9, room.pcol(4))
+	text(self, font, Vector2(hx, ly + 81), "경험치", 9, dim)
+	bar(self, Rect2(hx + 34, ly + 77, 120, 3), float(m.xp) / RoomDesign.xp_need(m.lv), room.pcol(3), FightView.slot_col(room))
+	text(self, bold, Vector2(hx + 162, ly + 81), "%d/%d" % [m.xp, RoomDesign.xp_need(m.lv)], 9, room.pcol(4))
+	var bx := L.end.x - 12   # 붙은 부적: 이름 줄 오른쪽 끝부터 왼쪽으로(다음 전투 하나 동안)
+	for b in m.buffs:
+		var nm: String = Items.CONS[b].name if Items.CONS.has(b) else String(b)
+		bx -= font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+		text(self, font, Vector2(bx, ly + 48), nm, 9, room.pcol(4))
+		_item_icon(Vector2(bx - 14, ly + 38), b, 2)
+		bx -= 24
 	# 능력치(장비 몫은 초록 +n)
 	var base: Dictionary = Items.CHARS.get(m.id, Items.CHARS.wukong)
-	var y := ly + 120
+	var y := ly + 104
 	var cols := [["공격", "atk"], ["방어", "def"], ["이동", "move"], ["기술", "tech"]]
 	for i in cols.size():
 		var x := lx + i * 86
@@ -594,64 +669,69 @@ func _draw_party() -> void:
 		var plus := int(st[cols[i][1]]) - int(base[cols[i][1]])
 		if plus > 0:
 			text(self, bold, Vector2(x + 42, y), "+%d" % plus, 9, room.pcol(3))
-	_rule(L.position.x + 6, L.end.x - 6, y + 10)
-	# 장비 세 칸
-	y += 28
-	text(self, bold, Vector2(lx - 2, y), "장비", 11, room.pcol(3))
+	_rule(L.position.x + 6, L.end.x - 6, ly + 113)
+	# 장비 세 줄: 칸 · 이름(효과는 오른쪽 설명 칸)
 	var want := ""
 	if focus == "bag" and idx < room.bag.size():
 		want = room.bag[idx].s
+	text(self, bold, Vector2(lx - 2, ly + 130), "장비", 11, FightView.head_col(room))
 	for k in 3:
 		var s: String = Items.SLOTS[k]
 		var it = m.eq.get(s)
-		var ry := y + 10 + k * 40
-		var row := Rect2(L.position.x + 6, ry, HALF - 12, 38)
+		var ry := ly + 136 + k * 18
+		var row := Rect2(L.position.x + 6, ry - 1, HALF - 12, 18)
 		if focus == "eq" and idx == k:
-			_bracket(row, room.pcol(7))
+			_bracket(row, FightView.cursor_col(room))
 		elif want == s:
-			FightView.draw_box(self, row, Color(0, 0, 0, 0), room.pcol(7))
-		var ib := Rect2(lx, ry + 6, 18, 18)
+			FightView.draw_box(self, row, Color(0, 0, 0, 0), FightView.line_col(room))
+		var ib := Rect2(lx, ry, 16, 16)
 		_slot(ib, it)
-		_item_icon(ib.position + Vector2(2, 2), s, 2, it == null)
-		text(self, font, Vector2(lx + 26, ry + 16), Items.SLOT_NAME[s], 9, dim)
+		_item_icon(ib.position + Vector2(1, 1), s, 2, it == null)
+		text(self, font, Vector2(lx + 24, ry + 12), Items.SLOT_NAME[s], 9, dim)
 		if it == null:
-			text(self, font, Vector2(lx + 56, ry + 16), "비어 있음", 11, dim)
+			text(self, font, Vector2(lx + 52, ry + 12), "비어 있음", 10, dim)
 		else:
-			text(self, bold, Vector2(lx + 56, ry + 16), it.name, 11, _rar_col(it))
-			var ls := Items.lines_of(it)
-			text(self, font, Vector2(lx + 56, ry + 30), " · ".join(ls) if font.get_string_size(" · ".join(ls), HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x < HALF - 80 else String(ls[0]) + " …", 9, dim)
-	# 스킬
-	y += 10 + 3 * 40 + 6
-	_rule(L.position.x + 6, L.end.x - 6, y - 4)
-	text(self, bold, Vector2(lx - 2, y + 10), "스킬", 11, room.pcol(3))
-	var g := Items.fx(m)
-	var sk := [["1", "찌르기", "기본 공격", "붙은 요괴 하나 %d 피해, 1칸 민다" % st.atk],
-		["2", "늘어나라 여의봉!", "쿨 %d" % maxi(mini(2, Fight.STRETCH_CD), Fight.STRETCH_CD - int(g.get("stretch_cd", 0))),
-			"일직선 %d칸, 처음 맞은 요괴 %d 피해, %d칸째까지 민다" % [Fight.STRETCH_LEN, Fight.STRETCH_DMG + int(g.get("stretch_dmg", 0)), Fight.STRETCH_LEN + 1]]]
+			text(self, bold, Vector2(lx + 52, ry + 12), it.name, 10, _rar_col(it))
+	_rule(L.position.x + 6, L.end.x - 6, ly + 196)
+	# 스킬 네 줄: 번호 · 이름 · 강화 레벨(점 셋) · 쿨타임
+	var sk := _skills(m)
+	text(self, bold, Vector2(lx - 2, ly + 212), "스킬", 11, FightView.head_col(room))
+	text(self, font, Vector2(L.end.x - 12, ly + 212), "액티브 %d/%d" % [sk.slice(2).filter(func(v): return v != null).size(), ACTIVE_N], 9, dim, 2)
 	for i in sk.size():
-		var sy := y + 26 + i * 28
-		text(self, bold, Vector2(lx, sy), sk[i][0], 11, room.pcol(7))
-		text(self, bold, Vector2(lx + 14, sy), sk[i][1], 11, room.pcol(4))
-		text(self, font, Vector2(L.end.x - 12, sy), sk[i][2], 9, dim, 2)
-		text(self, font, Vector2(lx + 14, sy + 13), sk[i][3], 9, dim)
-	# 효과(부적 등)
-	y += 26 + 2 * 28 + 2
-	_rule(L.position.x + 6, L.end.x - 6, y - 4)
-	text(self, bold, Vector2(lx - 2, y + 10), "효과", 11, room.pcol(3))
-	if m.buffs.is_empty():
-		text(self, font, Vector2(lx + 34, y + 10), "없음", 9, dim)
-	var bx := lx + 34   # 붙은 부적: 제목 옆 한 줄(다음 전투 하나 동안)
-	for b in m.buffs:
-		var nm: String = Items.CONS[b].name if Items.CONS.has(b) else String(b)
-		_item_icon(Vector2(bx, y), b, 2)
-		text(self, bold, Vector2(bx + 16, y + 10), nm, 10, room.pcol(4))
-		bx += 16 + font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 12
-	if not m.buffs.is_empty():
-		text(self, font, Vector2(bx, y + 10), "다음 전투 하나 동안", 9, dim)
+		var v = sk[i]
+		var sy := ly + 218 + i * 20
+		if focus == "skill" and idx == i:
+			_bracket(Rect2(L.position.x + 6, sy - 1, HALF - 12, 19), FightView.cursor_col(room))
+		text(self, bold, Vector2(lx, sy + 13), str(i + 1), 10, room.pcol(7) if v != null else dim)
+		if v == null:
+			text(self, font, Vector2(lx + 14, sy + 13), "빈 칸", 10, dim.darkened(0.3))
+			continue
+		text(self, bold, Vector2(lx + 14, sy + 13), v.name, 10, room.pcol(4))
+		if int(v.lv) > 0:
+			for k in 3:
+				var dot := Rect2(lx + 200 + k * 8, sy + 7, 5, 5)
+				if k < int(v.lv):
+					draw_rect(dot, room.pcol(7))
+				else:
+					FightView.frame_round(self, dot, dim.darkened(0.3), 1.0)
+		text(self, font, Vector2(L.end.x - 12, sy + 13), String(v.kind) if int(v.cd) == 0 else "쿨 %d" % int(v.cd), 9, dim, 2)
+	_rule(L.position.x + 6, L.end.x - 6, ly + 304)
+	# 패시브: 제목 옆부터 이름을 세 줄로(효과는 오른쪽 설명 칸)
+	var ps: Array = m.get("passives", [])
+	text(self, bold, Vector2(lx - 2, ly + 322), "패시브", 11, FightView.head_col(room))
+	if ps.is_empty():
+		text(self, font, Vector2(lx + 50, ly + 322), "아직 없음 · 레벨업 때 고른다", 9, dim)
+	var pw := (HALF - 12 - 50 - 12) / float(PASSIVE_COLS)
+	for i in ps.size():
+		var px := lx + 50 + (i % PASSIVE_COLS) * pw
+		var py := ly + 322 + (i / PASSIVE_COLS) * 15
+		if focus == "pas" and idx == i:
+			_bracket(Rect2(px - 5, py - 11, pw - 2, 15), FightView.cursor_col(room))
+		text(self, bold if ps[i].get("legend", false) else font, Vector2(px, py), ps[i].name, 10, room.pcol(7) if ps[i].get("legend", false) else room.pcol(4))
 	# 오른쪽: 장비 주머니 · 소모품
 	var rx := R.position.x + 12
 	var ry0 := R.position.y
-	text(self, bold, Vector2(rx - 2, ry0 + 18), "장비 주머니", 11, room.pcol(3))
+	text(self, bold, Vector2(rx - 2, ry0 + 18), "장비", 11, FightView.head_col(room))
 	text(self, font, Vector2(R.end.x - 12, ry0 + 18), "%d/%d" % [room.bag.size(), Items.BAG_N], 9, dim, 2)
 	for i in Items.BAG_N:
 		var r := Rect2(rx + 4 + i * (SLOT + SLOT_GAP), ry0 + 28, SLOT, SLOT)
@@ -660,9 +740,9 @@ func _draw_party() -> void:
 		if it != null:
 			_item_icon(r.position + Vector2(8, 8), it.s, 4)
 		if focus == "bag" and idx == i:
-			_bracket(r.grow(3), room.pcol(7))
+			_bracket(r.grow(3), FightView.cursor_col(room))
 	var ks := _cons_list()
-	text(self, bold, Vector2(rx - 2, ry0 + 98), "소모품", 11, room.pcol(3))
+	text(self, bold, Vector2(rx - 2, ry0 + 98), "소모품", 11, FightView.head_col(room))
 	text(self, font, Vector2(R.end.x - 12, ry0 + 98), "%d/%d" % [Items.count(room.items), Items.ITEM_N], 9, dim, 2)
 	for i in Items.ITEM_N:
 		var r := Rect2(rx + 4 + i * (SLOT + SLOT_GAP), ry0 + 108, SLOT, SLOT)
@@ -671,7 +751,7 @@ func _draw_party() -> void:
 			_item_icon(r.position + Vector2(8, 8), ks[i], 4)
 			text(self, bold, Vector2(r.end.x - 3, r.end.y - 3), "×%d" % int(room.items[ks[i]]), 9, room.pcol(4), 2)
 		if focus == "cons" and idx == i:
-			_bracket(r.grow(3), room.pcol(7))
+			_bracket(r.grow(3), FightView.cursor_col(room))
 	# 고른 것의 설명
 	var cy := ry0 + 170
 	_rule(R.position.x + 6, R.end.x - 6, cy - 6)
@@ -700,6 +780,24 @@ func _draw_party() -> void:
 			else:
 				text(self, bold, Vector2(rx, cy + 14), "빈 칸", 13, dim)
 				text(self, font, Vector2(rx, cy + 36), "궤짝·상인·요괴 무리에게서 장비를 얻는다", 10, dim)
+		"skill":
+			var v = sk[idx]
+			if v == null:
+				text(self, bold, Vector2(rx, cy + 14), "%d번 · 빈 액티브 칸" % (idx + 1), 13, dim)
+				var yy := cy + 36
+				for w in wrap_text(font, "레벨업 때 새 액티브를 배우면 들어간다. 액티브 칸 %d개가 다 차면 하나를 빼고 배운다(뺀 스킬의 강화도 사라진다)" % ACTIVE_N, 10, cw):
+					text(self, font, Vector2(rx, yy), w, 10, dim)
+					yy += 14
+			else:
+				_skill_card(v, Vector2(rx, cy), cw, font, bold)
+		"pas":
+			if idx < ps.size():
+				text(self, bold, Vector2(rx, cy + 14), ps[idx].name, 14, room.pcol(7) if ps[idx].get("legend", false) else room.pcol(4))
+				text(self, font, Vector2(rx, cy + 32), "패시브 · 전설" if ps[idx].get("legend", false) else "패시브", 9, dim)
+				var yy := cy + 52
+				for w in wrap_text(font, ps[idx].desc, 11, cw):
+					text(self, bold, Vector2(rx, yy), w, 11, room.pcol(4))
+					yy += 15
 		"cons":
 			if idx < ks.size():
 				var k: String = ks[idx]
@@ -718,11 +816,38 @@ func _draw_party() -> void:
 	if read_only():
 		caps.append(["Esc", "닫기"])
 		text(self, font, Vector2(rx, R.end.y - 52 + (14 if msg != "" else 0)), "전투 중에는 볼 수만 있다", 9, dim)
+	elif focus in ["skill", "pas"]:
+		caps.append(["Esc", "닫기"])
 	else:
 		caps.append(["Space", {"eq": "빼기", "bag": "끼기", "cons": "쓰기"}[focus]])
 		caps.append(["X", "버리기"])
 		caps.append(["Esc", "닫기"])
 	draw_caps(self, Vector2(rx, R.end.y - 38), caps, room)
+
+
+## 스킬 설명(이름 · 종류·레벨·쿨타임 · 하는 일 · 고른 강화). 쓴 아래 끝 y
+func _skill_card(v: Dictionary, at: Vector2, w: float, font: Font, bold: Font) -> float:
+	var dim: Color = room.pcol(4).darkened(0.4)
+	text(self, bold, at + Vector2(0, 14), v.name, 14, room.pcol(4))
+	var sub := [String(v.kind)]
+	if int(v.lv) > 0:
+		sub.append("Lv %d/3" % int(v.lv))
+	sub.append("매 턴" if int(v.cd) == 0 else "쿨타임 %d턴" % int(v.cd))
+	text(self, font, at + Vector2(0, 32), " · ".join(sub), 9, dim)
+	var y := at.y + 52
+	for l in wrap_text(font, v.desc, 11, w):
+		text(self, bold, Vector2(at.x, y), l, 11, room.pcol(4))
+		y += 15
+	var ups: Array = v.get("up", [])
+	if not ups.is_empty():
+		y += 4
+		text(self, font, Vector2(at.x, y), "고른 강화", 9, FightView.head_col(room))
+		y += 13
+		for u in ups:
+			for l in wrap_text(font, u, 9, w - 8):
+				text(self, font, Vector2(at.x + 8, y), l, 9, dim)
+				y += 12
+	return y
 
 
 ## 장비 설명(이름 · 등급·칸·누가 · 줄들). 쓴 아래 끝 y
@@ -756,9 +881,9 @@ func _draw_pick() -> void:
 	for i in n:
 		var it: Dictionary = pk.opts[i]
 		var r := Rect2(o.x + 14 + i * (cw + 10), o.y + 56, cw, 172)
-		FightView.draw_box(self, r, Color(room.pcol(1), 0.35) if i == sel else Color(0, 0, 0, 0), room.pcol(7) if it.rar == "r" else room.pcol(1))
+		FightView.draw_box(self, r, Color(FightView.slot_col(room), 0.6) if i == sel else Color(0, 0, 0, 0), room.pcol(7) if it.rar == "r" else FightView.line_col(room, true))
 		if i == sel:
-			_bracket(r.grow(3), room.pcol(7))
+			_bracket(r.grow(3), FightView.cursor_col(room))
 		_item_icon(r.position + Vector2(10, 10), it.s, 3)
 		var bot := _card(it, r.position + Vector2(36, 0), cw - 46, font, bold)
 		var m = _wearer(it)
@@ -788,7 +913,7 @@ func _draw_shop() -> void:
 	_box(L)
 	_box(R)
 	var lx := L.position.x + 12
-	text(self, bold, Vector2(lx - 2, o.y + 18), "사기", 11, room.pcol(3))
+	text(self, bold, Vector2(lx - 2, o.y + 18), "사기", 11, FightView.head_col(room))
 	text(self, bold, Vector2(L.end.x - 12, o.y + 18), "엽전 %d" % room.coins, 11, room.pcol(7), 2)
 	var rows := _shop_rows()
 	var y := o.y + 30
@@ -798,13 +923,13 @@ func _draw_shop() -> void:
 		if i == stock.size():
 			y += 8
 			_rule(L.position.x + 6, L.end.x - 6, y - 4)
-			text(self, bold, Vector2(lx - 2, y + 10), "팔기 · 장비 주머니 %d/%d" % [room.bag.size(), Items.BAG_N], 11, room.pcol(3))
+			text(self, bold, Vector2(lx - 2, y + 10), "팔기 · 장비 %d/%d" % [room.bag.size(), Items.BAG_N], 11, FightView.head_col(room))
 			y += 16
 		var it: Dictionary = stock[row[1]] if row[0] == "buy" else room.bag[row[1]]
 		var r := Rect2(L.position.x + 6, y, HALF - 12, 22)
 		if i == idx:
-			FightView.fill_round(self, r, Color(room.pcol(1), 0.6))
-			_bracket(r, room.pcol(7))
+			FightView.fill_round(self, r, Color(FightView.slot_col(room), 0.8))
+			_bracket(r, FightView.cursor_col(room))
 			cur_it = it
 		_item_icon(Vector2(lx, y + 4), it.s, 2)
 		text(self, bold if it.rar == "r" else font, Vector2(lx + 20, y + 15), it.name, 10, _rar_col(it))
@@ -845,7 +970,7 @@ func _draw_foe() -> void:
 	var dim: Color = room.pcol(4).darkened(0.4)
 	_box(Rect2(o, Vector2(w, h)))
 	var pr := Rect2(o + Vector2(14, 14), Vector2(64, 64))
-	FightView.frame_round(self, pr, room.pcol(1), 1.0)
+	FightView.frame_round(self, pr, FightView.line_col(room, true), 1.0)
 	var key := "foe%d" % u.art
 	if not _tex.has(key):
 		_tex[key] = paletted(load(FightView.FoeArt.TEX), Rect2i(u.art * 64, 0, 16, 16), room)
@@ -853,7 +978,7 @@ func _draw_foe() -> void:
 	var x := o.x + 92
 	text(self, bold, Vector2(x, o.y + 32), u.name, 15, room.pcol(6) if u.elite else room.pcol(4))
 	text(self, font, Vector2(x, o.y + 52), "체력", 9, dim)
-	bar(self, Rect2(x + 30, o.y + 46, 100, 5), float(u.hp) / u.max_hp, room.pcol(6), room.pcol(1))
+	bar(self, Rect2(x + 30, o.y + 46, 100, 5), float(u.hp) / u.max_hp, room.pcol(6), FightView.slot_col(room))
 	text(self, bold, Vector2(x + 138, o.y + 52), "%d/%d" % [u.hp, u.max_hp], 9, room.pcol(4))
 	var mv: int = foe_fight.move_of(u) + u.chase
 	text(self, bold, Vector2(x, o.y + 72), "공격 %d · 이동 %d · %s" % [u.atk, mv, "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"], 10, room.pcol(4))

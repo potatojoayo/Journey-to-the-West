@@ -146,7 +146,7 @@ class InfoPanel extends Control:
 			x = maxf(x, room.HUD_MARGIN + room.party_hud.size_d.x * room.MAP_SCALE + 8)
 			x = minf(x, vs.x - cw - 18 - w)
 		var r := Rect2(x, vs.y - H - 4, w, H)
-		FightView.draw_box(self, r, Color(room.pcol(0), 0.9), room.pcol(3))
+		FightView.draw_box(self, r, Color(room.pcol(0), 0.9), FightView.line_col(room))
 		if info.is_empty():
 			return
 		var tx := r.position.x + 10
@@ -159,7 +159,7 @@ class InfoPanel extends Control:
 		if info.has("hp"):
 			var hp: Array = info.hp
 			PartyUI.text(self, font, Vector2(tx, y), "체력", 9, room.pcol(4).darkened(0.35))
-			PartyUI.bar(self, Rect2(tx + 26, y - 6, 44, 4), float(hp[0]) / maxf(1.0, hp[1]), room.pcol(6), room.pcol(1))
+			PartyUI.bar(self, Rect2(tx + 26, y - 6, 44, 4), float(hp[0]) / maxf(1.0, hp[1]), room.pcol(6), FightView.slot_col(room))
 			PartyUI.text(self, bold, Vector2(tx + 76, y), "%d/%d" % hp, 9, room.pcol(4))
 			PartyUI.text(self, font, Vector2(tx + 118, y), String(info.get("stats", "")), 9, room.pcol(4))
 			y += 13
