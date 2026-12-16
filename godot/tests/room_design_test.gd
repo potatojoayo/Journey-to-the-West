@@ -729,7 +729,9 @@ func _run() -> void:
 					var moved: bool = room._start_hop(od4)
 					hit = true
 					ok = ok and not moved and room.player_cell == n
-					if kind == "chest":   # 궤짝: 열리고 장비 셋 중 하나를 고르는 창
+					if kind == "chest":   # 궤짝: 부딪히면 글만(할 일 남음), 앞에서 Enter로 열리고 장비 셋 중 하나를 가져가는 창
+						ok = ok and room.room_todo.has(op) and room.ui.mode == "" and room.toast.text.contains("Enter")
+						_key(room, KEY_ENTER)
 						ok = ok and not room.room_todo.has(op) and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32
 						ok = ok and room.ui.mode == "pick" and room.ui.picks[0].opts.size() == 3
 						room.ui.close()
@@ -768,7 +770,7 @@ func _run() -> void:
 	room.room_pos = obj_keep
 	room.doors = obj_keep_doors
 	room.regenerate(room.seed_at(obj_keep))
-	check("방 안 물건: 종류마다(궤짝·상인·산신각·굴·사건 둘) 막히고 문에서 떨어져 있고 빈 땅을 가두지 않는다, 부딪히면 살펴본다(궤짝은 열려 할 일 끝, 다시 와도 열린 채), 들판엔 없다, 궤짝은 흙길에서 걸어서 가장 먼 곳",
+	check("방 안 물건: 종류마다(궤짝·상인·산신각·굴·사건 둘) 막히고 문에서 떨어져 있고 빈 땅을 가두지 않는다, 부딪히면 살펴본다(궤짝은 글만, 앞에서 Enter로 열려 할 일 끝, 다시 와도 열린 채), 들판엔 없다, 궤짝은 흙길에서 걸어서 가장 먼 곳",
 		[obj_seen.keys().size(), obj_bad, field_none, chest_stays, chest_deep], [6, [], true, true, true])
 	# 방 정체는 찾아야 드러난다: 문 앞에서는 모르고, 방 물건(궤짝)이 밝혀지면 드러난다. 물건 없는 방은 걸을 수 있는 칸의 75%를 밝히면
 	# 빈 방(지도 빈칸, 알림은 없다). 보스방은 들어서면 바로
@@ -1575,7 +1577,7 @@ func _inventory(room) -> void:
 	room.obj_cells[cc] = "chest"
 	room.room_todo[room.room_pos] = true
 	room.touched = room.NO_CELL
-	room._touch_object(cc)
+	room._open_chest()   # 앞에서 Enter
 	var ch1 := [room.ui.mode, room.room_todo.has(room.room_pos), room.toast.text.contains("가득")]
 	room.bag.pop_back()
 	room.party[0].eq.h = null
@@ -1947,18 +1949,44 @@ func _inventory(room) -> void:
 			bx_cell = room.box_sprites.keys()[0]
 			break
 	var bx_ok: bool = bx_room != Vector2i(-99, -99) and not room.walkable(bx_cell) and room._doors_connected()
+	# 옆 칸에서 함 쪽으로 부딪히면 글만(열리지 않는다) · 앞에서 Enter로 연다 · 다른 쪽을 보고 Enter면 안 열린다
+	var bx_d := Vector2i.ZERO
+	for d in room.D4:
+		if bx_d == Vector2i.ZERO and room.walkable(bx_cell - d):
+			bx_d = d
+	room.place_player(bx_cell - bx_d)
+	room.touched = room.NO_CELL
+	room._start_hop(bx_d)
+	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast.text]
 	room.items = {"herb": Items.ITEM_N}
 	var c0: int = room.coins
 	room.loot_rng.seed = 1
+	room.facing = room.DIRS.find(-bx_d)
+	_key(room, KEY_ENTER)
+	bx_bump.append(room.box_open.has(room._box_key(bx_cell)))
+	room.facing = room.DIRS.find(bx_d)
 	var tries := 0
 	while room.coins == c0 and tries < 20:   # 엽전이 나오는 seed를 찾지 않고, 가득 찬 채로 열면 엽전만 받고 그 밖은 닫힌 채
-		room._open_box(bx_cell)
+		_key(room, KEY_ENTER)
 		tries += 1
 	var opened: bool = room.box_open.has(room._box_key(bx_cell))
 	var bx_frame: float = room.box_sprites[bx_cell].region_rect.position.x
-	room._open_box(bx_cell)
-	check("작은 함: 막히고 문은 이어진 채 · 소모품이 가득 차면 엽전만 받고 열림 · 연 함 그림 · 다시 열면 빈 함",
-		[bx_ok, room.coins > c0, opened, bx_frame, room.toast.text], [true, true, true, room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다"])
+	var bx_gain := [room.ui.mode, room.ui.gains[0].get("coin", 0) == room.coins - c0, room.ui.gain_title]
+	_key(room, KEY_ESCAPE)
+	_key(room, KEY_ENTER)
+	check("작은 함: 막히고 문은 이어진 채 · 부딪히면 글만 · 다른 쪽을 보면 Enter로 안 열림 · 앞에서 Enter로 연다 · 소모품이 가득 차면 엽전만 받고 열림(얻은 것 상자에 엽전) · 연 함 그림 · 다시 열면 빈 함",
+		[bx_ok, bx_bump, room.coins > c0, opened, bx_gain, bx_frame, room.toast.text, room.ui.mode],
+		[true, [false, "작은 함: 앞에서 Enter로 연다", false], true, true, ["gain", true, "작은 함을 열었다"], room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다", ""])
+	# 작은 함의 소모품도 얻은 것 상자로: 주머니 열기면 그 소모품 줄에 커서
+	room.items = {"geumgang": 1, "herb": 2}
+	room.ui.open_gain([{"cons": "herb"}], "작은 함을 열었다")
+	var bx_cons := [room.ui.mode]
+	_key(room, KEY_A)
+	_key(room, KEY_SPACE)
+	bx_cons += [room.ui.mode, room.ui._bag_rows()[room.ui.idx]]
+	_key(room, KEY_ESCAPE)
+	room.items = {}
+	check("작은 함 소모품: 얻은 것 상자 → 주머니 열기면 그 소모품 줄", bx_cons, ["gain", "bag", ["cons", "herb"]])
 	room.regenerate(room.seed_at(bx_room))
 	check("작은 함: 다시 와도 열린 채", room.box_sprites[bx_cell].region_rect.position.x, room.OBJ_FRAME["box_open"] * 32.0)
 	room.room_pos = keep

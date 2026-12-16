@@ -173,7 +173,7 @@ var queued := Vector2i.ZERO      # 뛰는 동안 새로 누른 방향: 짧게 �
 var yogi := 0                 # 요기 단계(0 ~ YOGI_MAX)
 var lamps: Array[Glow] = []   # 석등 빛무리(불꽃 자리)
 var lantern_cells := {}       # 석등 칸(못 지나간다)
-var obj_cells := {}           # 방 안 물건 칸 → 종류(못 지나간다. 부딪히면 살펴본다)
+var obj_cells := {}           # 방 안 물건 칸 → 종류(못 지나간다. 부딪히면 살펴본다, 궤짝은 앞에서 Enter로 연다)
 var obj_sprite: Sprite2D      # 이 방 물건 그림(없으면 null)
 var room_event := {}          # 사건방 자리 → 사건(EVENTS 하나, 방마다 다르다)
 var touched := NO_CELL        # 방향키를 누른 채 부딪힌 물건 칸(한 번 누름에 한 번만 살펴본다)
@@ -223,7 +223,7 @@ var ground_loot := {}           # 땅에 떨어진 장비: 방 자리 → {칸: 
 var loot_nodes := {}            # 지금 방의 떨어진 장비 그림: 칸 → LootArt
 var shops := {}                 # 상인방 자리 → 남은 물건(처음 말을 걸 때 정한다)
 var box_open := {}              # 연 작은 함: Vector3i(방 x, 방 y, 칸 번호)
-var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 부딪히면 연다)
+var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 부딪히면 살펴보고, 앞에서 Enter로 연다)
 var loot_rng := RandomNumberGenerator.new()   # 장비·작은 함 굴리기
 var ui: PartyUI                 # 화면 가운데 창(주머니·캐릭터 창 · 장비 고르기 · 상인 · 요괴 정보)
 var look: LookMode              # 살펴보기(Tab) 중이면 커서
@@ -1710,7 +1710,7 @@ func _start_hop(d: Vector2i) -> bool:
 	if box_sprites.has(to):
 		if touched != to:
 			touched = to
-			_open_box(to)
+			show_toast("작은 함: 앞에서 Enter로 연다" if not box_open.has(_box_key(to)) else "빈 함이다")
 		return false
 	if not walkable(to):
 		var x := exit_door(player_cell, d)
@@ -1952,22 +1952,14 @@ func _obj_sprite(kind: String, c: Vector2i, wide: bool) -> void:
 	extras += 1
 
 
-## 물건에 부딪힘(방향키 한 번 누름에 한 번): 궤짝은 열고(할 일 끝, 지도에서 흐리게), 나머지는 무엇인지 글로만(아직 기능이 없다)
+## 물건에 부딪힘(방향키 한 번 누름에 한 번): 상인은 상점 창, 궤짝·나머지는 무엇인지 글로만(궤짝은 앞에서 Enter로 연다)
 func _touch_object(c: Vector2i) -> void:
 	if touched == c:
 		return
 	touched = c
 	var kind: String = obj_cells[c]
 	if kind == "chest":
-		if room_todo.has(room_pos) and bag.size() >= Items.BAG_N:   # 가져갈 자리가 없으면 열지 않고 둔다
-			show_toast("주머니가 가득 찼다(%d칸) · 비우고 다시 열자" % Items.BAG_N)
-		elif room_todo.has(room_pos):
-			room_todo.erase(room_pos)
-			obj_sprite.region_rect.position.x = OBJ_FRAME["chest_open"] * 32
-			ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", Items.chest_opts(loot_rng))
-			_refresh_ui()
-		else:
-			show_toast("빈 궤짝이다")
+		show_toast("붉은 궤짝: 앞에서 Enter로 연다" if room_todo.has(room_pos) else "빈 궤짝이다")
 		return
 	if kind == "merchant":
 		if not shops.has(room_pos):
@@ -2034,6 +2026,28 @@ func _place_boxes() -> void:
 		extras += 1
 
 
+## Enter: 바라보는 칸(손오공 앞)의 궤짝·작은 함을 연다. 없으면 아무 일도 없다
+func open_front() -> void:
+	var c: Vector2i = player_cell + DIRS[facing]
+	if obj_cells.get(c, "") == "chest":
+		_open_chest()
+	elif box_sprites.has(c):
+		_open_box(c)
+
+
+## 붉은 궤짝을 연다(할 일 끝, 지도에서 흐리게): 장비 셋 중 하나를 가져가는 창. 주머니가 가득하면 열지 않고 둔다
+func _open_chest() -> void:
+	if not room_todo.has(room_pos):
+		show_toast("빈 궤짝이다")
+	elif bag.size() >= Items.BAG_N:
+		show_toast("주머니가 가득 찼다(%d칸) · 비우고 다시 열자" % Items.BAG_N)
+	else:
+		room_todo.erase(room_pos)
+		obj_sprite.region_rect.position.x = OBJ_FRAME["chest_open"] * 32
+		ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", Items.chest_opts(loot_rng))
+		_refresh_ui()
+
+
 func _box_key(c: Vector2i) -> Vector3i:
 	return Vector3i(room_pos.x, room_pos.y, c.y * MW + c.x)
 
@@ -2044,17 +2058,20 @@ func _open_box(c: Vector2i) -> void:
 		show_toast("빈 함이다")
 		return
 	var k := Items.small_box(loot_rng)
+	var got := {}   # 얻은 것 상자(떨어진 장비를 주웠을 때와 같은 창)에 띄울 것: {coin: 닢} 또는 {cons: 소모품}
 	if k == "coin":
 		var n := roundi(loot_rng.randi_range(3, 6) * yogi_mul(room_stage(room_pos), COIN_YOGI))
 		coins += n
-		show_toast("작은 함을 열었다: 엽전 +%d" % n)
+		got = {"coin": n}
 	else:
 		if Items.count(items) >= Items.ITEM_N:
 			show_toast("소모품이 가득 찼다(%d개). 비우고 다시 와서 연다" % Items.ITEM_N)
 			return
 		items[k] = int(items.get(k, 0)) + 1
 		new_items += 1
-		show_toast("작은 함을 열었다: %s(%s)" % [Items.CONS[k].name, Items.CONS[k].desc])
+		got = {"cons": k}
+	if not ui.is_open():
+		ui.open_gain([got], "작은 함을 열었다")
 	box_open[key] = true
 	if box_sprites.has(c):
 		box_sprites[c].region_rect.position.x = OBJ_FRAME["box_open"] * 32
@@ -2879,6 +2896,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				if in_map(player_cell) and hop_t < 0.0 and not full_map.visible:
 					start_fight()
+			KEY_ENTER, KEY_KP_ENTER:   # 앞의 궤짝·작은 함을 연다(싸우는 동안은 안 된다)
+				if fight_view == null and not full_map.visible:
+					open_front()
 
 
 # ---------- 살펴보기(Tab) · 창 ----------
@@ -3007,12 +3027,12 @@ func look_info(c: Vector2i) -> Dictionary:
 	if box_sprites.has(c):
 		var shut := not box_open.has(_box_key(c))
 		return {"title": "작은 함" if shut else "빈 함", "slot": 5 if shut else 4,
-			"lines": ["열어 봐야 안다(엽전·약초·부적). 다가가 부딪히면 연다" if shut else "이미 열었다"]}
+			"lines": ["열어 봐야 안다(엽전·약초·부적). 앞에서 Enter로 연다" if shut else "이미 열었다"]}
 	if obj_cells.has(c):
 		var kind: String = obj_cells[c]
 		if kind == "chest":
 			return {"title": "붉은 궤짝" if room_todo.has(room_pos) else "빈 궤짝", "slot": 6 if room_todo.has(room_pos) else 4,
-				"lines": ["열면 장비 셋 중 하나를 고른다" if room_todo.has(room_pos) else "이미 열었다"]}
+				"lines": ["앞에서 Enter로 열면 장비 셋 중 하나를 가져간다" if room_todo.has(room_pos) else "이미 열었다"]}
 		var t: String = OBJ_INFO.get(kind, kind)
 		var k := t.find(": ")
 		return {"title": t.substr(0, k) if k > 0 else t, "slot": 7, "lines": [t.substr(k + 2) if k > 0 else "", "다가가 부딪히면 살펴본다"]}

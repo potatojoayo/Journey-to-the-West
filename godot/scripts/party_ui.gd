@@ -34,6 +34,7 @@ const ICON := {
 	"b": [".55.55.", "5544455", "5554555", ".55455.", ".55455.", ".55555.", "......."],
 	"herb": ["...3...", "..333..", ".3.3.3.", "...3...", "..333..", "...5...", "...5..."],
 	"charm": ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."],
+	"coin": ["..777..", ".77777.", "77...77", "77...77", "77...77", ".77777.", "..777.."],   # 엽전(가운데 네모 구멍)
 }
 const CHARM_MARK := {"geumgang": 6, "cheolgap": 2, "chukji": 3}
 const NAMES := {"wukong": "손오공", "bajie": "저팔계", "wujing": "사오정", "sanzang": "삼장법사"}
@@ -60,7 +61,7 @@ var bag_order: Array = []    # 주머니 창 '장비' 줄 차례(장비 딕셔�
 var msg := ""                # 창 아래 알림(못 한 까닭·한 일)
 var drop_t := 0.0
 var picks: Array = []        # 장비 고르기 차례: {title, sub, opts, full}
-var gains: Array = []        # 장비를 얻었다 상자(gain): 얻은 장비들(이미 주머니에 들어 있다)
+var gains: Array = []        # 얻은 것 상자(gain): 얻은 장비들(이미 주머니에 들어 있다) · 작은 함이면 {coin: 닢} 또는 {cons: 소모품} 하나
 var gain_title := ""
 var gain_sel := 1            # 0 주머니 열기 · 1 닫기(기본, 오른쪽)
 var _gain_btns: Array = []   # 그린 두 버튼 자리(마우스)
@@ -198,11 +199,15 @@ func _gain_key(e: InputEventKey, d: Vector2i) -> void:
 				close()
 
 
-## 주머니 창을 열고 커서는 얻은 장비(여럿이면 첫째)에: 오른쪽에 'OO에게 끼면' 비교가 바로 보인다
+## 주머니 창을 열고 커서는 얻은 것(여럿이면 첫째)에: 장비면 오른쪽에 'OO에게 끼면' 비교, 소모품이면 그 줄. 엽전이면 맨 위
 func _gain_open_bag() -> void:
 	var first = null if gains.is_empty() else gains[0]
 	open_bag(0)
-	if first != null:
+	if first == null or first.has("coin"):
+		return
+	if first.has("cons"):
+		idx = maxi(0, _bag_rows().find(["cons", first.cons]))
+	else:
 		idx = maxi(0, _order_at(first))
 
 
@@ -1646,7 +1651,8 @@ func _card(it: Dictionary, at: Vector2, w: float, font: Font, bold: Font) -> flo
 	return y
 
 
-## 얻은 장비 상자(가운데 320 폭): 제목 · '주머니에 넣었다 · 장비 n/20' · 하나면 카드(희귀도 테두리 그림, 희귀는 금빛 테두리) / 여럿이면 한 줄씩 · [주머니 열기][닫기]
+## 얻은 것 상자(가운데 320 폭): 제목 · '주머니에 넣었다 · 장비 n/20' · 하나면 카드(희귀도 테두리 그림, 희귀는 금빛 테두리) / 여럿이면 한 줄씩 · [주머니 열기][닫기].
+## 작은 함에서 나온 엽전·소모품이면 같은 자리에 그림 · 이름 · '소모품 · 필드에서만 쓴다'/'파티 공용' · 하는 일(부제는 소모품 n/6 · 엽전 n닢)
 func _draw_gain() -> void:
 	var font := get_theme_default_font()
 	var bold := bold_font(font)
@@ -1654,14 +1660,35 @@ func _draw_gain() -> void:
 	var w := 320.0
 	var n := gains.size()
 	var cw := w - 28 - 52 - 10
-	var body_h := (_card_h(gains[0], cw, font, bold) + 22) if n == 1 else (n * 24 + 8.0)
+	var g0: Dictionary = gains[0]
+	var small: bool = g0.has("coin") or g0.has("cons")   # 작은 함에서 나온 엽전·소모품 하나
+	var small_lines := []
+	if small:
+		small_lines = wrap_text(font, Items.CONS[g0.cons].desc if g0.has("cons") else "떠돌이 상인에게서 장비를 산다", 11, cw)
+	var body_h: float = (14.0 + 18 + 20 + small_lines.size() * 15 - 6 + 22) if small else ((_card_h(g0, cw, font, bold) + 22) if n == 1 else (n * 24 + 8.0))
 	var h := 56 + body_h + 14 + 26 + 14
 	var o := ((_vs() - Vector2(w, h)) / 2.0).round()
 	_box(Rect2(o, Vector2(w, h)))
 	text(self, bold, Vector2(o.x + w / 2, o.y + 24), gain_title, 13, room.pcol(7), 1)
-	text(self, font, Vector2(o.x + w / 2, o.y + 41), "주머니에 넣었다 · 장비 %d/%d" % [room.bag.size(), Items.BAG_N], 9, dim, 1)
+	var sub := "주머니에 넣었다 · 장비 %d/%d" % [room.bag.size(), Items.BAG_N]
+	if g0.has("cons"):
+		sub = "주머니에 넣었다 · 소모품 %d/%d" % [Items.count(room.items), Items.ITEM_N]
+	elif g0.has("coin"):
+		sub = "엽전 %d닢" % room.coins
+	text(self, font, Vector2(o.x + w / 2, o.y + 41), sub, 9, dim, 1)
 	var br := Rect2(o.x + 14, o.y + 52, w - 28, body_h)
-	if n == 1:
+	if small:   # 장비 카드와 같은 자리: 그림 · 이름 · '소모품 · 필드에서만 쓴다'/'엽전' · 하는 일
+		FightView.draw_box(self, br, Color(0, 0, 0, 0), FightView.line_col(room, true))
+		_item_icon(br.position + Vector2(12, 14), g0.cons if g0.has("cons") else "coin", 3)
+		var at := br.position + Vector2(52, 8)
+		var y := at.y + 14
+		text(self, bold, Vector2(at.x, y), Items.CONS[g0.cons].name if g0.has("cons") else "엽전 %d닢" % g0.coin, 14, room.pcol(7) if g0.has("coin") else room.pcol(4))
+		text(self, font, Vector2(at.x, y + 18), "소모품 · 필드에서만 쓴다" if g0.has("cons") else "파티 공용", 9, dim)
+		y += 38
+		for l in small_lines:
+			text(self, bold, Vector2(at.x, y), l, 11, room.pcol(4))
+			y += 15
+	elif n == 1:
 		var it: Dictionary = gains[0]
 		FightView.draw_box(self, br, Color(0, 0, 0, 0), room.pcol(7) if it.rar == "r" else FightView.line_col(room, true))
 		_item_icon(br.position + Vector2(12, 14), it.s, 3, false, it.rar)
