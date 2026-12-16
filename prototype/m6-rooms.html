@@ -1185,11 +1185,9 @@ function gearOpts(kind){const pr=kind==='mid'?T.gearMidR:T.gearBoxR,pu=kind==='m
  return out}
 const gearName=it=>`<span class="g${it.rar}">${it.name}</span>`;
 const gearWho=it=>it.ch?`${CHARS[it.ch].name} 전용`:'누구나';
-/* 하나가 그냥 떨어질 때(무리 처치): 빈 칸이면 바로 끼고, 아니면 주머니. 주머니가 가득 차면 고르기 창으로 */
+/* 하나가 그냥 떨어질 때(무리 처치): 빈 칸이 있어도 바로 끼지 않고 주머니(끼는 건 파티 창에서). 주머니가 가득 차면 고르기 창으로 */
 function giveGear(it,res){
- const p=F.party.find(q=>canWear(q,it)&&!q.eq[it.s]);
- if(p){withMax(p,()=>{p.eq[it.s]=it});res&&res.push(`장비: ${gearName(it)} (${GRAR[it.rar]} ${GSLOT[it.s]}) · ${p.name}이(가) 꼈다`)}
- else if(F.bag.length<BAG_N){F.bag.push(it);res&&res.push(`장비: ${gearName(it)} (${GRAR[it.rar]} ${GSLOT[it.s]}) · 주머니에 넣었다`)}
+ if(F.bag.length<BAG_N){F.bag.push(it);res&&res.push(`장비: ${gearName(it)} (${GRAR[it.rar]} ${GSLOT[it.s]}) · 주머니에 넣었다`)}
  else{F.picks.push({type:'gear',title:'주머니가 가득 찼다',sub:'끼거나(낀 것은 버린다) 두고 간다.',opts:[it]});res&&res.push(`장비: ${gearName(it)} · 주머니가 가득 차 필드에서 고른다`)}
  if(it.rar==='u'){addLog(`유니크! ${it.name}`);fmsg(`★ 유니크 ${it.name}이(가) 떨어졌다!`)}
 }
@@ -1206,17 +1204,17 @@ function equipFromBag(i){if(S||!F||F.over)return false;const it=F.bag[i],p=it&&F
 function dropBag(i){if(S||!F||F.over||!F.bag[i])return false;const it=F.bag.splice(i,1)[0];addLog(`${it.name}을(를) 버렸다`);renderAll();return true}
 function unequip(i,sl){if(S||!F||F.over)return false;const p=F.party[i],it=p&&p.eq[sl];if(!it||F.bag.length>=BAG_N)return false;withMax(p,()=>{p.eq[sl]=null});F.bag.push(it);renderAll();return true}
 /* =================== 상점 ===================
-   물건은 대부분 일반, 희귀 셋쯤(2~4), 운 좋으면 유니크 하나. 사면 빈 칸이면 바로 끼고 아니면 주머니. 팔 때는 값의 T.sellPct% */
+   물건은 대부분 일반, 희귀 셋쯤(2~4), 운 좋으면 유니크 하나. 사면 주머니에(빈 칸이 있어도 바로 끼지 않는다). 팔 때는 값의 T.sellPct% */
 const priceOf=it=>({m:T.priceM,r:T.priceR,u:T.priceU})[it.rar];
 const sellOf=it=>Math.max(1,Math.round(priceOf(it)*T.sellPct/100));
 function shopStock(){const n=T.shopN,r=rint(2,4),out=[];
  for(let i=0;i<n;i++){let it,g=0;do{it=makeGear(i<r?'r':'m')}while(g++<20&&out.some(o=>o.name===it.name&&o.lines.join()===it.lines.join()));out.push(it)}
  if(Math.random()*100<T.shopUni)out[n-1]=makeGear('u');
  return shuffle(out)}
-const canTake=it=>F.party.some(q=>canWear(q,it)&&!q.eq[it.s])||F.bag.length<BAG_N;
+const canTake=it=>F.bag.length<BAG_N;
 function buyGear(j){const st0=F.shop&&F.shop.stock,it=st0&&st0[j];if(!it||(F.coin||0)<priceOf(it)||!canTake(it))return false;
- F.coin-=priceOf(it);st0.splice(j,1);const p=F.party.find(q=>canWear(q,it)&&!q.eq[it.s]);
- if(p){withMax(p,()=>{p.eq[it.s]=it});addLog(`${it.name}을(를) 사서 ${p.name}이(가) 꼈다`)}else{F.bag.push(it);addLog(`${it.name}을(를) 사서 주머니에 넣었다`)}
+ F.coin-=priceOf(it);st0.splice(j,1);
+ F.bag.push(it);addLog(`${it.name}을(를) 사서 주머니에 넣었다`);
  showPick();renderAll();return true}
 function sellGear(i){const it=F.bag[i];if(!it)return false;F.bag.splice(i,1);F.coin=(F.coin||0)+sellOf(it);addLog(`${it.name}을(를) 팔았다 (+${sellOf(it)})`);showPick();renderAll();return true}
 function closeShop(){if(F.picks[0]&&F.picks[0].type==='shop'){F.picks.shift();showPick();renderAll()}}
@@ -1821,7 +1819,7 @@ function showPick(){
   $('pickBox').innerHTML=`<h2>쉼터</h2><p class="mute small">하나를 고른다. 쉼터는 한 번만 쓴다.</p><div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="opt" type="button" data-rest="heal"><span class="k kc">회복</span><b>체력 30% 회복</b><small>${F.party.map(p=>`${p.name} ${p.hp}/${st(p).max}`).join(' · ')}</small></button><button class="opt" type="button" data-rest="up"${can?'':' disabled'}><span class="k ks">강화</span><b>가진 스킬 강화 하나</b><small>${can?'강화 후보 셋 중 하나(A·B를 고른다)':'올릴 스킬이 없다'}</small></button></div>`;
  }else if(pk.type==='shop'){
   const stk=(F.shop&&F.shop.stock)||[];
-  $('pickBox').innerHTML=`<h2>상인 · 엽전 ${F.coin||0}</h2><p class="mute small">사면 빈 칸이면 바로 끼고 아니면 주머니(${F.bag.length}/${BAG_N})에 넣는다. 주머니의 장비는 값의 ${T.sellPct}%에 판다. 낀 장비를 팔려면 파티 창에서 먼저 뺀다.</p><div class="opts">`+(stk.length?stk.map((o,j)=>shopCard(o,j)).join(''):'<p class="mute">다 팔렸다</p>')+`</div>`+
+  $('pickBox').innerHTML=`<h2>상인 · 엽전 ${F.coin||0}</h2><p class="mute small">사면 주머니(${F.bag.length}/${BAG_N})에 넣는다(빈 칸이 있어도 바로 끼지 않는다). 주머니의 장비는 값의 ${T.sellPct}%에 판다. 낀 장비를 팔려면 파티 창에서 먼저 뺀다.</p><div class="opts">`+(stk.length?stk.map((o,j)=>shopCard(o,j)).join(''):'<p class="mute">다 팔렸다</p>')+`</div>`+
    `<h3 style="margin-top:14px">팔기 · 주머니 ${F.bag.length}/${BAG_N}</h3>${F.bag.length?'':'<p class="mute small">주머니가 비어 있다</p>'}<div class="glist">${F.bag.map((it,j)=>`<div class="gitem"><span class="tgi kg${it.rar}">${GSLOT[it.s]} · ${it.rar==='u'?'★ ':''}${it.name}</span><span class="mute">${gearLines(it).join(' / ')}</span><button class="btn sm" type="button" data-sell="${j}">팔기 +${sellOf(it)}</button></div>`).join('')}</div>`+
    `<div class="row" style="margin-top:14px"><button class="btn" id="shopClose" type="button">나가기</button></div>`;
  }else if(pk.type==='gear'){

@@ -1058,8 +1058,8 @@ func _encounters(room) -> void:
 	var caps0 := []
 	for c in fv.keys.caps:
 		caps0.append(c[0] + " " + c[1])
-	check("전투 HUD: 파티·엽전 숨김, 알림 글은 스킬 칸 위, 스킬 칸 둘(1 찌르기 · 2 늘어나라 여의봉!), 키 상자 Space 대기 · F 도망",
-		[room.party_hud.visible, room.toast.offset_left, room.toast.offset_bottom < -FightView.BAR_H, fv.bar.visible, fv.skill_info(0).name, fv.skill_info(1).name, fv.skill_info(1).cd, caps0, fv.keys.visible],
+	check("전투 HUD: 파티·엽전·주머니 버튼 숨김, 알림 글은 스킬 칸 위, 스킬 칸 둘(1 찌르기 · 2 늘어나라 여의봉!), 키 상자 Space 대기 · F 도망",
+		[room.party_hud.visible or room.bag_btn.visible, room.toast.offset_left, room.toast.offset_bottom < -FightView.BAR_H, fv.bar.visible, fv.skill_info(0).name, fv.skill_info(1).name, fv.skill_info(1).cd, caps0, fv.keys.visible],
 		[false, 0.0, true, true, "찌르기", "늘어나라 여의봉!", 3, ["Space 대기", "F 도망"], true])
 	check("체력 칸: 8칸까지 한 줄, 24칸까지 8칸씩 여러 줄, 넘으면 12칸씩(폭은 같다)",
 		[FightView.hp_rise(3), FightView.hp_rise(8), FightView.hp_rise(9), FightView.hp_rise(24), FightView.hp_rise(25), FightView.hp_rise(30), FightView.hp_rise(37)], [0, 0, 4, 8, 8, 8, 12])
@@ -1299,7 +1299,7 @@ func _encounters(room) -> void:
 	var hp_before: int = h.hp
 	var c0: int = room.coins
 	room.end_fight("won")
-	check("전투가 끝나면 파티·엽전 HUD와 알림 글 자리가 돌아온다", [room.party_hud.visible, room.toast.offset_bottom], [true, -14.0])
+	check("전투가 끝나면 파티·엽전 HUD·주머니 버튼과 알림 글 자리가 돌아온다", [room.party_hud.visible, room.bag_btn.visible, room.toast.offset_bottom], [true, true, -14.0])
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 다음 숨은 요괴는 40걸음 뒤로",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next >= room.room_steps + room.ENC_QUIET],
 		[true, 2, 0, 33, hp_before + 3, true, true])
@@ -1485,21 +1485,54 @@ func _inventory(room) -> void:
 	var u5 := Items.use(pt, its, "geumgang")
 	check("소모품: 가득하면 약초 못 씀 · 약초 +5 · 다 쓰면 없다 · 금강 부적은 하나만 붙는다", [u1, u2, hp_herb, u3, u4, u5, pt[0].buffs, its], ["모두 체력이 가득하다", "", 25, "", "", "같은 부적은 한 전투에 하나만", {"geumgang": 1}, {"geumgang": 1}])
 
-	# 떨어진 장비 받기: 빈 칸이면 바로 끼고 → 주머니 → 주머니가 가득 차면 고르기 창
+	# 떨어진 장비 받기: 빈 칸이 있어도 끼지 않고 주머니 → 주머니가 가득 차면 고르기 창
 	room.party = [room.new_member("wukong")]
 	room.bag.clear()
 	room.items.clear()
+	room.new_items = 0
 	var g1: String = room.give_gear({"s": "h", "rar": "m", "ch": "", "name": "날쌘 두건", "lines": ["h_move"]})
 	var g2: String = room.give_gear({"s": "h", "rar": "m", "ch": "", "name": "지혜로운 삿갓", "lines": ["h_xp"]})
+	var new_after_two: int = room.new_items
+	var got2 := [g1.ends_with("주머니에"), g2.ends_with("주머니에"), room.party[0].eq.h, room.bag.size()]
+	Items.wear(room.party[0], "h", room.bag.pop_front())   # 날쌘 두건을 끼고 가득 찬 주머니를 본다
 	for i in Items.BAG_N - 1:
 		room.bag.append(Items.make(rng, "m", "b"))
 	room.give_gear(Items.make(rng, "m", "h"))
-	check("떨어진 장비: 빈 칸이면 낀다 → 주머니 → 가득 차면 고르기 창(넣기 없이)",
-		[g1.ends_with("꼈다"), g2.ends_with("주머니에"), room.party[0].eq.h.name, room.bag.size(), room.ui.mode, room.ui.picks[0].full], [true, true, "날쌘 두건", Items.BAG_N, "pick", true])
+	check("새 아이템 수: 주머니에 들어가면 하나씩, 가득 차 고르기 창이 뜨면 세지 않는다", [new_after_two, room.new_items], [2, 2])
+	check("떨어진 장비: 빈 칸이 있어도 바로 끼지 않고 주머니에 → 가득 차면 고르기 창(넣기 없이)",
+		[got2, room.bag.size(), room.ui.mode, room.ui.picks[0].full], [[true, true, null, 2], Items.BAG_N, "pick", true])
 	_key(room, KEY_ENTER)   # 가득 차 못 넣는다
 	var full_msg: String = room.ui.msg
 	_key(room, KEY_SPACE)   # 끼면 낀 것은 버린다(주머니가 가득)
 	check("가득 찬 주머니: Enter는 못 넣고, Space로 끼면 원래 것은 버린다", [full_msg.contains("가득"), room.ui.mode, room.party[0].eq.h.name != "날쌘 두건", room.bag.size(), room.toast.text.contains("버렸다")], [true, "", true, Items.BAG_N, true])
+
+	# 주머니 버튼(오른쪽 아래 구석): 새 아이템 수 뱃지 · 누르면 파티 창(수는 0) · 창·살펴보기·전투 동안 숨는다
+	var bb: BagButton = room.bag_btn
+	room.new_items = 3
+	room._refresh_hud()
+	var reds := func() -> int: return bb.art.dots.values().filter(func(i): return i == 6).size()
+	var vs: Vector2 = room.get_viewport().get_visible_rect().size
+	var bbr: Rect2 = bb.get_global_rect()
+	var bag_now := [bb.visible, reds.call() > 0, bb.art.dots.values().has(4), absf(bbr.end.x - (vs.x - room.HUD_MARGIN)) < 1.0, absf(bbr.end.y - (vs.y - room.HUD_MARGIN)) < 1.0, room.toast.offset_right < -bbr.size.x]
+	room.set_look(true)
+	var b_look: bool = bb.visible
+	room.set_look(false)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	bb._gui_input(click)
+	var b_open := [room.ui.mode, room.new_items, bb.visible, reds.call()]
+	_key(room, KEY_ESCAPE)
+	var b_close := [room.ui.mode, bb.visible]
+	room.new_items = 1
+	room._refresh_hud()
+	_key(room, KEY_I)
+	var b_key := [room.ui.mode, room.new_items]
+	_key(room, KEY_ESCAPE)
+	check("주머니 버튼: 오른쪽 아래 구석, 새 아이템이 있으면 붉은 뱃지(크림 숫자), 알림 글은 그 왼쪽까지 · 살펴보기 동안 숨는다",
+		[bag_now, b_look], [[true, true, true, true, true, true], false])
+	check("주머니 버튼을 누르면 파티 창(새 아이템 수 0, 뱃지 없음, 버튼은 숨는다) → 닫으면 다시 · I 키도 수를 지운다",
+		[b_open, b_close, b_key], [["party", 0, false, 0], ["", true], ["party", 0]])
 
 	# 파티 창(I): 주머니 → Space로 끼기(바꾼 것은 주머니로) · 장비 칸 Space로 빼기 · X 두 번 버리기 · 소모품 쓰기
 	room.bag.clear()
@@ -1607,7 +1640,7 @@ func _inventory(room) -> void:
 	room.doors = keep_doors
 	room.regenerate(room.seed_at(keep))
 
-	# 상인: 사고(엽전, 빈 칸이면 바로 낀다) 판다(값의 25%)
+	# 상인: 사고(엽전, 빈 칸이 있어도 끼지 않고 주머니에) 판다(값의 25%)
 	room.coins = 100
 	room.bag.clear()
 	room.party[0].eq = {"w": null, "h": null, "b": null}
@@ -1615,7 +1648,8 @@ func _inventory(room) -> void:
 	st[0] = {"s": "h", "rar": "m", "ch": "", "name": "재빠른 두건", "lines": ["h_first"]}
 	room.ui.open_shop(st)
 	_key(room, KEY_SPACE)
-	var b1 := [room.coins, room.party[0].eq.h != null, room.ui.stock.size()]
+	var b1 := [room.coins, room.party[0].eq.h == null, room.bag.size(), room.ui.stock.size()]
+	room.bag.clear()
 	room.bag.append({"s": "b", "rar": "r", "ch": "", "name": "흑풍 베옷", "lines": ["b_def", "b_move"]})
 	room.ui.idx = room.ui.stock.size()   # 판매 줄(주머니 첫 칸)
 	_key(room, KEY_SPACE)
@@ -1625,7 +1659,7 @@ func _inventory(room) -> void:
 	_key(room, KEY_SPACE)
 	var b3: String = room.ui.msg
 	_key(room, KEY_ESCAPE)
-	check("상인: 일반 30닢에 사서 빈 머리 칸에 낀다 · 희귀를 팔면 23닢 · 엽전이 모자라면 못 산다", [b1, b2, b3.contains("모자란다"), room.ui.mode], [[70, true, 7], [93, 0], true, ""])
+	check("상인: 일반 30닢에 사면 빈 머리 칸이 있어도 주머니에 · 희귀를 팔면 23닢 · 엽전이 모자라면 못 산다", [b1, b2, b3.contains("모자란다"), room.ui.mode], [[70, true, 1, 7], [93, 0], true, ""])
 
 	# 전투: 장비·부적이 손오공 능력치에 들어가고 부적은 이 전투에 쓰고 떨어진다, 살펴보면 요괴가 닿는 곳
 	room.party = [room.new_member("wukong")]

@@ -218,6 +218,7 @@ var party: Array = []           # 파티(맨 앞이 손오공, 넷까지). 캐�
 var coins := 0                  # 엽전(파티 전체)
 var bag: Array = []             # 장비 주머니(파티 공용, Items.BAG_N칸)
 var items := {}                 # 소모품 → 개수(모두 Items.ITEM_N개까지, 필드에서만 쓴다)
+var new_items := 0              # 파티 창을 마지막으로 연 뒤 새로 얻은 장비·소모품 수(주머니 버튼 뱃지). 파티 창을 열면 0
 var shops := {}                 # 상인방 자리 → 남은 물건(처음 말을 걸 때 정한다)
 var box_open := {}              # 연 작은 함: Vector3i(방 x, 방 y, 칸 번호)
 var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 부딪히면 연다)
@@ -226,6 +227,7 @@ var ui: PartyUI                 # 화면 가운데 창(파티 창·장비 고르
 var look: LookMode              # 살펴보기(Tab) 중이면 커서
 var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과
 var yogi_hud: Control           # 작은 지도 아래 요기 HUD(HudArt): 지금 방의 요기 단계
+var bag_btn: BagButton          # 오른쪽 아래 구석 주머니 버튼: [I 키][복주머니 + 새 아이템 뱃지], 누르면 파티 창
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
@@ -2041,6 +2043,7 @@ func _open_box(c: Vector2i) -> void:
 			show_toast("소모품이 가득 찼다(%d개). 비우고 다시 와서 연다" % Items.ITEM_N)
 			return
 		items[k] = int(items.get(k, 0)) + 1
+		new_items += 1
 		show_toast("작은 함을 열었다: %s(%s)" % [Items.CONS[k].name, Items.CONS[k].desc])
 	box_open[key] = true
 	if box_sprites.has(c):
@@ -2384,13 +2387,11 @@ static func got_parts(name: String, slot: int, bold := false) -> Array:
 	return [[name, slot, bold], Bubbles.josa(name, "을", "를") + " 얻었다!"]
 
 
+## 떨어진 장비 받기: 낄 수 있는 빈 칸이 있어도 바로 끼지 않고 주머니에(끼는 건 파티 창에서). 주머니가 가득 차면 고르기 창(끼거나 두고 간다)
 func give_gear(it: Dictionary) -> String:
-	for m in party:
-		if Items.can_wear(m, it) and m["eq"].get(it.s) == null:
-			Items.wear(m, it.s, it)
-			return "%s(%s) 꼈다" % [it.name, Items.RAR_NAME[it.rar]]
 	if bag.size() < Items.BAG_N:
 		bag.append(it)
+		new_items += 1
 		return "%s(%s) 주머니에" % [it.name, Items.RAR_NAME[it.rar]]
 	ui.open_pick("주머니가 가득 찼다", "떨어진 장비를 끼거나(낀 것은 버린다) 두고 간다", [it], true)
 	return "%s(%s) 주머니가 가득 찼다" % [it.name, Items.RAR_NAME[it.rar]]
@@ -2436,6 +2437,7 @@ func end_fight(how: String) -> void:
 		party = [new_member("wukong")]
 		coins = 0
 		bag.clear()
+		new_items = 0
 		items.clear()
 		steps = 0
 		last_fight = -1000000
@@ -2746,8 +2748,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_TAB:
 			set_look(true)
 		else:
-			ui.open_party(0)
-			_refresh_ui()
+			open_party_window()
 		get_viewport().set_input_as_handled()
 		return
 	if fight_view != null:
@@ -2815,6 +2816,14 @@ func set_look(on: bool) -> void:
 func ui_closed() -> void:
 	if look != null:
 		look.refresh()
+	_refresh_ui()
+
+
+## 파티 창 열기(I 키 · 주머니 버튼): 창이 이미 떠 있거나 방을 넘어가는 중·전체 지도·살펴보기면 안 연다
+func open_party_window() -> void:
+	if ui.is_open() or sliding or full_map.visible or look != null or (fight_view != null and not fight_view.can_act()):
+		return
+	ui.open_party(0)
 	_refresh_ui()
 
 
@@ -3010,6 +3019,9 @@ func _build_hud() -> void:
 	toast.add_theme_constant_override("outline_size", 5)
 	toast.visible = false
 	layer.add_child(toast)
+	bag_btn = BagButton.new()
+	bag_btn.room = self
+	layer.add_child(bag_btn)
 	bubbles = Bubbles.new()
 	bubbles.room = self
 	layer.add_child(bubbles)
@@ -3020,8 +3032,8 @@ func _build_hud() -> void:
 	top.add_child(ui)
 
 
-## 화면 표시 새로 고침(지도·파티·요기). 왼쪽 위 안내 글은 없앴다(조작은 README).
-## 파티·엽전·요기가 바뀌면 부른다. 알림 글은 파티 HUD 오른쪽 남은 폭의 가운데에(파티가 넷이 되어도 겹치지 않게)
+## 화면 표시 새로 고침(지도·파티·요기·주머니 버튼). 왼쪽 위 안내 글은 없앴다(조작은 README).
+## 파티·엽전·요기·새 아이템 수가 바뀌면 부른다. 알림 글은 파티 HUD와 주머니 버튼 사이 남은 폭의 가운데에(파티가 넷이 되어도 겹치지 않게)
 func _refresh_hud() -> void:
 	if room_map != null:
 		room_map.queue_redraw()
@@ -3031,7 +3043,10 @@ func _refresh_hud() -> void:
 		# 전투 동안: 파티·엽전 HUD를 숨기고(체력은 손오공 머리 위에), 알림 글은 화면 폭 가운데·스킬 칸 위로
 		var fighting := fight_view != null
 		party_hud.visible = not fighting and not full_map.visible and not (ui != null and ui.is_open())
+		bag_btn.refresh()
+		bag_btn.visible = party_hud.visible and look == null   # 살펴보기 정보 칸·키가 그 자리에 뜬다
 		toast.offset_left = 0 if fighting else HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
+		toast.offset_right = 0 if fighting else bag_btn.offset_left - HUD_MARGIN
 		toast.offset_top = -34 - (FightView.BAR_UP + 4 if fighting else 0)
 		toast.offset_bottom = -14 - (FightView.BAR_UP + 4 if fighting else 0)
 	if full_map != null and full_map.visible:
@@ -3774,6 +3789,10 @@ class HudArt extends Control:
 	const WISP := ["...2...", "..22.2.", ".2222..", "2262622", "2222222", ".22222.", "..2.2.."]   # 요기: 붉은 눈의 기운
 	const TALISMAN := ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."]            # 부적(m = 표시 색)
 	const LOTUS := ["..m..", ".mmm.", "m.m.m", "mmmmm", ".mmm."]                                   # 절 축복·업보
+	const POUCH := ["..7...7..", "...7.7...", "..55755..", "...555...", "..55555..", ".5554555.", ".5544455.", ".5555555.", "..55555.."]   # 복주머니 9×9: 금빛 끈, 갈색 몸, 크림 무늬
+	const BAG_Y := 3              # 주머니 그림 위로 뱃지가 올라올 자리(도트)
+	const BAG_W := 13             # 주머니 버튼 그림 자리(도트): 주머니 9 + 한 자리 뱃지가 오른쪽으로 나가는 만큼
+	const BAG_H := 12
 	const BUFF := {   # 효과 → [그림, 표시 색]
 		"geumgang": [TALISMAN, 6], "cheolgap": [TALISMAN, 2], "chukji": [TALISMAN, 3], "bless": [LOTUS, 7], "curse": [LOTUS, 6],
 	}
@@ -3783,6 +3802,7 @@ class HudArt extends Control:
 	var edge := {}                # 그림 둘레 1도트(검은 테두리)
 	var size_d := Vector2i.ZERO   # 그림 크기(도트)
 	var shade: ImageTexture
+	var at := Vector2.ZERO        # bag: 그림 (0, 0) 도트가 놓일 부모 안 자리(화면 픽셀)
 
 	func _init() -> void:
 		scale = Vector2.ONE * RoomDesign.MAP_SCALE
@@ -3848,14 +3868,43 @@ class HudArt extends Control:
 		if st > 5:
 			_text(x + 1, 1, "+%d" % (st - 5), 6)
 
+	## bag(주머니 버튼): 복주머니, 새 아이템이 있으면 오른쪽 위에 붉은 둥근 칸 + 크림 숫자(99까지). 겹친 자리 둘레는 검은 도트로 끊는다
+	func _build_bag() -> void:
+		_pattern(0, BAG_Y, POUCH)
+		var n: int = room.new_items
+		if n <= 0:
+			return
+		var before := dots.duplicate()
+		var t := str(mini(n, 99))
+		var w := t.length() * 4 + 3
+		for x in w:
+			for y in 7:
+				if (x == 0 or x == w - 1) and (y == 0 or y == 6):
+					continue
+				_put(6 + x, y, 6)
+		_text(8, 1, t, 4)
+		var fresh := {}
+		for p in dots:
+			if not before.has(p) or before[p] != dots[p]:
+				fresh[p] = true
+		for p in fresh:
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var q: Vector2i = p + Vector2i(dx, dy)
+					if before.has(q) and not fresh.has(q):
+						dots[q] = 0
+
 	## 값이 바뀌면 그림·테두리·그늘을 다시 짓고 자리를 잡는다
 	func rebuild() -> void:
 		dots.clear()
 		edge.clear()
-		if kind == "party":
-			_build_party()
-		else:
-			_build_yogi()
+		match kind:
+			"party":
+				_build_party()
+			"bag":
+				_build_bag()
+			_:
+				_build_yogi()
 		size_d = Vector2i.ZERO
 		for p in dots:
 			size_d = Vector2i(maxi(size_d.x, p.x + 1), maxi(size_d.y, p.y + 1))
@@ -3868,7 +3917,14 @@ class HudArt extends Control:
 		_build_shade()
 		var k: int = RoomDesign.MAP_SCALE
 		var m: int = RoomDesign.HUD_MARGIN
-		if kind == "party":   # 왼쪽 아래
+		if kind == "bag":     # 부모(주머니 버튼) 안 at 자리
+			anchor_left = 0.0
+			anchor_right = 0.0
+			anchor_top = 0.0
+			anchor_bottom = 0.0
+			offset_left = at.x - PAD * k
+			offset_top = at.y - PAD * k
+		elif kind == "party":   # 왼쪽 아래
 			anchor_left = 0.0
 			anchor_right = 0.0
 			anchor_top = 1.0

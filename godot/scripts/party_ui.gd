@@ -104,6 +104,7 @@ func read_only() -> bool:
 
 # ---------- 여는 것 ----------
 func open_party(member := 0, f := "bag") -> void:
+	room.new_items = 0   # 새 아이템 뱃지는 파티 창을 열면 지운다
 	mi = clampi(member, 0, room.party.size() - 1)
 	focus = f
 	idx = 0
@@ -468,24 +469,15 @@ func _shop_key(e: InputEventKey, d: Vector2i) -> void:
 			if row[0] == "buy":
 				var it: Dictionary = stock[row[1]]
 				var pr := Items.price(it)
-				var m = null
-				for q in room.party:
-					if Items.can_wear(q, it) and q.eq.get(it.s) == null:
-						m = q
-						break
 				if room.coins < pr:
 					msg = "엽전이 모자란다(%d닢)" % pr
-				elif m == null and room.bag.size() >= Items.BAG_N:
+				elif room.bag.size() >= Items.BAG_N:
 					msg = "주머니가 가득 찼다"
-				else:
+				else:   # 산 장비는 바로 끼지 않고 주머니에(끼는 건 파티 창에서)
 					room.coins -= pr
 					stock.remove_at(row[1])
-					if m != null:
-						Items.wear(m, it.s, it)
-						msg = "%s을(를) 사서 %s이(가) 꼈다" % [it.name, NAMES.get(m.id, m.id)]
-					else:
-						room.bag.append(it)
-						msg = "%s을(를) 사서 주머니에 넣었다" % it.name
+					room.bag.append(it)
+					msg = "%s을(를) 사서 주머니에 넣었다" % it.name
 			else:
 				var it: Dictionary = room.bag[row[1]]
 				room.bag.remove_at(row[1])
