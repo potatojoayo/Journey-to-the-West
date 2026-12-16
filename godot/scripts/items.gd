@@ -197,6 +197,11 @@ static func lines_of(it: Dictionary) -> Array:
 	return it.lines.map(func(l): return String(AFX[l].t))
 
 
+## 줄마다 등급(lines_of와 같은 순서): "m" 일반 줄 · "r" 희귀 전용 줄. 글 색을 가른다
+static func line_rars(it: Dictionary) -> Array:
+	return it.lines.map(func(l): return String(AFX[l].r))
+
+
 static func who(it: Dictionary) -> String:
 	return "%s 전용" % CHARS[it.ch].name if String(it.ch) != "" else "누구나"
 

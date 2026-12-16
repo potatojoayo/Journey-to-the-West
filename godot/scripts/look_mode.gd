@@ -197,6 +197,9 @@ class InfoPanel extends Control:
 			PartyUI.text(self, bold, Vector2(tx + 76, y), "%d/%d" % hp, 9, room.pcol(4))
 			PartyUI.text(self, font, Vector2(tx + 118, y), String(info.get("stats", "")), 9, room.pcol(4))
 			y += 13
-		for l in info.get("lines", []):
-			PartyUI.text(self, font, Vector2(tx, y), String(l), 9, room.pcol(4).darkened(0.1 if not info.has("hp") else 0.35))
+		var ls: Array = info.get("lines", [])
+		var sl: Array = info.get("line_slots", [])   # 줄마다 팔레트 번호(장비 효과 줄은 등급 색). 없는 줄은 크림
+		for j in ls.size():
+			var c: Color = room.pcol(int(sl[j])) if j < sl.size() else room.pcol(4)
+			PartyUI.text(self, font, Vector2(tx, y), String(ls[j]), 9, c.darkened(0.1 if not info.has("hp") else 0.35))
 			y += 13

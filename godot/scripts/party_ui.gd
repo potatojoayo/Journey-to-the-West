@@ -812,6 +812,11 @@ static func rar_slot(rar: String) -> int:
 	return 7 if rar == "r" else 4
 
 
+## 흐린 효과 줄(지금 낀 장비 · 견주는 쪽) 색: 등급 색을 어둡게
+func line_dim(rar: String) -> Color:
+	return room.pcol(rar_slot(rar)).darkened(0.55)
+
+
 ## 희귀도 테두리 도트: 그림(up배로 키운 것) 둘레 8방향 한 도트 검은 띠(0), 그 바깥 4방향 한 도트 희귀도 색(-1, 그릴 때 정한다).
 ## 모서리는 저절로 깎여 그림 모양을 따라 둥글게 감싼다. {Vector2i(키운 격자 자리): 0 또는 -1}, 그림·배율마다 한 번 셈
 static var _rings := {}
@@ -1438,13 +1443,15 @@ func _draw_bag() -> void:
 		_foot(R, font, bold, [], true)
 		return
 	var cur = m.eq.get(it.s)
-	text(self, font, Vector2(rx, y), "지금 %s: %s" % [Items.SLOT_NAME[it.s], cur.name if cur != null else "비어 있음"], 9, dim)
+	text(self, font, Vector2(rx, y), "착용 중인 %s: %s" % [Items.SLOT_NAME[it.s], cur.name if cur != null else "없음"], 9, dim)
 	y += 13
 	if cur != null:
-		for l in Items.lines_of(cur):
-			for w in wrap_text(font, l, 9, cw - 8):
+		var ls := Items.lines_of(cur)
+		var rs := Items.line_rars(cur)
+		for j in ls.size():
+			for w in wrap_text(font, ls[j], 9, cw - 8):
 				if y <= limit:
-					text(self, font, Vector2(rx + 8, y), w, 9, dim.darkened(0.25))
+					text(self, font, Vector2(rx + 8, y), w, 9, line_dim(rs[j]))
 				y += 12
 	y += 8
 	var after: Dictionary = m.duplicate(true)
@@ -1502,9 +1509,11 @@ func _card(it: Dictionary, at: Vector2, w: float, font: Font, bold: Font) -> flo
 		y += 18
 	text(self, font, Vector2(at.x, y), "%s · %s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)], 9, room.pcol(7) if it.rar == "r" else dim)
 	y += 20
-	for l in Items.lines_of(it):
-		for w2 in wrap_text(font, l, 11, w):
-			text(self, bold, Vector2(at.x, y), w2, 11, room.pcol(4))
+	var ls := Items.lines_of(it)
+	var rs := Items.line_rars(it)
+	for j in ls.size():   # 줄 글 색은 그 줄의 등급(희귀 전용 줄은 금빛)
+		for w2 in wrap_text(font, ls[j], 11, w):
+			text(self, bold, Vector2(at.x, y), w2, 11, room.pcol(rar_slot(rs[j])))
 			y += 15
 	return y
 
@@ -1578,10 +1587,10 @@ func _draw_pick() -> void:
 		if i == sel:
 			_bracket(r.grow(3), FightView.cursor_col(room))
 		_item_icon(r.position + Vector2(10, 10), it.s, 3, false, it.rar)
-		var bot := _card(it, r.position + Vector2(36, 0), cw - 46, font, bold)
+		var bot := _card(it, r.position + Vector2(36, 10), cw - 46, font, bold)   # 이름 윗선이 그림 윗선(10)과 맞게
 		var m = _wearer(it)
 		var cur = m.eq.get(it.s) if m != null else null
-		text(self, font, Vector2(r.position.x + 10, maxf(bot + 6, r.end.y - 12)), "지금: %s" % (cur.name if cur != null else "비어 있음"), 9, room.pcol(4).darkened(0.4))
+		text(self, font, Vector2(r.position.x + 10, maxf(bot + 6, r.end.y - 12)), "착용 중인 장비: %s" % (cur.name if cur != null else "없음"), 9, room.pcol(4).darkened(0.4))
 	if msg != "":
 		text(self, bold, Vector2(o.x + w / 2, o.y + h - 46), msg, 10, room.pcol(7), 1)
 	var caps := []
@@ -1647,12 +1656,14 @@ func _draw_shop() -> void:
 		var bot := _card(cur_it, Vector2(rx, R.position.y + 6), HALF - 24, font, bold)
 		var m = _wearer(cur_it)
 		var eq = m.eq.get(cur_it.s) if m != null else null
-		text(self, font, Vector2(rx, bot + 14), "지금 %s: %s" % [Items.SLOT_NAME[cur_it.s], eq.name if eq != null else "비어 있음"], 9, dim)
+		text(self, font, Vector2(rx, bot + 14), "착용 중인 %s: %s" % [Items.SLOT_NAME[cur_it.s], eq.name if eq != null else "없음"], 9, dim)
 		if eq != null:
 			var cy2 := bot + 27
-			for l in Items.lines_of(eq):
-				for w in wrap_text(font, l, 9, HALF - 32):
-					text(self, font, Vector2(rx + 8, cy2), w, 9, dim.darkened(0.25))
+			var ls := Items.lines_of(eq)
+			var rs := Items.line_rars(eq)
+			for j in ls.size():
+				for w in wrap_text(font, ls[j], 9, HALF - 32):
+					text(self, font, Vector2(rx + 8, cy2), w, 9, line_dim(rs[j]))
 					cy2 += 12
 	if msg != "":
 		text(self, bold, Vector2(rx, R.end.y - 52), msg, 10, room.pcol(7))

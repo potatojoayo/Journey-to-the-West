@@ -2999,7 +2999,8 @@ func look_info(c: Vector2i) -> Dictionary:
 	if loot_here().has(c):
 		var it: Dictionary = loot_here()[c]
 		return {"title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
-			"slot": 7 if it.rar == "r" else 4, "lines": Items.lines_of(it) + ["밟으면 줍는다"]}
+			"slot": 7 if it.rar == "r" else 4, "lines": Items.lines_of(it) + ["밟으면 줍는다"],
+			"line_slots": Items.line_rars(it).map(func(r): return PartyUI.rar_slot(r))}
 	if box_sprites.has(c):
 		var shut := not box_open.has(_box_key(c))
 		return {"title": "작은 함" if shut else "빈 함", "slot": 5 if shut else 4,
