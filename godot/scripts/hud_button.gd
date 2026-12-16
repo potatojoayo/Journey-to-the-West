@@ -1,7 +1,7 @@
 class_name HudButton
 extends Control
 ## 화면 오른쪽 아래 구석의 버튼 줄(왼쪽 아래 파티 HUD와 짝). 오른쪽부터 주머니(밑에 I 키) 주머니 버튼 · 머리와 어깨(밑에 C 키) 캐릭터 버튼 ·
-## 칸 모서리(밑에 Tab 키) 살펴보기 버튼. 그림은 art/glyph/hud_icons.png(9×9 칸 셋, HudArt.icon_rows) 그림 가운데끼리 PITCH만큼 고르게 띄운다. 누르면 키와 같다(RoomDesign.open_window: 창 · 살펴보기)
+## 칸 모서리(밑에 Tab 키) 살펴보기 버튼 · (앞에 안 연 궤짝·작은 함이 있을 때만) 그 왼쪽에 '열기'(밑에 Space 키) 열기 버튼. 그림은 art/glyph/hud_icons.png(9×9 칸 셋, HudArt.icon_rows) 그림 가운데끼리 PITCH만큼 고르게 띄운다. 누르면 키와 같다(RoomDesign.open_window: 창 · 살펴보기)
 ## - 그림은 HUD 그림(RoomDesign.HudArt "bag"·"char": 두 배 도트, 검은 테두리 + 부드러운 그늘, HUD_ALPHA 반투명)
 ## - 주머니: 새로 얻은 장비·소모품 수(room.new_items)는 주머니 오른쪽 위 붉은 둥근 칸에 크림 숫자. 늘면 주머니가 톡 튄다(POP). 주머니 창을 열면 0
 ## - 캐릭터: 남은 능력치 점(room.stat_pts(), 고비 레벨마다 하나)을 같은 뱃지로. 캐릭터 창에서 다 쓰면 없어진다
@@ -15,14 +15,15 @@ const KEY_H := 16.0
 const KEY_GAP := 4.0         # 그림 아래 끝과 키 사이(화면 픽셀, 도트 둘)
 const ICON_W := 9            # 주머니·사람·칸 모서리 그림 폭(도트): 키를 이 가운데에
 const PITCH := 34.0          # 이웃 버튼의 그림 가운데 사이(화면 픽셀)
-const ORDER := ["bag", "char", "look"]   # 오른쪽부터
-const KEYS := {"bag": "I", "char": "C", "look": "Tab"}
-const ART_W := {"bag": RoomDesign.HudArt.BAG_W, "char": RoomDesign.HudArt.CHAR_W, "look": ICON_W}   # 그림 자리(도트, 뱃지 몫까지)
+const ORDER := ["bag", "char", "look", "open"]   # 오른쪽부터
+const KEYS := {"bag": "I", "char": "C", "look": "Tab", "open": "Space"}
+const ART_W := {"bag": RoomDesign.HudArt.BAG_W, "char": RoomDesign.HudArt.CHAR_W, "look": ICON_W, "open": ICON_W}   # 그림 자리(도트, 뱃지 몫까지)
+const OPEN_TEXT := "열기"     # 열기 버튼: 그림 대신 키 위에 이 글
 const POP := 1.35            # 새 아이템이 늘면 이만큼 커졌다가
 const POP_T := 0.3           # 이 시간에 제 크기로
 
 var room                     # RoomDesign
-var kind := "bag"            # bag 주머니 버튼 · char 캐릭터 버튼 · look 살펴보기 버튼
+var kind := "bag"            # bag 주머니 버튼 · char 캐릭터 버튼 · look 살펴보기 버튼 · open 열기 버튼(그림 없이 글)
 var art                      # RoomDesign.HudArt(kind와 같은 그림)
 var hot := false             # 마우스가 올라 있다
 var shown_n := 0             # 마지막으로 그린 새 아이템 수(늘었는지 보려고)
@@ -33,6 +34,12 @@ var _shade: Control          # 그림의 그늘만(art.shade): 세 버튼 그림
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	mouse_entered.connect(func(): hot = true; _look())
+	mouse_exited.connect(func(): hot = false; _look())
+	visibility_changed.connect(_on_visibility)
+	if kind == "open":   # 그림 없이 글('열기')과 키만
+		refresh()
+		return
 	art = RoomDesign.HudArt.new()
 	art.room = room
 	art.kind = kind
@@ -52,9 +59,6 @@ func _ready() -> void:
 	_shade.scale = Vector2.ONE * k
 	_shade.draw.connect(func(): if art.shade != null: _shade.draw_texture(art.shade, Vector2.ZERO))
 	add_child(_shade)
-	mouse_entered.connect(func(): hot = true; _look())
-	mouse_exited.connect(func(): hot = false; _look())
-	visibility_changed.connect(_on_visibility)
 	refresh()
 
 
@@ -96,10 +100,10 @@ static func height() -> float:
 
 ## 새 아이템 수가 바뀌었으면 그림을 다시 짓고 자리를 잡는다(늘었으면 톡 튄다). 캐릭터 버튼은 주머니 버튼 왼쪽
 func refresh() -> void:
-	if art == null:
+	if art == null and kind != "open":
 		return
 	var n: int = room.new_items if kind == "bag" else (room.stat_pts() if kind == "char" else 0)
-	if n != shown_n or art.dots.is_empty():
+	if art != null and (n != shown_n or art.dots.is_empty()):
 		art.rebuild()
 		if n > shown_n:
 			pop()
@@ -151,4 +155,10 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var r := Rect2(_key_x(kind), size.y - KEY_H, key_w(kind), KEY_H)
+	if kind == "open":   # 그림 자리(키 위 가운데)에 '열기'
+		var f := get_theme_default_font()
+		var tw := f.get_string_size(OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var cx := r.get_center().x
+		draw_string(f, Vector2(cx - tw / 2.0 + 1, r.position.y - KEY_GAP - 3 + 1), OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.8))
+		draw_string(f, Vector2(cx - tw / 2.0, r.position.y - KEY_GAP - 3), OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, room.pcol(4))
 	FightView.draw_key(self, r, room.pcol(4) if hot else FightView.key_col(room), KEYS[kind], get_theme_default_font(), 9, room.pcol(0), hot)

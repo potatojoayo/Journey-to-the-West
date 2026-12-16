@@ -729,9 +729,9 @@ func _run() -> void:
 					var moved: bool = room._start_hop(od4)
 					hit = true
 					ok = ok and not moved and room.player_cell == n
-					if kind == "chest":   # 궤짝: 부딪히면 글만(할 일 남음), 앞에서 Enter로 열리고 장비 셋 중 하나를 가져가는 창
-						ok = ok and room.room_todo.has(op) and room.ui.mode == "" and room.toast.text.contains("Enter")
-						_key(room, KEY_ENTER)
+					if kind == "chest":   # 궤짝: 부딪히면 글 없이 돌아서기만(할 일 남음, 열기 버튼), 앞에서 Space로 열리고 장비 셋 중 하나를 가져가는 창
+						ok = ok and room.room_todo.has(op) and room.ui.mode == "" and room.toast_t == 0.0 and room.can_open_front()
+						_key(room, KEY_SPACE)
 						ok = ok and not room.room_todo.has(op) and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32
 						ok = ok and room.ui.mode == "pick" and room.ui.picks[0].opts.size() == 3
 						room.ui.close()
@@ -770,7 +770,7 @@ func _run() -> void:
 	room.room_pos = obj_keep
 	room.doors = obj_keep_doors
 	room.regenerate(room.seed_at(obj_keep))
-	check("방 안 물건: 종류마다(궤짝·상인·산신각·굴·사건 둘) 막히고 문에서 떨어져 있고 빈 땅을 가두지 않는다, 부딪히면 살펴본다(궤짝은 글만, 앞에서 Enter로 열려 할 일 끝, 다시 와도 열린 채), 들판엔 없다, 궤짝은 흙길에서 걸어서 가장 먼 곳",
+	check("방 안 물건: 종류마다(궤짝·상인·산신각·굴·사건 둘) 막히고 문에서 떨어져 있고 빈 땅을 가두지 않는다, 부딪히면 살펴본다(궤짝은 글 없이, 앞에서 Space로 열려 할 일 끝, 다시 와도 열린 채), 들판엔 없다, 궤짝은 흙길에서 걸어서 가장 먼 곳",
 		[obj_seen.keys().size(), obj_bad, field_none, chest_stays, chest_deep], [6, [], true, true, true])
 	# 방 정체는 찾아야 드러난다: 문 앞에서는 모르고, 방 물건(궤짝)이 밝혀지면 드러난다. 물건 없는 방은 걸을 수 있는 칸의 75%를 밝히면
 	# 빈 방(지도 빈칸, 알림은 없다). 보스방은 들어서면 바로
@@ -804,12 +804,18 @@ func _run() -> void:
 	var nf: int = room.floor_fi.size()
 	for k in nf:
 		room.fow_goal[room.floor_fi[k]] = 0.0 if k < int(nf * 0.7) else 1.0
+	room.bubbles.clear()
 	room._check_found()
 	var at70: bool = room.icon_known.has(empty_room)
+	var say70: Array = room.bubbles.lines_of("lead")
 	room.toast_t = 0.0
 	for k in nf:
 		room.fow_goal[room.floor_fi[k]] = 0.0 if k < ceili(nf * 0.76) else 1.0
 	room._check_found()
+	var say76: Array = room.bubbles.lines_of("lead")
+	room._check_found()   # 이미 확정된 방은 다시 말하지 않는다
+	say76.append(room.bubbles.lines_of("lead").size())
+	room.bubbles.clear()
 	var ev: bool = room.visited.has(empty_room)
 	room.visited[empty_room] = true
 	room.room_pos = fd_keep   # 지금 방이 아닌 칸으로 지도에서 본다
@@ -840,8 +846,9 @@ func _run() -> void:
 	room.room_pos = fd_keep
 	room.doors = fd_keep_doors
 	room.regenerate(room.seed_at(fd_keep))
-	check("방 정체는 찾아야: 문 앞에선 모름, 궤짝이 밝혀지면 드러남, 물건 없는 방은 70% 밝혀도 모름·76%면 빈 방(지도 빈칸, 알림 없음), 보스방은 들어서면",
-		[at_door, chest_found, at70, at76, boss_known], [false, true, false, [true, false, ""], true])
+	check("방 정체는 찾아야: 문 앞에선 모름, 궤짝이 밝혀지면 드러남, 물건 없는 방은 70% 밝혀도 모름·76%면 빈 방(지도 빈칸, 아래 알림 글 없이 손오공 말풍선 한 번), 보스방은 들어서면",
+		[at_door, chest_found, at70, say70, at76, say76, boss_known],
+		[false, true, false, [], [true, false, ""], ["다 둘러봤다… 이 방엔 눈에 띄는 것이 없다", 1], true])
 	# HUD(칸 없이 그림만, 두 배 도트, 반투명 + 부드러운 그늘): 왼쪽 아래 파티(엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과, 손오공이 맨 아래),
 	# 작은 지도(맨 위) 아래 요기(지금 방 단계: 시작방에서 3방마다 한 단계, 넘으면 +N)
 	var ph = room.party_hud
@@ -1373,11 +1380,13 @@ func _encounters(room) -> void:
 		t += root.get_process_delta_time()
 	check("도망: 체력 -3, 경험치 없음, 말풍선으로 알린다", [room.fight_view == null, m["hp"], m["xp"], room.bubbles.lines_of("lead")], [true, hp0 - 3, 0, ["도망치다 등을 맞았다… 체력 -3"]])
 
-	# 숨은 요괴 셋마다 그 방 요기 +1
-	room.room_fights[room.room_pos] = 2
-	var y0: int = room.room_stage(room.room_pos)
-	room.room_fights[room.room_pos] = 3
-	check("숨은 요괴가 세 번 나오면 그 방 요기 +1단계", room.room_stage(room.room_pos) - y0, 1)
+	# 숨은 요괴가 세 번 나오면 그 방 요기 +1, 그 뒤로는 나올 때마다 +1
+	var ys := []
+	for nf in [0, 1, 2, 3, 4, 5]:
+		room.room_fights[room.room_pos] = nf
+		ys.append(room.room_stage(room.room_pos))
+	ys = ys.map(func(v): return v - ys[0])
+	check("숨은 요괴: 1·2번째는 그대로, 3번째에 요기 +1, 그 뒤로는 나올 때마다 +1", ys, [0, 0, 0, 1, 2, 3])
 	room.room_fights[room.room_pos] = 0
 
 	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 +2 → 3단계 넷), 이기면 할 일 끝, 경험치 ×1.5
@@ -1819,16 +1828,16 @@ func _inventory(room) -> void:
 	_key(room, KEY_S)   # 몸: 비었고 주머니에 몸 장비가 없다
 	_key(room, KEY_SPACE)
 	var sw4 := [room.ui.swap, room.ui.msg.contains("낄 장비가 없다")]
-	# 주머니 창: '장비' 맨 앞은 낀 장비(20칸에 안 센다) · X는 못 버린다 · Space로 빼면 커서는 주머니에 들어간 그것
+	# 주머니 창: '장비' 맨 앞은 낀 장비(20칸에 안 센다) · X는 버리지 않고 동료 고르기 창(커서는 낀 동료) · 거기서 Space면 빼기(줄은 그 자리)
 	_key(room, KEY_I)
 	var wrows: Array = room.ui._bag_rows()
 	var wr1 := [wrows[0], wrows[1], room.ui.idx]
 	_key(room, KEY_X)
-	wr1.append(room.ui.msg.contains("빼서"))
+	wr1.append(room.ui.pick_who and room.ui.mi == 0 and room.party[0].eq.w != null)
 	_key(room, KEY_SPACE)
 	var wr2 := [room.party[0].eq.w, room.bag.size(), room.ui._bag_rows()[room.ui.idx], room.bag[2] == wb]
 	_key(room, KEY_ESCAPE)
-	check("캐릭터 창 바꿀 장비: Space로 목록(시험봉 둘 · 빼기, 두건은 다른 칸이라 없다) · ↓는 끝에서 멈춘다 · Esc로 장비 칸 · Space Space로 끼기(원래 것은 그 자리로) · 낄 게 없으면 안내 / 주머니 창 장비 맨 앞에 낀 장비, X 못 버림, Space 빼기는 커서가 따라간다",
+	check("캐릭터 창 바꿀 장비: Space로 목록(시험봉 둘 · 빼기, 두건은 다른 칸이라 없다) · ↓는 끝에서 멈춘다 · Esc로 장비 칸 · Space Space로 끼기(원래 것은 그 자리로) · 낄 게 없으면 안내 / 주머니 창 장비 맨 앞에 낀 장비, X는 동료 고르기 창(낀 동료에서) → Space로 빼기, 줄은 그 자리",
 		[sw1, sw2, sw3, sw4, wr1, wr2],
 		[[0, [1, -1]], [1, 1, -1, "char"], [true, true, 2, -1, "eq", 0, true], [-1, true], [["worn", 0, "w"], ["gear", 0], 0, true], [null, 3, ["gear", 2], true]])
 
@@ -1843,7 +1852,7 @@ func _inventory(room) -> void:
 	_key(room, KEY_S)   # 둘째 줄 시험 옷
 	_key(room, KEY_SPACE)
 	var ws1 := [room.ui.pick_who, room.party[0].eq.b, room.ui.mi, room.party.size()]
-	_key(room, KEY_D)   # 혼자라 그대로
+	_key(room, KEY_S)   # 혼자라 그대로
 	ws1.append(room.ui.mi)
 	_key(room, KEY_SPACE)
 	var ws2 := [room.ui.pick_who, room.party[0].eq.b == gb, room.ui.idx, room.ui._bag_rows().slice(0, 2)]
@@ -1855,7 +1864,8 @@ func _inventory(room) -> void:
 	_key(room, KEY_ESCAPE)   # 고르기만 그만둔다
 	ws2 += [room.ui.pick_who, room.ui.mode, room.party[0].eq.h]
 	_key(room, KEY_S)
-	_key(room, KEY_SPACE)   # 낀 옷 빼기: 줄은 그대로
+	_key(room, KEY_SPACE)   # 낀 옷: 동료 고르기 창(커서는 낀 동료) → Space 빼기. 줄은 그대로
+	_key(room, KEY_SPACE)
 	ws2 += [room.party[0].eq.b, room.ui.idx, room.ui._bag_rows().slice(0, 2)]
 	_key(room, KEY_SPACE)
 	_key(room, KEY_SPACE)   # 다시 낀다
@@ -1863,7 +1873,7 @@ func _inventory(room) -> void:
 	_key(room, KEY_I)   # 다시 열면 낀 것 먼저
 	ws2.append(room.ui._bag_rows().slice(0, 2))
 	_key(room, KEY_ESCAPE)
-	check("주머니 창 끼기: Space → 얼굴 줄에서 낄 동료 고르기(혼자여도, ←→로 옮김) → Space 끼기 · Esc로만 고르기를 그만둔다(↑↓·X·C·I·Tab 무시) · 끼고 빼도 줄은 그 자리, 다시 열 때만 낀 것 먼저",
+	check("주머니 창 끼기: Space → 동료 고르기 창(혼자여도, ↑↓로 옮김) → Space 끼기 · Esc로만 고르기를 그만둔다(↑↓·X·C·I·Tab 무시) · 끼고 빼도 줄은 그 자리, 다시 열 때만 낀 것 먼저",
 		[ws1, ws2],
 		[[true, null, 0, 1, 0], [false, true, 1, [["gear", 0], ["worn", 0, "b"]], true, 0, "bag", false, "bag", null, null, 1, [["gear", 0], ["gear", 1]], [["worn", 0, "b"], ["gear", 0]]]])
 	# 주머니 창 소모품도 쓸 동료를 고른다: 체력이 가득한 동료는 건너뛰고, 고른 동료 하나만 낫는다 · 모두 못 쓰면 까닭만
@@ -1876,9 +1886,9 @@ func _inventory(room) -> void:
 	_key(room, KEY_I)
 	_key(room, KEY_SPACE)   # 손오공은 가득 → 저팔계부터
 	var cu1 := [room.ui.pick_who, room.ui.mi, room.ui.msg == ""]
-	_key(room, KEY_A)   # 왼쪽엔 쓸 동료가 없어 그대로
+	_key(room, KEY_W)   # 위엔 쓸 동료가 없어 그대로
 	cu1.append(room.ui.mi)
-	_key(room, KEY_D)
+	_key(room, KEY_S)
 	cu1.append(room.ui.mi)
 	_key(room, KEY_SPACE)
 	cu1 += [room.ui.pick_who, room.party[0].hp == Items.max_hp(room.party[0]), room.party[1].hp, room.party[2].hp, room.items.herb]
@@ -1889,8 +1899,30 @@ func _inventory(room) -> void:
 	_key(room, KEY_ESCAPE)
 	room.party = [room.new_member("wukong")]
 	room.items.clear()
-	check("주머니 창 소모품: Space → 쓸 동료 고르기(가득한 동료는 건너뛴다, ←→는 쓸 수 있는 동료로만) → Space 고른 하나만 +5 · 모두 가득하면 고르지 않고 '모두 체력이 가득하다'",
+	check("주머니 창 소모품: Space → 쓸 동료 고르기 창(가득한 동료는 건너뛴다, ↑↓는 쓸 수 있는 동료로만) → Space 고른 하나만 +5 · 모두 가득하면 고르지 않고 '모두 체력이 가득하다'",
 		cu1, [true, 1, true, 1, 2, false, true, 5, 10, 1, false, "모두 체력이 가득하다", 1])
+	# 주머니 창 낀 장비: Space → 동료 고르기 창(커서는 낀 동료) · 다른 동료를 고르면 옮겨 낀다(그 동료가 낀 것은 주머니로) · 줄은 그 자리
+	room.bag.clear()
+	room.items.clear()
+	room.party = [room.new_member("wukong"), room.new_member("bajie")]
+	var mh1 := {"s": "h", "rar": "m", "ch": "", "name": "옮길 두건", "lines": ["h_move"]}
+	var mh2 := {"s": "h", "rar": "m", "ch": "", "name": "저팔계 두건", "lines": ["h_xp"]}
+	room.party[0].eq.h = mh1
+	room.party[1].eq.h = mh2
+	_key(room, KEY_I)
+	var mv0: Array = room.ui._bag_rows()
+	_key(room, KEY_SPACE)
+	var mv1 := [room.ui.pick_who, room.ui.mi]
+	_key(room, KEY_S)
+	_key(room, KEY_SPACE)
+	mv1 += [room.ui.pick_who, room.party[0].eq.h, room.party[1].eq.h == mh1, room.bag.size(), room.bag[0] == mh2, room.ui.idx, room.ui.msg.contains("옮겨")]
+	mv1.append(room.ui._bag_rows())
+	_key(room, KEY_ESCAPE)
+	room.party = [room.new_member("wukong")]
+	room.bag.clear()
+	check("주머니 창 낀 장비: Space → 동료 고르기 창(커서는 낀 동료) → 다른 동료 Space면 옮겨 낀다(그 동료 것은 주머니로) · 줄은 그 자리",
+		[mv0, mv1], [[["worn", 0, "h"], ["worn", 1, "h"]], [true, 0, false, null, true, 1, true, 0, true, [["worn", 1, "h"], ["gear", 0]]]])
+
 
 
 	# 살펴보기(Tab): 커서가 손오공 칸에서 시작, 방향키는 커서만 옮긴다, 정보 칸, Space는 손오공 칸이면 캐릭터 창, Tab으로 돌아간다
@@ -1956,27 +1988,33 @@ func _inventory(room) -> void:
 			bx_d = d
 	room.place_player(bx_cell - bx_d)
 	room.touched = room.NO_CELL
+	room.toast_t = 0.0
 	room._start_hop(bx_d)
-	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast.text]
+	room._refresh_hud()
+	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast_t == 0.0, room.can_open_front(), room.open_btn.visible, room.open_btn.offset_right <= room.look_btn.offset_left]
 	room.items = {"herb": Items.ITEM_N}
 	var c0: int = room.coins
 	room.loot_rng.seed = 1
 	room.facing = room.DIRS.find(-bx_d)
-	_key(room, KEY_ENTER)
+	room._sync_open_btn()
+	bx_bump += [room.can_open_front(), room.open_btn.visible]
+	_key(room, KEY_SPACE)
 	bx_bump.append(room.box_open.has(room._box_key(bx_cell)))
 	room.facing = room.DIRS.find(bx_d)
 	var tries := 0
 	while room.coins == c0 and tries < 20:   # 엽전이 나오는 seed를 찾지 않고, 가득 찬 채로 열면 엽전만 받고 그 밖은 닫힌 채
-		_key(room, KEY_ENTER)
+		_key(room, KEY_SPACE)
 		tries += 1
 	var opened: bool = room.box_open.has(room._box_key(bx_cell))
 	var bx_frame: float = room.box_sprites[bx_cell].region_rect.position.x
 	var bx_gain := [room.ui.mode, room.ui.gains[0].get("coin", 0) == room.coins - c0, room.ui.gain_title]
 	_key(room, KEY_ESCAPE)
-	_key(room, KEY_ENTER)
-	check("작은 함: 막히고 문은 이어진 채 · 부딪히면 글만 · 다른 쪽을 보면 Enter로 안 열림 · 앞에서 Enter로 연다 · 소모품이 가득 차면 엽전만 받고 열림(얻은 것 상자에 엽전) · 연 함 그림 · 다시 열면 빈 함",
+	room._sync_open_btn()
+	bx_gain += [room.can_open_front(), room.open_btn.visible]
+	_key(room, KEY_SPACE)
+	check("작은 함: 막히고 문은 이어진 채 · 부딪히면 글 없이 돌아서고 오른쪽 아래 Tab 왼쪽에 열기(Space) 버튼 · 다른 쪽을 보면 버튼 없고 Space로 안 열림 · 앞에서 Space로 연다 · 소모품이 가득 차면 엽전만 받고 열림(얻은 것 상자에 엽전) · 연 함은 버튼 없음 · 연 함 그림 · 다시 열면 빈 함",
 		[bx_ok, bx_bump, room.coins > c0, opened, bx_gain, bx_frame, room.toast.text, room.ui.mode],
-		[true, [false, "작은 함: 앞에서 Enter로 연다", false], true, true, ["gain", true, "작은 함을 열었다"], room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다", ""])
+		[true, [false, true, true, true, true, false, false, false], true, true, ["gain", true, "작은 함을 열었다", false, false], room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다", ""])
 	# 작은 함의 소모품도 얻은 것 상자로: 주머니 열기면 그 소모품 줄에 커서
 	room.items = {"geumgang": 1, "herb": 2}
 	room.ui.open_gain([{"cons": "herb"}], "작은 함을 열었다")

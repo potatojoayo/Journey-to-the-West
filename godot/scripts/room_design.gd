@@ -173,7 +173,7 @@ var queued := Vector2i.ZERO      # 뛰는 동안 새로 누른 방향: 짧게 �
 var yogi := 0                 # 요기 단계(0 ~ YOGI_MAX)
 var lamps: Array[Glow] = []   # 석등 빛무리(불꽃 자리)
 var lantern_cells := {}       # 석등 칸(못 지나간다)
-var obj_cells := {}           # 방 안 물건 칸 → 종류(못 지나간다. 부딪히면 살펴본다, 궤짝은 앞에서 Enter로 연다)
+var obj_cells := {}           # 방 안 물건 칸 → 종류(못 지나간다. 부딪히면 살펴본다, 궤짝은 앞에서 Space로 연다)
 var obj_sprite: Sprite2D      # 이 방 물건 그림(없으면 null)
 var room_event := {}          # 사건방 자리 → 사건(EVENTS 하나, 방마다 다르다)
 var touched := NO_CELL        # 방향키를 누른 채 부딪힌 물건 칸(한 번 누름에 한 번만 살펴본다)
@@ -195,6 +195,7 @@ var room_met := {}              # 정예와 한 번이라도 싸운 방(그 전�
 var icon_known := {}            # 정체가 드러난 방(지도에 기호): 방 물건이 밝혀지거나, 물건 없는 방은 빈 땅을 FOUND_EMPTY 넘게 밝히면. 보스방은 들어설 때(시작방은 늘 안다: RoomMap.look)
 const LOOK_EDGE := 2.5         # 살펴보기: 커서가 화면 가장자리 이만큼(칸) 안으로 오면 카메라가 민다
 const FOUND_EMPTY := 0.75       # 물건 없는 방(들판·싸우기 전 정예)은 걸을 수 있는 칸의 이 몫을 밝히면 '눈에 띄는 것 없음'으로 확정
+const EMPTY_SAY := [["다 둘러봤다… 이 방엔 눈에 띄는 것이 없다"], "", 4]   # 빈 방으로 확정될 때 말풍선 줄
 var floor_fi := PackedInt32Array()   # 이 방 걸을 수 있는 칸마다 탐색 어둠 반 칸 번호(칸 가운데)
 var boss_pos := Vector2i.ZERO   # 보스방 자리(줄기 끝). 바로 옆 방에 들어서면 지도에 뜬다
 var links := {}                 # 문이 난 변(_edge_key). 던전 밖이나 이어지지 않은 변에는 문이 없다
@@ -223,7 +224,7 @@ var ground_loot := {}           # 땅에 떨어진 장비: 방 자리 → {칸: 
 var loot_nodes := {}            # 지금 방의 떨어진 장비 그림: 칸 → LootArt
 var shops := {}                 # 상인방 자리 → 남은 물건(처음 말을 걸 때 정한다)
 var box_open := {}              # 연 작은 함: Vector3i(방 x, 방 y, 칸 번호)
-var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 부딪히면 살펴보고, 앞에서 Enter로 연다)
+var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 앞에서 Space로 연다)
 var loot_rng := RandomNumberGenerator.new()   # 장비·작은 함 굴리기
 var ui: PartyUI                 # 화면 가운데 창(주머니·캐릭터 창 · 장비 고르기 · 상인 · 요괴 정보)
 var look: LookMode              # 살펴보기(Tab) 중이면 커서
@@ -231,9 +232,12 @@ var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐�
 var yogi_hud: Control           # 작은 지도 아래 요기 HUD(HudArt): 지금 방의 요기 단계
 var fight_gains: Array = []     # 이 전투에서 주운 장비(전투가 끝나면 얻은 장비 상자로 한 번에)
 var gain_says: Array = []       # 전투 끝 말풍선 줄(얻은 장비 상자를 닫으면 띄운다)
+var empty_say := false          # 전투 중(판을 밝힐 때 포함)에 빈 방으로 확정됐다: 전투가 끝나면 말풍선으로
+var starting_fight := false     # 전투를 여는 중(판을 밝히는 동안, fight_view가 생기기 전)
 var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: 주머니 + 새 아이템 뱃지, 그 밑에 I 키. 누르면 주머니 창
 var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: 사람, 그 밑에 C 키. 누르면 캐릭터 창
 var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 칸 모서리, 그 밑에 Tab 키. 누르면 살펴보기
+var open_btn: HudButton         # 그 왼쪽 열기 버튼: '열기', 그 밑에 Space 키. 앞에 안 연 궤짝·작은 함이 있을 때만 보인다
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
@@ -407,6 +411,16 @@ func _process(delta: float) -> void:
 		toast.visible = toast_t > 0.0
 	if yogi > 0:
 		_update_lights()
+	_sync_open_btn()
+
+
+## 열기 버튼(Space 열기)은 다른 HUD 버튼이 보이고 손오공 앞에 안 연 궤짝·작은 함이 있을 때만
+func _sync_open_btn() -> void:
+	if open_btn == null:
+		return
+	var v: bool = bag_btn.visible and can_open_front()
+	if open_btn.visible != v:
+		open_btn.visible = v
 
 
 func set_yogi(n: int) -> void:
@@ -1478,7 +1492,8 @@ func _index_floor() -> void:
 
 
 ## 방 정체 드러내기(기획: 들어가서 찾아야 안다): 방 물건(궤짝·상인·산신각·굴 입구·사건)의 발 칸이 밝혀지면 그 방 기호가 지도에 붙는다.
-## 물건 없는 방(들판, 싸우기 전 정예)은 걸을 수 있는 칸의 FOUND_EMPTY 넘게 밝히면 '눈에 띄는 것 없음'으로 확정(지도 점 셋이 빈칸으로, 따로 알림은 없다).
+## 물건 없는 방(들판, 싸우기 전 정예)은 걸을 수 있는 칸의 FOUND_EMPTY 넘게 밝히면 '눈에 띄는 것 없음'으로 확정(지도 점 셋이 빈칸으로,
+## 손오공 머리 위 말풍선 EMPTY_SAY. 싸우는 중에 확정되면 전투가 끝난 뒤 말풍선에 함께).
 ## 흙길만 지나가면 보통 절반쯤만 밝혀지니 확정하려면 돌아다녀야 한다. 시작방은 처음부터 알고, 보스방은 들어설 때 드러난다
 func _check_found() -> void:
 	if icon_known.has(room_pos) or room_type.get(room_pos, "field") == "start" or fow_goal.is_empty():
@@ -1497,6 +1512,10 @@ func _check_found() -> void:
 	if not floor_fi.is_empty() and lit >= floor_fi.size() * FOUND_EMPTY:
 		icon_known[room_pos] = true
 		room_map.queue_redraw()
+		if fight_view != null or starting_fight:
+			empty_say = true
+		elif bubbles != null:
+			bubbles.say("lead", [EMPTY_SAY])
 
 
 ## M: 전체 지도를 펴고 접는다(Esc로도 접는다). 펴면 지금 방이 가운데, 펴 있는 동안 작은 지도는 숨고 방향키는 손오공 대신 지도를 민다
@@ -1707,10 +1726,8 @@ func _start_hop(d: Vector2i) -> bool:
 	if obj_cells.has(to):
 		_touch_object(to)
 		return false
-	if box_sprites.has(to):
-		if touched != to:
-			touched = to
-			show_toast("작은 함: 앞에서 Enter로 연다" if not box_open.has(_box_key(to)) else "빈 함이다")
+	if box_sprites.has(to):   # 부딪히면 돌아서 보기만(열기는 Space, 오른쪽 아래 열기 버튼)
+		touched = to
 		return false
 	if not walkable(to):
 		var x := exit_door(player_cell, d)
@@ -1952,14 +1969,13 @@ func _obj_sprite(kind: String, c: Vector2i, wide: bool) -> void:
 	extras += 1
 
 
-## 물건에 부딪힘(방향키 한 번 누름에 한 번): 상인은 상점 창, 궤짝·나머지는 무엇인지 글로만(궤짝은 앞에서 Enter로 연다)
+## 물건에 부딪힘(방향키 한 번 누름에 한 번): 상인은 상점 창, 궤짝은 아무 글 없이(앞에서 Space로 연다), 나머지는 무엇인지 글로만
 func _touch_object(c: Vector2i) -> void:
 	if touched == c:
 		return
 	touched = c
 	var kind: String = obj_cells[c]
 	if kind == "chest":
-		show_toast("붉은 궤짝: 앞에서 Enter로 연다" if room_todo.has(room_pos) else "빈 궤짝이다")
 		return
 	if kind == "merchant":
 		if not shops.has(room_pos):
@@ -2026,7 +2042,17 @@ func _place_boxes() -> void:
 		extras += 1
 
 
-## Enter: 바라보는 칸(손오공 앞)의 궤짝·작은 함을 연다. 없으면 아무 일도 없다
+## 손오공이 바라보는 앞 칸에 아직 안 연 궤짝·작은 함이 있나(전투 중이면 없다)
+func can_open_front() -> bool:
+	if fight_view != null:
+		return false
+	var c: Vector2i = player_cell + DIRS[facing]
+	if obj_cells.get(c, "") == "chest":
+		return room_todo.has(room_pos)
+	return box_sprites.has(c) and not box_open.has(_box_key(c))
+
+
+## Space(열기 버튼): 바라보는 칸(손오공 앞)의 궤짝·작은 함을 연다. 없으면 아무 일도 없다
 func open_front() -> void:
 	var c: Vector2i = player_cell + DIRS[facing]
 	if obj_cells.get(c, "") == "chest":
@@ -2219,9 +2245,11 @@ static func new_member(id: String) -> Dictionary:
 	return {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}, "pts": 0, "ups": {}}
 
 
-## 방 p의 요기 단계: 시작방에서 YOGI_DIST 방마다 한 단계(1부터). 5를 넘으면 폭주(HUD에 +N). 숨은 요괴와 싸워 오르는 몫은 전투가 생기면 더한다
+## 방 p의 요기 단계: 시작방에서 YOGI_DIST 방마다 한 단계(1부터). 5를 넘으면 폭주(HUD에 +N).
+## 그 방에서 숨은 요괴가 YOGI_ENC_N번 나오면 +1, 그 뒤로는 나올 때마다 +1(1·2번째 0 · 3번째 +1 · 4번째 +2 …)
 func room_stage(p: Vector2i) -> int:
-	return 1 + floori(float(room_dist.get(p, 0)) / YOGI_DIST) + floori(float(room_fights.get(p, 0)) / YOGI_ENC_N)
+	var n: int = room_fights.get(p, 0)
+	return 1 + floori(float(room_dist.get(p, 0)) / YOGI_DIST) + maxi(0, n - YOGI_ENC_N + 1)
 
 
 func new_dungeon(seed_: int) -> void:
@@ -2236,6 +2264,7 @@ func new_dungeon(seed_: int) -> void:
 	room_met.clear()
 	room_fights.clear()
 	icon_known.clear()
+	empty_say = false
 	shops.clear()
 	box_open.clear()
 	boss_seen = false
@@ -2258,7 +2287,7 @@ const ENC_MORE := 10
 const ENC_DEAD := 16
 const ENC_QUIET := 40
 const ENC_LATER := 60
-const YOGI_ENC_N := 3     # 한 방에서 숨은 요괴가 이만큼 나올 때마다 그 방 요기 +1단계(나갔다 와도 그대로)
+const YOGI_ENC_N := 3     # 한 방에서 숨은 요괴가 이만큼 나오면 그 방 요기 +1단계, 그 뒤로는 나올 때마다 +1(나갔다 와도 그대로)
 const ELITE_UP := 2       # 정예 무리: 그 방 요기 +2단계짜리 무리(정예 방의 첫 숨은 요괴. 이기면 할 일 끝)
 const FLEE_HP := 3        # 도망: 체력 -3(1 아래로는 안 내려간다), 경험치 없음
 const XP_RANDOM := 30     # 무리 처치 경험치(정예 ×1.5)
@@ -2397,7 +2426,9 @@ func start_fight() -> void:
 		f.loot_of[carrier.id] = drop
 	f.ground = loot_here()
 	f.bag_free = Items.BAG_N - bag.size()
+	starting_fight = true
 	reveal_rect(area)
+	starting_fight = false
 	fight_view = FightView.new(self, f, area)
 	add_child(fight_view)
 	_refresh_hud()
@@ -2538,6 +2569,9 @@ func end_fight(how: String) -> void:
 		return
 	if not fight_elite and room_stage(room_pos) > fight_stage:
 		says.append([["이 방의 요기가 짙어졌다…"], "", 6])
+	if empty_say:   # 싸우는 동안 빈 방으로 확정됐다
+		says.append(EMPTY_SAY)
+		empty_say = false
 	_refresh_hud()
 	if not fight_gains.is_empty() and not ui.is_open():   # 전투에서 주운 장비는 상자로 한 번에, 말풍선은 상자를 닫은 뒤
 		var n := fight_gains.size()
@@ -2896,7 +2930,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				if in_map(player_cell) and hop_t < 0.0 and not full_map.visible:
 					start_fight()
-			KEY_ENTER, KEY_KP_ENTER:   # 앞의 궤짝·작은 함을 연다(싸우는 동안은 안 된다)
+			KEY_SPACE:   # 앞의 궤짝·작은 함을 연다(싸우는 동안은 안 된다)
 				if fight_view == null and not full_map.visible:
 					open_front()
 
@@ -2938,6 +2972,10 @@ func open_window(kind: String) -> void:
 		return
 	if kind == "look":   # 살펴보기 버튼(Tab 키와 같다)
 		set_look(true)
+		return
+	if kind == "open":   # 열기 버튼(Space 키와 같다)
+		if fight_view == null:
+			open_front()
 		return
 	if kind == "bag":
 		ui.open_bag(0)
@@ -3027,12 +3065,12 @@ func look_info(c: Vector2i) -> Dictionary:
 	if box_sprites.has(c):
 		var shut := not box_open.has(_box_key(c))
 		return {"title": "작은 함" if shut else "빈 함", "slot": 5 if shut else 4,
-			"lines": ["열어 봐야 안다(엽전·약초·부적). 앞에서 Enter로 연다" if shut else "이미 열었다"]}
+			"lines": ["열어 봐야 안다(엽전·약초·부적). 앞에서 Space로 연다" if shut else "이미 열었다"]}
 	if obj_cells.has(c):
 		var kind: String = obj_cells[c]
 		if kind == "chest":
 			return {"title": "붉은 궤짝" if room_todo.has(room_pos) else "빈 궤짝", "slot": 6 if room_todo.has(room_pos) else 4,
-				"lines": ["앞에서 Enter로 열면 장비 셋 중 하나를 가져간다" if room_todo.has(room_pos) else "이미 열었다"]}
+				"lines": ["앞에서 Space로 열면 장비 셋 중 하나를 가져간다" if room_todo.has(room_pos) else "이미 열었다"]}
 		var t: String = OBJ_INFO.get(kind, kind)
 		var k := t.find(": ")
 		return {"title": t.substr(0, k) if k > 0 else t, "slot": 7, "lines": [t.substr(k + 2) if k > 0 else "", "다가가 부딪히면 살펴본다"]}
@@ -3152,6 +3190,11 @@ func _build_hud() -> void:
 	look_btn.room = self
 	look_btn.kind = "look"
 	layer.add_child(look_btn)
+	open_btn = HudButton.new()
+	open_btn.room = self
+	open_btn.kind = "open"
+	open_btn.visible = false
+	layer.add_child(open_btn)
 	bubbles = Bubbles.new()
 	bubbles.room = self
 	layer.add_child(bubbles)
@@ -3179,6 +3222,8 @@ func _refresh_hud() -> void:
 		bag_btn.visible = party_hud.visible and look == null   # 살펴보기 정보 칸·키가 그 자리에 뜬다
 		char_btn.visible = bag_btn.visible
 		look_btn.visible = bag_btn.visible
+		open_btn.refresh()
+		_sync_open_btn()
 		toast.offset_left = 0 if fighting else HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
 		toast.offset_right = 0 if fighting else look_btn.offset_left - HUD_MARGIN
 		toast.offset_top = -34 - (FightView.BAR_UP + 4 if fighting else 0)
