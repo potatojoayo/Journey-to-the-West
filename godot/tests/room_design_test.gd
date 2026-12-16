@@ -1722,6 +1722,7 @@ func _inventory(room) -> void:
 	var p3 := [room.ui.mode, room.ui.focus, room.party_hud.visible]
 	_key(room, KEY_S)
 	_key(room, KEY_S)   # 몸
+	_key(room, KEY_SPACE)   # 바꿀 장비 목록으로(주머니가 비어 '빼기'만)
 	_key(room, KEY_SPACE)
 	p3 += [room.ui.idx, room.party[0].eq.b, room.bag.size(), room.party[0].hp]
 	_key(room, KEY_X)   # 캐릭터 창에서는 못 버린다
@@ -1736,9 +1737,46 @@ func _inventory(room) -> void:
 	var cell0: Vector2i = room.player_cell
 	room._physics_process(0.2)
 	_key(room, KEY_ESCAPE)
-	check("주머니 창: I로 열고(HUD 숨김) Space로 끼기(체력 20→23) · 소모품 약초 +5 · C로 캐릭터 창, 몸 칸 Space로 빼기(→25) · I로 돌아와 X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
+	check("주머니 창: I로 열고(HUD 숨김) Space로 끼기(체력 20→23) · 소모품 약초 +5 · C로 캐릭터 창, 몸 칸 Space 두 번(목록 → 빼기)으로 빼기(→25) · I로 돌아와 X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
 		[p0, p1, p2, p3, p4, room.player_cell == cell0, room.ui.mode, room.party_hud.visible],
 		[["bag", 0, false], [true, 0, 23, 33], [0, 28, false], ["char", "eq", false, 2, null, 1, 25, true], ["bag", true, 1, 0], true, "", true])
+
+	# 캐릭터 창 '바꿀 장비': 장비 칸 Space → 목록(그 칸에 낄 주머니 장비 + 빼기) · ↓ · Esc 돌아가기 · Space 끼기(원래 것은 그 주머니 자리로)
+	var wa := {"s": "w", "rar": "m", "ch": "", "name": "시험봉 하나", "lines": ["w_atk"]}
+	var wb := {"s": "w", "rar": "r", "ch": "", "name": "시험봉 둘", "lines": ["w_atk"]}
+	var hat := {"s": "h", "rar": "m", "ch": "", "name": "시험 두건", "lines": ["h_move"]}
+	room.bag.clear()
+	room.party[0].eq = {"w": wa, "h": null, "b": null}
+	room.bag.append(hat)
+	room.bag.append(wb)
+	room.ui.open_char(0, "eq")
+	_key(room, KEY_SPACE)
+	var sw1 := [room.ui.swap, room.ui._swap_list(room.party[0], "w")]
+	_key(room, KEY_S)
+	var sw2 := [room.ui.swap]
+	_key(room, KEY_S)
+	sw2.append(room.ui.swap)
+	_key(room, KEY_ESCAPE)
+	sw2 += [room.ui.swap, room.ui.mode]
+	_key(room, KEY_SPACE)
+	_key(room, KEY_SPACE)
+	var sw3 := [room.party[0].eq.w == wb, room.bag[1] == wa, room.bag.size(), room.ui.swap, room.ui.focus, room.ui.idx, room.ui.msg.contains("꼈다")]
+	_key(room, KEY_S)
+	_key(room, KEY_S)   # 몸: 비었고 주머니에 몸 장비가 없다
+	_key(room, KEY_SPACE)
+	var sw4 := [room.ui.swap, room.ui.msg.contains("낄 장비가 없다")]
+	# 주머니 창: 맨 위 '낀 장비' 묶음(20칸에 안 센다) · X는 못 버린다 · Space로 빼면 커서는 주머니에 들어간 그것
+	_key(room, KEY_I)
+	var wrows: Array = room.ui._bag_rows()
+	var wr1 := [wrows[0], wrows[1], room.ui.idx]
+	_key(room, KEY_X)
+	wr1.append(room.ui.msg.contains("빼서"))
+	_key(room, KEY_SPACE)
+	var wr2 := [room.party[0].eq.w, room.bag.size(), room.ui._bag_rows()[room.ui.idx], room.bag[2] == wb]
+	_key(room, KEY_ESCAPE)
+	check("캐릭터 창 바꿀 장비: Space로 목록(시험봉 둘 · 빼기, 두건은 다른 칸이라 없다) · ↓는 끝에서 멈춘다 · Esc로 장비 칸 · Space Space로 끼기(원래 것은 그 자리로) · 낄 게 없으면 안내 / 주머니 창 맨 위 낀 장비, X 못 버림, Space 빼기는 커서가 따라간다",
+		[sw1, sw2, sw3, sw4, wr1, wr2],
+		[[0, [1, -1]], [1, 1, -1, "char"], [true, true, 2, -1, "eq", 0, true], [-1, true], [["worn", 0, "w"], ["gear", 0], 0, true], [null, 3, ["gear", 2], true]])
 
 	# 살펴보기(Tab): 커서가 손오공 칸에서 시작, 방향키는 커서만 옮긴다, 정보 칸, Space는 손오공 칸이면 캐릭터 창, Tab으로 돌아간다
 	_key(room, KEY_TAB)
