@@ -231,8 +231,9 @@ var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐�
 var yogi_hud: Control           # 작은 지도 아래 요기 HUD(HudArt): 지금 방의 요기 단계
 var fight_gains: Array = []     # 이 전투에서 주운 장비(전투가 끝나면 얻은 장비 상자로 한 번에)
 var gain_says: Array = []       # 전투 끝 말풍선 줄(얻은 장비 상자를 닫으면 띄운다)
-var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: [I 키][복주머니 + 새 아이템 뱃지], 누르면 주머니 창
-var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: [C 키][사람], 누르면 캐릭터 창
+var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: 복주머니 + 새 아이템 뱃지, 그 밑에 I 키. 누르면 주머니 창
+var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: 사람, 그 밑에 C 키. 누르면 캐릭터 창
+var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 돋보기, 그 밑에 Tab 키. 누르면 살펴보기
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
@@ -2908,9 +2909,12 @@ func ui_closed() -> void:
 		bubbles.say("lead", says)
 
 
-## 주머니 창(bag: I 키 · 주머니 버튼) · 캐릭터 창(char: C 키) 열기. 창이 이미 떠 있거나 방을 넘어가는 중·전체 지도·살펴보기면 안 연다
+## 주머니 창(bag: I 키 · 주머니 버튼) · 캐릭터 창(char: C 키) 열기, 살펴보기 버튼(look)은 살펴보기(Tab 키와 같다). 창이 이미 떠 있거나 방을 넘어가는 중·전체 지도·살펴보기면 안 연다
 func open_window(kind: String) -> void:
 	if ui.is_open() or sliding or full_map.visible or look != null or (fight_view != null and not fight_view.can_act()):
+		return
+	if kind == "look":   # 살펴보기 버튼(Tab 키와 같다)
+		set_look(true)
 		return
 	if kind == "bag":
 		ui.open_bag(0)
@@ -3122,6 +3126,10 @@ func _build_hud() -> void:
 	char_btn.room = self
 	char_btn.kind = "char"
 	layer.add_child(char_btn)
+	look_btn = HudButton.new()
+	look_btn.room = self
+	look_btn.kind = "look"
+	layer.add_child(look_btn)
 	bubbles = Bubbles.new()
 	bubbles.room = self
 	layer.add_child(bubbles)
@@ -3145,10 +3153,12 @@ func _refresh_hud() -> void:
 		party_hud.visible = not fighting and not full_map.visible and not (ui != null and ui.is_open())
 		bag_btn.refresh()
 		char_btn.refresh()
+		look_btn.refresh()
 		bag_btn.visible = party_hud.visible and look == null   # 살펴보기 정보 칸·키가 그 자리에 뜬다
 		char_btn.visible = bag_btn.visible
+		look_btn.visible = bag_btn.visible
 		toast.offset_left = 0 if fighting else HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
-		toast.offset_right = 0 if fighting else char_btn.offset_left - HUD_MARGIN
+		toast.offset_right = 0 if fighting else look_btn.offset_left - HUD_MARGIN
 		toast.offset_top = -34 - (FightView.BAR_UP + 4 if fighting else 0)
 		toast.offset_bottom = -14 - (FightView.BAR_UP + 4 if fighting else 0)
 	if full_map != null and full_map.visible:
@@ -3893,6 +3903,7 @@ class HudArt extends Control:
 	const LOTUS := ["..m..", ".mmm.", "m.m.m", "mmmmm", ".mmm."]                                   # 절 축복·업보
 	const POUCH := ["..7...7..", "...7.7...", "..55755..", "...555...", "..55555..", ".5554555.", ".5544455.", ".5555555.", "..55555.."]   # 복주머니 9×9: 금빛 끈, 갈색 몸, 크림 무늬
 	const FIGURE := ["..77777..", "..74447..", "..4e4e4..", "..44444..", "...444...", "..55755..", ".5557555.", ".5557555.", ".5555555."]   # 캐릭터 버튼 9×9: 금테 두른 머리, 갈색 옷에 금빛 섶
+	const LENS := [".77777...", "77...77..", "7.4...7..", "7.....7..", "7.....7..", "77...77..", ".777775..", "......55.", ".......55"]   # 살펴보기 버튼 9×9: 금테 돋보기(크림 반짝), 갈색 손잡이
 	const CHAR_W := 15            # 캐릭터 버튼 그림 자리(도트): 사람 9 + 머리 오른쪽 밖 뱃지(8부터 한 자리 7)
 	const BAG_Y := 3              # 주머니 그림 위로 뱃지가 올라올 자리(도트)
 	const BAG_W := 13             # 주머니 버튼 그림 자리(도트): 주머니 9 + 한 자리 뱃지가 오른쪽으로 나가는 만큼
@@ -3907,6 +3918,9 @@ class HudArt extends Control:
 	var size_d := Vector2i.ZERO   # 그림 크기(도트)
 	var shade: ImageTexture
 	var at := Vector2.ZERO        # bag·char: 그림 (0, 0) 도트가 놓일 부모 안 자리(화면 픽셀)
+	var solid := Rect2i()         # bag·char: 그림 밖이지만 그늘을 까는 칸(도트) = 그림 밑 키 자리. 키 밑 그늘이 고르게 짙어 윗면이 한 색
+	var pop := 1.0                # bag·char: 그림(도트·테두리)만 이만큼 키운다(그늘은 제자리). 축은 pop_c 도트
+	var pop_c := Vector2.ZERO
 
 	func _init() -> void:
 		scale = Vector2.ONE * RoomDesign.MAP_SCALE
@@ -4013,9 +4027,11 @@ class HudArt extends Control:
 			"char":
 				_pattern(0, BAG_Y, FIGURE)   # 주머니와 같은 높이(아래 끝을 맞춘다)
 				_badge(room.stat_pts(), 8)   # 남은 능력치 점: 머리를 가리지 않게 머리 오른쪽 밖에
+			"look":
+				_pattern(0, BAG_Y, LENS)
 			_:
 				_build_yogi()
-		size_d = Vector2i.ZERO
+		size_d = solid.end if solid.has_area() else Vector2i.ZERO
 		for p in dots:
 			size_d = Vector2i(maxi(size_d.x, p.x + 1), maxi(size_d.y, p.y + 1))
 		for p in dots:
@@ -4027,7 +4043,7 @@ class HudArt extends Control:
 		_build_shade()
 		var k: int = RoomDesign.MAP_SCALE
 		var m: int = RoomDesign.HUD_MARGIN
-		if kind in ["bag", "char"]:     # 부모(주머니·캐릭터 버튼) 안 at 자리
+		if kind in ["bag", "char", "look"]:     # 부모(주머니·캐릭터·살펴보기 버튼) 안 at 자리
 			anchor_left = 0.0
 			anchor_right = 0.0
 			anchor_top = 0.0
@@ -4061,6 +4077,9 @@ class HudArt extends Control:
 		a.resize(w * h)
 		for p in dots:
 			a[(p.y + PAD) * w + p.x + PAD] = 1.0
+		for y in range(solid.position.y, solid.end.y):
+			for x in range(solid.position.x, solid.end.x):
+				a[(y + PAD) * w + x + PAD] = 1.0
 		a = _pass(a, w, h, GROW, true, true)
 		a = _pass(a, w, h, GROW, false, true)
 		for n in 3:
@@ -4093,6 +4112,9 @@ class HudArt extends Control:
 		if shade != null:
 			draw_texture(shade, Vector2.ZERO)
 		var o := Vector2(PAD, PAD)
+		if pop != 1.0:
+			var c := o + pop_c
+			draw_set_transform(c - c * pop, 0.0, Vector2.ONE * pop)
 		var black: Color = room.pcol(0)
 		for q in edge:
 			draw_rect(Rect2(o + Vector2(q), Vector2.ONE), black)

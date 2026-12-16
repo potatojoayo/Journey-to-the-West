@@ -1608,6 +1608,19 @@ func _inventory(room) -> void:
 	room._refresh_hud()
 	check("캐릭터 버튼: 주머니 버튼 왼쪽, 같은 아래 끝, 뱃지 없음, 알림 글은 그 왼쪽까지 · 누르면 캐릭터 창(새 아이템 수는 그대로, 버튼은 숨는다) · C로 열고 C로 닫는다 · Tab은 주머니 창 ↔ 캐릭터 창(살펴보기로 가지 않는다)",
 		[c_now, c_open, c_key], [[true, "char", false, true, true, true], ["char", 2, false], ["char", "", "char", "bag", true, ""]])
+	# 살펴보기 버튼: 캐릭터 버튼 왼쪽(돋보기, 밑에 Tab 키), 세 그림 가운데 사이가 같다, 그림·그늘은 키 아래(z) · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아오면 다시
+	var lb: HudButton = room.look_btn
+	var lbr: Rect2 = lb.get_global_rect()
+	var mid := func(b: HudButton) -> float: return b.get_global_rect().position.x + HudButton.icon_x(b.kind) + HudButton.ICON_W * room.MAP_SCALE / 2.0
+	var l_now := [lb.visible, lb.kind, lbr.end.x < cb.get_global_rect().position.x, absf(lbr.end.y - bbr.end.y) < 1.0,
+		absf((mid.call(bb) - mid.call(cb)) - (mid.call(cb) - mid.call(lb))) < 0.5, room.toast.offset_right <= lb.offset_left - room.HUD_MARGIN,
+		[bb.art.z_index, cb.art.z_index, lb.art.z_index].all(func(z): return z < 0), lb.art.solid.end.y > room.HudArt.BAG_H]
+	lb._gui_input(click)
+	var l_open := [room.look != null, lb.visible, bb.visible]
+	_key(room, KEY_TAB)
+	var l_back := [room.look == null, lb.visible]
+	check("살펴보기 버튼: 캐릭터 버튼 왼쪽, 같은 아래 끝, 세 그림이 고르게, 알림 글은 그 왼쪽까지, 키 밑에도 그늘(그림 아래 그린다) · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아온다",
+		[l_now, l_open, l_back], [[true, "look", true, true, true, true, true, true], [true, false, false], [true, true]])
 
 	# 고비 레벨 능력치 점: Lv 5·10…마다 하나 · 캐릭터 버튼·캐릭터 탭 뱃지 · C로 열면 커서가 능력치 줄 · Space 두 번이면 +1
 	var sm := RoomDesign.new_member("wukong")

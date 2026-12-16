@@ -1,23 +1,28 @@
 class_name HudButton
 extends Control
-## 화면 오른쪽 아래 구석의 창 버튼(왼쪽 아래 파티 HUD와 짝). 오른쪽부터 [I 키][복주머니] 주머니 버튼 · 그 왼쪽 [C 키][사람] 캐릭터 버튼.
-## 누르면 그 창(키와 같다, RoomDesign.open_window)
+## 화면 오른쪽 아래 구석의 버튼 줄(왼쪽 아래 파티 HUD와 짝). 오른쪽부터 복주머니(밑에 I 키) 주머니 버튼 · 사람(밑에 C 키) 캐릭터 버튼 ·
+## 돋보기(밑에 Tab 키) 살펴보기 버튼. 그림 가운데끼리 PITCH만큼 고르게 띄운다. 누르면 키와 같다(RoomDesign.open_window: 창 · 살펴보기)
 ## - 그림은 HUD 그림(RoomDesign.HudArt "bag"·"char": 두 배 도트, 검은 테두리 + 부드러운 그늘, HUD_ALPHA 반투명)
 ## - 주머니: 새로 얻은 장비·소모품 수(room.new_items)는 주머니 오른쪽 위 붉은 둥근 칸에 크림 숫자. 늘면 주머니가 톡 튄다(POP). 주머니 창을 열면 0
 ## - 캐릭터: 남은 능력치 점(room.stat_pts(), 고비 레벨마다 하나)을 같은 뱃지로. 캐릭터 창에서 다 쓰면 없어진다
-## - 키는 전투 키와 같은 모양(FightView.draw_key). 마우스를 올리면 키가 눌린 크림색이 되고 그림이 또렷해진다(손가락 커서)
+## - 키는 그림 밑 가운데, 전투 키와 같은 모양(FightView.draw_key). 그림의 그늘은 키 밑에도 고르게 깔고(HudArt.solid) 그림은
+##   z_index -1로 두 버튼의 키보다 아래에 그린다: 제 그늘이나 옆 버튼 그늘이 키를 덮어 윗면이 한쪽으로 어두워지지 않게
+## - 마우스를 올리면 키가 눌린 크림색이 되고 그림이 또렷해진다(손가락 커서)
 ## - 전투 중·창이 떠 있을 때·전체 지도를 펴면 파티 HUD와 함께 숨는다(room._refresh_hud)
 
 const KEY_W := 16.0
 const KEY_H := 16.0
-const GAP := 5.0             # 키와 그림 사이
-const BTN_GAP := 4.0         # 캐릭터 버튼과 주머니 버튼 사이(캐릭터 그림 자리에 뱃지 몫이 이미 있다)
-const KEYS := {"bag": "I", "char": "C"}
+const KEY_GAP := 4.0         # 그림 아래 끝과 키 사이(화면 픽셀, 도트 둘)
+const ICON_W := 9            # 복주머니·사람·돋보기 그림 폭(도트): 키를 이 가운데에
+const PITCH := 34.0          # 이웃 버튼의 그림 가운데 사이(화면 픽셀)
+const ORDER := ["bag", "char", "look"]   # 오른쪽부터
+const KEYS := {"bag": "I", "char": "C", "look": "Tab"}
+const ART_W := {"bag": RoomDesign.HudArt.BAG_W, "char": RoomDesign.HudArt.CHAR_W, "look": ICON_W}   # 그림 자리(도트, 뱃지 몫까지)
 const POP := 1.35            # 새 아이템이 늘면 이만큼 커졌다가
 const POP_T := 0.3           # 이 시간에 제 크기로
 
 var room                     # RoomDesign
-var kind := "bag"            # bag 주머니 버튼 · char 캐릭터 버튼
+var kind := "bag"            # bag 주머니 버튼 · char 캐릭터 버튼 · look 살펴보기 버튼
 var art                      # RoomDesign.HudArt(kind와 같은 그림)
 var hot := false             # 마우스가 올라 있다
 var shown_n := 0             # 마지막으로 그린 새 아이템 수(늘었는지 보려고)
@@ -30,7 +35,13 @@ func _ready() -> void:
 	art = RoomDesign.HudArt.new()
 	art.room = room
 	art.kind = kind
-	art.at = Vector2(KEY_W + GAP, 0)
+	var k: int = RoomDesign.MAP_SCALE
+	art.at = Vector2(icon_x(kind), 0)
+	var ky := roundi((RoomDesign.HudArt.BAG_H * k + KEY_GAP) / k)
+	var kx: float = (_key_x(kind) - icon_x(kind)) / k
+	art.solid = Rect2i(floori(kx), ky, ceili(kx + key_w(kind) / k) - floori(kx), ceili(KEY_H / k))   # 키 자리 그늘
+	art.pop_c = Vector2(ICON_W / 2.0, RoomDesign.HudArt.BAG_Y + ICON_W / 2.0)
+	art.z_index = -1   # 그림·그늘은 두 버튼의 키보다 아래(옆 버튼 그늘도 키를 덮지 않게)
 	add_child(art)
 	mouse_entered.connect(func(): hot = true; _look())
 	mouse_exited.connect(func(): hot = false; _look())
@@ -45,16 +56,40 @@ func _on_visibility() -> void:
 		_look()
 
 
-## 버튼 폭(화면 픽셀): 키 + 틈 + 그림 자리
+## 키 폭(화면 픽셀): 한 글자 KEY_W, 긴 이름(Tab)은 글 + 좌우 4
+static func key_w(k: String) -> float:
+	var t: String = KEYS[k]
+	if t.length() == 1:
+		return KEY_W
+	var w := int(ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x) + 8
+	return float(w + w % 2)
+
+
+## 그림 왼쪽 끝(버튼 안, 화면 픽셀): 키가 그림보다 넓으면 그만큼 안으로
+static func icon_x(k: String) -> float:
+	return maxf(0.0, (key_w(k) - ICON_W * RoomDesign.MAP_SCALE) / 2.0)
+
+
+## 키 왼쪽 끝(버튼 안): 그림 가운데 밑
+static func _key_x(k: String) -> float:
+	return icon_x(k) + (ICON_W * RoomDesign.MAP_SCALE - key_w(k)) / 2.0
+
+
+## 버튼 폭(화면 픽셀): 그림 자리와 키 중 넓은 쪽(키는 그림 밑 가운데)
 static func width_of(k: String) -> float:
-	return KEY_W + GAP + (RoomDesign.HudArt.BAG_W if k == "bag" else RoomDesign.HudArt.CHAR_W) * RoomDesign.MAP_SCALE
+	return maxf(icon_x(k) + ART_W[k] * RoomDesign.MAP_SCALE, key_w(k))
+
+
+## 버튼 높이(화면 픽셀): 그림 + 틈 + 키
+static func height() -> float:
+	return RoomDesign.HudArt.BAG_H * RoomDesign.MAP_SCALE + KEY_GAP + KEY_H
 
 
 ## 새 아이템 수가 바뀌었으면 그림을 다시 짓고 자리를 잡는다(늘었으면 톡 튄다). 캐릭터 버튼은 주머니 버튼 왼쪽
 func refresh() -> void:
 	if art == null:
 		return
-	var n: int = room.new_items if kind == "bag" else room.stat_pts()
+	var n: int = room.new_items if kind == "bag" else (room.stat_pts() if kind == "char" else 0)
 	if n != shown_n or art.dots.is_empty():
 		art.rebuild()
 		if n > shown_n:
@@ -62,20 +97,20 @@ func refresh() -> void:
 		shown_n = n
 	var k: int = RoomDesign.MAP_SCALE
 	var m: int = RoomDesign.HUD_MARGIN
-	var right: float = m + (0.0 if kind == "bag" else width_of("bag") + BTN_GAP)
-	var h: float = RoomDesign.HudArt.BAG_H * k
+	var c: float = m + width_of("bag") - ICON_W * k / 2.0 + ORDER.find(kind) * PITCH   # 그림 가운데(화면 오른쪽 끝에서)
+	var h := height()
 	anchor_left = 1.0
 	anchor_right = 1.0
 	anchor_top = 1.0
 	anchor_bottom = 1.0
-	offset_left = -right - width_of(kind)
-	offset_right = -right
+	offset_left = -c - ICON_W * k / 2.0 - icon_x(kind)
+	offset_right = offset_left + width_of(kind)
 	offset_top = -m - h
 	offset_bottom = -m
 	_look()
 
 
-## 주머니가 톡 튄다(주머니 가운데를 축으로). pivot_offset은 쓰지 않는다(두 배 그림의 자리까지 옮겨 버린다): 크기에 맞춰 자리를 같이 옮긴다
+## 주머니가 톡 튄다(주머니 가운데를 축으로, 그늘과 키는 제자리: HudArt.pop)
 func pop() -> void:
 	if _tw != null:
 		_tw.kill()
@@ -83,14 +118,9 @@ func pop() -> void:
 	_tw.tween_method(_pop_at, POP, 1.0, POP_T).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## 그림을 k × f배로, 주머니 가운데(c)는 제자리에
 func _pop_at(f: float) -> void:
-	var k: float = RoomDesign.MAP_SCALE
-	var pd: float = RoomDesign.HudArt.PAD
-	var c := Vector2(pd + 4.5, pd + RoomDesign.HudArt.BAG_Y + 4.5)
-	var rest: Vector2 = art.at - Vector2.ONE * pd * k
-	art.scale = Vector2.ONE * k * f
-	art.position = rest + c * k - c * k * f
+	art.pop = f
+	art.queue_redraw()
 
 
 func _look() -> void:
@@ -108,5 +138,5 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	var r := Rect2(0, size.y - KEY_H, KEY_W, KEY_H)
+	var r := Rect2(_key_x(kind), size.y - KEY_H, key_w(kind), KEY_H)
 	FightView.draw_key(self, r, room.pcol(4) if hot else FightView.key_col(room), KEYS[kind], get_theme_default_font(), 9, room.pcol(0), hot)
