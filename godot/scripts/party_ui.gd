@@ -4,7 +4,7 @@ extends Control
 ## - 창은 모두 상자 하나(PW×PH)를 가운데 세로 점선으로 두 칸 나눈다(왼쪽 목록 · 오른쪽 설명). 고르기·요괴 정보 창·얻은 장비 상자는 한 칸
 ## - bag 주머니 창(I · 오른쪽 아래 주머니 버튼): 왼쪽은 상인 창 같은 한 줄 목록('장비': 창을 열 때 파티가 낀 것이 먼저(오른쪽에 낀 동료 얼굴,
 ##   20칸에 안 센다), 그다음 파티 공용 주머니 20칸 · '소모품' 6개), 오른쪽은 고른 것의 설명 + 안 낀 장비면 'OO에게 끼면'(지금 그 칸에 낀 것 · 능력치가 어떻게 바뀌나),
-##   Space면 동료 고르기 작은 창(_who_popup, 오른쪽 칸 아래. 혼자여도, ↑↓ · Space · Esc): 안 낀 장비는 고른 동료가 끼고, 소모품은 고른 동료에게 쓰고,
+##   Space면 동료 고르기 창(_who_dialog, 주머니 창 한가운데에 뜨고 뒤는 어둡게. 혼자여도, ↑↓ · Space · Esc): 안 낀 장비는 고른 동료가 끼고, 소모품은 고른 동료에게 쓰고,
 ##   낀 장비(Space·X, 커서는 낀 동료)는 같은 동료면 빼기 · 다른 동료면 옮겨 끼기. X 두 번 버리기(낀 장비는 빼고 나서), Q/E 비교할 동료 바꾸기.
 ##   C로 캐릭터 창. 끼고 빼도 줄은 그 자리(다시 열 때만 낀 것 먼저)
 ## - char 캐릭터 창(C, 또는 살펴보기에서 아군에 Space): 왼쪽은 캐릭터를 한 줄 목록으로(얼굴·Lv·체력·경험치·붙은 부적, 공격·방어·이동·기술,
@@ -1042,6 +1042,8 @@ func _draw() -> void:
 		"bag":
 			_draw_bag()
 			_tabs()
+			if pick_who:   # 동료 고르기 창은 맨 위, 한가운데
+				_who_dialog()
 		"char":
 			_draw_char()
 			_tabs()
@@ -1416,34 +1418,48 @@ func _diff_parts(m: Dictionary, s: String, it) -> Array:
 
 
 const WHO_ROW := 30.0         # 동료 고르기 창 한 줄 높이
+const WHO_W := 320.0          # 동료 고르기 창 폭(주머니 창 한가운데)
 
 
-## 동료 고르기 작은 창(주머니 창 오른쪽 칸 아래, 키 칸 위): 제목 · 동료마다 한 줄(얼굴 · 이름 · 오른쪽에 그 동료에게 어떻게 되나).
+## 동료 고르기 창(주머니 창 한가운데 뜨는 작은 창, 뒤 주머니 창은 어둡게): 위에 그것(그림 · 이름 · 할 일),
+## 동료마다 한 줄(얼굴 · 이름 · 오른쪽에 그 동료에게 어떻게 되나), 알림, 맨 아래 키(↑↓ 동료 · Space 끼기/쓰기/빼기 · Esc).
 ## 못 하는 동료는 흐리게(까닭은 붉게). 커서는 mi 줄(밝은 바탕 · 꺾쇠)
-func _who_popup(R: Rect2, font: Font, bold: Font) -> void:
+func _who_dialog() -> void:
 	var rows := _bag_rows()
 	if idx >= rows.size():
 		return
+	var font := get_theme_default_font()
+	var bold := bold_font(font)
 	var row: Array = rows[idx]
 	var dim: Color = room.pcol(4).darkened(0.4)
+	var o := _origin()
+	draw_rect(Rect2(o, Vector2(PW, PH)), Color(room.pcol(0), 0.6))   # 뒤 주머니 창은 어둡게
 	var n: int = room.party.size()
-	var w := HALF - 36.0
-	var h: float = 34.0 + n * WHO_ROW + 6
-	var r := Rect2(R.position.x + 18, R.end.y - 66 - h, w, h)
+	var w := WHO_W
+	var h: float = 44.0 + n * WHO_ROW + (16.0 if msg != "" else 0.0) + 46.0
+	var r := Rect2((o + (Vector2(PW, PH) - Vector2(w, h)) / 2.0).round(), Vector2(w, h))
 	_box(r)
+	# 위: 그것의 그림 · 이름(희귀도 빛깔) · 오른쪽에 할 일
 	var it = null
-	var title := "쓸 동료"
-	if row[0] == "gear":
-		it = room.bag[row[1]]
-		title = "낄 동료"
-	elif row[0] == "worn":
-		it = room.party[row[1]].eq[row[2]]
-		title = "옮겨 낄 동료 · 지금 낀 동료면 빼기"
-	text(self, bold, Vector2(r.position.x + 12, r.position.y + 20), title, 11, FightView.head_col(room))
+	var nm0 := ""
+	var col0: Color = room.pcol(4)
+	var what := "쓸 동료"
+	if row[0] == "cons":
+		_item_icon(r.position + Vector2(12, 12), row[1], 2)
+		nm0 = Items.CONS[row[1]].name
+	else:
+		it = room.bag[row[1]] if row[0] == "gear" else room.party[row[1]].eq[row[2]]
+		_item_icon(r.position + Vector2(12, 12), it.s, 2, false, it.rar)
+		nm0 = it.name
+		col0 = _rar_col(it)
+		what = "낄 동료" if row[0] == "gear" else "옮겨 낄 동료 · 낀 동료면 빼기"
+	text(self, bold, Vector2(r.position.x + 34, r.position.y + 24), nm0, 12, col0)
+	text(self, font, Vector2(r.end.x - 12, r.position.y + 24), what, 9, FightView.head_col(room), 2)
+	_rule(r.position.x + 6, r.end.x - 6, r.position.y + 36)
 	for i in n:
 		var pm: Dictionary = room.party[i]
 		var ok := _who_ok(row, pm)
-		var y: float = r.position.y + 30 + i * WHO_ROW
+		var y: float = r.position.y + 42 + i * WHO_ROW
 		var rr := Rect2(r.position.x + 6, y, w - 12, WHO_ROW - 2)
 		if i == mi:
 			FightView.fill_round(self, rr, FightView.sel_col(room))
@@ -1477,26 +1493,28 @@ func _who_popup(R: Rect2, font: Font, bold: Font) -> void:
 			var cur = pm.eq.get(it.s)
 			t = "지금: %s" % (cur.name if cur != null else "없음")
 		text(self, font, Vector2(rr.end.x - 8, y + 18), t, 9, col, 2)
+	var by: float = r.position.y + 42 + n * WHO_ROW + 4
+	if msg != "":
+		text(self, bold, Vector2(r.position.x + 12, by + 10), msg, 10, room.pcol(7))
+	var pa := "쓰기"
+	if row[0] != "cons":
+		pa = "빼기" if row[0] == "worn" and int(row[1]) == mi else "끼기"
+	var caps := [["↑↓", "동료"], ["Space", pa], ["Esc", "돌아가기"]]
+	draw_caps(self, Vector2(r.position.x + (w - caps_width(self, caps)) / 2.0, r.end.y - 38), caps, room)
 
 
 ## 두 칸 창 오른쪽 아래: 알림(msg) · 전투 중이면 '볼 수만 있다' · 키 칸(방향키 · act · X 버리기(x_act) · Esc).
-## 주머니 창에서 동료 고르기 창이 떠 있으면 그 창을 그리고 키 칸은 ↑↓ 동료 · Space 끼기/쓰기/빼기 · Esc
+## 주머니 창에서 동료 고르기 창이 떠 있으면 비운다(알림 · 키는 그 창 안에)
 func _foot(R: Rect2, font: Font, bold: Font, act: Array, drop := false, x_act := ["X", "버리기"]) -> void:
 	if on_tab:   # 탭 줄: Space는 목록으로 내려간다
 		act = ["Space", "목록"]
 		drop = false
+	if mode == "bag" and pick_who:   # 동료 고르기 창(_who_dialog)이 알림 · 키를 맡는다
+		return
 	var rx := R.position.x + 12
 	var dim: Color = room.pcol(4).darkened(0.4)
 	if msg != "":
 		text(self, bold, Vector2(rx, R.end.y - 52), msg, 10, room.pcol(7))
-	if mode == "bag" and pick_who:   # 동료 고르기 창
-		_who_popup(R, font, bold)
-		var rows := _bag_rows()
-		var pa := "쓰기"
-		if idx < rows.size() and rows[idx][0] != "cons":
-			pa = "빼기" if rows[idx][0] == "worn" and int(rows[idx][1]) == mi else "끼기"
-		draw_caps(self, Vector2(rx, R.end.y - 38), [["↑↓", "동료"], ["Space", pa], ["Esc", "돌아가기"]], room)
-		return
 	var caps := [["방향키", "고르기"]]
 	if read_only():
 		text(self, font, Vector2(rx, R.end.y - 52 + (14 if msg != "" else 0)), "전투 중에는 볼 수만 있다", 9, dim)
@@ -1511,7 +1529,7 @@ func _foot(R: Rect2, font: Font, bold: Font, act: Array, drop := false, x_act :=
 
 
 ## 주머니 창: 왼쪽 한 줄 목록(장비(낀 것 먼저) · 소모품, 묶음마다 제목, 상인 창처럼 스크롤) ·
-## 오른쪽 설명과 'OO에게 끼면' · Space면 오른쪽 칸 아래에 동료 고르기 작은 창
+## 오른쪽 설명과 'OO에게 끼면' · Space면 한가운데에 동료 고르기 창(_draw에서 맨 위에)
 func _draw_bag() -> void:
 	var font := get_theme_default_font()
 	var bold := bold_font(font)
