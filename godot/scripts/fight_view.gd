@@ -105,6 +105,7 @@ const FALL_DY := 48.0
 const WET_ICON := ["..2..", ".222.", "24222", "22222", ".222."]
 ## 발밑 추격 표시: 붉은 >>(빨라진다)와 추격 수(붉게) = 늘어난 이동
 const CHASE_ICON := ["6.6..", ".6.6.", "..6.6", ".6.6.", "6.6.."]
+const CHASE_HOPS := 2           # 추격이 붙을 때 제자리 콩콩 수
 const BADGE_T := 0.25           # 발밑 기절 표시가 나타나고 사라지는 데 걸리는 시간: 옅게 아래에서 두 도트 올라오며 짙어진다(사라질 땐 거꾸로)
 ## 피해 숫자: '부딪힘!'처럼 곧게 떠오르며(ease out) 절반부터 옅어져 NUM_T에 사라진다
 const NUM_T := 0.6
@@ -563,9 +564,17 @@ func _play(evs: Array) -> void:
 				if arts.has(u.id):
 					arts[u.id].stun = 0
 				await _wait(0.1)
-			"chase":   # 추격이 붙거나(못 쳤다) 풀린다(쳤다 · 맞았다): 발밑 표시만
+			"chase":   # 추격이 붙으면(못 쳤다) 붉은 '추격!' · 발밑 먼지 · 제자리에서 두 번 콩콩(발 구르기)하며 발밑 >>가 올라온다. 풀리면(쳤다 · 맞았다) 표시만 사라진다
 				if arts.has(u.id):
-					arts[u.id].chase = int(ev.n)
+					var ca: FoeArt = arts[u.id]
+					var up := int(ev.n) > ca.chase
+					ca.chase = int(ev.n)
+					if up:
+						word_layer.add(_head(u) + Vector2(0, -6), "추격!", "", 6)
+						top.dust(ca.position, false)
+						for k in CHASE_HOPS:
+							await ca.hop(ca.position, ca.position)
+						await _wait(0.1)
 			"heal":   # 장비 효과로 회복: 초록 숫자
 				top.float_num(_head(u), "+%d" % ev.n, 3)
 				if u.ally:
