@@ -1438,37 +1438,27 @@ static func key_col(room) -> Color:
 	return FightView.gray(room, 0.12)
 
 
-## 창: 반투명 바탕 + 실선 테두리(굵기 u픽셀 = 1도트, 보통 2. 두 배로 그리는 작은 지도는 1). 네 귀퉁이는 도트 계단 둘로 둥글게
+## 창: 반투명 바탕 + 실선 테두리(굵기 u픽셀 = 1도트, 보통 2. 두 배로 그리는 작은 지도는 1). 귀퉁이는 각지게
 static func draw_box(ci: CanvasItem, r: Rect2, bg: Color, edge: Color, u := 2.0) -> void:
 	fill_round(ci, r, bg, u)
 	frame_round(ci, r, edge, u)
 
 
-## 둥근 네모 안을 칠한다(귀퉁이 계단 한 칸 = u). 겹쳐 칠하지 않아 반투명 색도 고르다
-static func fill_round(ci: CanvasItem, r: Rect2, col: Color, u := 2.0) -> void:
-	var x := r.position.x
-	var y := r.position.y
-	var w := r.size.x
-	var h := r.size.y
-	ci.draw_rect(Rect2(x + u * 2, y, w - u * 4, u), col)
-	ci.draw_rect(Rect2(x + u, y + u, w - u * 2, u), col)
-	ci.draw_rect(Rect2(x, y + u * 2, w, h - u * 4), col)
-	ci.draw_rect(Rect2(x + u, y + h - u * 2, w - u * 2, u), col)
-	ci.draw_rect(Rect2(x + u * 2, y + h - u, w - u * 4, u), col)
+## 네모 안을 칠한다(UI는 모두 각진 귀퉁이. 예전 이름을 그대로 쓴다, u는 안 쓴다)
+static func fill_round(ci: CanvasItem, r: Rect2, col: Color, _u := 2.0) -> void:
+	ci.draw_rect(r, col)
 
 
-## 둥근 네모 테두리(굵기 u, 귀퉁이는 비스듬한 도트 하나)
+## 각진 네모 테두리(굵기 u). 겹쳐 칠하지 않아 반투명 색도 고르다
 static func frame_round(ci: CanvasItem, r: Rect2, col: Color, u := 2.0) -> void:
 	var x := r.position.x
 	var y := r.position.y
 	var w := r.size.x
 	var h := r.size.y
-	ci.draw_rect(Rect2(x + u * 2, y, w - u * 4, u), col)
-	ci.draw_rect(Rect2(x + u * 2, y + h - u, w - u * 4, u), col)
-	ci.draw_rect(Rect2(x, y + u * 2, u, h - u * 4), col)
-	ci.draw_rect(Rect2(x + w - u, y + u * 2, u, h - u * 4), col)
-	for c in [Vector2(x + u, y + u), Vector2(x + w - u * 2, y + u), Vector2(x + u, y + h - u * 2), Vector2(x + w - u * 2, y + h - u * 2)]:
-		ci.draw_rect(Rect2(c, Vector2(u, u)), col)
+	ci.draw_rect(Rect2(x, y, w, u), col)
+	ci.draw_rect(Rect2(x, y + h - u, w, u), col)
+	ci.draw_rect(Rect2(x, y + u, u, h - u * 2), col)
+	ci.draw_rect(Rect2(x + w - u, y + u, u, h - u * 2), col)
 
 
 ## 각진 네모 점선 테두리(굵기 u): 귀퉁이에서 시작해 dash 칠하고 gap 비우기를 되풀이, 네 귀퉁이는 늘 칠한다
@@ -1493,10 +1483,10 @@ static func frame_dash(ci: CanvasItem, r: Rect2, col: Color, u := 1.0, dash := 3
 		ci.draw_rect(Rect2(c, Vector2(u, u)), col)
 
 
-## 채운 칸(고른 스킬 칸·물건 칸): col로 채우고 아래 u픽셀만 어둡게(두께). 귀퉁이는 둥글게
+## 채운 칸(고른 스킬 칸·물건 칸): col로 채우고 아래 u픽셀만 어둡게(두께). 귀퉁이는 각지게
 static func draw_tile(ci: CanvasItem, r: Rect2, col: Color, u := 2.0) -> void:
 	fill_round(ci, r, col, u)
-	ci.draw_rect(Rect2(r.position.x + u * 2, r.end.y - u, r.size.x - u * 4, u), col.darkened(0.55))
+	ci.draw_rect(Rect2(r.position.x, r.end.y - u, r.size.x, u), col.darkened(0.55))
 
 
 ## 키보드 키 하나(1도트 = u픽셀, 각진 귀퉁이): 어두운 몸통 위에 윗면(col, 맨 윗줄은 밝게)이 앉고 아래 2도트는 옆면.
