@@ -71,25 +71,25 @@ func _run() -> void:
 	check("등 치기: 찌르기 3", [g.hp, f.events.filter(func(e): return e.e == "dmg")[0].back], [2, true])
 	check("등 뒤 부채꼴: 대각선 뒤는 등, 옆은 아니다", [Fight.back_of(Vector2i(5, 5), Vector2i.RIGHT, Vector2i(4, 4)), Fight.back_of(Vector2i(5, 5), Vector2i.RIGHT, Vector2i(5, 4)), Fight.back_of(Vector2i(5, 5), Vector2i.RIGHT, Vector2i(6, 5))], [true, false, false])
 
-	# 바위에 밀어 부딪히면: 충돌 2 + 기절, 그다음 찌르기 2(죽을 요괴도 먼저 밀리고 부딪힌다)
+	# 바위에 밀어 부딪히면: 충돌(민 쪽의 기술, 손오공 1) + 기절, 그다음 찌르기 2(죽을 요괴도 먼저 밀리고 부딪힌다)
 	f = _fight(Board.new(10, 7, [Vector2i(4, 3)]), Vector2i(2, 3), [["rock", Vector2i(3, 3)]])
 	g = f.units[1]
 	f.poke(f.hero(), g)
-	check("바위에 부딪힘: 충돌 2 · 기절 · 찌르기 2", [g.hp, g.cell, g.stun, f.events.map(func(e): return e.e)], [1, Vector2i(3, 3), 1, ["strike", "bump", "stun", "dmg", "dmg"]])
+	check("바위에 부딪힘: 충돌 1(기술 1) · 기절 · 찌르기 2", [g.hp, g.cell, g.stun, f.events.map(func(e): return e.e)], [2, Vector2i(3, 3), 1, ["strike", "bump", "stun", "dmg", "dmg"]])
 
-	# 밀린 요괴가 요괴에 부딪히면 둘 다 충돌 2·기절, 부딪힌 요괴는 밀리지 않는다
+	# 밀린 요괴가 요괴에 부딪히면 둘 다 충돌·기절, 부딪힌 요괴는 밀리지 않는다
 	f = _fight(Board.new(), Vector2i(2, 3), [["grunt", Vector2i(3, 3)], ["rock", Vector2i(4, 3)]])
 	var a: Fight.Unit = f.units[1]
 	var b: Fight.Unit = f.units[2]
 	f.poke(f.hero(), a)
-	check("요괴끼리 부딪힘: 앞 요괴는 충돌+찌르기로 쓰러지고, 뒤 요괴는 충돌·기절에 제자리", [a.hp, a.cell, b.hp, b.cell, b.stun], [0, Vector2i(3, 3), 3, Vector2i(4, 3), 1])
-	check("충돌 피해는 crash로 표시(부딪힘 사건에 n), 찌르기 피해는 아니다", [f.events.filter(func(e): return e.e == "bump")[0].n, f.events.filter(func(e): return e.e == "dmg").map(func(e): return e.crash)], [2, [true, true, false]])
+	check("요괴끼리 부딪힘: 앞 요괴는 충돌+찌르기로 쓰러지고, 뒤 요괴는 충돌·기절에 제자리", [a.hp, a.cell, b.hp, b.cell, b.stun], [0, Vector2i(3, 3), 4, Vector2i(4, 3), 1])
+	check("충돌 피해는 crash로 표시(부딪힘 사건에 n), 찌르기 피해는 아니다", [f.events.filter(func(e): return e.e == "bump")[0].n, f.events.filter(func(e): return e.e == "dmg").map(func(e): return e.crash)], [1, [true, true, false]])
 
 	# 판 끝도 막힌다
 	f = _fight(Board.new(), Vector2i(8, 3), [["rock", Vector2i(9, 3)]])
 	g = f.units[1]
 	f.poke(f.hero(), g)
-	check("판 끝에 부딪힘", [g.hp, g.cell, g.stun], [1, Vector2i(9, 3), 1])
+	check("판 끝에 부딪힘", [g.hp, g.cell, g.stun], [2, Vector2i(9, 3), 1])
 
 	# 늘어나라 여의봉!: 처음 맞은 요괴만 2 피해, 손오공에게서 5칸째까지
 	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(3, 3)], ["grunt", Vector2i(3, 1)]])
@@ -98,19 +98,19 @@ func _run() -> void:
 	f = _fight(Board.new(10, 7, [Vector2i(5, 3)]), Vector2i(1, 3), [["rock", Vector2i(2, 3)]])
 	g = f.units[1]
 	f.stretch(f.hero(), Vector2i.RIGHT)
-	check("늘어나라 여의봉!: 가다가 바위에 막히면 충돌", [g.cell, g.hp, g.stun], [Vector2i(4, 3), 1, 1])
+	check("늘어나라 여의봉!: 가다가 바위에 막히면 충돌", [g.cell, g.hp, g.stun], [Vector2i(4, 3), 2, 1])
 	# 가다가 요괴에 부딪히면 둘 다 충돌·기절하고 거기서 멈춘다(뒤 요괴는 안 밀린다)
 	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(3, 3)], ["grunt", Vector2i(5, 3)]])
 	a = f.units[1]
 	b = f.units[2]
 	f.stretch(f.hero(), Vector2i.RIGHT)
-	check("늘어나라 여의봉!: 요괴에 부딪히면 멈춘다(뒤 요괴는 제자리)", [a.cell, a.hp, a.stun, b.cell, b.hp, b.stun, f.events.filter(func(e): return e.e == "slide").size()], [Vector2i(4, 3), 1, 1, Vector2i(5, 3), 1, 1, 1])
+	check("늘어나라 여의봉!: 요괴에 부딪히면 멈춘다(뒤 요괴는 제자리)", [a.cell, a.hp, a.stun, b.cell, b.hp, b.stun, f.events.filter(func(e): return e.e == "slide").size()], [Vector2i(4, 3), 2, 1, Vector2i(5, 3), 2, 1, 1])
 	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(3, 3)], ["grunt", Vector2i(4, 3)]])
 	a = f.units[1]
 	b = f.units[2]
 	var pv2 := f.preview("stretch", Vector2i.RIGHT)
 	f.stretch(f.hero(), Vector2i.RIGHT)
-	check("늘어나라 여의봉!: 바로 뒤에 요괴면 그 자리에서 부딪히고 둘 다 안 움직인다(미리보기도 같다)", [a.cell, b.cell, b.hp, pv2[b.id].cell, f.events.filter(func(e): return e.e == "slide").size()], [Vector2i(3, 3), Vector2i(4, 3), 1, Vector2i(4, 3), 0])
+	check("늘어나라 여의봉!: 바로 뒤에 요괴면 그 자리에서 부딪히고 둘 다 안 움직인다(미리보기도 같다)", [a.cell, b.cell, b.hp, pv2[b.id].cell, f.events.filter(func(e): return e.e == "slide").size()], [Vector2i(3, 3), Vector2i(4, 3), 2, Vector2i(4, 3), 0])
 	f = _fight(Board.new(10, 7, [Vector2i(2, 3)]), Vector2i(1, 3), [["rock", Vector2i(3, 3)]])
 	check("여의봉은 나무·바위에서 멈춘다(그 너머 요괴는 못 맞힌다)", [f.stretch_target(f.hero(), Vector2i.RIGHT), f.stretch_line(Vector2i(1, 3), Vector2i.RIGHT)], [null, []])
 
@@ -336,7 +336,7 @@ func _gear_tests() -> void:
 	h.hp = 16
 	check("장비: 첫 스킬 피해 +2·여의봉 피해 +1 → 5, 다음은 3 / 쿨타임 -1은 2까지 / 첫 스킬 쿨타임 한 번 더 짧게 / 체력 절반 이하 +1",
 		[s1, c1, c2, c3, l1, f.stretch_dmg(h)], [[15, 3, 3], 2, 2, [1, 2], 3, 2])
-	# 처음 기절시킨 요괴는 한 턴 더(deep) · 한 행동으로 둘 기절이면 체력 2(two_stun) · 충돌 피해 +1(bump)
+	# 처음 기절시킨 요괴는 한 턴 더(deep) · 한 행동으로 둘 기절이면 체력 2(two_stun) · 충돌 피해 +1(bump, 기술 1이면 2)
 	f = _fight(b, Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.LEFT], ["grunt", Vector2i(5, 3), Vector2i.LEFT]])
 	_tough(f)
 	h = f.hero()
@@ -346,7 +346,22 @@ func _gear_tests() -> void:
 	var gb: Fight.Unit = f.units[2]
 	f.poke(h, ga)
 	var bump_ev: Array = f.events.filter(func(ev): return ev.e == "bump")
-	check("장비: 처음 기절시킨 요괴 기절 +1턴 · 둘 기절이면 체력 +2 · 충돌 피해 3(부딪힘! 3)", [ga.stun, gb.stun, h.hp, gb.hp, ga.hp, bump_ev[0].n], [2, 1, 22, 17, 15, 3])
+	check("장비: 처음 기절시킨 요괴 기절 +1턴 · 둘 기절이면 체력 +2 · 충돌 피해 2(부딪힘! 2)", [ga.stun, gb.stun, h.hp, gb.hp, ga.hp, bump_ev[0].n], [2, 1, 22, 18, 16, 2])
+	# 충돌 피해 = 민 쪽의 기술. 아군은 장비 bump를 더한다. 요괴가 민 것은 1
+	f = _fight(b, Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.LEFT], ["grunt", Vector2i(5, 3), Vector2i.LEFT]])
+	_tough(f)
+	h = f.hero()
+	h.tech = 3
+	ga = f.units[1]
+	gb = f.units[2]
+	var t0 := [ga.hp, gb.hp]
+	f.poke(h, ga)
+	var t_ev: Array = f.events.filter(func(ev): return ev.e == "bump")
+	var t1 := [t0[0] - ga.hp, t0[1] - gb.hp, t_ev[0].n]
+	h.fx = {"bump": 1}
+	check("충돌 = 기술: 기술 3이면 3(찌르기 2는 따로) · 장비 +1이면 4 · 기술 1이면 1 · 요괴가 민 것은 1",
+		[t1, f.bump_of(h), Fight.make_hero(10, 10, Vector2i.ZERO).tech, f.bump_of(Fight.make_hero(10, 10, Vector2i.ZERO)), f.bump_of(ga)],
+		[[5, 3, 3], 4, 1, 1, 1])
 	# 쓰러질 피해를 체력 1로 버틴다(last, 전투마다 한 번)
 	f = _fight(b, Vector2i(3, 3), [])
 	h = f.hero()

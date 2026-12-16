@@ -2340,6 +2340,7 @@ func start_fight() -> void:
 	h.atk = st.atk
 	h.move = st.move
 	h.def = st.def
+	h.tech = st.tech
 	h.fx = Items.fx(m)
 	_use_charms(h)
 	h.face = DIRS[facing]

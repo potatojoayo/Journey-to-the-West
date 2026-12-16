@@ -720,8 +720,8 @@ func _draw_party() -> void:
 		if focus == "eq" and idx == k:
 			FightView.fill_round(self, row, FightView.sel_col(room))
 			_bracket(row, FightView.cursor_col(room))
-		elif want == s:
-			FightView.draw_box(self, row, Color(0, 0, 0, 0), FightView.line_col(room))
+		elif want == s:   # 주머니에서 고른 장비가 들어갈 칸: 각진 점선
+			FightView.frame_dash(self, row, FightView.line_col(room), 2.0, 4.0, 4.0)
 		_item_icon(Vector2(lx + 1, ry + 1), s, 2, it == null)
 		text(self, font, Vector2(lx + 24, ry + 12), Items.SLOT_NAME[s], 9, dim)
 		if it == null:

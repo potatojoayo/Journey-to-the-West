@@ -7,7 +7,8 @@ extends RefCounted
 ## - 아군 차례: 이번 턴 시작 칸에서 걸음 수(이동력) 안이면 몇 번이든 옮기고, 행동 하나(찌르기·늘어나라 여의봉!·대기)로 끝낸다
 ##   찌르기: 상하좌우로 붙은 요괴 하나에 공격(2) 피해, 1칸 민다. 늘어나라 여의봉!(쿨타임 3): 일직선 4칸(나무·바위에서 멈춤)에서
 ##   처음 맞은 요괴 하나에 2 피해, 손오공에게서 5칸째까지 밀어낸다
-## - 밀기: 먼저 밀고(충돌·기절은 그때), 충돌 피해, 그다음 직접 피해(죽을 요괴도 밀리고 부딪힌다). 막히면 부딪힌 둘 다 충돌 2와 기절.
+## - 밀기: 먼저 밀고(충돌·기절은 그때), 충돌 피해, 그다음 직접 피해(죽을 요괴도 밀리고 부딪힌다). 막히면 부딪힌 둘 다 충돌 피해와 기절.
+##   충돌 피해 = 민 쪽의 기술(요괴는 1). 아군이 민 것은 장비 bump를 더한다
 ##   밀린 요괴가 다른 요괴에 부딪히면 거기서 멈추고, 부딪힌 요괴는 밀리지 않는다(충돌 피해·기절만). 손오공 쪽으로 밀리면 그 앞에서 그냥 멈춘다.
 ##   깊은 물로 밀리면 부딪히지 않고 빠져 그 칸에 멈추고 젖는다. 낭떠러지로 밀리면 떨어져 바로 쓰러진다(뒤따르는 피해는 없다)
 ## - 깊은 물: 그 안에서 차례를 시작하면 행동(공격·스킬)은 못 하고, 상하좌우 한 칸(물 밖 땅이나 다른 깊은 물)만 옮길 수 있다.
@@ -25,7 +26,6 @@ extends RefCounted
 ##   first_move(첫 턴 이동 +) · ranged(쏜 피해 -) · last(한 번 체력 1로 버틴다)
 
 const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-const BUMP := 2            # 충돌 피해(민 쪽 순수 스탯 공격. 손오공 2)
 const BACK := 1            # 등 치기
 const CHASE_MAX := 2       # 추격: 못 친 요괴의 다음 이동 +1, 최대 +2
 const STRETCH_LEN := 4     # 늘어나라 여의봉! 사거리
@@ -79,6 +79,7 @@ class Unit:
 	var wet := 0              # 젖음 남은 차례(이동 -1)
 	var soak := false         # 이번 차례를 깊은 물에서 시작했다(행동 못 하고 한 칸만)
 	var def := 0              # 방어: 요괴가 직접 친 피해 -def(최소 1)
+	var tech := 1             # 기술: 이 유닛이 밀어 부딪히게 한 충돌 피해(요괴는 1)
 	var fx := {}              # 아군: 장비·부적 효과(Items.fx 이름 → 크기)
 	var used_skill := false   # 이 전투에서 스킬(늘어나라 여의봉!)을 썼다
 	var killed := false       # 이 전투에서 요괴를 쓰러뜨렸다
@@ -571,9 +572,11 @@ func _crash(v: Unit, src: Unit, later: Array) -> void:
 	_stun(v)
 
 
-## src가 밀어 부딪힐 때 충돌 피해(손오공 장비 bump 더함)
+## src가 밀어 부딪힐 때 충돌 피해 = 민 쪽의 기술(+ 아군은 장비 bump). 민 쪽이 없으면 1
 func bump_of(src: Unit) -> int:
-	return BUMP + (src.f("bump") if src != null and src.ally else 0)
+	if src == null:
+		return 1
+	return maxi(1, src.tech) + (src.f("bump") if src.ally else 0)
 
 
 func _flush(later: Array) -> void:

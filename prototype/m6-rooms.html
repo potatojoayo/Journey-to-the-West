@@ -372,11 +372,11 @@ const man=(ax,ay,bx,by)=>Math.abs(ax-bx)+Math.abs(ay-by);
 const cheb=(ax,ay,bx,by)=>Math.max(Math.abs(ax-bx),Math.abs(ay-by));
 
 /* ===== 조정 가능한 수치 (디버그 패널) ===== */
-const BASE={view:4,sight:4,encMin:5,encMore:10,encDead:16,encQuiet:40,encLater:60,wellHeal:25,sideMin:6,sideMax:10,fakeBox:20,herb:5,boxCoin:50,boxHerb:25,bushFoe:30,evCurse:3,evCaptive:30,eliteUp:2,yogiDist:3,yogiEncN:3,fleeHp:3,yogiPer:115,encN:30,encGap:6,xpRandom:30,xpMid:100,xpFinal:150,xpFirst:30,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:40,pillN:1,coinRand:6,coinYogi:25,coinMid:15,priceM:30,priceR:90,priceU:220,sellPct:25,shopN:8,shopUni:20,midHeal:30,gearDrop:35,gearRare:3,gearRareY:2,gearUniY:2,gearMidR:35,gearBoxR:25,gearMidU:15,gearBoxU:5,boxN:2,bump:2,back:1,stun:1,trait:2,first:1,actMax:4};
+const BASE={view:4,sight:4,encMin:5,encMore:10,encDead:16,encQuiet:40,encLater:60,wellHeal:25,sideMin:6,sideMax:10,fakeBox:20,herb:5,boxCoin:50,boxHerb:25,bushFoe:30,evCurse:3,evCaptive:30,eliteUp:2,yogiDist:3,yogiEncN:3,fleeHp:3,yogiPer:115,encN:30,encGap:6,xpRandom:30,xpMid:100,xpFinal:150,xpFirst:30,xpLevel:100,xpGrow:25,xpYogi:25,lvHp:3,lvAtk:0,pill:40,pillN:1,coinRand:6,coinYogi:25,coinMid:15,priceM:30,priceR:90,priceU:220,sellPct:25,shopN:8,shopUni:20,midHeal:30,gearDrop:35,gearRare:3,gearRareY:2,gearUniY:2,gearMidR:35,gearBoxR:25,gearMidU:15,gearBoxU:5,boxN:2,back:1,stun:1,trait:2,first:1,actMax:4};
 const TUNE=[['coinRand','엽전: 무리 처치 기본'],['coinMid','엽전: 중간보스'],['coinYogi','엽전: 요기 단계당 + (%)'],['priceM','상점: 일반 값'],['priceR','상점: 희귀 값'],['priceU','상점: 유니크 값'],['sellPct','상점: 팔 때 값 %'],['shopUni','상점: 유니크 확률 %'],['gearDrop','장비: 무리 처치 드롭 %'],['gearRare','장비: 무리 희귀 기본 %'],['gearRareY','장비: 무리 희귀 요기 단계당 %'],['gearMidR','장비: 중간보스 희귀 세트 %'],['gearBoxR','장비: 상자 희귀 세트 %'],['gearMidU','장비: 중간보스 유니크 %'],['gearBoxU','장비: 상자 유니크 %'],['yogiDist','요기: 시작방에서 몇 칸마다 한 단계'],['yogiEncN','요기: 그 방에서 숨은 요괴 몇 번마다 한 단계'],['fleeHp','도망: 체력 -'],
  ['encMin','숨은 요괴: 첫 번째가 나오는 가장 이른 걸음'],['encMore','숨은 요괴: 다음 간격을 몇 걸음 늘리나'],['encQuiet','숨은 요괴: 전투 뒤 조용한 걸음(방을 옮겨도)'],['encLater','숨은 요괴: 같은 방 두 번째부터 앞 것에서 최소 걸음'],['wellHeal','중간보스 굴: 샘물 우물 회복 %'],['encDead','숨은 요괴: 막다른 방의 첫 번째 (걸음 안에)'],['view','안개: 손오공 시야 (칸)'],['sight','서 있는 요괴 시야 (칸)'],['sideMin','곁가지 방 최소 (다음 런)'],['sideMax','곁가지 방 최대 (다음 런)'],['fakeBox','보물방: 둔갑 상자 %'],['bushFoe','수상한 풀숲: 요괴 %'],['herb','약초: 파티 전원 체력 +'],['boxCoin','일반 상자: 엽전 %'],['boxHerb','일반 상자: 약초 % (나머지는 부적)'],
  ['xpRandom','경험치: 랜덤 전투'],['xpMid','경험치: 중간보스'],['xpFirst','첫 레벨업 필요 경험치 (Lv1 → 2)'],['xpLevel','레벨업 필요 경험치 (Lv2 → 3은 이것 + 아래 값)'],['xpGrow','레벨마다 필요 경험치 +'],
- ['trait','특성 (0 없음 · 2 힘A · 3 힘B)'],['first','먼저 밀고 때리기 (1 켬, 0 끔)'],['actMax','액티브 칸 수 (고유 기술 빼고)'],['bump','충돌 피해'],['back','등 치기 피해 +'],['stun','기절 (1 켬, 0 끔)'],['xpYogi','경험치: 요기 단계당 + (%)'],['lvHp','레벨업: 최대 체력 +'],['lvAtk','레벨업: 공격 +'],['pill','내단: 회복 (최대 체력의 %)'],['pillN','내단: 중간보스마다 파티원당 개수']];
+ ['trait','특성 (0 없음 · 2 힘A · 3 힘B)'],['first','먼저 밀고 때리기 (1 켬, 0 끔)'],['actMax','액티브 칸 수 (고유 기술 빼고)'],['back','등 치기 피해 +'],['stun','기절 (1 켬, 0 끔)'],['xpYogi','경험치: 요기 단계당 + (%)'],['lvHp','레벨업: 최대 체력 +'],['lvAtk','레벨업: 공격 +'],['pill','내단: 회복 (최대 체력의 %)'],['pillN','내단: 중간보스마다 파티원당 개수']];
 let T={...BASE};try{Object.assign(T,JSON.parse(localStorage.getItem('m6-tune'))||{})}catch(e){}
 const saveT=()=>{try{localStorage.setItem('m6-tune',JSON.stringify(T))}catch(e){}};
 
@@ -898,7 +898,7 @@ Object.assign(SK,{
  wn_ram:{ch:'wk',cd:3,name:'근두운 박치기',d1:'일직선으로 6칸까지 날아가 처음 부딪힌 요괴에게 2 피해, 2칸 민다',tgt:'dir',own:true,deepOpt:'3A',
   up:[['몰아붙이기: 들이받은 요괴를 밀며 6칸 끝까지 함께 날아간다(적어도 2칸, 막히면 거기서 부딪힌다)','묵직한 박치기: 피해 +2(4 피해)'],
       ['들이받아 기절: 들이받은 요괴는 밀리다 부딪히지 않아도 기절한다','가속: 날아온 칸 수만큼 피해 +1'],
-      ['혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다','충돌 강화: 이 스킬로 생긴 충돌은 피해 +2(4 피해). 줄줄이로 이어진 충돌도']],
+      ['혼절시키기: 이 스킬로 기절한 요괴는 2턴 동안 깨어나지 못한다','충돌 강화: 이 스킬로 생긴 충돌은 피해 +2(기술 1이면 3 피해). 줄줄이로 이어진 충돌도']],
   /* 밀 칸 수: 보통 2, 몰아붙이기는 남은 비행 거리(6 - 날아온 칸, 적어도 2) */
   pushN:(u,f)=>UP(u,'wn_ram',1)==='A'?Math.max(2,6-man(u.x,u.y,f.land[0],f.land[1])):2,
   /* 쇄자황금갑(유니크): 요괴를 지나쳐 6칸 끝까지(나무·바위·맵 끝·아군에서 멈춘다) */
@@ -910,7 +910,7 @@ Object.assign(SK,{
    if(hasU(u,'u_sjg')){const P=this.sjgPath(u,a.dir),sx=u.x,sy=u.y;let k=0;
     /* 지나는 요괴를 번갈아 왼쪽·오른쪽으로 1칸씩 밀친다. 피해와 강화(묵직한·가속·들이받아 기절·충돌 강화)는 박치기와 같다 */
     for(const [x,y] of P){const e=enemyAt(x,y);if(!e)continue;const sd=k++%2===0?1:-1,px=-dy*sd,py=dx*sd;
-     sdmg(u,e,2+(UP(u,'wn_ram',1)==='B'?2:0)+(UP(u,'wn_ram',2)==='B'?man(sx,sy,x,y):0));push(e,px,py,1,u,UP(u,'wn_ram',3)==='B'?{impact:T.bump+2,noExtra:true}:{noExtra:true});
+     sdmg(u,e,2+(UP(u,'wn_ram',1)==='B'?2:0)+(UP(u,'wn_ram',2)==='B'?man(sx,sy,x,y):0));push(e,px,py,1,u,UP(u,'wn_ram',3)==='B'?{impact:2,noExtra:true}:{noExtra:true});
      if(UP(u,'wn_ram',2)==='A'&&e.hp>0&&!(u.bumped&&u.bumped.has(e)))stunU(e,u.deep?2:1)}
     let land=[sx,sy];for(const [x,y] of P){if(unitAt(x,y))break;land=[x,y]}
     u.x=land[0];u.y=land[1];u.skMoved=true;enterTile(u);return}
@@ -919,7 +919,7 @@ Object.assign(SK,{
    if(!m){enterTile(u);return}
    sdmg(u,m,2+(UP(u,'wn_ram',1)==='B'?2:0)+(UP(u,'wn_ram',2)==='B'?flown:0));   // 가속: 날아온 칸 수만큼
    /* 충돌 강화: 이 밀기에서 생긴 충돌(줄줄이로 이어진 것도)은 피해 +2 */
-   const mx=m.x,my=m.y;push(m,dx,dy,n,u,UP(u,'wn_ram',3)==='B'?{impact:T.bump+2}:{});
+   const mx=m.x,my=m.y;push(m,dx,dy,n,u,UP(u,'wn_ram',3)==='B'?{impact:2}:{});
    /* 몰아붙이기: 손오공은 밀려 간 요괴 바로 뒤까지 따라간다 */
    if(UP(u,'wn_ram',1)==='A'){const k=(m.x-mx)*dx+(m.y-my)*dy;for(let i=0;i<k;i++){const x=u.x+dx,y=u.y+dy;if(!inMap(x,y)||hardBlock(x,y)||unitAt(x,y))break;u.x=x;u.y=y}}
    enterTile(u);
@@ -2481,7 +2481,7 @@ function push(t,dx,dy,n,src,o={}){if(fogT(t))return 0;
 /* 충돌: 밀리다 막히면 부딪힌 둘 다 피해 + 기절. 민 쪽이 아군이면 처치 공로는 그 아군 */
 function bump(t,b,src,o,dx,dy,wx,wy){
  const ally=src&&src.side==='ally'?src:null;if(ally&&ally.bumped)ally.bumped.add(t);
- const d=Math.max(T.bump,o.impact||0)+(ally&&ally.pas.has('pg_p0')?2:0)+(ally&&ally.gear?ally.gear.bump:0)
+ const d=techOf(src)+(o.impact||0)+(ally&&ally.pas.has('pg_p0')?2:0)+(ally&&ally.gear?ally.gear.bump:0)
  log(`쾅! ${t.name}${b?' · '+b.name:''} 충돌 ${d}`);
  /* 혼절시키기: 이 행동의 주인이나 부딪힌 분신이 혼절을 가졌으면 2턴 기절 */
  const deepN=(ally&&ally.deep)||(b&&b.wall&&b.deep)?2:1;

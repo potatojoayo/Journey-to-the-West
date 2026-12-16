@@ -1316,6 +1316,28 @@ static func frame_round(ci: CanvasItem, r: Rect2, col: Color, u := 2.0) -> void:
 		ci.draw_rect(Rect2(c, Vector2(u, u)), col)
 
 
+## 각진 네모 점선 테두리(굵기 u): 귀퉁이에서 시작해 dash 칠하고 gap 비우기를 되풀이, 네 귀퉁이는 늘 칠한다
+static func frame_dash(ci: CanvasItem, r: Rect2, col: Color, u := 1.0, dash := 3.0, gap := 2.0) -> void:
+	var x := r.position.x
+	var y := r.position.y
+	var w := r.size.x
+	var h := r.size.y
+	var t := 0.0
+	while t < w:
+		var n := minf(dash, w - t)
+		ci.draw_rect(Rect2(x + t, y, n, u), col)
+		ci.draw_rect(Rect2(x + w - t - n, y + h - u, n, u), col)
+		t += dash + gap
+	t = 0.0
+	while t < h:
+		var n := minf(dash, h - t)
+		ci.draw_rect(Rect2(x, y + h - t - n, u, n), col)
+		ci.draw_rect(Rect2(x + w - u, y + t, u, n), col)
+		t += dash + gap
+	for c in [Vector2(x, y), Vector2(x + w - u, y), Vector2(x, y + h - u), Vector2(x + w - u, y + h - u)]:
+		ci.draw_rect(Rect2(c, Vector2(u, u)), col)
+
+
 ## 채운 칸(고른 스킬 칸·물건 칸): col로 채우고 아래 u픽셀만 어둡게(두께). 귀퉁이는 둥글게
 static func draw_tile(ci: CanvasItem, r: Rect2, col: Color, u := 2.0) -> void:
 	fill_round(ci, r, col, u)
