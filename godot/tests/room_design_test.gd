@@ -1061,6 +1061,22 @@ func _encounters(room) -> void:
 	check("전투 HUD: 파티·엽전·주머니 버튼 숨김, 알림 글은 스킬 칸 위, 스킬 칸 둘(1 찌르기 · 2 늘어나라 여의봉!), 키 상자 Space 대기 · F 도망",
 		[room.party_hud.visible or room.bag_btn.visible, room.toast.offset_left, room.toast.offset_bottom < -FightView.BAR_H, fv.bar.visible, fv.skill_info(0).name, fv.skill_info(1).name, fv.skill_info(1).cd, caps0, fv.keys.visible],
 		[false, 0.0, true, true, "찌르기", "늘어나라 여의봉!", 3, ["Space 대기", "F 도망"], true])
+	# 스킬 줄(아이콘 칸 여섯): 배운 칸 둘 · 나머지 빈 칸, 설명 칸은 겨눈 스킬(없으면 마우스를 올린 칸), 기호는 skill_icons.png
+	var sb = fv.bar
+	var sk_rows: Array = FightView.skill_rows("poke")
+	var sb1 := [sb.slot(0).id, sb.slot(1).id, sb.slot(1).kind, sb.slot(1).lv, sb.slot(2), sb.slot(5), sb.tip_i(), sk_rows.size(), String(sk_rows[3]), FightView.skill_rows("swing").size(), FightView.skill_rows("없음")]
+	fv.use_skill(1)
+	var sb2 := [fv.aim, sb.tip_i()]
+	fv.use_skill(1)
+	sb2 += [fv.aim, sb.tip_i()]
+	sb.hot = 0
+	sb2.append(sb.tip_i())
+	sb.hot = 3
+	sb2.append(sb.tip_i())
+	sb.hot = -1
+	check("스킬 줄: 칸 1 찌르기 · 2 늘어나라 여의봉!(고유 기술 Lv1) · 3~6 빈 칸, 설명 칸은 겨눈 스킬 → 마우스 칸(빈 칸이면 없음), 기호 7×7(아직 없는 액티브 것도)",
+		[sb1, sb2],
+		[["poke", "stretch", "고유 기술", 1, null, null, -1, 7, "75557.4", 7, []], ["stretch", 1, "", -1, 0, -1]])
 	check("체력 칸: 8칸까지 한 줄, 24칸까지 8칸씩 여러 줄, 넘으면 12칸씩(폭은 같다)",
 		[FightView.hp_rise(3), FightView.hp_rise(8), FightView.hp_rise(9), FightView.hp_rise(24), FightView.hp_rise(25), FightView.hp_rise(30), FightView.hp_rise(37)], [0, 0, 4, 8, 8, 8, 12])
 	check("체력 색: 아군·요괴 똑같이 2/3 넘으면 초록(3), 1/3 넘으면 금빛 주황(7), 그 아래 빨강(6)",

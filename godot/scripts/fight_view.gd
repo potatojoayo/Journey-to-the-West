@@ -6,8 +6,9 @@ extends Node2D
 ##   머리 위에 체력 칸(남은 몫에 따라 초록·주황·빨강, 잃은 칸은 1번). 손오공도 머리 위에 같은 규칙의 체력 칸.
 ##   기절하면 머리 위에 금빛 고리(7번)가 걸리고 작은 별 둘(4번)이 돈다(Halo, 고리 뒤쪽 반은 그림 뒤·앞쪽 반은 그림 앞).
 ##   쉬고 난 뒤 아직 기절(곧 깨어남)이면 점을 하나 걸러 찍은 고리만
-## - 전투 HUD(화면 아래): 왼쪽부터 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브만). 칸마다 번호·이름·쿨타임·두 줄 설명,
-##   보통은 검은 바탕에 회색 실선(FightView.line_col)·크림 글, 고른 칸은 크림 4번으로 채운 칸(FightView.draw_tile)에 검은 글, 쿨타임 중이면 더 어두운 회색 선 + 남은 턴.
+## - 전투 HUD(화면 아래): 왼쪽부터 아이콘 칸 여섯(1 기본 공격 · 2 고유 기술 · 3~6 액티브, 안 배운 칸은 점선 빈 칸. SkillBar):
+##   칸마다 스킬 기호(skill_icons.png) · 밑에 숫자 키 · 강화 점, 고른 칸은 밝은 회색 바탕 + 꺾쇠, 쿨타임 중이면 기호가 흐리고 남은 턴.
+##   설명은 겨눈(마우스를 올린) 스킬 하나만 칸 줄 오른쪽 설명 칸에.
 ##   오른쪽 아래에 밝은 회색 키보드 키와 그 아래 하는 일(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소, 대기 방향을 고르는 중이면 Space 대기 · Esc 취소).
 ##   파티·엽전 HUD는 전투 동안 숨긴다
 ## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 1번 바탕 + 2번 경계, 마우스를 올린 칸은 4번 귀퉁이.
@@ -113,9 +114,14 @@ const CHEVRON := [["44....44", "..4444.."], [".44.", "4..4"], ["..44.", "44...",
 const HOLD_DELAY := 0.22      # 방향키를 이만큼 넘게 누르고 있어야 계속 걷는다(짧게 누르면 한 칸)
 const UP := RoomDesign.STAND_UP * 2   # 캐릭터를 발 자리에서 올려 그린 만큼(픽셀): 머리 위 표시·여의봉·화살도 같이 올린다
 const HEAD := -38 - UP        # 머리 위 체력 칸 맨 아래 줄(발 자리에서)
-const BAR_H := 50             # 스킬 칸 높이(픽셀)
+const BAR_H := 64             # 스킬 칸 줄 높이(픽셀): 칸 44 + 키 16 + 틈
 const BAR_UP := BAR_H + 8     # 전투 동안 알림 글을 이만큼 올린다(스킬 칸 위로)
 ## 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브). 설명은 두 줄, %d는 skill_info가 채운다
+## 스킬 기호(7×7 도트): art/glyph/skill_icons.png(SKILL_ICON_ORDER 차례로 가로로 7칸씩, 회색 8단계 = 팔레트 번호, 투명 = 빈 도트).
+## 아직 없는 액티브(휘두르기 · 털 분신 · 장대 내려꽂기 · 발구르기, 기획서 1·2단계)의 기호도 미리 그려 둔다
+const SKILL_ICONS_PNG := "res://art/glyph/skill_icons.png"
+const SKILL_ICON_ORDER := ["poke", "stretch", "swing", "clone", "plant", "stomp"]
+static var _skill_icons := {}
 const SKILLS := [
 	{"id": "poke", "name": "찌르기", "tag": "기본 공격", "desc": "붙은 요괴 하나 %d 피해,\n1칸 민다"},
 	{"id": "stretch", "name": "늘어나라 여의봉!", "desc": "일직선 %d칸, 처음 맞은 요괴\n%d 피해, %d칸째까지 민다"},
@@ -367,6 +373,25 @@ func _foe_art(u: Fight.Unit) -> FoeArt:
 ## 칸 물결이 가는 끝 걸음 수: 판 끝(_ring_max) + RING_OUT
 func _ring_end() -> float:
 	return _ring_max() + RING_OUT
+
+
+## 스킬 기호 줄(PartyUI.icon 꼴: 글자 = 팔레트 번호, '.' 빈 도트). 없는 id면 빈 배열
+static func skill_rows(id: String) -> Array:
+	if _skill_icons.is_empty():
+		var img: Image = (load(SKILL_ICONS_PNG) as Texture2D).get_image()
+		if img.is_compressed():
+			img.decompress()
+		var n := img.get_height()
+		for i in SKILL_ICON_ORDER.size():
+			var rows := []
+			for y in n:
+				var r := ""
+				for x in n:
+					var c := img.get_pixel(i * n + x, y)
+					r += "." if c.a < 0.5 else str(int(round(c.r * 7.0)))
+				rows.append(r)
+			_skill_icons[SKILL_ICON_ORDER[i]] = rows
+	return _skill_icons.get(id, [])
 
 
 ## 판 끝까지 가는 걸음 수(손오공 칸에서 판 네 귀퉁이까지 중 가장 먼 것)
@@ -1564,13 +1589,18 @@ class IntroFX extends Control:
 			draw_rect(Rect2(Vector2.ZERO, vs), Color(room.pcol(4), 0.6 * flash))
 
 
-## 화면 아래 왼쪽부터 스킬 칸: 배운 스킬만, 옆으로 넓은 칸(오른쪽 키 칸 자리를 남기고 칸 수에 맞춰 좁아진다)
+## 화면 아래 왼쪽 스킬 줄(아이콘 칸): 칸 여섯(1 기본 공격 · 2 고유 기술 · 3~6 액티브, 안 배운 칸은 점선 빈 칸과 흐린 키).
+## 칸마다 7×7 스킬 기호(네 배), 아래에 숫자 키(필드 오른쪽 아래 버튼처럼 그림 밑에 키), 강화 점(칸 안 아래).
+## 쿨타임 중이면 기호가 흐리고 가운데 남은 턴. 겨눈 칸은 밝은 회색 바탕 + 꺾쇠, 키는 눌려 크림으로.
+## 설명은 칸마다가 아니라 겨눈(없으면 마우스를 올린) 스킬 하나만, 칸 줄 오른쪽(오른쪽 키 칸 앞까지) 설명 칸에: 번호·이름 · 종류·강화·쿨타임 · 하는 일.
+## 판을 가리지 않게 칸 줄과 같은 높이에 둔다
 class SkillBar extends Control:
-	const W_MAX := 128
-	const GAP := 4
-	const X0 := 6
+	const N := 6
+	const SLOT := 44
+	const GAP := 6
+	const X0 := 8
+	const TIP_GAP := 10     # 칸 줄과 설명 칸 사이
 	var view
-	var sw := W_MAX
 	var hot := -1           # 마우스를 올린 칸
 	var bold: FontVariation
 
@@ -1586,21 +1616,28 @@ class SkillBar extends Control:
 		layout()
 
 	func layout() -> void:
-		var n := FightView.SKILLS.size()
-		var vw := get_viewport_rect().size.x
-		sw = mini(W_MAX, int((vw - X0 - KeyCaps.ROOM - GAP * (n - 1)) / n))
-		sw -= sw % 2
 		offset_left = X0
-		offset_right = X0 + n * sw + (n - 1) * GAP
+		offset_right = X0 + N * SLOT + (N - 1) * GAP
 		var dy := roundf(view.ui_rise * (FightView.BAR_H + 8))   # 시작 장면 동안은 아래로 숨었다가 올라온다
 		offset_top = -FightView.BAR_H - 4 + dy
 		offset_bottom = -4 + dy
 		visible = view.done == "" and view.room.look == null
 		queue_redraw()
 
+	## 칸 i에 그릴 것(배운 스킬이 없으면 null): id · name · kind · desc · cd · left · lv
+	func slot(i: int):
+		var v = view
+		if i >= FightView.SKILLS.size():
+			return null
+		var s: Dictionary = v.skill_info(i)
+		s.kind = "기본 공격" if i == 0 else "고유 기술"
+		s.lv = 0 if i == 0 else int(v.room.party[0].get("sig_lv", 1))
+		s.desc = String(s.desc).replace("\n", " ")
+		return s
+
 	func _slot_at(p: Vector2) -> int:
-		var i := int(p.x) / (sw + GAP)
-		if p.x - i * (sw + GAP) >= sw or i >= FightView.SKILLS.size() or p.y < 0 or p.y >= FightView.BAR_H:
+		var i := int(p.x) / (SLOT + GAP)
+		if p.x < 0 or p.x - i * (SLOT + GAP) >= SLOT or i >= N or p.y < 0 or p.y >= FightView.BAR_H:
 			return -1
 		return i
 
@@ -1612,34 +1649,81 @@ class SkillBar extends Control:
 				queue_redraw()
 		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			var i := _slot_at(e.position)
-			if i >= 0:
+			if i >= 0 and slot(i) != null:
 				view.use_skill(i)
 			accept_event()
 
+	## 설명 칸에 보일 칸: 겨눈 스킬, 없으면 마우스를 올린 칸
+	func tip_i() -> int:
+		var v = view
+		for i in FightView.SKILLS.size():
+			if v.aim == FightView.SKILLS[i].id:
+				return i
+		return hot if hot >= 0 and slot(hot) != null else -1
+
 	func _draw() -> void:
 		var v = view
+		var rm = v.room
 		var font := get_theme_default_font()
-		for i in FightView.SKILLS.size():
-			var s: Dictionary = v.skill_info(i)
-			var x := float(i * (sw + GAP))
-			var cool: bool = s.left > 0
-			var sel: bool = v.can_act() and (v.aim == s.id or hot == i)
-			var r := Rect2(x, 0, sw, FightView.BAR_H)
-			if sel:   # 고른 칸: 크림 4번으로 채우고 검은 글
-				FightView.draw_tile(self, r, v.room.pcol(4))
-			else:   # 보통은 검은 바탕에 회색 실선, 쿨타임 중이면 더 어두운 회색
-				FightView.draw_box(self, r, Color(v.room.pcol(0), 0.85), FightView.line_col(v.room, cool))
-			var ink: Color = v.room.pcol(0 if sel else (2 if cool else 4))
-			var big: Color = v.room.pcol(0 if sel else 4)
-			PartyUI.text(self, bold, Vector2(x + 8, 15), "%d  %s" % [i + 1, s.name], 11, ink)
-			if cool:
-				PartyUI.text(self, bold, Vector2(x + sw - 15, 18), str(s.left), 17, big, 2)
-				PartyUI.text(self, bold, Vector2(x + sw - 5, 17), "턴", 9, big, 2)
-			else:
-				PartyUI.text(self, font, Vector2(x + sw - 6, 14), "쿨 %d" % s.cd if s.cd > 0 else String(s.tag), 8, ink, 2)
-			var lines: PackedStringArray = String(s.desc).split("\n")
-			for k in lines.size():
-				PartyUI.text(self, font, Vector2(x + 8, 31 + k * 11), lines[k], 9, ink)
+		var dim: Color = rm.pcol(4).darkened(0.4)
+		var act: bool = v.can_act()
+		for i in N:
+			var s = slot(i)
+			var x := float(i * (SLOT + GAP))
+			var r := Rect2(x, 0, SLOT, SLOT)
+			var kr := Rect2(x + (SLOT - 18) / 2.0, SLOT + 3, 18, PartyUI.KeyCapsH)
+			if s == null:   # 안 배운 칸: 점선 빈 칸 · 흐린 키
+				FightView.fill_round(self, r, Color(rm.pcol(0), 0.6))
+				FightView.frame_dash(self, r, FightView.line_col(rm, true), 1.0, 3.0, 3.0)
+				FightView.draw_key(self, kr, FightView.key_col(rm).darkened(0.55), str(i + 1), font, 9, rm.pcol(0))
+				continue
+			var cool: bool = int(s.left) > 0
+			var aimed: bool = act and v.aim == s.id
+			var sel: bool = aimed or (act and hot == i)
+			FightView.draw_box(self, r, FightView.sel_col(rm) if sel else Color(rm.pcol(0), 0.85), FightView.line_col(rm, cool))
+			if sel:
+				_bracket(r.grow(2), FightView.cursor_col(rm))
+			var rows: Array = FightView.skill_rows(s.id)
+			PartyUI.icon(self, r.position + Vector2(8, 6), rows, 4, rm, 7, cool)
+			if cool:   # 남은 턴: 가운데 큰 숫자
+				FightView.hud_text(self, bold, Vector2(r.get_center().x, r.get_center().y + 7), str(s.left), 18, rm.pcol(4), 1)
+			if int(s.lv) > 0:   # 강화 점(칸 안 아래, 셋 중 lv개 금빛)
+				for k in 3:
+					var d := Rect2(r.get_center().x - 8 + k * 6, SLOT - 6, 4, 3)
+					draw_rect(d, rm.pcol(7) if k < int(s.lv) else rm.pcol(1))
+			FightView.draw_key(self, kr, FightView.key_col(rm) if not aimed else rm.pcol(4), str(i + 1), font, 9, rm.pcol(0), aimed)
+		var t := tip_i()
+		if t >= 0:
+			_tip(slot(t), t, font, dim)
+
+	## 겨눈(마우스를 올린) 스킬 설명 칸: 칸 줄 오른쪽, 칸 줄과 같은 높이(위 칸 줄 + 키). 폭은 오른쪽 키 칸 앞까지
+	func _tip(s: Dictionary, i: int, font: Font, dim: Color) -> void:
+		var rm = view.room
+		var x0 := size.x + TIP_GAP
+		var w := get_viewport_rect().size.x - X0 - x0 - KeyCaps.ROOM - TIP_GAP
+		var r := Rect2(x0, 0, w, SLOT + 3 + PartyUI.KeyCapsH)
+		FightView.draw_box(self, r, Color(rm.pcol(0), 0.92), FightView.line_col(rm))
+		var tx := x0 + 10
+		PartyUI.text(self, bold, Vector2(tx, 16), "%d  %s" % [i + 1, s.name], 12, rm.pcol(4))
+		var nw := bold.get_string_size("%d  %s" % [i + 1, s.name], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var sub := String(s.kind)
+		if int(s.lv) > 0:
+			sub += " · Lv %d" % s.lv
+		sub += " · " + (("쿨 %d" % s.cd) if int(s.cd) > 0 else "매 턴")
+		PartyUI.text(self, font, Vector2(tx + nw + 10, 16), sub, 9, dim)
+		if int(s.left) > 0:
+			PartyUI.text(self, bold, Vector2(r.end.x - 10, 16), "%d턴 뒤에 쓴다" % s.left, 9, rm.pcol(6).lightened(0.1), 2)
+		var lines := PartyUI.wrap_text(font, String(s.desc), 10, w - 20)
+		for k in mini(lines.size(), 3):
+			PartyUI.text(self, font, Vector2(tx, 34 + k * 14), lines[k], 10, rm.pcol(4))
+
+	func _bracket(r: Rect2, col: Color) -> void:   # 창 안 커서와 같은 꺾쇠(PartyUI._bracket과 같은 모양)
+		var L := 7.0
+		for p in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
+			var sx: bool = p.x == r.position.x
+			var sy: bool = p.y == r.position.y
+			draw_rect(Rect2(p.x if sx else p.x - L, p.y if sy else p.y - 2, L, 2), col)
+			draw_rect(Rect2(p.x if sx else p.x - 2, p.y if sy else p.y - L, 2, L), col)
 
 
 ## 화면 오른쪽 아래 키: 창 안 키와 같은 작은 밝은 회색 키보드 키(FightView.key_col · PartyUI.draw_caps 크기) + 그 아래에 하는 일. 누르면 그 키를 누른 것과 같다
