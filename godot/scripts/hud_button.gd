@@ -1,19 +1,19 @@
 class_name HudButton
 extends Control
-## 화면 오른쪽 아래 구석의 버튼 줄(왼쪽 아래 파티 HUD와 짝). 오른쪽부터 복주머니(밑에 I 키) 주머니 버튼 · 사람(밑에 C 키) 캐릭터 버튼 ·
-## 돋보기(밑에 Tab 키) 살펴보기 버튼. 그림 가운데끼리 PITCH만큼 고르게 띄운다. 누르면 키와 같다(RoomDesign.open_window: 창 · 살펴보기)
+## 화면 오른쪽 아래 구석의 버튼 줄(왼쪽 아래 파티 HUD와 짝). 오른쪽부터 주머니(밑에 I 키) 주머니 버튼 · 머리와 어깨(밑에 C 키) 캐릭터 버튼 ·
+## 칸 모서리(밑에 Tab 키) 살펴보기 버튼. 그림은 art/glyph/hud_icons.png(9×9 칸 셋, HudArt.icon_rows) 그림 가운데끼리 PITCH만큼 고르게 띄운다. 누르면 키와 같다(RoomDesign.open_window: 창 · 살펴보기)
 ## - 그림은 HUD 그림(RoomDesign.HudArt "bag"·"char": 두 배 도트, 검은 테두리 + 부드러운 그늘, HUD_ALPHA 반투명)
 ## - 주머니: 새로 얻은 장비·소모품 수(room.new_items)는 주머니 오른쪽 위 붉은 둥근 칸에 크림 숫자. 늘면 주머니가 톡 튄다(POP). 주머니 창을 열면 0
 ## - 캐릭터: 남은 능력치 점(room.stat_pts(), 고비 레벨마다 하나)을 같은 뱃지로. 캐릭터 창에서 다 쓰면 없어진다
-## - 키는 그림 밑 가운데, 전투 키와 같은 모양(FightView.draw_key). 그림의 그늘은 키 밑에도 고르게 깔고(HudArt.solid) 그림은
-##   z_index -1로 두 버튼의 키보다 아래에 그린다: 제 그늘이나 옆 버튼 그늘이 키를 덮어 윗면이 한쪽으로 어두워지지 않게
+## - 키는 그림 밑 가운데, 전투 키와 같은 모양(FightView.draw_key). 그림의 그늘은 키 밑에도 고르게 깔고(HudArt.solid),
+##   세 겹으로 그린다: 그늘(_shade, z -2) < 그림(z -1) < 키(z 0). 옆 버튼 그늘이 그림이나 키를 덮어 한쪽만 어두워지지 않게
 ## - 마우스를 올리면 키가 눌린 크림색이 되고 그림이 또렷해진다(손가락 커서)
 ## - 전투 중·창이 떠 있을 때·전체 지도를 펴면 파티 HUD와 함께 숨는다(room._refresh_hud)
 
 const KEY_W := 16.0
 const KEY_H := 16.0
 const KEY_GAP := 4.0         # 그림 아래 끝과 키 사이(화면 픽셀, 도트 둘)
-const ICON_W := 9            # 복주머니·사람·돋보기 그림 폭(도트): 키를 이 가운데에
+const ICON_W := 9            # 주머니·사람·칸 모서리 그림 폭(도트): 키를 이 가운데에
 const PITCH := 34.0          # 이웃 버튼의 그림 가운데 사이(화면 픽셀)
 const ORDER := ["bag", "char", "look"]   # 오른쪽부터
 const KEYS := {"bag": "I", "char": "C", "look": "Tab"}
@@ -27,6 +27,7 @@ var art                      # RoomDesign.HudArt(kind와 같은 그림)
 var hot := false             # 마우스가 올라 있다
 var shown_n := 0             # 마지막으로 그린 새 아이템 수(늘었는지 보려고)
 var _tw: Tween
+var _shade: Control          # 그림의 그늘만(art.shade): 세 버튼 그림보다 아래에
 
 
 func _ready() -> void:
@@ -41,8 +42,16 @@ func _ready() -> void:
 	var kx: float = (_key_x(kind) - icon_x(kind)) / k
 	art.solid = Rect2i(floori(kx), ky, ceili(kx + key_w(kind) / k) - floori(kx), ceili(KEY_H / k))   # 키 자리 그늘
 	art.pop_c = Vector2(ICON_W / 2.0, RoomDesign.HudArt.BAG_Y + ICON_W / 2.0)
-	art.z_index = -1   # 그림·그늘은 두 버튼의 키보다 아래(옆 버튼 그늘도 키를 덮지 않게)
+	art.z_index = -1   # 그림은 세 버튼의 키보다 아래
+	art.draw_shade = false
 	add_child(art)
+	_shade = Control.new()
+	_shade.z_index = -2   # 그늘은 세 버튼의 그림보다 아래
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shade.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_shade.scale = Vector2.ONE * k
+	_shade.draw.connect(func(): if art.shade != null: _shade.draw_texture(art.shade, Vector2.ZERO))
+	add_child(_shade)
 	mouse_entered.connect(func(): hot = true; _look())
 	mouse_exited.connect(func(): hot = false; _look())
 	visibility_changed.connect(_on_visibility)
@@ -95,6 +104,8 @@ func refresh() -> void:
 		if n > shown_n:
 			pop()
 		shown_n = n
+		_shade.position = Vector2(art.offset_left, art.offset_top)
+		_shade.queue_redraw()
 	var k: int = RoomDesign.MAP_SCALE
 	var m: int = RoomDesign.HUD_MARGIN
 	var c: float = m + width_of("bag") - ICON_W * k / 2.0 + ORDER.find(kind) * PITCH   # 그림 가운데(화면 오른쪽 끝에서)
@@ -128,6 +139,7 @@ func _look() -> void:
 	self_modulate.a = a
 	if art != null:
 		art.modulate.a = a
+		_shade.modulate.a = a
 	queue_redraw()
 
 

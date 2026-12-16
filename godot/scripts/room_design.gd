@@ -231,9 +231,9 @@ var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐�
 var yogi_hud: Control           # 작은 지도 아래 요기 HUD(HudArt): 지금 방의 요기 단계
 var fight_gains: Array = []     # 이 전투에서 주운 장비(전투가 끝나면 얻은 장비 상자로 한 번에)
 var gain_says: Array = []       # 전투 끝 말풍선 줄(얻은 장비 상자를 닫으면 띄운다)
-var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: 복주머니 + 새 아이템 뱃지, 그 밑에 I 키. 누르면 주머니 창
+var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: 주머니 + 새 아이템 뱃지, 그 밑에 I 키. 누르면 주머니 창
 var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: 사람, 그 밑에 C 키. 누르면 캐릭터 창
-var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 돋보기, 그 밑에 Tab 키. 누르면 살펴보기
+var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 칸 모서리, 그 밑에 Tab 키. 누르면 살펴보기
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
@@ -3901,12 +3901,15 @@ class HudArt extends Control:
 	const WISP := ["...2...", "..22.2.", ".2222..", "2262622", "2222222", ".22222.", "..2.2.."]   # 요기: 붉은 눈의 기운
 	const TALISMAN := ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."]            # 부적(m = 표시 색)
 	const LOTUS := ["..m..", ".mmm.", "m.m.m", "mmmmm", ".mmm."]                                   # 절 축복·업보
-	const POUCH := ["..7...7..", "...7.7...", "..55755..", "...555...", "..55555..", ".5554555.", ".5544455.", ".5555555.", "..55555.."]   # 복주머니 9×9: 금빛 끈, 갈색 몸, 크림 무늬
-	const FIGURE := ["..77777..", "..74447..", "..4e4e4..", "..44444..", "...444...", "..55755..", ".5557555.", ".5557555.", ".5555555."]   # 캐릭터 버튼 9×9: 금테 두른 머리, 갈색 옷에 금빛 섶
-	const LENS := [".77777...", "77...77..", "7.4...7..", "7.....7..", "7.....7..", "77...77..", ".777775..", "......55.", ".......55"]   # 살펴보기 버튼 9×9: 금테 돋보기(크림 반짝), 갈색 손잡이
+	# 오른쪽 아래 버튼 그림: art/glyph/hud_icons.png(Aseprite로 고친다). 9×9 칸 셋을 가로로, 왼쪽부터 화면 순서(살펴보기 칸 모서리 · 캐릭터 사람 · 주머니).
+	# 다른 그림처럼 회색 8단 = 팔레트 번호(0 검정 · 36 짙은 그늘 · 73 그늘 · 109 빛 쪽 · 146 크림 · 182 흙 · 219 붉음 · 255 금빛), 투명 = 빈칸
+	# (둘레의 검은 테두리와 그늘은 저절로). 크림(4) 윗선과 그늘 색(2) 아랫선으로 형태를 잡고, 장면 팔레트를 따라 색이 바뀐다
+	const ICONS_PNG := "res://art/glyph/hud_icons.png"
+	const ICON_ORDER := ["look", "char", "bag"]
+	static var _icons := {}       # kind → 줄 글자들(_pattern 꼴: . 빈칸 · 숫자 팔레트 번호 · e 검정). 처음 쓸 때 PNG에서 읽는다
 	const CHAR_W := 15            # 캐릭터 버튼 그림 자리(도트): 사람 9 + 머리 오른쪽 밖 뱃지(8부터 한 자리 7)
 	const BAG_Y := 3              # 주머니 그림 위로 뱃지가 올라올 자리(도트)
-	const BAG_W := 13             # 주머니 버튼 그림 자리(도트): 주머니 9 + 한 자리 뱃지가 오른쪽으로 나가는 만큼
+	const BAG_W := 15             # 주머니 버튼 그림 자리(도트): 주머니 9 + 오른쪽 밖 뱃지(8부터 한 자리 7)
 	const BAG_H := 12
 	const BUFF := {   # 효과 → [그림, 표시 색]
 		"geumgang": [TALISMAN, 6], "cheolgap": [TALISMAN, 2], "chukji": [TALISMAN, 3], "bless": [LOTUS, 7], "curse": [LOTUS, 6],
@@ -3921,6 +3924,7 @@ class HudArt extends Control:
 	var solid := Rect2i()         # bag·char: 그림 밖이지만 그늘을 까는 칸(도트) = 그림 밑 키 자리. 키 밑 그늘이 고르게 짙어 윗면이 한 색
 	var pop := 1.0                # bag·char: 그림(도트·테두리)만 이만큼 키운다(그늘은 제자리). 축은 pop_c 도트
 	var pop_c := Vector2.ZERO
+	var draw_shade := true        # false면 그늘은 남이 그린다(HudButton: 세 버튼 그늘을 그림들보다 아래에)
 
 	func _init() -> void:
 		scale = Vector2.ONE * RoomDesign.MAP_SCALE
@@ -3986,10 +3990,29 @@ class HudArt extends Control:
 		if st > 5:
 			_text(x + 1, 1, "+%d" % (st - 5), 6)
 
-	## bag(주머니 버튼): 복주머니, 새 아이템이 있으면 오른쪽 위에 붉은 둥근 칸 + 크림 숫자(99까지). 겹친 자리 둘레는 검은 도트로 끊는다
+	## 오른쪽 아래 버튼 그림(kind: look · char · bag)을 hud_icons.png에서 읽어 _pattern 줄 글자로. 칸 크기는 그림 높이(9)
+	static func icon_rows(k: String) -> Array:
+		if _icons.is_empty():
+			var img: Image = (load(ICONS_PNG) as Texture2D).get_image()
+			if img.is_compressed():
+				img.decompress()
+			var n := img.get_height()
+			for i in ICON_ORDER.size():
+				var rows := []
+				for y in n:
+					var r := ""
+					for x in n:
+						var c := img.get_pixel(i * n + x, y)
+						var slot := int(round(c.r * 7.0))
+						r += "." if c.a < 0.5 else ("e" if slot == 0 else str(slot))
+					rows.append(r)
+				_icons[ICON_ORDER[i]] = rows
+		return _icons[k]
+
+	## bag(주머니 버튼): 주머니, 새 아이템이 있으면 오른쪽 위에 붉은 둥근 칸 + 크림 숫자(99까지). 겹친 자리 둘레는 검은 도트로 끊는다
 	func _build_bag() -> void:
-		_pattern(0, BAG_Y, POUCH)
-		_badge(room.new_items)
+		_pattern(0, BAG_Y, icon_rows("bag"))
+		_badge(room.new_items, 8)   # 주머니 오른쪽 위 밖에(주머니를 덜 가린다)
 
 	## 그림 오른쪽 위 붉은 둥근 칸(왼쪽 끝 x0 도트)에 크림 숫자 n(0이면 없음). 뱃지가 덮은 그림 둘레는 검은 도트로 끊는다
 	func _badge(n: int, x0 := 6) -> void:
@@ -4025,10 +4048,10 @@ class HudArt extends Control:
 			"bag":
 				_build_bag()
 			"char":
-				_pattern(0, BAG_Y, FIGURE)   # 주머니와 같은 높이(아래 끝을 맞춘다)
+				_pattern(0, BAG_Y, icon_rows("char"))   # 주머니와 같은 높이(아래 끝을 맞춘다)
 				_badge(room.stat_pts(), 8)   # 남은 능력치 점: 머리를 가리지 않게 머리 오른쪽 밖에
 			"look":
-				_pattern(0, BAG_Y, LENS)
+				_pattern(0, BAG_Y, icon_rows("look"))
 			_:
 				_build_yogi()
 		size_d = solid.end if solid.has_area() else Vector2i.ZERO
@@ -4109,7 +4132,7 @@ class HudArt extends Control:
 		return out
 
 	func _draw() -> void:
-		if shade != null:
+		if shade != null and draw_shade:
 			draw_texture(shade, Vector2.ZERO)
 		var o := Vector2(PAD, PAD)
 		if pop != 1.0:
