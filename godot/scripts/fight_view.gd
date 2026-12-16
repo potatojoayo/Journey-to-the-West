@@ -48,6 +48,9 @@ const INTRO_FLASH_T := 0.16     # 번쩍이 사그라드는 시간(진짜 시간
 const INTRO_STOP := 0.1         # 조우 순간 멈칫
 const INTRO_BANG_T := 0.9       # 머리 위 '!'가 떠 있는 시간(처음 0.06초는 도트 4배, 다음 0.06초는 3배로 튀어나온다)
 const INTRO_RING_T := 0.55      # 칸 물결이 판 끝까지 퍼지는 시간
+const RING_SLOTS := [4, 2, 1]    # 칸 물결 빛깔(팔레트 번호): 손오공에게서 가까운 칸은 흰빛, 멀수록 청록 → 어두운 청록. 칸마다 빛깔은 그대로
+const RING_TRAIL := 3.0         # 물결이 지나간 칸은 이만큼(칸 걸음) 동안 옅어지며 사라진다
+const RING_A := 0.5             # 물결 맨 앞 칸 불투명도
 const INTRO_HOLD := 0.55        # 이름 띠를 읽는 시간
 const INTRO_DROP_T := 0.14      # 요괴 하나가 떨어지는 시간
 const INTRO_DROP_PX := 72.0     # 그만큼 위에서 떨어진다
@@ -274,7 +277,7 @@ func _intro() -> void:
 	# ② 위아래 검은 띠 · 손오공에게서 칸 물결
 	_itw(intro_fx, "bars", 1.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	ring = 0.0
-	_itw(self, "ring", _ring_max() + 3.0, INTRO_RING_T)
+	_itw(self, "ring", _ring_max() + RING_TRAIL, INTRO_RING_T)
 	await _iwait(0.2)
 	# ③ 이름 띠: 오른쪽에서 들어와 읽히고 왼쪽으로 빠진다
 	intro_fx.slide = 1.0
@@ -1747,14 +1750,17 @@ class Marks extends Node2D:
 			return
 		var f: Fight = v.fight
 		var h := f.hero()
-		if v.ring >= 0.0:   # 시작 장면 칸 물결: 손오공에게서 v.ring걸음째 칸이 밝은 테두리, 지나간 칸은 옅어진다
+		if v.ring >= 0.0:   # 시작 장면 칸 물결: 손오공에게서 v.ring걸음째 칸에 테두리. 빛깔은 거리로(가까우면 흰빛, 멀면 어두운 청록), 지나간 칸은 옅어진다
+			var far: float = v._ring_max() + 1.0
 			for y in range(v.area.position.y, v.area.end.y):
 				for x in range(v.area.position.x, v.area.end.x):
 					var c := Vector2i(x, y)
-					var k: float = v.ring - float(absi(x - h.cell.x) + absi(y - h.cell.y))
-					if k < 0.0 or k >= 2.5 or not f.stand_ok(c):
+					var dist := absi(x - h.cell.x) + absi(y - h.cell.y)
+					var k: float = v.ring - float(dist)
+					if k < 0.0 or k >= FightView.RING_TRAIL or not f.stand_ok(c):
 						continue
-					var col := RoomDesign.ix(4 if k < 1.0 else 2, 1.0 - k / 2.5)
+					var slot: int = FightView.RING_SLOTS[mini(int(dist / far * FightView.RING_SLOTS.size()), FightView.RING_SLOTS.size() - 1)]
+					var col := RoomDesign.ix(slot, FightView.RING_A * (1.0 - k / FightView.RING_TRAIL))
 					var o := Vector2(c) * 32
 					draw_rect(Rect2(o + Vector2(2, 2), Vector2(28, 2)), col)
 					draw_rect(Rect2(o + Vector2(2, 28), Vector2(28, 2)), col)
