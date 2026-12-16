@@ -41,13 +41,15 @@ const STOP_KILL := 0.14
 const STOP_BUMP := 0.04         # 밀려 부딪힐 때
 const KICK_T := 0.12            # 화면 툭이 돌아오는 시간
 ## 전투 시작 장면(_intro, 2초 남짓. Space·Enter·Esc·클릭이면 건너뛰고, 방향키는 장면을 끊지 않는다): ① 번쩍 · 머리 위 큰 '!' · 화면 툭 · 멈칫 → ② 위아래 검은 띠가 들어오고
-## 손오공에게서 판 위로 칸 물결이 퍼진다 → ③ 이름 띠(요괴 수 · 이름)가 오른쪽에서 들어와 읽히고 왼쪽으로 빠진다 →
+## 손오공에게서 칸 물결이 퍼진다(판 끝을 넘어 RING_OUT걸음 더 가며 옅어져 사라진다) → ③ 이름 띠(요괴 수 · 이름)가 오른쪽에서 들어와 읽히고 왼쪽으로 빠진다 →
 ## ④ 요괴가 하나씩 높이서 떨어져 쿵(먼지 · 화면 툭, 정예는 멈칫까지) → ⑤ 띠가 걷히고 스킬 칸·키 칸이 아래에서 올라온다
 const INTRO_BARS := 40.0        # 위아래 검은 띠 높이(픽셀). 안쪽 가장자리에 회색 선
 const INTRO_FLASH_T := 0.16     # 번쩍이 사그라드는 시간(진짜 시간: 멈칫 동안에도 사그라든다)
 const INTRO_STOP := 0.1         # 조우 순간 멈칫
 const INTRO_BANG_T := 0.9       # 머리 위 '!'가 떠 있는 시간(처음 0.06초는 도트 4배, 다음 0.06초는 3배로 튀어나온다)
-const INTRO_RING_T := 0.55      # 칸 물결이 판 끝까지 퍼지는 시간
+const RING_SPEED := 22.0        # 칸 물결이 퍼지는 빠르기(칸 걸음/초). 판 끝(보통 9걸음)까지 0.4초쯤
+const RING_OUT := 7.0           # 판(Fight.AREA) 끝을 넘어 더 가는 걸음 수: 화면 가장자리 가까이까지
+const RING_FADE := 5.0          # 물결 끝 이만큼(걸음) 동안 맨 앞이 옅어지며 사라진다(판 끝에서 뚝 끊기지 않게)
 const RING_SLOTS := [4, 2, 1]    # 칸 물결 빛깔(팔레트 번호): 손오공에게서 가까운 칸은 흰빛, 멀수록 청록 → 어두운 청록. 칸마다 빛깔은 그대로
 const RING_TRAIL := 3.0         # 물결이 지나간 칸은 이만큼(칸 걸음) 동안 옅어지며 사라진다
 const RING_A := 0.5             # 물결 맨 앞 칸 불투명도
@@ -278,7 +280,7 @@ func _intro() -> void:
 	# ② 위아래 검은 띠 · 손오공에게서 칸 물결
 	_itw(intro_fx, "bars", 1.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	ring = 0.0
-	_itw(self, "ring", _ring_max() + RING_TRAIL, INTRO_RING_T)
+	_itw(self, "ring", _ring_end() + RING_TRAIL, (_ring_end() + RING_TRAIL) / RING_SPEED)
 	await _iwait(0.2)
 	# ③ 이름 띠: 오른쪽에서 들어와 읽히고 왼쪽으로 빠진다
 	intro_fx.slide = 1.0
@@ -362,7 +364,12 @@ func _foe_art(u: Fight.Unit) -> FoeArt:
 	return a
 
 
-## 칸 물결이 판 끝까지 가는 걸음 수(손오공 칸에서 판 네 귀퉁이까지 중 가장 먼 것)
+## 칸 물결이 가는 끝 걸음 수: 판 끝(_ring_max) + RING_OUT
+func _ring_end() -> float:
+	return _ring_max() + RING_OUT
+
+
+## 판 끝까지 가는 걸음 수(손오공 칸에서 판 네 귀퉁이까지 중 가장 먼 것)
 func _ring_max() -> float:
 	var h := fight.hero().cell
 	var m := 0
@@ -1755,17 +1762,21 @@ class Marks extends Node2D:
 			return
 		var f: Fight = v.fight
 		var h := f.hero()
-		if v.ring >= 0.0:   # 시작 장면 칸 물결: 손오공에게서 v.ring걸음째 칸에 테두리. 빛깔은 거리로(가까우면 흰빛, 멀면 어두운 청록), 지나간 칸은 옅어진다
-			var far: float = v._ring_max() + 1.0
-			for y in range(v.area.position.y, v.area.end.y):
-				for x in range(v.area.position.x, v.area.end.x):
+		if v.ring >= 0.0:   # 시작 장면 칸 물결: 손오공에게서 v.ring걸음째 칸에 테두리. 판 밖으로도 RING_OUT걸음 더 가고 끝 RING_FADE걸음은 옅어진다.
+			# 빛깔은 거리로(가까우면 흰빛, 멀면 어두운 청록), 지나간 칸은 옅어진다
+			var end: float = v._ring_end()
+			var far: float = end + 1.0
+			var out := int(FightView.RING_OUT)
+			for y in range(v.area.position.y - out, v.area.end.y + out):
+				for x in range(v.area.position.x - out, v.area.end.x + out):
 					var c := Vector2i(x, y)
 					var dist := absi(x - h.cell.x) + absi(y - h.cell.y)
 					var k: float = v.ring - float(dist)
-					if k < 0.0 or k >= FightView.RING_TRAIL or not f.stand_ok(c):
+					if k < 0.0 or k >= FightView.RING_TRAIL or dist > end or not f.stand_ok(c):
 						continue
+					var fade := clampf((end + 1.0 - dist) / FightView.RING_FADE, 0.0, 1.0)
 					var slot: int = FightView.RING_SLOTS[mini(int(dist / far * FightView.RING_SLOTS.size()), FightView.RING_SLOTS.size() - 1)]
-					var col := RoomDesign.ix(slot, FightView.RING_A * (1.0 - k / FightView.RING_TRAIL))
+					var col := RoomDesign.ix(slot, FightView.RING_A * (1.0 - k / FightView.RING_TRAIL) * fade)
 					var o := Vector2(c) * 32
 					draw_rect(Rect2(o + Vector2(2, 2), Vector2(28, 2)), col)
 					draw_rect(Rect2(o + Vector2(2, 28), Vector2(28, 2)), col)
