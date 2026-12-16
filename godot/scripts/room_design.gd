@@ -2397,7 +2397,7 @@ func give_gear(it: Dictionary) -> String:
 
 
 ## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업·장비)이나 대가를 치르고 방으로 돌아간다.
-## 얻은 것·잃은 것은 대표 캐릭터가 머리 위 말풍선 하나에 줄마다 말한다(엽전과 경험치 · 레벨 업 · 장비는 아이콘과 함께 · 요기가 짙어짐).
+## 얻은 것·잃은 것은 대표 캐릭터 머리 위에 줄마다 띠로 하나씩 쌓인다(엽전과 경험치 · 레벨 업 · 장비는 아이콘과 함께 · 요기가 짙어짐).
 ## 쓰러지면 새 던전이라 화면 아래 알림 글로.
 ## 장비: 경험치 +%(xp), 레벨업하면 회복(lv_heal), 끝나면 회복(rest, 이겨도 도망쳐도)
 func end_fight(how: String) -> void:
@@ -2406,7 +2406,7 @@ func end_fight(how: String) -> void:
 	var f: Fight = fight_view.fight
 	var m: Dictionary = party[0]
 	var g := Items.fx(m)
-	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘]
+	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘, 왼쪽 막대 색]
 	var drop := {}
 	match how:
 		"won":
@@ -2417,9 +2417,9 @@ func end_fight(how: String) -> void:
 			var ups := gain_xp(m, xp)
 			var cs := "엽전 %d닢" % coin
 			var xs := "경험치 %d" % xp
-			says.append([[[cs, 7], Bubbles.josa(cs, "과", "와") + " ", [xs, 3], Bubbles.josa(xs, "을", "를") + " 얻었다!"], ""])
+			says.append([[[cs, 7], Bubbles.josa(cs, "과", "와") + " ", [xs, 3], Bubbles.josa(xs, "을", "를") + " 얻었다!"], "", 3])
 			if ups > 0:
-				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d" % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups))], ""])
+				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d" % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups))], "", 7])
 			if fight_elite:
 				room_todo.erase(room_pos)
 			Items.heal(m, int(g.get("rest", 0)))
@@ -2427,7 +2427,7 @@ func end_fight(how: String) -> void:
 		"fled":
 			m["hp"] = maxi(1, f.hero().hp - FLEE_HP)
 			Items.heal(m, int(g.get("rest", 0)))
-			says.append([["도망치다 등을 맞았다… ", ["체력 -%d" % FLEE_HP, 6]], ""])
+			says.append([["도망치다 등을 맞았다… ", ["체력 -%d" % FLEE_HP, 6]], "", 6])
 	fight_view.queue_free()
 	fight_view = null
 	last_fight = steps
@@ -2445,9 +2445,9 @@ func end_fight(how: String) -> void:
 		return
 	if not drop.is_empty():
 		give_gear(drop)
-		says.append([got_parts(drop.name, 7 if drop.rar == "r" else 4, drop.rar == "r"), drop.s])
+		says.append([got_parts(drop.name, 7 if drop.rar == "r" else 4, drop.rar == "r"), drop.s, 7 if drop.rar == "r" else 4])
 	if not fight_elite and room_stage(room_pos) > fight_stage:
-		says.append([["이 방의 요기가 짙어졌다…"], ""])
+		says.append([["이 방의 요기가 짙어졌다…"], "", 6])
 	_refresh_hud()
 	bubbles.say("lead", says)
 

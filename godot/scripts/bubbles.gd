@@ -1,30 +1,35 @@
 class_name Bubbles
 extends Control
 ## 말풍선: 캐릭터 머리 위에 하는 말. 화면 위 층(HUD)에 그려서 카메라·확대와 상관없이 글 크기는 그대로다.
-## - 한 번 하는 말은 말풍선 하나에 여러 줄로 한꺼번에(전투가 끝나면 얻은 것을 줄마다). 톡 튀어나와(POP_T, 꼬리 끝을 축으로 커진다)
-##   읽을 만큼 머물고(HOLD + 글자마다 PER_CHAR, 길어도 HOLD_MAX까지) 옅어지며 사라진다(FADE_T)
+## - 모양은 '줄마다 띠': 줄마다 따로 어두운 띠(BG_A)에 왼쪽 색 막대(BAR_W, 뜻 색: 경험치 초록·레벨과 희귀 장비 금빛·체력 잃음 빨강).
+##   띠 묶음은 머리 바로 위에 붙고 꼬리는 없다. 띠는 왼쪽을 맞추고 묶음 전체가 머리 가운데에 온다(화면 끝이면 안으로)
+## - 한 번 하는 말(say)의 줄들은 ROW_DELAY마다 하나씩 머리 위에 들어오고(POP_T 동안 옅게 → 또렷이, 왼쪽에서 살짝 밀려 들어온다),
+##   새 줄이 들어오면 앞 줄들은 위로 밀려 올라간다(위가 먼저 한 말). 다 들어온 뒤 읽을 만큼 머물고(HOLD + 글자마다 PER_CHAR,
+##   길어도 HOLD_MAX까지) 함께 옅어지며 사라진다(FADE_T)
 ## - 말하는 쪽(이름: "lead" 대표 캐릭터 등, 자리는 room.speaker(이름)의 발 자리)마다 따로 뜨고, 같은 쪽이 또 말하면 앞 말이 끝난 뒤(GAP)
-## - 줄은 [조각들, 아이콘]. 조각은 "글" 또는 [글, 팔레트 번호(색)] 또는 [글, 팔레트 번호, 굵게]. 아이콘은 PartyUI.ICON 이름(없으면 "")
-## - 모양은 창과 같은 회색 둥근 실선에 반투명 검은 바탕(뒤 방이 비친다), 아래 가운데 꼬리가 머리를 가리킨다(화면 끝이면 꼬리만 머리 쪽으로)
+## - 줄은 [조각들, 아이콘, 막대 색(팔레트 번호, 없으면 회색)]. 조각은 "글" 또는 [글, 팔레트 번호(색)] 또는 [글, 팔레트 번호, 굵게].
+##   아이콘은 PartyUI.ICON 이름(없으면 "")
 
-const POP_T := 0.12
+const POP_T := 0.16          # 줄 하나가 들어오는 시간
+const ROW_DELAY := 0.2       # 다음 줄이 들어오기까지
+const SLIDE := 6.0           # 왼쪽에서 밀려 들어오는 거리(픽셀)
 const FADE_T := 0.3
-const HOLD := 1.6            # 머무는 시간 바탕(초)
+const HOLD := 1.6            # 다 들어온 뒤 머무는 시간 바탕(초)
 const PER_CHAR := 0.045      # 글자마다 더(초)
 const HOLD_MAX := 5.5        # 아무리 길어도 이만큼까지
-const GAP := 0.12            # 같은 쪽의 다음 말풍선까지
-const HEAD := 32.0           # 발 자리에서 꼬리 끝까지(월드 픽셀, 머리 바로 위)
+const GAP := 0.12            # 같은 쪽의 다음 말까지
+const HEAD := 32.0           # 발 자리에서 띠 묶음 아래까지(월드 픽셀, 머리 바로 위)
+const ABOVE := 2.0           # 머리와 맨 아래 띠 사이(화면 픽셀)
 const PAD := 7.0             # 글 양옆 여백
-const PAD_Y := 3.0           # 위아래 여백
-const ROW_H := 16.0          # 줄 높이(아이콘 14픽셀이 들어간다)
-const TAIL := 3.0            # 꼬리 길이(픽셀)
+const ROW_H := 16.0          # 띠 높이(아이콘 14픽셀이 들어간다)
+const ROW_GAP := 2.0         # 띠 사이
+const BAR_W := 2.0           # 왼쪽 색 막대
 const FONT_SIZE := 11
 const ICON_S := 2.0          # 아이콘 도트 크기(7도트 그림 → 14픽셀)
-const BG_A := 0.55           # 바탕 불투명도
-const LINE_A := 0.7          # 테두리 불투명도
+const BG_A := 0.6            # 띠 바탕 불투명도
 
 var room                     # RoomDesign
-var talks: Array = []        # [{who: 말하는 쪽 이름, queue: [{rows, life}], t: 지금 말풍선이 뜬 뒤 시간, node: Bubble}]
+var talks: Array = []        # [{who: 말하는 쪽 이름, queue: [{rows, life}], t: 지금 말이 뜬 뒤 시간, node: Bubble}]
 
 
 func _ready() -> void:
@@ -32,14 +37,14 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
-## who가 rows([조각들, 아이콘] 줄들)를 말풍선 하나로 말한다(같은 쪽이 앞서 한 말이 끝나면)
+## who가 rows([조각들, 아이콘, 막대 색] 줄들)를 한 번에 말한다(같은 쪽이 앞서 한 말이 끝나면)
 func say(who: String, rows: Array) -> void:
 	if rows.is_empty():
 		return
 	var n := 0
 	for r in rows:
 		n += text_of(r[0]).length()
-	var line := {"rows": rows, "life": POP_T + minf(HOLD + PER_CHAR * n, HOLD_MAX) + FADE_T}
+	var line := {"rows": rows, "life": ROW_DELAY * (rows.size() - 1) + POP_T + minf(HOLD + PER_CHAR * n, HOLD_MAX) + FADE_T}
 	for tk in talks:
 		if tk.who == who:
 			tk.queue.append(line)
@@ -55,7 +60,7 @@ func clear() -> void:
 	talks.clear()
 
 
-## who가 지금 말하고 있거나 할 말의 줄들(글만, 말풍선 순서대로 이어서. 테스트용)
+## who가 지금 말하고 있거나 할 말의 줄들(글만, 순서대로 이어서. 테스트용)
 func lines_of(who: String) -> Array:
 	var out := []
 	for tk in talks:
@@ -108,81 +113,83 @@ func _process(delta: float) -> void:
 			continue
 		var tip: Vector2 = (who.get_global_transform_with_canvas() * Vector2(0, -HEAD)).round()
 		var b: Bubble = tk.node
-		var sz := b.box_size()
-		var x := clampf(roundf(tip.x - sz.x / 2.0), 4.0, vw - 4.0 - sz.x)
-		b.position = Vector2(x, tip.y - sz.y - TAIL)
-		b.tail_x = clampf(tip.x - x, 8.0, sz.x - 8.0)
-		b.pivot_offset = Vector2(b.tail_x, sz.y + TAIL)
-		var pop := clampf(tk.t / POP_T, 0.0, 1.0)
-		b.scale = Vector2.ONE * lerpf(0.6, 1.0, 1.0 - pow(1.0 - pop, 3.0))
-		b.modulate.a = clampf((line.life - tk.t) / FADE_T, 0.0, 1.0) * clampf(tk.t / (POP_T * 0.5), 0.0, 1.0)
-		b.queue_redraw()
+		var w := b.width()
+		b.position = Vector2(clampf(roundf(tip.x - w / 2.0), 4.0 + SLIDE, vw - 4.0 - w), tip.y - ABOVE)
+		b.modulate.a = clampf((line.life - tk.t) / FADE_T, 0.0, 1.0)
+		b.layout(tk.t)
 
 
-## 말풍선 하나(그림만): 왼쪽 위가 (0, 0), 꼬리 끝은 (tail_x, 상자 높이 + TAIL)
+## 띠 묶음 하나: (0, 0)이 맨 아래 띠의 왼쪽 아래. 줄마다 Strip(제 투명도·자리로 들어온다)
 class Bubble extends Control:
 	var room
 	var rows: Array = []
-	var tail_x := 0.0
+	var strips: Array = []
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bold := FontVariation.new()
+		bold.base_font = get_theme_default_font()
+		bold.variation_embolden = 0.6
+		for r in rows:
+			var s := Strip.new()
+			s.room = room
+			s.row = r
+			s.bold = bold
+			s.modulate.a = 0.0
+			add_child(s)
+			strips.append(s)
+
+	func width() -> float:
+		var w := 0.0
+		for s in strips:
+			w = maxf(w, s.width())
+		return w
+
+	## 말이 뜬 뒤 t초: 줄 i는 i × ROW_DELAY에 들어오기 시작한다. 들어오는 줄만큼 위 줄들이 밀려 올라간다
+	func layout(t: float) -> void:
+		var up := 0.0
+		for i in range(strips.size() - 1, -1, -1):
+			var k := clampf((t - i * Bubbles.ROW_DELAY) / Bubbles.POP_T, 0.0, 1.0)
+			k = 1.0 - pow(1.0 - k, 3.0)
+			up += k * (Bubbles.ROW_H + Bubbles.ROW_GAP)
+			var s: Strip = strips[i]
+			s.position = Vector2(roundf(-Bubbles.SLIDE * (1.0 - k)), roundf(-up + Bubbles.ROW_GAP))
+			s.modulate.a = k
+
+
+## 띠 한 줄(그림만): 왼쪽 위가 (0, 0)
+class Strip extends Control:
+	var room
+	var row: Array = []
 	var bold: FontVariation
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bold = FontVariation.new()
-		bold.base_font = get_theme_default_font()
-		bold.variation_embolden = 0.6
 
 	func _font(p) -> Font:
 		return bold if (p is Array and p.size() > 2 and p[2]) else get_theme_default_font()
 
-	func _row_w(r: Array) -> float:
-		var w := 7.0 * Bubbles.ICON_S + 4.0 if r[1] != "" else 0.0
-		for p in r[0]:
-			w += _font(p).get_string_size(p if p is String else p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, Bubbles.FONT_SIZE).x
-		return w
+	func _icon_w() -> float:
+		return 7.0 * Bubbles.ICON_S + 4.0 if row[1] != "" else 0.0
 
-	func box_size() -> Vector2:
-		var w := 0.0
-		for r in rows:
-			w = maxf(w, _row_w(r))
-		return Vector2(roundf(Bubbles.PAD * 2.0 + w), Bubbles.PAD_Y * 2.0 + Bubbles.ROW_H * rows.size())
+	func width() -> float:
+		var w := _icon_w()
+		for p in row[0]:
+			w += _font(p).get_string_size(p if p is String else p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, Bubbles.FONT_SIZE).x
+		return roundf(Bubbles.BAR_W + Bubbles.PAD * 2.0 + w)
 
 	func _draw() -> void:
-		var sz := box_size()
-		var line := Color(FightView.line_col(room, true), Bubbles.LINE_A)
-		var bg := Color(0, 0, 0, Bubbles.BG_A)
-		# 바탕(반투명)과 둥근 테두리(1픽셀, 귀퉁이 비스듬한 점). 아래 선은 꼬리 자리에서 끊는다(반투명이라 덧칠해 지울 수 없다)
-		FightView.fill_round(self, Rect2(Vector2.ZERO, sz), bg, 1.0)
-		var tx := roundf(tail_x)
-		var w := sz.x
-		var h := sz.y
-		draw_rect(Rect2(2, 0, w - 4, 1), line)
-		draw_rect(Rect2(0, 2, 1, h - 4), line)
-		draw_rect(Rect2(w - 1, 2, 1, h - 4), line)
-		draw_rect(Rect2(2, h - 1, tx - 3 - 2, 1), line)
-		draw_rect(Rect2(tx + 4, h - 1, w - 2 - (tx + 4), 1), line)
-		for c in [Vector2(1, 1), Vector2(w - 2, 1), Vector2(1, h - 2), Vector2(w - 2, h - 2)]:
-			draw_rect(Rect2(c, Vector2.ONE), line)
-		# 꼬리: 끊긴 자리에서 세 줄 좁아지며 내려가 한 점(테두리 회색, 상자 밖 줄만 안을 바탕으로)
-		for k in 3:
-			var hw := 3 - k
-			var y := h - 1.0 + k
-			if k > 0:
-				draw_rect(Rect2(tx - hw + 1, y, hw * 2 - 1, 1), bg)
-			draw_rect(Rect2(tx - hw, y, 1, 1), line)
-			draw_rect(Rect2(tx + hw, y, 1, 1), line)
-		draw_rect(Rect2(tx, h + 2.0, 1, 1), line)
+		draw_rect(Rect2(0, 0, width(), Bubbles.ROW_H), Color(0, 0, 0, Bubbles.BG_A))
+		var bar: Color = room.pcol(int(row[2])) if row.size() > 2 else FightView.line_col(room, true)
+		draw_rect(Rect2(0, 0, Bubbles.BAR_W, Bubbles.ROW_H), bar)
+		var x := Bubbles.BAR_W + Bubbles.PAD
+		if row[1] != "":
+			PartyUI.item_icon(self, Vector2(x, (Bubbles.ROW_H - 7.0 * Bubbles.ICON_S) / 2.0), row[1], Bubbles.ICON_S, room)
+			x += _icon_w()
 		var font := get_theme_default_font()
-		var y0 := Bubbles.PAD_Y
-		for r in rows:
-			var x := Bubbles.PAD
-			if r[1] != "":
-				PartyUI.item_icon(self, Vector2(x, y0 + (Bubbles.ROW_H - 7.0 * Bubbles.ICON_S) / 2.0), r[1], Bubbles.ICON_S, room)
-				x += 7.0 * Bubbles.ICON_S + 4.0
-			var base := roundf(y0 + (Bubbles.ROW_H - font.get_height(Bubbles.FONT_SIZE)) / 2.0 + font.get_ascent(Bubbles.FONT_SIZE))
-			for p in r[0]:
-				var s: String = p if p is String else p[0]
-				var col: Color = room.pcol(4 if p is String else int(p[1]))
-				draw_string(_font(p), Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, Bubbles.FONT_SIZE, col)
-				x += _font(p).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, Bubbles.FONT_SIZE).x
-			y0 += Bubbles.ROW_H
+		var base := roundf((Bubbles.ROW_H - font.get_height(Bubbles.FONT_SIZE)) / 2.0 + font.get_ascent(Bubbles.FONT_SIZE))
+		for p in row[0]:
+			var s: String = p if p is String else p[0]
+			var col: Color = room.pcol(4 if p is String else int(p[1]))
+			draw_string(_font(p), Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, Bubbles.FONT_SIZE, col)
+			x += _font(p).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, Bubbles.FONT_SIZE).x
