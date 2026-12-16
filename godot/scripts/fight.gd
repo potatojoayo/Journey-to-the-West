@@ -17,7 +17,8 @@ extends RefCounted
 ## - 기절: 요괴는 다음 자기 차례를 쉬고, 손오공의 다음 턴에도 기절해 있다가(hold) 그다음 자기 차례가 시작될 때 깨어나 바로 움직인다.
 ##   기절해 있는 동안 다시 기절해도 늘지 않는다. 손오공은 다음 차례를 쉬고, 깨어난 차례에는 다시 기절하지 않는다
 ## - 요괴 차례: 칸마다 점수를 매겨(해치울 수 있는 아군·피해 큰 칸, 원거리 요괴는 붙지 않는 칸) 다가가 친다. 못 치면 다가가기만 한다.
-## - 추격(상태, 발밑에 붉은 >> 와 숫자): 둘째 턴(CHASE_FROM)부터 제 차례에 아무도 못 친 요괴는 추격 +1(최대 CHASE_MAX), 추격 n이면 이동 +n.
+## - 추격(상태, 발밑에 붉은 >> 와 숫자): 제 차례에 아무도 못 친 요괴는 추격 +1, 추격 n이면 이동 +n. 턴마다 쌓일 수 있는 데까지만(chase_cap:
+##   첫 턴 0 · 둘째 턴부터 1 · 넷째 턴부터 2, CHASE_AT).
 ##   치면 0으로, 피해를 받으면 모두 사라진다. 기절해 쉬거나 깊은 물에 있는 차례는 그대로. 원거리 요괴는 사거리에서 쏘고, 아군이 둘레 8칸에 붙어 있으면 못 쏘며 상하좌우로 붙은 아군만
 ##   근접으로 친다(공격 절반, 최소 1). 나무·바위가 화살을 막는다
 ## - 장비·부적(Items): 손오공의 fx(효과 이름 → 크기)를 읽는다. 공격·이동·방어는 만들 때 넣고(atk·move·def), 나머지는 그때그때:
@@ -28,8 +29,7 @@ extends RefCounted
 
 const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const BACK := 1            # 등 치기
-const CHASE_MAX := 2       # 추격: 못 친 요괴는 +1씩 최대 이만큼(추격 n = 이동 +n)
-const CHASE_FROM := 2      # 추격은 이 턴의 요괴 차례부터 쌓인다(첫 턴은 다가오기만: 빨라도 셋째 턴부터 이동 +1)
+const CHASE_AT := [2, 4]   # 추격 n+1이 열리는 턴(그 턴의 요괴 차례부터): 2턴에 1까지, 4턴에 2까지. 추격 n = 이동 +n
 const STRETCH_LEN := 4     # 늘어나라 여의봉! 사거리
 const STRETCH_DMG := 2
 const STRETCH_CD := 3      # 1턴에 쓰면 4턴에 다시
@@ -618,6 +618,15 @@ func _hit(t: Unit, n: int, back: bool, crash := false) -> void:
 		_drop_loot(t)
 
 
+## 이번 턴에 추격이 쌓일 수 있는 데까지(CHASE_AT: 2턴에 1, 4턴에 2)
+func chase_cap() -> int:
+	var n := 0
+	for t in CHASE_AT:
+		if turn >= int(t):
+			n += 1
+	return n
+
+
 ## 추격을 n으로(바뀌면 'chase' 이벤트: 화면이 발밑 표시를 그때 바꾼다)
 func _set_chase(u: Unit, n: int) -> void:
 	if u.chase == n:
@@ -756,7 +765,7 @@ func end_player_turn() -> void:
 		if struck:
 			_strike_foe(e, tg)
 		if e.alive():
-			_set_chase(e, 0 if struck else (mini(CHASE_MAX, e.chase + 1) if turn >= CHASE_FROM else e.chase))
+			_set_chase(e, 0 if struck else maxi(e.chase, mini(chase_cap(), e.chase + 1)))
 		_wet_tick(e)
 		_check_end()
 		if phase != "foe":

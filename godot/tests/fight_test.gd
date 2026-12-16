@@ -135,7 +135,7 @@ func _run() -> void:
 	f.end_player_turn()
 	g = f.units[1]
 	check("근접 요괴: 다가와 친다(공격 2)", [Fight.man(g.cell, Vector2i(1, 3)), f.hero().hp], [1, 28])
-	# 못 닿으면 다가가기만 한다. 추격(상태): 둘째 턴부터 못 친 차례마다 +1(최대 2), 추격 n이면 이동 +n · 피해를 받으면 모두 풀린다 · 치면 0
+	# 못 닿으면 다가가기만 한다. 추격(상태): 못 친 차례마다 +1, 턴마다 쌓일 수 있는 데까지(1턴 0 · 2턴 1 · 4턴 2), 추격 n이면 이동 +n · 피해를 받으면 모두 풀린다 · 치면 0
 	f = _fight(Board.new(14, 7), Vector2i(0, 3), [["rock", Vector2i(13, 3)]])
 	f.end_player_turn()
 	g = f.units[1]
@@ -143,11 +143,11 @@ func _run() -> void:
 	f.end_player_turn()
 	ch1 += [g.cell, g.chase, f.events.filter(func(e): return e.e == "chase").map(func(e): return e.n)]
 	f.end_player_turn()
-	ch1 += [g.cell, g.chase, f.move_of(g)]
+	ch1 += [g.cell, g.chase, f.move_of(g), f.events.filter(func(e): return e.e == "chase").size()]
 	f.end_player_turn()
-	ch1 += [g.chase]
-	check("못 닿으면 다가가기만 · 첫 턴은 추격 없음, 둘째 턴부터 +1씩(최대 2), 추격 n이면 이동 +n", ch1,
-		[Vector2i(11, 3), 30, 0, 2, 0, Vector2i(9, 3), 1, [1], Vector2i(6, 3), 2, 4, 2])
+	ch1 += [g.cell, g.chase, f.move_of(g)]
+	check("못 닿으면 다가가기만 · 추격은 1턴 0 · 2턴 1 · 3턴 그대로 1 · 4턴 2, 추격 n이면 이동 +n", ch1,
+		[Vector2i(11, 3), 30, 0, 2, 0, Vector2i(9, 3), 1, [1], Vector2i(6, 3), 1, 3, 0, Vector2i(3, 3), 2, 4])
 	f.events.clear()
 	f._hit(g, 1, false)
 	check("추격 중에 피해를 받으면 추격이 모두 풀린다(이동은 제 이동력)", [g.chase, f.move_of(g), f.events.map(func(e): return e.e)], [0, 2, ["dmg", "chase"]])
