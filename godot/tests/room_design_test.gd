@@ -1506,10 +1506,39 @@ func _inventory(room) -> void:
 	var drawn := [room.loot_nodes.has(lc), room.loot_nodes.has(lc2)]
 	var li: Dictionary = room.look_info(lc2)
 	room._landed()
-	var got1 := [here.has(lc), room.bag.size(), room.party[0].eq.h, room.new_items, room.loot_nodes.has(lc), room.bubbles.lines_of("lead").back()]
-	check("떨어진 장비(필드): 땅에 그림 · 살펴보기는 이름·등급·효과·'밟으면 줍는다' · 밟으면 끼지 않고 주머니에(새 아이템 +1, '얻었다!')",
-		[drawn, li.title, li.sub, li.lines.back(), got1], [[true, true], "번개 쇠테봉", "떨어진 장비 · 희귀 무기", "밟으면 줍는다", [false, 1, null, 1, false, "날쌘 두건을 얻었다!"]])
-	for i in Items.BAG_N - 1:
+	var got1 := [here.has(lc), room.bag.size(), room.party[0].eq.h, room.new_items, room.loot_nodes.has(lc), room.ui.mode, room.ui.gains.size(), room.ui.gain_title, room.ui.gain_sel]
+	check("떨어진 장비(필드): 땅에 그림 · 살펴보기는 이름·등급·효과·'밟으면 줍는다' · 밟으면 끼지 않고 주머니에(새 아이템 +1) · 얻은 장비 상자(커서는 닫기)",
+		[drawn, li.title, li.sub, li.lines.back(), got1], [[true, true], "번개 쇠테봉", "떨어진 장비 · 희귀 무기", "밟으면 줍는다", [false, 1, null, 1, false, "gain", 1, "장비를 얻었다", 1]])
+	# 얻은 장비 상자: 누른 채 들어온 방향키(echo)는 무시 · ←→ 고르기 · 닫기는 그냥 닫는다(새 아이템 수는 그대로, 걷지 않는다)
+	var echo := InputEventKey.new()
+	echo.keycode = KEY_A
+	echo.pressed = true
+	echo.echo = true
+	room._unhandled_input(echo)
+	var g_keys := [room.ui.gain_sel]
+	_key(room, KEY_A)
+	g_keys.append(room.ui.gain_sel)
+	_key(room, KEY_D)
+	g_keys.append(room.ui.gain_sel)
+	_key(room, KEY_SPACE)
+	var g_close := [room.ui.mode, room.new_items, room.player_cell == lc]
+	# 하나 더 주워 ← Space면 주머니 창, 커서는 얻은 장비 · I도 같다
+	here[lc] = {"s": "w", "rar": "r", "ch": "", "name": "쇠테봉 둘", "lines": ["w_atk"]}
+	room._sync_loot()
+	room._landed()
+	_key(room, KEY_A)
+	_key(room, KEY_SPACE)
+	var g_bag := [room.ui.mode, room.ui.idx, room.bag.size() - 1, room.new_items]
+	_key(room, KEY_ESCAPE)
+	here[lc] = {"s": "h", "rar": "m", "ch": "", "name": "두건 셋", "lines": ["h_move"]}
+	room._sync_loot()
+	room._landed()
+	_key(room, KEY_I)
+	var g_i := [room.ui.mode, room.ui.idx, room.bag.size() - 1]
+	_key(room, KEY_ESCAPE)
+	check("얻은 장비 상자: 누른 채 들어온 방향키는 무시 · ←→로 고르고 Space 닫기(걷지 않는다, 새 아이템 수 그대로) · 주머니 열기·I는 주머니 창(커서는 얻은 장비, 수는 0)",
+		[g_keys, g_close, g_bag, g_i], [[1, 0, 1], ["", 1, true], ["bag", 1, 1, 0], ["bag", 2, 2]])
+	while room.bag.size() < Items.BAG_N:
 		room.bag.append(Items.make(rng, "m", "b"))
 	room.player_cell = lc2
 	room._landed()
@@ -1527,8 +1556,8 @@ func _inventory(room) -> void:
 	_key(room, KEY_SPACE)   # 끼면 낀 것은 버린다(주머니가 가득)
 	check("가득 찬 주머니: Enter는 못 넣고, Space로 끼면 원래 것은 버린다", [full_msg.contains("가득"), room.ui.mode, room.party[0].eq.h.name != "날쌘 두건", room.bag.size(), room.toast.text.contains("버렸다")], [true, "", true, Items.BAG_N, true])
 
-	# 주머니 버튼(오른쪽 아래 구석): 새 아이템 수 뱃지 · 누르면 파티 창(수는 0) · 창·살펴보기·전투 동안 숨는다
-	var bb: BagButton = room.bag_btn
+	# 주머니 버튼(오른쪽 아래 구석): 새 아이템 수 뱃지 · 누르면 주머니 창(수는 0) · 창·살펴보기·전투 동안 숨는다
+	var bb: HudButton = room.bag_btn
 	room.new_items = 3
 	room._refresh_hud()
 	var reds := func() -> int: return bb.art.dots.values().filter(func(i): return i == 6).size()
@@ -1552,8 +1581,89 @@ func _inventory(room) -> void:
 	_key(room, KEY_ESCAPE)
 	check("주머니 버튼: 오른쪽 아래 구석, 새 아이템이 있으면 붉은 뱃지(크림 숫자), 알림 글은 그 왼쪽까지 · 살펴보기 동안 숨는다",
 		[bag_now, b_look], [[true, true, true, true, true, true], false])
-	check("주머니 버튼을 누르면 파티 창(새 아이템 수 0, 뱃지 없음, 버튼은 숨는다) → 닫으면 다시 · I 키도 수를 지운다",
-		[b_open, b_close, b_key], [["party", 0, false, 0], ["", true], ["party", 0]])
+	check("주머니 버튼을 누르면 주머니 창(새 아이템 수 0, 뱃지 없음, 버튼은 숨는다) → 닫으면 다시 · I 키도 수를 지운다",
+		[b_open, b_close, b_key], [["bag", 0, false, 0], ["", true], ["bag", 0]])
+	# 캐릭터 버튼: 주머니 버튼 왼쪽([C 키][사람], 뱃지 없음) · 알림 글은 그 왼쪽까지 · 누르면 캐릭터 창(새 아이템 수는 그대로)
+	var cb: HudButton = room.char_btn
+	room.new_items = 2
+	room._refresh_hud()
+	var cbr: Rect2 = cb.get_global_rect()
+	var c_now := [cb.visible, cb.kind, cb.art.dots.values().has(6), cbr.end.x < bb.get_global_rect().position.x, absf(cbr.end.y - bbr.end.y) < 1.0, room.toast.offset_right <= cb.offset_left - room.HUD_MARGIN]
+	cb._gui_input(click)
+	var c_open := [room.ui.mode, room.new_items, cb.visible]
+	_key(room, KEY_ESCAPE)
+	_key(room, KEY_C)
+	var c_key := [room.ui.mode]
+	_key(room, KEY_C)
+	c_key.append(room.ui.mode)
+	_key(room, KEY_I)
+	_key(room, KEY_TAB)
+	c_key.append(room.ui.mode)
+	_key(room, KEY_TAB)
+	c_key.append(room.ui.mode)
+	c_key.append(room.look == null)
+	_key(room, KEY_ESCAPE)
+	c_key.append(room.ui.mode)
+	room.new_items = 0
+	room._refresh_hud()
+	check("캐릭터 버튼: 주머니 버튼 왼쪽, 같은 아래 끝, 뱃지 없음, 알림 글은 그 왼쪽까지 · 누르면 캐릭터 창(새 아이템 수는 그대로, 버튼은 숨는다) · C로 열고 C로 닫는다 · Tab은 주머니 창 ↔ 캐릭터 창(살펴보기로 가지 않는다)",
+		[c_now, c_open, c_key], [[true, "char", false, true, true, true], ["char", 2, false], ["char", "", "char", "bag", true, ""]])
+
+	# 고비 레벨 능력치 점: Lv 5·10…마다 하나 · 캐릭터 버튼·캐릭터 탭 뱃지 · C로 열면 커서가 능력치 줄 · Space 두 번이면 +1
+	var sm := RoomDesign.new_member("wukong")
+	var lv_pts := []
+	while sm.lv < 11:
+		RoomDesign.gain_xp(sm, RoomDesign.xp_need(sm.lv))
+		lv_pts.append(int(sm.pts))
+	var pm: Dictionary = room.party[0]
+	var pts_keep := [pm.get("pts", 0), pm.get("ups", {}).duplicate()]
+	pm["pts"] = 1
+	pm["ups"] = {}
+	room._refresh_hud()
+	var c_reds := func() -> int: return cb.art.dots.values().filter(func(i): return i == 6).size()
+	var st0 := Items.stats(pm)
+	var p_hud := [room.stat_pts(), c_reds.call() > 0]
+	_key(room, KEY_C)
+	var p_open := [room.ui.mode, room.ui.focus, room.ui.idx, room.ui.on_tab]
+	_key(room, KEY_D)
+	_key(room, KEY_D)
+	_key(room, KEY_SPACE)
+	var p_first := [room.ui.idx, int(pm.pts), room.ui.msg.contains("한 번 더")]
+	_key(room, KEY_SPACE)
+	room._refresh_hud()
+	var st1 := Items.stats(pm)
+	var p_up := [int(pm.pts), st1.move - st0.move, st1.atk - st0.atk, room.ui.msg.contains("→"), room.stat_pts(), c_reds.call()]
+	_key(room, KEY_SPACE)
+	var p_none: bool = room.ui.msg.contains("능력치 점이 없다") and room.ui.msg.contains("Lv")
+	_key(room, KEY_X)
+	var p_x: bool = room.ui.msg.contains("되돌리지")
+	_key(room, KEY_S)
+	var p_nav := [room.ui.focus, room.ui.idx]
+	_key(room, KEY_W)
+	p_nav += [room.ui.focus, room.ui.on_tab]
+	_key(room, KEY_W)
+	p_nav += [room.ui.on_tab]
+	_key(room, KEY_A)   # 탭 줄에서 ←: 주머니 창, 커서는 탭 줄에
+	p_nav += [room.ui.mode, room.ui.on_tab]
+	_key(room, KEY_D)   # → 캐릭터 창
+	p_nav += [room.ui.mode, room.ui.on_tab]
+	_key(room, KEY_TAB)   # 탭 줄에서 Tab: 주머니 창, 커서는 탭 줄에
+	p_nav += [room.ui.mode, room.ui.on_tab]
+	_key(room, KEY_S)   # ↓ 목록으로
+	p_nav += [room.ui.on_tab, room.ui.idx]
+	_key(room, KEY_W)   # 맨 위 줄에서 ↑ 탭 줄로
+	p_nav += [room.ui.on_tab]
+	_key(room, KEY_SPACE)   # 탭 줄에서 Space: 목록으로(끼지 않는다)
+	p_nav += [room.ui.on_tab, room.ui.mode]
+	_key(room, KEY_ESCAPE)
+	pm["pts"] = pts_keep[0]
+	pm["ups"] = pts_keep[1]
+	room._refresh_hud()
+	check("고비 레벨: Lv 5·10에 능력치 점 하나씩(Lv 2~11) · 캐릭터 버튼 뱃지 · C로 열면 능력치 줄 · → 두 번 이동, Space 한 번은 묻고 두 번이면 이동 +1(공격은 그대로, 점·뱃지 없어짐) · 점이 없으면 다음 고비 레벨 안내 · X는 되돌리지 않는다",
+		[lv_pts, p_hud, p_open, p_first, p_up, p_none, p_x],
+		[[0, 0, 0, 1, 1, 1, 1, 1, 2, 2], [1, true], ["char", "stat", 0, false], [2, 1, true], [0, 1, 0, true, 0, 0], true, true])
+	check("커서: 능력치 ↓ 장비 맨 위 · ↑ 능력치 · ↑ 탭 줄 · ←→·Tab은 탭 줄에 둔 채 창을 바꾼다 · 주머니 맨 위 줄 ↑ 탭 줄 · ↓·Space로 목록에",
+		p_nav, ["eq", 0, "stat", false, true, "bag", true, "char", true, "bag", true, false, 0, true, false, "bag"])
 
 	# 희귀도 테두리: 그림 둘레 검은 띠(0) + 바깥 희귀도 색(-1), 그림 도트와 겹치지 않는다. 얇게(up 2)는 픽셀 격자
 	var rg := PartyUI.ring_of("h")
@@ -1566,58 +1676,52 @@ func _inventory(room) -> void:
 	check("희귀도 테두리: 그림 모양을 따라 검은 띠 + 바깥 희귀도 색(희귀 금빛 · 일반 크림), 그림과 겹치지 않는다",
 		[rg.values().has(0), rg.values().has(-1), rg_hit, rg.has(Vector2i(3, -2)), rg2.has(Vector2i(6, -2)), PartyUI.rar_slot("r"), PartyUI.rar_slot("m")],
 		[true, true, false, true, true, 7, 4])
-	# 주머니 목록 스크롤: 일곱 줄만 보이고 고른 줄을 따라 내려간다(두 열 함께)
-	room.bag.clear()
-	for i in Items.BAG_N:
-		room.bag.append(vest)
-	room.ui.open_party(0)
+	# 목록 창(주머니·상인) 스크롤: 장비 20줄 · '소모품' 제목 · 2줄. 고른 줄이 보이게(소모품 첫 줄이면 제목까지), 끝은 넘지 않는다
+	var lay: Dictionary = room.ui._two_list(Items.BAG_N, 2)
 	var sc := []
-	for i in [3, 9, 15, 10, 0]:
-		room.ui.idx = i
-		room.ui.fit_bag_scroll()
-		sc.append(room.ui.bag_scroll)
-	room.bag.resize(5)
-	room.ui.idx = 4
-	room.ui.fit_bag_scroll()
-	sc.append(room.ui.bag_scroll)
-	room.ui.close()
-	room.bag.clear()
-	check("주머니 목록: 일곱 줄만 보이고 고른 줄이 보이게 스크롤(줄 3 → 0, 줄 9 → 3, 오른쪽 열 15 → 3, 10 → 0), 일곱 줄 이하면 스크롤 없음",
-		sc, [0, 3, 3, 0, 0, 0])
+	var sc_at := 0
+	for i in [14, 15, 20, 21, 0]:
+		sc_at = room.ui._fit_scroll(sc_at, lay, i, Items.BAG_N)
+		sc.append(sc_at)
+	var lay0: Dictionary = room.ui._two_list(0, 0)
+	check("목록 창 스크롤: 줄 14까지는 그대로 · 15 → 22 · 소모품 첫 줄은 제목까지(166) · 끝(190) · 맨 위로 0 / 둘 다 비면 빈 글 두 줄 자리",
+		[sc, lay.head, lay.end, lay0.head, lay0.end], [[0, 22, 166, 190, 0], 480, 550, 24, 68])
 
-	# 파티 창(I): 주머니 → Space로 끼기(바꾼 것은 주머니로) · 장비 칸 Space로 빼기 · X 두 번 버리기 · 소모품 쓰기
+	# 주머니 창(I): Space로 끼기(바꾼 것은 주머니로) · 아래 소모품 Space 쓰기 · C로 캐릭터 창 · 장비 칸 Space로 빼기 · I로 주머니 창 · X 두 번 버리기
 	room.bag.clear()
 	room.party[0].eq = {"w": null, "h": null, "b": null}
 	room.party[0].hp = 20
 	room.bag.append(vest)
 	room.items["herb"] = 1
 	_key(room, KEY_I)
-	var p0 := [room.ui.mode, room.ui.focus, room.party_hud.visible]
+	var p0 := [room.ui.mode, room.ui.idx, room.party_hud.visible]
 	_key(room, KEY_SPACE)
 	var p1 := [room.party[0].eq.b == vest, room.bag.size(), room.party[0].hp, Items.max_hp(room.party[0])]
-	_key(room, KEY_A)   # 주머니 첫 칸에서 왼쪽 → 장비 칸(무기)
+	_key(room, KEY_SPACE)   # 장비가 빠져 첫 줄은 약초
+	var p2 := [room.ui.idx, room.party[0].hp, room.items.has("herb")]
+	_key(room, KEY_C)
+	var p3 := [room.ui.mode, room.ui.focus, room.party_hud.visible]
 	_key(room, KEY_S)
 	_key(room, KEY_S)   # 몸
 	_key(room, KEY_SPACE)
-	var p2 := [room.ui.focus, room.ui.idx, room.party[0].eq.b, room.bag.size(), room.party[0].hp]
-	_key(room, KEY_D)   # 몸 칸에서 오른쪽 → 소모품
-	var p3 := [room.ui.focus]
-	_key(room, KEY_SPACE)
-	p3 += [room.party[0].hp, room.items.has("herb")]
-	_key(room, KEY_W)   # 주머니로
+	p3 += [room.ui.idx, room.party[0].eq.b, room.bag.size(), room.party[0].hp]
+	_key(room, KEY_X)   # 캐릭터 창에서는 못 버린다
+	p3.append(room.ui.msg.contains("주머니 창"))
+	_key(room, KEY_I)
+	var p4 := [room.ui.mode]
 	_key(room, KEY_X)
-	var p4 := [room.ui.msg.begins_with("한 번 더"), room.bag.size()]
+	p4 += [room.ui.msg.begins_with("한 번 더"), room.bag.size()]
 	_key(room, KEY_X)
 	p4.append(room.bag.size())
 	_key(room, KEY_W)   # 걷지 않는다
 	var cell0: Vector2i = room.player_cell
 	room._physics_process(0.2)
 	_key(room, KEY_ESCAPE)
-	check("파티 창: I로 열고(HUD 숨김) Space로 끼기(체력 20→23) · 몸 칸 Space로 빼기(→20) · 소모품 약초 +5 · X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
+	check("주머니 창: I로 열고(HUD 숨김) Space로 끼기(체력 20→23) · 소모품 약초 +5 · C로 캐릭터 창, 몸 칸 Space로 빼기(→25) · I로 돌아와 X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
 		[p0, p1, p2, p3, p4, room.player_cell == cell0, room.ui.mode, room.party_hud.visible],
-		[["party", "bag", false], [true, 0, 23, 33], ["eq", 2, null, 1, 20], ["cons", 25, false], [true, 1, 0], true, "", true])
+		[["bag", 0, false], [true, 0, 23, 33], [0, 28, false], ["char", "eq", false, 2, null, 1, 25, true], ["bag", true, 1, 0], true, "", true])
 
-	# 살펴보기(Tab): 커서가 손오공 칸에서 시작, 방향키는 커서만 옮긴다, 정보 칸, Space는 손오공 칸이면 파티 창, Tab으로 돌아간다
+	# 살펴보기(Tab): 커서가 손오공 칸에서 시작, 방향키는 커서만 옮긴다, 정보 칸, Space는 손오공 칸이면 캐릭터 창, Tab으로 돌아간다
 	_key(room, KEY_TAB)
 	var lk: LookMode = room.look
 	var l0 := [lk != null, lk.cell == room.player_cell, lk.panel.info.title, lk.panel.info.get("open", false)]
@@ -1631,8 +1735,8 @@ func _inventory(room) -> void:
 	_key(room, KEY_ESCAPE)
 	var l3 := [room.ui.mode, room.look != null]
 	_key(room, KEY_TAB)
-	check("살펴보기: Tab → 커서는 손오공 칸(손오공 정보, Space 됨) · 방향키는 커서만 · Space로 파티 창 · Esc로 창만 닫힘 · Tab으로 돌아감",
-		[l0, l1, l2, l3, room.look == null], [[true, true, "손오공", true], [true, true, true], ["party", true], ["", true], true])
+	check("살펴보기: Tab → 커서는 손오공 칸(손오공 정보, Space 됨) · 방향키는 커서만 · Space로 캐릭터 창 · Esc로 창만 닫힘 · Tab으로 돌아감",
+		[l0, l1, l2, l3, room.look == null], [[true, true, "손오공", true], [true, true, true], ["char", true], ["", true], true])
 	# Shift + 방향키가 고르는 칸: 그쪽 90도 부채꼴 안에서 앞 + 옆×2가 작은 것, 없으면 그쪽 반쪽, 그쪽에 아무도 없으면 제자리
 	var o := Vector2i(5, 5)
 	check("살펴보기 건너뛰기 방향: 부채꼴 먼저 · 가까운 것 · 반쪽 · 없으면 그대로",
@@ -1750,5 +1854,20 @@ func _inventory(room) -> void:
 	check("전투: 공격 3·방어 1(철갑)·이동 5(장비+축지)·체력 30/36(장비)·충돌 +1, 부적은 떨어진다 / 살펴보기: 요괴 정보·닿는 곳·키 상자 숨김, Space로 요괴 창, 손오공은 볼 수만",
 		[f1, f2, room.look == null], [[3, 1, 5, 36, 30, 1, {}], [true, true, false, "foe", true, true], true])
 	check("살펴보기 Shift + 방향키(전투): 그쪽 가장 가까운 캐릭터 칸으로 건너뛴다", j0, [true, true, true])
+	if room.look != null:
+		_key(room, KEY_TAB)
+	# 전투 중에 주운 장비: 머리 위 말풍선만 · 끝나면 얻은 장비 상자로 한 번에(말풍선 줄은 상자를 닫은 뒤)
+	var bag0: int = room.bag.size()
+	room.take_loot({"s": "h", "rar": "m", "ch": "", "name": "싸움 두건", "lines": ["h_move"]}, h.cell)
+	room.take_loot({"s": "w", "rar": "r", "ch": "", "name": "싸움 쇠테봉", "lines": ["w_atk"]}, h.cell)
+	var fg_during := [room.ui.mode, room.fight_gains.size(), room.bubbles.lines_of("lead").back()]
 	room.end_fight("won")
+	var has_coin := func() -> bool: return room.bubbles.lines_of("lead").any(func(l): return l.contains("엽전"))
+	var fg_end := [room.ui.mode, room.ui.gains.size(), room.ui.gain_title, room.gain_says.size() > 0, room.bag.size() - bag0, has_coin.call()]
+	_key(room, KEY_ESCAPE)
+	var fg_after := [room.ui.mode, room.gain_says.is_empty(), has_coin.call()]
+	check("전투 중에 주운 장비는 말풍선만 · 끝나면 '전투에서 장비 2개를 얻었다' 상자 · 닫으면 엽전·경험치 말풍선",
+		[fg_during, fg_end, fg_after], [["", 2, "싸움 쇠테봉을 얻었다!"], ["gain", 2, "전투에서 장비 2개를 얻었다", true, 2, false], ["", true, true]])
+	room.bag = room.bag.filter(func(it): return not String(it.name).begins_with("싸움 "))
+	room.new_items = 0
 	room.enc_on = false

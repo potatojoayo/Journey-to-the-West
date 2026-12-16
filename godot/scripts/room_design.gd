@@ -218,18 +218,21 @@ var party: Array = []           # 파티(맨 앞이 손오공, 넷까지). 캐�
 var coins := 0                  # 엽전(파티 전체)
 var bag: Array = []             # 장비 주머니(파티 공용, Items.BAG_N칸)
 var items := {}                 # 소모품 → 개수(모두 Items.ITEM_N개까지, 필드에서만 쓴다)
-var new_items := 0              # 파티 창을 마지막으로 연 뒤 새로 얻은 장비·소모품 수(주머니 버튼 뱃지). 파티 창을 열면 0
+var new_items := 0              # 주머니 창을 마지막으로 연 뒤 새로 얻은 장비·소모품 수(주머니 버튼 뱃지). 주머니 창을 열면 0
 var ground_loot := {}           # 땅에 떨어진 장비: 방 자리 → {칸: 아이템}. 전투에서 요괴가 떨어뜨리고, 밟으면 줍는다(안 주우면 그 방에 남는다)
 var loot_nodes := {}            # 지금 방의 떨어진 장비 그림: 칸 → LootArt
 var shops := {}                 # 상인방 자리 → 남은 물건(처음 말을 걸 때 정한다)
 var box_open := {}              # 연 작은 함: Vector3i(방 x, 방 y, 칸 번호)
 var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 부딪히면 연다)
 var loot_rng := RandomNumberGenerator.new()   # 장비·작은 함 굴리기
-var ui: PartyUI                 # 화면 가운데 창(파티 창·장비 고르기·상인·요괴 정보)
+var ui: PartyUI                 # 화면 가운데 창(주머니·캐릭터 창 · 장비 고르기 · 상인 · 요괴 정보)
 var look: LookMode              # 살펴보기(Tab) 중이면 커서
 var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과
 var yogi_hud: Control           # 작은 지도 아래 요기 HUD(HudArt): 지금 방의 요기 단계
-var bag_btn: BagButton          # 오른쪽 아래 구석 주머니 버튼: [I 키][복주머니 + 새 아이템 뱃지], 누르면 파티 창
+var fight_gains: Array = []     # 이 전투에서 주운 장비(전투가 끝나면 얻은 장비 상자로 한 번에)
+var gain_says: Array = []       # 전투 끝 말풍선 줄(얻은 장비 상자를 닫으면 띄운다)
+var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: [I 키][복주머니 + 새 아이템 뱃지], 누르면 주머니 창
+var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: [C 키][사람], 누르면 캐릭터 창
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
@@ -2193,7 +2196,7 @@ static func xp_need(lv: int) -> int:
 ## 새 파티원(Lv 1, 체력 가득)
 static func new_member(id: String) -> Dictionary:
 	var mx: int = CHAR_HP[id]
-	return {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}}
+	return {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}, "pts": 0, "ups": {}}
 
 
 ## 방 p의 요기 단계: 시작방에서 YOGI_DIST 방마다 한 단계(1부터). 5를 넘으면 폭주(HUD에 +N). 숨은 요괴와 싸워 오르는 몫은 전투가 생기면 더한다
@@ -2243,6 +2246,7 @@ const XP_YOGI := 25       # 요기 단계마다 경험치 +25%
 const COIN_RAND := 6      # 무리 처치 엽전 6±2(정예 ×2)
 const COIN_YOGI := 25     # 요기 단계마다 엽전 +25%
 const LV_HP := 3          # 레벨 업: 최대 체력 +3, 지금 체력도 +3
+const STAT_LV := 5        # 고비 레벨: Lv 5·10·15…마다 능력치 점 1(캐릭터 창에서 공격·방어·이동·기술 중 하나 +1)
 var enc_rng := RandomNumberGenerator.new()
 var enc_on := true        # E로 끄고 켠다(방 둘러보기)
 var steps := 0            # 던전에서 걸은 걸음
@@ -2339,6 +2343,7 @@ func start_fight() -> void:
 	if fight_view != null:
 		return
 	bubbles.clear()
+	fight_gains = []
 	var elite: bool = room_type.get(room_pos, "field") == "elite" and room_todo.has(room_pos)
 	_enc_fire()
 	fight_elite = elite
@@ -2443,14 +2448,20 @@ func loot_fall(from: Vector2i, at: Vector2i) -> void:
 		loot_nodes[at].fall_from(foot(from) - Vector2(0, 1))
 
 
-## 떨어진 장비를 주웠다: 주머니에(새 아이템 +1), 대표 캐릭터가 '이름을 얻었다!'. 땅에서는 치운다
+## 떨어진 장비를 주웠다: 주머니에(새 아이템 +1), 땅에서는 치운다. 필드에서는 얻은 장비 상자(ui gain)를 띄우고,
+## 전투 중에는 대표 캐릭터 머리 위에 '이름을 얻었다!'만(fight_gains에 모았다가 전투가 끝나면 한 번에 상자로)
 func take_loot(it: Dictionary, at: Vector2i) -> void:
 	loot_here().erase(at)
 	bag.append(it)
 	new_items += 1
 	_sync_loot()
-	var rare: bool = it.rar == "r"
-	bubbles.say("lead", [[got_parts(it.name, 7 if rare else 4, rare), it.s, 7 if rare else 4, it.rar]])
+	if fight_view == null and not ui.is_open():
+		ui.open_gain([it], "장비를 얻었다")
+	else:
+		if fight_view != null:
+			fight_gains.append(it)
+		var rare: bool = it.rar == "r"
+		bubbles.say("lead", [[got_parts(it.name, 7 if rare else 4, rare), it.s, 7 if rare else 4, it.rar]])
 	_refresh_hud()
 
 
@@ -2471,12 +2482,15 @@ func end_fight(how: String) -> void:
 			var xp := roundi(XP_RANDOM * yogi_mul(fight_stage, XP_YOGI) * (1.5 if fight_elite else 1.0) * (1.0 + int(g.get("xp", 0)) / 100.0))
 			var coin := roundi((COIN_RAND + enc_rng.randi_range(-2, 2)) * yogi_mul(fight_stage, COIN_YOGI) * (2.0 if fight_elite else 1.0))
 			coins += coin
+			var pts0 := int(m.get("pts", 0))
 			var ups := gain_xp(m, xp)
 			var cs := "엽전 %d닢" % coin
 			var xs := "경험치 %d" % xp
 			says.append([[[cs, 7], Bubbles.josa(cs, "과", "와") + " ", [xs, 3], Bubbles.josa(xs, "을", "를") + " 얻었다!"], "", 3])
 			if ups > 0:
 				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d" % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups))], "", 7])
+				if int(m.get("pts", 0)) > pts0:
+					says.append([[["능력치 점 +%d" % (int(m.pts) - pts0), 7, true], " · 캐릭터 창(C)에서 올린다"], "", 7])
 			if fight_elite:
 				room_todo.erase(room_pos)
 			Items.heal(m, int(g.get("rest", 0)))
@@ -2489,6 +2503,7 @@ func end_fight(how: String) -> void:
 	last_fight = steps
 	_enc_quiet_now()
 	if how == "lost":
+		fight_gains = []
 		party = [new_member("wukong")]
 		coins = 0
 		bag.clear()
@@ -2503,10 +2518,18 @@ func end_fight(how: String) -> void:
 	if not fight_elite and room_stage(room_pos) > fight_stage:
 		says.append([["이 방의 요기가 짙어졌다…"], "", 6])
 	_refresh_hud()
+	if not fight_gains.is_empty() and not ui.is_open():   # 전투에서 주운 장비는 상자로 한 번에, 말풍선은 상자를 닫은 뒤
+		var n := fight_gains.size()
+		bubbles.clear()   # 전투 중 '얻었다!' 말풍선이 남아 있으면 거둔다(상자에 다 있다)
+		ui.open_gain(fight_gains, "전투에서 장비를 얻었다" if n == 1 else "전투에서 장비 %d개를 얻었다" % n)
+		fight_gains = []
+		gain_says = says
+		return
+	fight_gains = []
 	bubbles.say("lead", says)
 
 
-## 경험치를 받고 넘치는 만큼 레벨 업(최대 체력 +LV_HP, 지금 체력도). 오른 레벨 수
+## 경험치를 받고 넘치는 만큼 레벨 업(최대 체력 +LV_HP, 지금 체력도. 고비 레벨 STAT_LV마다 능력치 점 1). 오른 레벨 수
 static func gain_xp(m: Dictionary, xp: int) -> int:
 	m["xp"] += xp
 	var n := 0
@@ -2515,7 +2538,17 @@ static func gain_xp(m: Dictionary, xp: int) -> int:
 		m["lv"] += 1
 		m["max"] += LV_HP
 		m["hp"] += LV_HP
+		if m["lv"] % STAT_LV == 0:
+			m["pts"] = int(m.get("pts", 0)) + 1
 		n += 1
+	return n
+
+
+## 파티의 남은 능력치 점(캐릭터 버튼 뱃지)
+func stat_pts() -> int:
+	var n := 0
+	for m in party:
+		n += int(m.get("pts", 0))
 	return n
 
 
@@ -2795,12 +2828,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if look.handle(event):
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_TAB, KEY_I] \
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_TAB, KEY_I, KEY_C] \
 			and not sliding and not full_map.visible and (fight_view == null or fight_view.can_act()):
 		if event.keycode == KEY_TAB:
 			set_look(true)
 		else:
-			open_party_window()
+			open_window("bag" if event.keycode == KEY_I else "char")
 		get_viewport().set_input_as_handled()
 		return
 	if fight_view != null:
@@ -2869,13 +2902,20 @@ func ui_closed() -> void:
 	if look != null:
 		look.refresh()
 	_refresh_ui()
+	if not gain_says.is_empty() and not ui.is_open():   # 전투 끝 얻은 장비 상자를 닫았으면 미뤄 둔 말풍선(엽전·경험치·레벨 업)
+		var says := gain_says
+		gain_says = []
+		bubbles.say("lead", says)
 
 
-## 파티 창 열기(I 키 · 주머니 버튼): 창이 이미 떠 있거나 방을 넘어가는 중·전체 지도·살펴보기면 안 연다
-func open_party_window() -> void:
+## 주머니 창(bag: I 키 · 주머니 버튼) · 캐릭터 창(char: C 키) 열기. 창이 이미 떠 있거나 방을 넘어가는 중·전체 지도·살펴보기면 안 연다
+func open_window(kind: String) -> void:
 	if ui.is_open() or sliding or full_map.visible or look != null or (fight_view != null and not fight_view.can_act()):
 		return
-	ui.open_party(0)
+	if kind == "bag":
+		ui.open_bag(0)
+	else:
+		ui.open_char(0)
 	_refresh_ui()
 
 
@@ -2920,18 +2960,18 @@ func look_threat(c: Vector2i) -> Dictionary:
 	return fight_view.fight.threat(u) if u != null and not u.ally else {}
 
 
-## Space: 커서 아래 캐릭터를 자세히(아군 → 파티 창, 요괴 → 요괴 정보)
+## Space: 커서 아래 캐릭터를 자세히(아군 → 캐릭터 창, 요괴 → 요괴 정보)
 func look_open(c: Vector2i) -> void:
 	if fight_view != null:
 		var u: Fight.Unit = fight_view.fight.unit_at(c)
 		if u == null:
 			return
 		if u.ally:
-			ui.open_party(0)
+			ui.open_char(0)
 		else:
 			ui.open_foe(u, fight_view.fight)
 	elif c == player_cell:
-		ui.open_party(0)
+		ui.open_char(0)
 	_refresh_ui()
 
 
@@ -3075,13 +3115,17 @@ func _build_hud() -> void:
 	toast.add_theme_constant_override("outline_size", 5)
 	toast.visible = false
 	layer.add_child(toast)
-	bag_btn = BagButton.new()
+	bag_btn = HudButton.new()
 	bag_btn.room = self
 	layer.add_child(bag_btn)
+	char_btn = HudButton.new()
+	char_btn.room = self
+	char_btn.kind = "char"
+	layer.add_child(char_btn)
 	bubbles = Bubbles.new()
 	bubbles.room = self
 	layer.add_child(bubbles)
-	var top := CanvasLayer.new()   # 창(파티 창·장비 고르기·상인·요괴 정보)은 HUD 위에
+	var top := CanvasLayer.new()   # 창(주머니·캐릭터 창 · 장비 고르기 · 상인 · 요괴 정보)은 HUD 위에
 	top.layer = 3
 	add_child(top)
 	ui = PartyUI.new(self)
@@ -3100,9 +3144,11 @@ func _refresh_hud() -> void:
 		var fighting := fight_view != null
 		party_hud.visible = not fighting and not full_map.visible and not (ui != null and ui.is_open())
 		bag_btn.refresh()
+		char_btn.refresh()
 		bag_btn.visible = party_hud.visible and look == null   # 살펴보기 정보 칸·키가 그 자리에 뜬다
+		char_btn.visible = bag_btn.visible
 		toast.offset_left = 0 if fighting else HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
-		toast.offset_right = 0 if fighting else bag_btn.offset_left - HUD_MARGIN
+		toast.offset_right = 0 if fighting else char_btn.offset_left - HUD_MARGIN
 		toast.offset_top = -34 - (FightView.BAR_UP + 4 if fighting else 0)
 		toast.offset_bottom = -14 - (FightView.BAR_UP + 4 if fighting else 0)
 	if full_map != null and full_map.visible:
@@ -3846,6 +3892,8 @@ class HudArt extends Control:
 	const TALISMAN := ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."]            # 부적(m = 표시 색)
 	const LOTUS := ["..m..", ".mmm.", "m.m.m", "mmmmm", ".mmm."]                                   # 절 축복·업보
 	const POUCH := ["..7...7..", "...7.7...", "..55755..", "...555...", "..55555..", ".5554555.", ".5544455.", ".5555555.", "..55555.."]   # 복주머니 9×9: 금빛 끈, 갈색 몸, 크림 무늬
+	const FIGURE := ["..77777..", "..74447..", "..4e4e4..", "..44444..", "...444...", "..55755..", ".5557555.", ".5557555.", ".5555555."]   # 캐릭터 버튼 9×9: 금테 두른 머리, 갈색 옷에 금빛 섶
+	const CHAR_W := 15            # 캐릭터 버튼 그림 자리(도트): 사람 9 + 머리 오른쪽 밖 뱃지(8부터 한 자리 7)
 	const BAG_Y := 3              # 주머니 그림 위로 뱃지가 올라올 자리(도트)
 	const BAG_W := 13             # 주머니 버튼 그림 자리(도트): 주머니 9 + 한 자리 뱃지가 오른쪽으로 나가는 만큼
 	const BAG_H := 12
@@ -3858,7 +3906,7 @@ class HudArt extends Control:
 	var edge := {}                # 그림 둘레 1도트(검은 테두리)
 	var size_d := Vector2i.ZERO   # 그림 크기(도트)
 	var shade: ImageTexture
-	var at := Vector2.ZERO        # bag: 그림 (0, 0) 도트가 놓일 부모 안 자리(화면 픽셀)
+	var at := Vector2.ZERO        # bag·char: 그림 (0, 0) 도트가 놓일 부모 안 자리(화면 픽셀)
 
 	func _init() -> void:
 		scale = Vector2.ONE * RoomDesign.MAP_SCALE
@@ -3927,7 +3975,10 @@ class HudArt extends Control:
 	## bag(주머니 버튼): 복주머니, 새 아이템이 있으면 오른쪽 위에 붉은 둥근 칸 + 크림 숫자(99까지). 겹친 자리 둘레는 검은 도트로 끊는다
 	func _build_bag() -> void:
 		_pattern(0, BAG_Y, POUCH)
-		var n: int = room.new_items
+		_badge(room.new_items)
+
+	## 그림 오른쪽 위 붉은 둥근 칸(왼쪽 끝 x0 도트)에 크림 숫자 n(0이면 없음). 뱃지가 덮은 그림 둘레는 검은 도트로 끊는다
+	func _badge(n: int, x0 := 6) -> void:
 		if n <= 0:
 			return
 		var before := dots.duplicate()
@@ -3937,8 +3988,8 @@ class HudArt extends Control:
 			for y in 7:
 				if (x == 0 or x == w - 1) and (y == 0 or y == 6):
 					continue
-				_put(6 + x, y, 6)
-		_text(8, 1, t, 4)
+				_put(x0 + x, y, 6)
+		_text(x0 + 2, 1, t, 4)
 		var fresh := {}
 		for p in dots:
 			if not before.has(p) or before[p] != dots[p]:
@@ -3959,6 +4010,9 @@ class HudArt extends Control:
 				_build_party()
 			"bag":
 				_build_bag()
+			"char":
+				_pattern(0, BAG_Y, FIGURE)   # 주머니와 같은 높이(아래 끝을 맞춘다)
+				_badge(room.stat_pts(), 8)   # 남은 능력치 점: 머리를 가리지 않게 머리 오른쪽 밖에
 			_:
 				_build_yogi()
 		size_d = Vector2i.ZERO
@@ -3973,7 +4027,7 @@ class HudArt extends Control:
 		_build_shade()
 		var k: int = RoomDesign.MAP_SCALE
 		var m: int = RoomDesign.HUD_MARGIN
-		if kind == "bag":     # 부모(주머니 버튼) 안 at 자리
+		if kind in ["bag", "char"]:     # 부모(주머니·캐릭터 버튼) 안 at 자리
 			anchor_left = 0.0
 			anchor_right = 0.0
 			anchor_top = 0.0

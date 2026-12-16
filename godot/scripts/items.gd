@@ -29,6 +29,15 @@ const SLOT_NAME := {"w": "무기", "h": "머리", "b": "몸"}
 const RAR_NAME := {"m": "일반", "r": "희귀"}
 ## 캐릭터 바탕 능력치(체력은 RoomDesign.CHAR_HP와 레벨). 기술은 출혈·독·화상과 회복에 더하는 몫(그 규칙이 생기면 쓴다)
 const CHARS := {"wukong": {"name": "손오공", "atk": 2, "move": 3, "def": 0, "tech": 1}}
+## 고비 레벨에 능력치 점으로 올리는 넷(캐릭터 창 능력치 줄 순서)
+const STAT_KEYS := ["atk", "def", "move", "tech"]
+const STAT_NAME := {"atk": "공격", "def": "방어", "move": "이동", "tech": "기술"}
+const STAT_DESC := {
+	"atk": "찌르기로 요괴에게 주는 피해",
+	"def": "요괴에게 직접 맞는 피해를 이만큼 줄인다(최소 1은 들어간다)",
+	"move": "전투에서 한 턴에 걸을 수 있는 걸음 수",
+	"tech": "요괴를 밀어 나무·바위·다른 요괴에 부딪히게 하면 주는 피해(충돌). 장비의 충돌 줄은 따로 더한다",
+}
 const BASE := {
 	"w": {"wukong": ["무쇠봉", "박달봉", "쇠테봉", "흑풍동 소나무봉", "대나무봉", "쇠몽둥이"]},
 	"h": ["두건", "쇠 머리띠", "관음원 승모", "늑대 이빨 머리띠", "삿갓", "가죽 두건"],
@@ -65,7 +74,7 @@ const AFX := {
 	"b_last": {"s": "b", "r": "r", "t": "전투마다 한 번, 쓰러질 피해를 체력 1로 버틴다", "fx": "last"},
 }
 
-## 소모품(필드의 파티 창에서만 쓴다). 부적은 파티 모두에게 붙어 다음 전투 하나 동안
+## 소모품(필드의 주머니 창에서만 쓴다). 부적은 파티 모두에게 붙어 다음 전투 하나 동안
 const CONS := {
 	"herb": {"name": "약초", "desc": "파티 전원 체력 +%d" % HERB},
 	"geumgang": {"name": "금강 부적", "desc": "다음 전투 하나 동안 공격 +1(기본 공격과 스킬이 직접 주는 피해)"},
@@ -214,8 +223,25 @@ static func fx(m: Dictionary) -> Dictionary:
 static func stats(m: Dictionary) -> Dictionary:
 	var c: Dictionary = CHARS.get(m.id, CHARS.wukong)
 	var g := fx(m)
-	return {"max": int(m.max) + int(g.get("hp", 0)), "atk": int(c.atk) + int(g.get("atk", 0)), "def": int(c.def) + int(g.get("def", 0)),
-		"move": int(c.move) + int(g.get("move", 0)), "tech": int(c.tech)}
+	return {"max": int(m.max) + int(g.get("hp", 0)), "atk": int(c.atk) + int(g.get("atk", 0)) + up_of(m, "atk"),
+		"def": int(c.def) + int(g.get("def", 0)) + up_of(m, "def"), "move": int(c.move) + int(g.get("move", 0)) + up_of(m, "move"),
+		"tech": int(c.tech) + up_of(m, "tech")}
+
+
+## 능력치 점으로 올린 만큼(m.ups)
+static func up_of(m: Dictionary, k: String) -> int:
+	return int(m.get("ups", {}).get(k, 0))
+
+
+## 능력치 점 하나로 k를 +1(점이 없으면 false). 되돌리지 않는다
+static func raise(m: Dictionary, k: String) -> bool:
+	if int(m.get("pts", 0)) <= 0:
+		return false
+	m["pts"] = int(m.pts) - 1
+	if not m.has("ups"):
+		m["ups"] = {}
+	m.ups[k] = up_of(m, k) + 1
+	return true
 
 
 static func max_hp(m: Dictionary) -> int:
