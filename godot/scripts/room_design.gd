@@ -1959,7 +1959,9 @@ func _touch_object(c: Vector2i) -> void:
 	touched = c
 	var kind: String = obj_cells[c]
 	if kind == "chest":
-		if room_todo.has(room_pos):
+		if room_todo.has(room_pos) and bag.size() >= Items.BAG_N:   # 가져갈 자리가 없으면 열지 않고 둔다
+			show_toast("주머니가 가득 찼다(%d칸) · 비우고 다시 열자" % Items.BAG_N)
+		elif room_todo.has(room_pos):
 			room_todo.erase(room_pos)
 			obj_sprite.region_rect.position.x = OBJ_FRAME["chest_open"] * 32
 			ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", Items.chest_opts(loot_rng))
@@ -2384,7 +2386,8 @@ func start_fight() -> void:
 	_refresh_hud()
 
 
-## 부적(파티 모두에게 붙어 다음 전투 하나): 금강 공격(직접 피해) +1 · 철갑 방어 +1 · 축지 이동 +1. 이 전투에 쓰고 떼어 낸다
+## 부적(주머니 창에서 고른 동료 하나에게 붙어 다음 전투 하나): 금강 공격(직접 피해) +1 · 철갑 방어 +1 · 축지 이동 +1.
+## 지금 싸우는 건 손오공(party[0])뿐이라 손오공에게 붙은 것만 쓰이고 떨어진다. 동료에게 붙인 것은 그 동료가 싸울 때까지 남는다
 func _use_charms(h: Fight.Unit) -> void:
 	var b: Dictionary = party[0]["buffs"]
 	if b.has("geumgang"):
@@ -2393,7 +2396,7 @@ func _use_charms(h: Fight.Unit) -> void:
 		h.def += 1
 	if b.has("chukji"):
 		h.move += 1
-	for m in party:
+	for m in [party[0]]:   # 이 전투에 나선 동료(지금은 손오공뿐)
 		for k in Items.CHARMS:
 			if m["buffs"].has(k):
 				m["buffs"][k] -= 1
@@ -3065,11 +3068,9 @@ func _unit_info(u: Fight.Unit, c: Vector2i) -> Dictionary:
 	if u.ally:
 		return {"title": u.name, "sub": ground, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
 			"stats": "공격 %d · 방어 %d · 이동 %d" % [u.atk + u.f("dmg"), u.def, f.move_of(u)]}
-	if lines.is_empty() and u.chase > 0:
-		lines.append("치지 못해 쫓아오는 중: 이동 +%d" % u.chase)
 	lines.append("붉은 선: 다음 차례에 칠 수 있는 곳" if not f.threat(u).is_empty() else "다음 차례에 칠 수 있는 곳이 없다")
 	return {"title": u.name, "sub": ground, "slot": 6 if u.elite else 4, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
-		"stats": "공격 %d · 이동 %d · %s" % [u.atk, f.move_of(u) + u.chase, "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"]}
+		"stats": "공격 %d · 이동 %d · %s" % [u.atk, f.move_of(u), "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"]}
 
 
 # ---------- 화면 위 글 ----------

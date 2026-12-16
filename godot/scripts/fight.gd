@@ -16,8 +16,8 @@ extends RefCounted
 ## - 등 치기: 요괴가 바라보는 반대쪽(대각선까지 90도 부채꼴)에서 직접 피해를 주면 +1. 행동을 시작할 때의 방향으로 본다
 ## - 기절: 요괴는 다음 자기 차례를 쉬고, 손오공의 다음 턴에도 기절해 있다가(hold) 그다음 자기 차례가 시작될 때 깨어나 바로 움직인다.
 ##   기절해 있는 동안 다시 기절해도 늘지 않는다. 손오공은 다음 차례를 쉬고, 깨어난 차례에는 다시 기절하지 않는다
-## - 요괴 차례: 칸마다 점수를 매겨(해치울 수 있는 아군·피해 큰 칸, 원거리 요괴는 붙지 않는 칸) 다가가 친다. 못 치면 다가가기만 하고
-##   다음 턴 이동 +1(추격, 최대 +2). 원거리 요괴는 사거리에서 쏘고, 아군이 둘레 8칸에 붙어 있으면 못 쏘며 상하좌우로 붙은 아군만
+## - 요괴 차례: 칸마다 점수를 매겨(해치울 수 있는 아군·피해 큰 칸, 원거리 요괴는 붙지 않는 칸) 다가가 친다. 못 치면 다가가기만 한다
+##   (이동은 늘 제 이동력: 못 친 요괴가 다음 턴 더 빨라지던 추격은 뺐다). 원거리 요괴는 사거리에서 쏘고, 아군이 둘레 8칸에 붙어 있으면 못 쏘며 상하좌우로 붙은 아군만
 ##   근접으로 친다(공격 절반, 최소 1). 나무·바위가 화살을 막는다
 ## - 장비·부적(Items): 손오공의 fx(효과 이름 → 크기)를 읽는다. 공격·이동·방어는 만들 때 넣고(atk·move·def), 나머지는 그때그때:
 ##   dmg(부적, 직접 피해 +) · vs(이미 기절해 있던 요괴 +) · push_stun(찌르기가 기절해 있던 요괴를 더 민다) · stretch_dmg · stretch_cd ·
@@ -27,7 +27,6 @@ extends RefCounted
 
 const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const BACK := 1            # 등 치기
-const CHASE_MAX := 2       # 추격: 못 친 요괴의 다음 이동 +1, 최대 +2
 const STRETCH_LEN := 4     # 늘어나라 여의봉! 사거리
 const STRETCH_DMG := 2
 const STRETCH_CD := 3      # 1턴에 쓰면 4턴에 다시
@@ -71,7 +70,6 @@ class Unit:
 	var stun := 0             # 쉬어야 할 자기 차례 수
 	var hold := 0             # 요괴: 쉬고 난 뒤 아직 기절(다음 자기 차례가 시작될 때 깨어난다)
 	var imm := 0              # 아군: 막 깨어나 이번 차례에는 기절하지 않는다
-	var chase := 0
 	var cool := 0             # 손오공: 늘어나라 여의봉! 남은 쿨타임
 	var acted := false
 	var origin := Vector2i.ZERO   # 아군: 이번 턴 시작 칸
@@ -97,7 +95,7 @@ class Unit:
 
 	func copy() -> Unit:
 		var u := Unit.new()
-		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "used_skill", "killed", "stunned_one", "lasted"]:
+		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "cool", "acted", "origin", "elite", "wet", "soak", "def", "used_skill", "killed", "stunned_one", "lasted"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
 		return u
@@ -742,7 +740,6 @@ func end_player_turn() -> void:
 		var tg: Unit = plan.target
 		if tg != null and tg.alive() and can_hit(e, e.cell, tg.cell):
 			_strike_foe(e, tg)
-		e.chase = 0 if tg != null else mini(CHASE_MAX, e.chase + 1)
 		_wet_tick(e)
 		_check_end()
 		if phase != "foe":
@@ -784,7 +781,7 @@ func threat(e: Unit) -> Dictionary:
 	var out := {}
 	if e == null or e.ally or not e.alive() or e.stun > 0 or in_deep(e):
 		return out
-	var m := bfs(e, e.cell, move_of(e) + e.chase)
+	var m := bfs(e, e.cell, move_of(e))
 	for k in m:
 		var o := unit_at(k)
 		if o != null and o != e:
@@ -852,7 +849,7 @@ func plan_of(e: Unit) -> Dictionary:
 	var al := allies()
 	if al.is_empty():
 		return {"path": [], "target": null}
-	var mv := move_of(e) + e.chase
+	var mv := move_of(e)
 	var m := bfs(e, e.cell, 30)
 	var best = null
 	var far = null

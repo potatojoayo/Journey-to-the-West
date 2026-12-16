@@ -1488,18 +1488,22 @@ func _inventory(room) -> void:
 	m.hp = 3
 	Items.wear(m, "b", null)
 	check("장비: 최대 체력 +3 → 33/28 · 바꿔 +6 → 36/31·방어 1 · 체력 3에서 빼면 1(쓰러지지 않는다)", [w1, w2, m.hp, Items.max_hp(m)], [[33, 28], [36, 31, 1], 1, 30])
-	# 소모품: 약초는 파티 전원 +5(가득하면 못 씀), 부적은 다음 전투 하나(같은 부적은 하나만)
-	var pt: Array = [room.new_member("wukong")]
+	# 소모품: 고른 동료 하나에게. 약초 +5(가득하면 못 씀), 부적은 다음 전투 하나(같은 부적은 한 동료에 하나만)
+	var pt: Array = [room.new_member("wukong"), room.new_member("bajie")]
 	var its := {"herb": 1, "geumgang": 2}
-	var u1 := Items.use(pt, its, "herb")
+	var u1 := Items.use(pt[0], its, "herb")
 	pt[0].hp = 20
-	var u2 := Items.use(pt, its, "herb")
-	var hp_herb: int = pt[0].hp
+	pt[1].hp = 10
+	var u2 := Items.use(pt[0], its, "herb")
+	var hp_herb := [pt[0].hp, pt[1].hp]
 	its["herb"] = 1
-	var u3 := Items.use(pt, its, "herb")
-	var u4 := Items.use(pt, its, "geumgang")
-	var u5 := Items.use(pt, its, "geumgang")
-	check("소모품: 가득하면 약초 못 씀 · 약초 +5 · 다 쓰면 없다 · 금강 부적은 하나만 붙는다", [u1, u2, hp_herb, u3, u4, u5, pt[0].buffs, its], ["모두 체력이 가득하다", "", 25, "", "", "같은 부적은 한 전투에 하나만", {"geumgang": 1}, {"geumgang": 1}])
+	var u3 := Items.use(pt[0], its, "herb")
+	var u4 := Items.use(pt[0], its, "geumgang")
+	var u5 := Items.use(pt[0], its, "geumgang")
+	var u6 := Items.use(pt[1], its, "geumgang")
+	check("소모품: 고른 동료 하나에게 · 가득하면 약초 못 씀 · 약초 +5(다른 동료는 그대로) · 다 쓰면 없다 · 금강 부적은 한 동료에 하나 · 다른 동료에게는 붙는다",
+		[u1, u2, hp_herb, u3, u4, u5, u6, pt[0].buffs, pt[1].buffs, its],
+		["체력이 가득하다", "", [25, 10], "", "", "이미 붙어 있다(같은 부적은 하나만)", "", {"geumgang": 1}, {"geumgang": 1}, {}])
 
 	# 땅에 떨어진 장비(필드): 그림이 놓이고, 살펴보기에 뜨고, 밟으면 주머니에(끼지 않는다) → 주머니가 가득 차면 그 자리에 남는다
 	room.party = [room.new_member("wukong")]
@@ -1564,13 +1568,42 @@ func _inventory(room) -> void:
 	here.clear()
 	room._sync_loot()
 	room.enc_next = keep_enc
-	# 가득 찬 주머니로 장비를 고르는 창(끼면 낀 것은 버린다)
-	room.party[0].eq.h = {"s": "h", "rar": "m", "ch": "", "name": "날쌘 두건", "lines": ["h_move"]}
-	room.ui.open_pick("주머니가 가득 찼다", "끼거나(낀 것은 버린다) 두고 간다", [Items.make(rng, "m", "h")], true)
-	_key(room, KEY_ENTER)   # 가득 차 못 넣는다
-	var full_msg: String = room.ui.msg
-	_key(room, KEY_SPACE)   # 끼면 낀 것은 버린다(주머니가 가득)
-	check("가득 찬 주머니: Enter는 못 넣고, Space로 끼면 원래 것은 버린다", [full_msg.contains("가득"), room.ui.mode, room.party[0].eq.h.name != "날쌘 두건", room.bag.size(), room.toast.text.contains("버렸다")], [true, "", true, Items.BAG_N, true])
+	# 궤짝: 주머니가 가득하면 열지 않고 둔다(할 일 남음) · 자리가 있으면 셋 중 하나를 Space로 가져간다(바로 끼지 않는다)
+	var cc: Vector2i = room.player_cell + Vector2i(1, 0)
+	var keep_obj: Dictionary = room.obj_cells.duplicate()
+	var keep_todo: Dictionary = room.room_todo.duplicate()
+	room.obj_cells[cc] = "chest"
+	room.room_todo[room.room_pos] = true
+	room.touched = room.NO_CELL
+	room._touch_object(cc)
+	var ch1 := [room.ui.mode, room.room_todo.has(room.room_pos), room.toast.text.contains("가득")]
+	room.bag.pop_back()
+	room.party[0].eq.h = null
+	room.ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", Items.chest_opts(rng))
+	ch1 += [room.ui.mode]
+	_key(room, KEY_D)
+	var took: Dictionary = room.ui.picks[0].opts[1]
+	_key(room, KEY_SPACE)
+	ch1 += [room.ui.mode, room.bag.back() == took, room.bag.size(), room.party[0].eq.h, room.toast.text.contains("주머니에")]
+	room.obj_cells = keep_obj
+	room.room_todo = keep_todo
+	room.touched = room.NO_CELL
+	check("궤짝: 주머니가 가득하면 열지 않는다(할 일 남음) · 열면 Space로 고른 것을 주머니에 가져간다(끼지 않는다)",
+		ch1, ["", true, true, "pick", "", true, Items.BAG_N, null, true])
+	# 궤짝·상인 물건은 칸과 효과 줄이 같은 것이 둘 나오지 않는다(이름 바탕이 달라도)
+	var dup := 0
+	var drng := RandomNumberGenerator.new()
+	for sd in 300:
+		drng.seed = sd
+		for lst in [Items.chest_opts(drng), Items.shop_stock(drng)]:
+			for i in lst.size():
+				for j in range(i + 1, lst.size()):
+					if Items.same(lst[i], lst[j]):
+						dup += 1
+	var sa := {"s": "w", "rar": "m", "ch": "wukong", "name": "날카로운 봉", "lines": ["w_atk"]}
+	var sb := {"s": "w", "rar": "m", "ch": "wukong", "name": "날카로운 쇠몽둥이", "lines": ["w_atk"]}
+	check("궤짝·상인: 칸과 효과 줄이 같으면 같은 장비(이름 바탕이 달라도) · 300번 뽑아 겹침 0",
+		[Items.same(sa, sb), dup], [true, 0])
 
 	# 주머니 버튼(오른쪽 아래 구석): 새 아이템 수 뱃지 · 누르면 주머니 창(수는 0) · 창·살펴보기·전투 동안 숨는다
 	var bb: HudButton = room.bag_btn
@@ -1730,9 +1763,12 @@ func _inventory(room) -> void:
 	room.items["herb"] = 1
 	_key(room, KEY_I)
 	var p0 := [room.ui.mode, room.ui.idx, room.party_hud.visible]
+	_key(room, KEY_SPACE)   # 낄 동료 고르기(혼자여도)
 	_key(room, KEY_SPACE)
 	var p1 := [room.party[0].eq.b == vest, room.bag.size(), room.party[0].hp, Items.max_hp(room.party[0])]
-	_key(room, KEY_SPACE)   # 장비가 빠져 첫 줄은 약초
+	_key(room, KEY_S)   # 낀 옷은 첫 줄 그대로, 둘째 줄이 약초(하나뿐이라 쓰면 줄이 빠져 커서는 첫 줄로)
+	_key(room, KEY_SPACE)   # 쓸 동료 고르기(혼자여도)
+	_key(room, KEY_SPACE)
 	var p2 := [room.ui.idx, room.party[0].hp, room.items.has("herb")]
 	_key(room, KEY_C)
 	var p3 := [room.ui.mode, room.ui.focus, room.party_hud.visible]
@@ -1753,7 +1789,7 @@ func _inventory(room) -> void:
 	var cell0: Vector2i = room.player_cell
 	room._physics_process(0.2)
 	_key(room, KEY_ESCAPE)
-	check("주머니 창: I로 열고(HUD 숨김) Space로 끼기(체력 20→23) · 소모품 약초 +5 · C로 캐릭터 창, 몸 칸 Space 두 번(목록 → 빼기)으로 빼기(→25) · I로 돌아와 X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
+	check("주머니 창: I로 열고(HUD 숨김) Space 두 번(동료 고르기 → 끼기)으로 끼기(체력 20→23) · 소모품 약초도 Space 두 번 +5 · C로 캐릭터 창, 몸 칸 Space 두 번(목록 → 빼기)으로 빼기(→25) · I로 돌아와 X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
 		[p0, p1, p2, p3, p4, room.player_cell == cell0, room.ui.mode, room.party_hud.visible],
 		[["bag", 0, false], [true, 0, 23, 33], [0, 28, false], ["char", "eq", false, 2, null, 1, 25, true], ["bag", true, 1, 0], true, "", true])
 
@@ -1793,6 +1829,67 @@ func _inventory(room) -> void:
 	check("캐릭터 창 바꿀 장비: Space로 목록(시험봉 둘 · 빼기, 두건은 다른 칸이라 없다) · ↓는 끝에서 멈춘다 · Esc로 장비 칸 · Space Space로 끼기(원래 것은 그 자리로) · 낄 게 없으면 안내 / 주머니 창 장비 맨 앞에 낀 장비, X 못 버림, Space 빼기는 커서가 따라간다",
 		[sw1, sw2, sw3, sw4, wr1, wr2],
 		[[0, [1, -1]], [1, 1, -1, "char"], [true, true, 2, -1, "eq", 0, true], [-1, true], [["worn", 0, "w"], ["gear", 0], 0, true], [null, 3, ["gear", 2], true]])
+
+	# 주머니 창 낄 동료 고르기(혼자여도 거친다) · 끼고 빼도 '장비' 줄은 그 자리(창을 다시 열 때만 낀 것 먼저)
+	room.bag.clear()
+	room.party[0].eq = {"w": null, "h": null, "b": null}
+	var ga := {"s": "h", "rar": "m", "ch": "", "name": "시험 두건 하나", "lines": ["h_move"]}
+	var gb := {"s": "b", "rar": "m", "ch": "", "name": "시험 옷", "lines": ["b_hp"]}
+	room.bag.append(ga)
+	room.bag.append(gb)
+	_key(room, KEY_I)
+	_key(room, KEY_S)   # 둘째 줄 시험 옷
+	_key(room, KEY_SPACE)
+	var ws1 := [room.ui.pick_who, room.party[0].eq.b, room.ui.mi, room.party.size()]
+	_key(room, KEY_D)   # 혼자라 그대로
+	ws1.append(room.ui.mi)
+	_key(room, KEY_SPACE)
+	var ws2 := [room.ui.pick_who, room.party[0].eq.b == gb, room.ui.idx, room.ui._bag_rows().slice(0, 2)]
+	_key(room, KEY_W)   # 첫 줄 두건
+	_key(room, KEY_SPACE)
+	for k in [KEY_W, KEY_S, KEY_X, KEY_BACKSPACE, KEY_C, KEY_I, KEY_TAB]:   # Esc 말고는 고르기를 그만두지 않는다
+		_key(room, k)
+	ws2 += [room.ui.pick_who, room.ui.idx, room.ui.mode]
+	_key(room, KEY_ESCAPE)   # 고르기만 그만둔다
+	ws2 += [room.ui.pick_who, room.ui.mode, room.party[0].eq.h]
+	_key(room, KEY_S)
+	_key(room, KEY_SPACE)   # 낀 옷 빼기: 줄은 그대로
+	ws2 += [room.party[0].eq.b, room.ui.idx, room.ui._bag_rows().slice(0, 2)]
+	_key(room, KEY_SPACE)
+	_key(room, KEY_SPACE)   # 다시 낀다
+	_key(room, KEY_ESCAPE)
+	_key(room, KEY_I)   # 다시 열면 낀 것 먼저
+	ws2.append(room.ui._bag_rows().slice(0, 2))
+	_key(room, KEY_ESCAPE)
+	check("주머니 창 끼기: Space → 얼굴 줄에서 낄 동료 고르기(혼자여도, ←→로 옮김) → Space 끼기 · Esc로만 고르기를 그만둔다(↑↓·X·C·I·Tab 무시) · 끼고 빼도 줄은 그 자리, 다시 열 때만 낀 것 먼저",
+		[ws1, ws2],
+		[[true, null, 0, 1, 0], [false, true, 1, [["gear", 0], ["worn", 0, "b"]], true, 0, "bag", false, "bag", null, null, 1, [["gear", 0], ["gear", 1]], [["worn", 0, "b"], ["gear", 0]]]])
+	# 주머니 창 소모품도 쓸 동료를 고른다: 체력이 가득한 동료는 건너뛰고, 고른 동료 하나만 낫는다 · 모두 못 쓰면 까닭만
+	room.bag.clear()
+	room.items.clear()
+	room.items["herb"] = 2
+	room.party = [room.new_member("wukong"), room.new_member("bajie"), room.new_member("wujing")]
+	room.party[1].hp = 5
+	room.party[2].hp = 5
+	_key(room, KEY_I)
+	_key(room, KEY_SPACE)   # 손오공은 가득 → 저팔계부터
+	var cu1 := [room.ui.pick_who, room.ui.mi, room.ui.msg == ""]
+	_key(room, KEY_A)   # 왼쪽엔 쓸 동료가 없어 그대로
+	cu1.append(room.ui.mi)
+	_key(room, KEY_D)
+	cu1.append(room.ui.mi)
+	_key(room, KEY_SPACE)
+	cu1 += [room.ui.pick_who, room.party[0].hp == Items.max_hp(room.party[0]), room.party[1].hp, room.party[2].hp, room.items.herb]
+	room.party[1].hp = Items.max_hp(room.party[1])
+	room.party[2].hp = Items.max_hp(room.party[2])
+	_key(room, KEY_SPACE)
+	cu1 += [room.ui.pick_who, room.ui.msg, room.items.herb]
+	_key(room, KEY_ESCAPE)
+	room.party = [room.new_member("wukong")]
+	room.items.clear()
+	check("주머니 창 소모품: Space → 쓸 동료 고르기(가득한 동료는 건너뛴다, ←→는 쓸 수 있는 동료로만) → Space 고른 하나만 +5 · 모두 가득하면 고르지 않고 '모두 체력이 가득하다'",
+		cu1, [true, 1, true, 1, 2, false, true, 5, 10, 1, false, "모두 체력이 가득하다", 1])
+
 
 	# 살펴보기(Tab): 커서가 손오공 칸에서 시작, 방향키는 커서만 옮긴다, 정보 칸, Space는 손오공 칸이면 캐릭터 창, Tab으로 돌아간다
 	_key(room, KEY_TAB)

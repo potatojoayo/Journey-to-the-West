@@ -1206,7 +1206,7 @@ func _refresh() -> void:
 			st += " · 깊은 물(행동 못 함, 한 칸만)"
 		elif o.wet > 0:
 			st += " · 젖음 %d" % o.wet
-		info.text = "%s  체력 %d/%d · 공격 %d · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, fight.move_of(o) + o.chase, " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
+		info.text = "%s  체력 %d/%d · 공격 %d · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
 	else:
 		info.text = ""
 	info.add_theme_color_override("font_color", room.pcol(4))

@@ -4,15 +4,15 @@ extends RefCounted
 ## - 장비 칸 셋: 무기(캐릭터 전용, 공격·스킬) · 머리(누구나, 스킬 운용·경험치) · 몸(누구나, 생존)
 ## - 등급: 일반(줄 하나) · 희귀(줄 둘, 희귀 전용 줄이 하나 이상). 일반 이름은 '줄의 앞말 + 바탕', 희귀는 '고장 이름 + 바탕'
 ## - 효과는 끼고 있는 동안만. 바꾸면 바로 바뀌고 잃는 것은 없다(잃은 체력은 그대로: 최대 체력이 바뀌면 지금 체력도 같은 만큼)
-## - 장비 주머니 BAG_N칸(파티 공용) · 소모품 ITEM_N개(필드에서만 쓴다): 약초(파티 전원 체력 +HERB), 부적 셋(다음 전투 하나 동안
-##   공격·방어·이동 +1, 같은 부적은 한 전투에 하나)
+## - 장비 주머니 BAG_N칸(파티 공용) · 소모품 ITEM_N개(필드에서만, 고른 동료 하나에게 쓴다): 약초(체력 +HERB), 부적 셋(다음 전투 하나 동안
+##   공격·방어·이동 +1, 같은 부적은 한 동료에 하나)
 ## - 얻는 곳: 무리 처치 DROP%(정예는 꼭), 붉은 궤짝 셋 중 하나, 떠돌이 상인 SHOP_N개, 작은 함(엽전·약초·부적)
 ## - 아직 없는 것: 유니크(스킬을 바꾸는 장비, 보스가 생기면), 전투에 아직 없는 규칙을 쓰는 줄(출혈·보호막·보스·쿨타임 4 이상·젖지 않음·
 ##   기절 버팀), 아이템 레벨(챕터가 하나뿐)
 
 const BAG_N := 20
 const ITEM_N := 6
-const HERB := 5            # 약초: 파티 전원 체력 +5
+const HERB := 5            # 약초: 고른 동료 하나 체력 +5
 const DROP := 35           # 무리 처치: 장비가 떨어질 몫(%)
 const DROP_RARE := 3       # 무리 처치 장비가 희귀일 몫(%): 3 + 요기 단계마다 +RARE_YOGI(유니크 몫도 지금은 희귀로)
 const RARE_YOGI := 4
@@ -74,9 +74,9 @@ const AFX := {
 	"b_last": {"s": "b", "r": "r", "t": "전투마다 한 번, 쓰러질 피해를 체력 1로 버틴다", "fx": "last"},
 }
 
-## 소모품(필드의 주머니 창에서만 쓴다). 부적은 파티 모두에게 붙어 다음 전투 하나 동안
+## 소모품(필드의 주머니 창에서만, 고른 동료 하나에게 쓴다). 부적은 그 동료에게 붙어 그가 나서는 다음 전투 하나 동안
 const CONS := {
-	"herb": {"name": "약초", "desc": "파티 전원 체력 +%d" % HERB},
+	"herb": {"name": "약초", "desc": "고른 동료 하나 체력 +%d" % HERB},
 	"geumgang": {"name": "금강 부적", "desc": "다음 전투 하나 동안 공격 +1(기본 공격과 스킬이 직접 주는 피해)"},
 	"cheolgap": {"name": "철갑 부적", "desc": "다음 전투 하나 동안 방어 +1(요괴가 직접 친 피해 -1, 최소 1)"},
 	"chukji": {"name": "축지 부적", "desc": "다음 전투 하나 동안 이동 +1"},
@@ -126,11 +126,14 @@ static func _clash(a: String, b: String) -> bool:
 	return a == b or AFX[a].get("no", "") == b or AFX[b].get("no", "") == a
 
 
+## 같은 장비로 본다: 칸이 같고 효과 줄이 같다(이름 바탕·줄 차례가 달라도)
 static func same(a: Dictionary, b: Dictionary) -> bool:
-	return a.name == b.name and a.lines == b.lines
+	if a.s != b.s or a.lines.size() != b.lines.size():
+		return false
+	return a.lines.all(func(l): return b.lines.has(l))
 
 
-## n개를 서로 다르게(같은 이름·같은 줄이면 다시 뽑는다). rars: 칸마다 등급
+## n개를 서로 다르게(칸과 효과 줄이 같으면 다시 뽑는다). rars: 칸마다 등급
 static func distinct(rng: RandomNumberGenerator, rars: Array) -> Array:
 	var out := []
 	for rar in rars:
@@ -277,21 +280,24 @@ static func count(items: Dictionary) -> int:
 	return n
 
 
-## 소모품 k 쓰기(필드). 쓰면 "" 아니면 못 쓴 까닭. 약초는 파티 전원 체력 +HERB(모두 가득하면 못 쓴다), 부적은 파티 모두에게 다음 전투 하나
-static func use(party: Array, items: Dictionary, k: String) -> String:
+## 동료 m에게 소모품 k를 못 쓰는 까닭(쓸 수 있으면 ""): 약초는 체력이 가득하면, 부적은 같은 것이 이미 붙어 있으면
+static func cant_use(m: Dictionary, k: String) -> String:
+	if k == "herb":
+		return "체력이 가득하다" if int(m.hp) >= max_hp(m) else ""
+	return "이미 붙어 있다(같은 부적은 하나만)" if m.buffs.has(k) else ""
+
+
+## 소모품 k를 동료 m 하나에게 쓴다(약초 체력 +HERB · 부적은 다음 전투 하나). 못 쓰면 까닭, 쓰면 ""
+static func use(m: Dictionary, items: Dictionary, k: String) -> String:
 	if int(items.get(k, 0)) <= 0:
 		return "없다"
+	var why := cant_use(m, k)
+	if why != "":
+		return why
 	if k == "herb":
-		var g := 0
-		for m in party:
-			g += heal(m, HERB)
-		if g == 0:
-			return "모두 체력이 가득하다"
+		heal(m, HERB)
 	else:
-		if party.any(func(m): return m.buffs.has(k)):
-			return "같은 부적은 한 전투에 하나만"
-		for m in party:
-			m.buffs[k] = 1
+		m.buffs[k] = 1
 	items[k] = int(items[k]) - 1
 	if items[k] <= 0:
 		items.erase(k)

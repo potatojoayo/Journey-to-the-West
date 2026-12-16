@@ -134,14 +134,14 @@ func _run() -> void:
 	f.hero().acted = true
 	f.end_player_turn()
 	g = f.units[1]
-	check("근접 요괴: 다가와 친다(공격 2)", [Fight.man(g.cell, Vector2i(1, 3)), f.hero().hp, g.chase], [1, 28, 0])
-	# 못 닿으면 다가가기만 하고 추격 +1
+	check("근접 요괴: 다가와 친다(공격 2)", [Fight.man(g.cell, Vector2i(1, 3)), f.hero().hp], [1, 28])
+	# 못 닿으면 다가가기만 한다. 다음 턴에도 제 이동력만큼(추격 없음)
 	f = _fight(Board.new(14, 7), Vector2i(0, 3), [["rock", Vector2i(13, 3)]])
 	f.end_player_turn()
 	g = f.units[1]
-	check("못 닿으면 다가가기만, 추격 +1", [g.cell, f.hero().hp, g.chase], [Vector2i(11, 3), 30, 1])
+	check("못 닿으면 다가가기만", [g.cell, f.hero().hp], [Vector2i(11, 3), 30])
 	f.end_player_turn()
-	check("추격: 다음 턴 이동 +1", [g.cell, g.chase], [Vector2i(8, 3), 2])
+	check("못 쳐도 다음 턴 이동은 그대로(2칸)", [g.cell], [Vector2i(9, 3)])
 
 	# 원거리 요괴: 사거리에서 쏜다. 붙지 않는다
 	f = _fight(Board.new(), Vector2i(1, 3), [["archer", Vector2i(6, 3)]])
