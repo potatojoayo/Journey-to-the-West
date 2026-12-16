@@ -40,6 +40,18 @@ const STOP_FOE := 0.07          # 요괴가 손오공을 칠 때
 const STOP_KILL := 0.14
 const STOP_BUMP := 0.04         # 밀려 부딪힐 때
 const KICK_T := 0.12            # 화면 툭이 돌아오는 시간
+## 전투 시작 장면(_intro, 2초 남짓. Space·Enter·Esc·클릭이면 건너뛰고, 방향키는 장면을 끊지 않는다): ① 번쩍 · 머리 위 큰 '!' · 화면 툭 · 멈칫 → ② 위아래 검은 띠가 들어오고
+## 손오공에게서 판 위로 칸 물결이 퍼진다 → ③ 이름 띠(요괴 수 · 이름)가 오른쪽에서 들어와 읽히고 왼쪽으로 빠진다 →
+## ④ 요괴가 하나씩 높이서 떨어져 쿵(먼지 · 화면 툭, 정예는 멈칫까지) → ⑤ 띠가 걷히고 스킬 칸·키 칸이 아래에서 올라온다
+const INTRO_BARS := 40.0        # 위아래 검은 띠 높이(픽셀). 안쪽 가장자리에 회색 선
+const INTRO_FLASH_T := 0.16     # 번쩍이 사그라드는 시간(진짜 시간: 멈칫 동안에도 사그라든다)
+const INTRO_STOP := 0.1         # 조우 순간 멈칫
+const INTRO_BANG_T := 0.9       # 머리 위 '!'가 떠 있는 시간(처음 0.06초는 도트 4배, 다음 0.06초는 3배로 튀어나온다)
+const INTRO_RING_T := 0.55      # 칸 물결이 판 끝까지 퍼지는 시간
+const INTRO_HOLD := 0.55        # 이름 띠를 읽는 시간
+const INTRO_DROP_T := 0.14      # 요괴 하나가 떨어지는 시간
+const INTRO_DROP_PX := 72.0     # 그만큼 위에서 떨어진다
+const DUST_T := 0.4             # 착지 먼지가 퍼지는 시간
 ## 부딪히면 그 자리(둘 사이·벽 앞, 몸 가운데 높이)에서 '부딪힘!'이 곧게 떠오르며 사라진다(알림 글과 같은 글꼴, 장면 팔레트 금빛 7번 · 0번 테두리)
 const WORD_T := 0.7            # 떠 있는 시간(멈칫 동안은 그대로 선다)
 const WORD_RISE := 24.0        # 떠오르는 높이(픽셀)
@@ -143,6 +155,13 @@ var done := ""                 # won · lost · fled (끝나면 room.end_fight�
 var held: Array[Vector2i] = [] # 누르고 있는 방향(나중에 누른 것이 끝)
 var held_t := 0.0              # 마지막으로 누른 방향을 누르고 있은 시간
 var queued := Vector2i.ZERO    # 걷는 동안 새로 누른 방향(짧게 눌렀다 놓아도 다 걸은 뒤 한 칸 더)
+var intro_on := false          # 시작 장면 중(스킬 칸·키 칸은 아래로 숨어 있다)
+var intro_skip := false        # 시작 장면 중 키를 눌렀다: 남은 장면을 건너뛴다
+var intro_fx: IntroFX          # 화면 위 층: 번쩍 · 위아래 검은 띠 · 이름 띠
+var ring := -1.0               # 칸 물결: 손오공에게서 이만큼(칸 걸음 수) 퍼졌다. 음수면 없음
+var ui_rise := 0.0             # 스킬 칸·키 칸이 아래로 내려가 있는 몫(1 다 숨음 → 0 제자리)
+var _ui_rise_at := 0.0         # 마지막으로 칸 자리를 잡은 ui_rise
+var _intro_tw: Array = []      # 시작 장면 트윈(건너뛰면 멈춘다)
 
 
 func _init(r, f: Fight, a: Rect2i) -> void:
@@ -188,6 +207,12 @@ func _ready() -> void:
 	keys = KeyCaps.new()
 	keys.view = self
 	layer.add_child(keys)
+	var fx_layer := CanvasLayer.new()   # 시작 장면은 작은 지도·알림 글까지 덮는다
+	fx_layer.layer = 4
+	add_child(fx_layer)
+	intro_fx = IntroFX.new()
+	intro_fx.view = self
+	fx_layer.add_child(intro_fx)
 	hero_tex = room.wk_sprite.texture
 	white_tex(hero_tex)          # 흰 실루엣 그림을 미리 만들어 둔다(첫 타격에 걸리지 않게)
 	white_tex(load(FoeArt.TEX))
@@ -225,30 +250,129 @@ func _exit_tree() -> void:
 
 
 # ---------- 시작 ----------
-## "!" → 요괴가 하나둘 떨어져 나타난다 → 손오공 차례
+## 조우: 번쩍·큰 '!'·멈칫 → 검은 띠·칸 물결 → 이름 띠 → 요괴가 하나씩 쿵 → 띠가 걷히고 스킬 칸이 올라온다 → 손오공 차례.
+## 장면 중에 Space·Enter·Esc나 클릭이면 남은 장면을 건너뛴다(_intro_end가 끝 상태로 맞춘다). 방향키는 삼키기만 한다
 func _intro() -> void:
 	busy = true
-	room.show_toast("요괴 %d마리가 나타났다!" % fight.foes().size())
-	top.bang = 0.6
-	await _wait(0.45)
-	for u in fight.foes():
-		var a := FoeArt.new()
-		a.view = self
-		a.art = u.art
-		a.max_hp = u.max_hp
-		a.hp = u.hp
-		a.elite = u.elite
-		a.cell = u.cell
-		a.facing = DIRS.find(u.face)
-		a.position = room.foot(u.cell)
+	intro_on = true
+	ui_rise = 1.0
+	_ui_rise_at = ui_rise
+	bar.layout()
+	keys.layout()
+	var foes := fight.foes()
+	var elite := foes.any(func(u): return u.elite)
+	# ① 조우 순간: 번쩍 · 머리 위 큰 '!' · 화면 툭 · 멈칫
+	intro_fx.flash = 1.0
+	intro_fx.elite = elite
+	intro_fx.title = "정예 요괴가 나타났다!" if elite else "요괴 %d마리가 나타났다!" % foes.size()
+	intro_fx.sub = foe_names(foes)
+	_itw(intro_fx, "flash", 0.0, INTRO_FLASH_T).set_ease(Tween.EASE_OUT)
+	_intro_tw[-1].set_ignore_time_scale(true)
+	top.bang = INTRO_BANG_T
+	_kick(Vector2.DOWN, 3.0)
+	await _hit_stop(INTRO_STOP)
+	# ② 위아래 검은 띠 · 손오공에게서 칸 물결
+	_itw(intro_fx, "bars", 1.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	ring = 0.0
+	_itw(self, "ring", _ring_max() + 3.0, INTRO_RING_T)
+	await _iwait(0.2)
+	# ③ 이름 띠: 오른쪽에서 들어와 읽히고 왼쪽으로 빠진다
+	intro_fx.slide = 1.0
+	_itw(intro_fx, "band", 1.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_itw(intro_fx, "slide", 0.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await _iwait(0.22 + INTRO_HOLD)
+	_itw(intro_fx, "slide", -1.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_itw(intro_fx, "band", 0.0, 0.12).set_delay(0.04)
+	await _iwait(0.16)
+	# ④ 요괴가 하나씩 높이서 떨어져 쿵(먼지 · 화면 툭, 정예는 멈칫까지)
+	for u in foes:
+		var a := _foe_art(u)
 		a.drop = 1.0
-		arts[u.id] = a
-		room.world.add_child(a)
-		var tw := create_tween()
-		tw.tween_property(a, "drop", 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		await _wait(0.22)
-	await _wait(0.2)
+		_itw(a, "drop", 0.0, INTRO_DROP_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await _iwait(INTRO_DROP_T)
+		if intro_skip:
+			continue
+		top.dust(room.foot(u.cell), u.elite)
+		_kick(Vector2.DOWN, 4.0 if u.elite else 2.0)
+		if u.elite:
+			await _hit_stop(0.06)
+		await _iwait(0.06)
+	await _iwait(0.15)
+	# ⑤ 띠가 걷히고 스킬 칸·키 칸이 아래에서 올라온다
+	_itw(intro_fx, "bars", 0.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_itw(self, "ui_rise", 0.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await _iwait(0.22)
+	_intro_end()
 	_player_turn()
+
+
+## 시작 장면 트윈 하나(건너뛰면 _intro_end가 멈춘다)
+func _itw(obj: Object, prop: String, to, t: float) -> PropertyTweener:
+	var tw := create_tween()
+	_intro_tw.append(tw)
+	return tw.tween_property(obj, prop, to, t)
+
+
+## 시작 장면에서 t초(게임 시간) 기다리기. 건너뛰면 바로 돌아온다
+func _iwait(t: float) -> void:
+	var left := t
+	while left > 0.0 and not intro_skip:
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+
+
+## 시작 장면을 끝 상태로: 트윈을 멈추고 번쩍·띠·이름·물결을 걷고, 요괴는 모두 제자리에, 스킬 칸·키 칸도 제자리에
+func _intro_end() -> void:
+	for tw in _intro_tw:
+		if tw.is_valid():
+			tw.kill()
+	_intro_tw.clear()
+	for u in fight.foes():
+		_foe_art(u).drop = 0.0
+	intro_fx.flash = 0.0
+	intro_fx.bars = 0.0
+	intro_fx.band = 0.0
+	ring = -1.0
+	ui_rise = 0.0
+	intro_on = false
+	intro_skip = false
+	if not held.is_empty():   # 장면 동안 누르고 있던 방향은 놓았다 다시 눌러야 걷는다(손오공 차례가 되자마자 저절로 걷지 않게)
+		held_t = -1.0e9
+
+
+## 요괴 그림(없으면 만들어 그 칸에 세운다)
+func _foe_art(u: Fight.Unit) -> FoeArt:
+	if arts.has(u.id):
+		return arts[u.id]
+	var a := FoeArt.new()
+	a.view = self
+	a.art = u.art
+	a.max_hp = u.max_hp
+	a.hp = u.hp
+	a.elite = u.elite
+	a.cell = u.cell
+	a.facing = DIRS.find(u.face)
+	a.position = room.foot(u.cell)
+	arts[u.id] = a
+	room.world.add_child(a)
+	return a
+
+
+## 칸 물결이 판 끝까지 가는 걸음 수(손오공 칸에서 판 네 귀퉁이까지 중 가장 먼 것)
+func _ring_max() -> float:
+	var h := fight.hero().cell
+	var m := 0
+	for c in [area.position, Vector2i(area.end.x - 1, area.position.y), Vector2i(area.position.x, area.end.y - 1), area.end - Vector2i.ONE]:
+		m = maxi(m, absi(c.x - h.x) + absi(c.y - h.y))
+	return float(m)
+
+
+## 이름 띠 아래 줄: 요괴 이름을 나온 차례대로, 같은 이름은 ×수
+static func foe_names(foes: Array) -> String:
+	var cnt := {}
+	for u in foes:
+		cnt[u.name] = cnt.get(u.name, 0) + 1
+	return " · ".join(cnt.keys().map(func(k): return k if cnt[k] == 1 else "%s ×%d" % [k, cnt[k]]))
 
 
 # ---------- 차례 ----------
@@ -707,6 +831,12 @@ func _hero_walk(path: Array) -> void:
 
 func physics(delta: float) -> void:
 	room.tick(Vector2i.ZERO, delta)
+	if ui_rise != _ui_rise_at and bar != null:   # 시작 장면: 스킬 칸·키 칸이 올라오는 동안 자리를 다시 잡는다
+		_ui_rise_at = ui_rise
+		bar.layout()
+		keys.layout()
+	if ring >= 0.0:   # 칸 물결이 퍼지는 동안 바닥 표시를 다시 그린다
+		marks.queue_redraw()
 	if kick_t > 0.0:
 		kick_t = maxf(0.0, kick_t - delta)
 		room.position = (kick_dir * kick_px * kick_t / KICK_T).round()
@@ -755,6 +885,13 @@ func handle(event: InputEvent) -> bool:
 	if event is InputEventMouseMotion:
 		_set_hover(_mouse_cell())
 		return false
+	if intro_on:   # 시작 장면: Space·Enter·Esc나 클릭이면 건너뛴다. 방향키 등 다른 키는 그냥 삼킨다(걷다가 만나도 장면이 끊기지 않게)
+		if event is InputEventMouseButton and event.pressed:
+			intro_skip = true
+			return true
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+			intro_skip = true
+		return event is InputEventKey
 	if busy or done != "":
 		return false
 	if event is InputEventMouseButton and event.pressed:
@@ -1364,6 +1501,54 @@ static func hud_text(ci: CanvasItem, font: Font, at: Vector2, t: String, size: i
 	ci.draw_string(font, p.round(), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
+## 시작 장면의 화면 위 그림: 번쩍(flash) · 위아래 검은 띠(bars) · 이름 띠(band, 글은 slide로 오른쪽 → 가운데 → 왼쪽).
+## 정예가 있으면 띠 선과 제목이 붉은(6번)
+class IntroFX extends Control:
+	var view
+	var flash := 0.0
+	var bars := 0.0
+	var band := 0.0
+	var slide := 1.0
+	var elite := false
+	var title := ""
+	var sub := ""
+	var bold: FontVariation
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		bold = FontVariation.new()
+		bold.base_font = get_theme_default_font()
+		bold.variation_embolden = 0.8
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		var vs := get_viewport_rect().size
+		var room = view.room
+		if bars > 0.0:
+			var h := roundf(FightView.INTRO_BARS * bars)
+			var line := FightView.line_col(room, true)
+			draw_rect(Rect2(0, 0, vs.x, h), Color(0, 0, 0))
+			draw_rect(Rect2(0, vs.y - h, vs.x, h), Color(0, 0, 0))
+			draw_rect(Rect2(0, h - 2, vs.x, 2), line)
+			draw_rect(Rect2(0, vs.y - h, vs.x, 2), line)
+		if band > 0.0:
+			var cy := roundf(vs.y * 0.3)
+			var hh := roundf(30.0 * band)
+			var edge: Color = room.pcol(6) if elite else FightView.line_col(room, true)
+			draw_rect(Rect2(0, cy - hh, vs.x, hh * 2), Color(0, 0, 0, 0.85))
+			draw_rect(Rect2(0, cy - hh, vs.x, 2), edge)
+			draw_rect(Rect2(0, cy + hh - 2, vs.x, 2), edge)
+			if band > 0.6:
+				var x := roundf(vs.x / 2.0 + slide * vs.x * 0.6)
+				FightView.hud_text(self, bold, Vector2(x, cy + 6), title, 26, room.pcol(6) if elite else room.pcol(4), 1)
+				FightView.hud_text(self, get_theme_default_font(), Vector2(x, cy + 22), sub, 11, FightView.head_col(room), 1)
+		if flash > 0.0:
+			draw_rect(Rect2(Vector2.ZERO, vs), Color(room.pcol(4), 0.6 * flash))
+
+
 ## 화면 아래 왼쪽부터 스킬 칸: 배운 스킬만, 옆으로 넓은 칸(오른쪽 키 칸 자리를 남기고 칸 수에 맞춰 좁아진다)
 class SkillBar extends Control:
 	const W_MAX := 128
@@ -1392,8 +1577,9 @@ class SkillBar extends Control:
 		sw -= sw % 2
 		offset_left = X0
 		offset_right = X0 + n * sw + (n - 1) * GAP
-		offset_top = -FightView.BAR_H - 4
-		offset_bottom = -4
+		var dy := roundf(view.ui_rise * (FightView.BAR_H + 8))   # 시작 장면 동안은 아래로 숨었다가 올라온다
+		offset_top = -FightView.BAR_H - 4 + dy
+		offset_bottom = -4 + dy
 		visible = view.done == "" and view.room.look == null
 		queue_redraw()
 
@@ -1477,8 +1663,9 @@ class KeyCaps extends Control:
 		var total := x - GAP
 		offset_left = -6 - total
 		offset_right = -6
-		offset_top = -FightView.BAR_H - 4
-		offset_bottom = -4
+		var dy := roundf(v.ui_rise * (FightView.BAR_H + 8))
+		offset_top = -FightView.BAR_H - 4 + dy
+		offset_bottom = -4 + dy
 		visible = v.done == "" and (not v.busy or v.walking) and v.room.look == null
 		queue_redraw()
 
@@ -1560,6 +1747,19 @@ class Marks extends Node2D:
 			return
 		var f: Fight = v.fight
 		var h := f.hero()
+		if v.ring >= 0.0:   # 시작 장면 칸 물결: 손오공에게서 v.ring걸음째 칸이 밝은 테두리, 지나간 칸은 옅어진다
+			for y in range(v.area.position.y, v.area.end.y):
+				for x in range(v.area.position.x, v.area.end.x):
+					var c := Vector2i(x, y)
+					var k: float = v.ring - float(absi(x - h.cell.x) + absi(y - h.cell.y))
+					if k < 0.0 or k >= 2.5 or not f.stand_ok(c):
+						continue
+					var col := RoomDesign.ix(4 if k < 1.0 else 2, 1.0 - k / 2.5)
+					var o := Vector2(c) * 32
+					draw_rect(Rect2(o + Vector2(2, 2), Vector2(28, 2)), col)
+					draw_rect(Rect2(o + Vector2(2, 28), Vector2(28, 2)), col)
+					draw_rect(Rect2(o + Vector2(2, 4), Vector2(2, 24)), col)
+					draw_rect(Rect2(o + Vector2(28, 4), Vector2(2, 24)), col)
 		if (not v.busy or v.walking) and v.aim == "":   # 걷는 동안에도 이번 턴 이동 범위(시작 칸 기준이라 그대로)를 깔아 둔다
 			# 이번 턴에 설 수 있는 칸: 짙은 1번 바탕 + 2번 경계(시작 칸은 따로 표시하지 않는다)
 			var r := f.reach(h)
@@ -1744,6 +1944,7 @@ class Top extends Node2D:
 	var hero_flash := 0.0
 	var hero_white := 0.0
 	var bursts: Array = []        # 타격 불꽃 {p, t(지난 시간), big}
+	var dusts: Array = []         # 착지 먼지 {p(발 자리), t, big}
 	var embers: Array = []        # 튀는 불티 {p, v(픽셀/초), t, life}: 도트 칸에 맞춰 그리고, 빛무리는 Shine이 더한다
 	var slashes: Array = []       # 벤 빛 호 {c, a0, a1(라디안), t}
 	var drops: Array = []         # 물방울 {p, v, t, life}: 깊은 물에 빠질 때 위로 튀었다 떨어진다(흰빛 → 청록)
@@ -1755,6 +1956,9 @@ class Top extends Node2D:
 			drops.append({"p": p + Vector2(randf_range(-8.0, 8.0), 0), "v": Vector2.from_angle(a) * randf_range(90.0, 160.0), "t": 0.0, "life": randf_range(0.35, 0.55)})
 
 	## 불티: 친 쪽(dir)으로 부채꼴로 튀어 올랐다가 중력으로 떨어진다
+	func dust(p: Vector2, big: bool) -> void:
+		dusts.append({"p": p, "t": 0.0, "big": big})
+
 	func spray(p: Vector2, dir: Vector2, big: bool) -> void:
 		for i in (8 if big else FightView.EMBERS):
 			var a := dir.angle() + randf_range(-1.1, 1.1)
@@ -1874,6 +2078,9 @@ class Top extends Node2D:
 			e.p += e.v * delta
 			e.t += delta
 		embers = embers.filter(func(e): return e.t < e.life)
+		for d in dusts:
+			d.t += delta
+		dusts = dusts.filter(func(d): return d.t < FightView.DUST_T)
 		for e in drops:
 			e.v.y += FightView.EMBER_G * delta
 			e.p += e.v * delta
@@ -1906,8 +2113,18 @@ class Top extends Node2D:
 			var m: Dictionary = room.party[0]
 			var lift := WaitRing.BAR_LIFT if v.aim == "wait" and not v.busy else 0
 			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD - lift, int(m["hp"]), Items.max_hp(m)).position.y
-		if bang > 0.0:
-			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8), FightView.BANG, 2.0)
+		if bang > 0.0:   # 조우 '!': 처음엔 크게 튀어나왔다가(4배 → 3배) 제 크기로
+			var dot := 4.0 if bang > FightView.INTRO_BANG_T - 0.06 else (3.0 if bang > FightView.INTRO_BANG_T - 0.12 else 2.0)
+			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8 - (dot - 2.0) * 3.0), FightView.BANG, dot)
+		for d in dusts:   # 착지 먼지: 발밑에서 양옆으로 퍼지며 조금 오르고 옅어진다(도트 칸에 맞춰)
+			var e: float = 1.0 - pow(1.0 - d.t / FightView.DUST_T, 2.0)
+			var al: float = 1.0 - d.t / FightView.DUST_T
+			var reach: float = 34.0 if d.big else 26.0
+			for sd in [-1.0, 1.0]:
+				for k in 4:
+					var q: Vector2 = d.p + Vector2(sd * (4.0 + reach * e * (0.4 + 0.2 * k)), -2.0 - (k % 2 + 1) * 4.0 * e)
+					var sz := 4.0 if k < 2 and e < 0.6 else 2.0
+					draw_rect(Rect2((q / 2.0).floor() * 2.0, Vector2(sz, sz)), RoomDesign.ix(4, al))
 		# 기절: 발밑에 기절 표시와 남은 턴(요괴 2·1, 손오공 1)
 		if hero_badge_a > 0.0:
 			FightView.draw_stun_badge(self, hp, hero_badge_n, hero_badge_a)
@@ -2188,7 +2405,7 @@ class FoeArt extends Node2D:
 		sprite.region_rect = Rect2(art * 64 + facing * 16, row * 16, 16, 16 - cut)
 		var wob := (1.0 if int(wobble * 40) % 2 == 0 else -1.0) * 2.0 if wobble > 0.0 else 0.0
 		sprite.position.x = wob if sprite.position.y == 0.0 else sprite.position.x
-		sprite.offset.y = -15 - RoomDesign.STAND_UP - roundi(lift) - roundi(drop * 30.0) + cut
+		sprite.offset.y = -15 - RoomDesign.STAND_UP - roundi(lift) - roundi(drop * FightView.INTRO_DROP_PX) + cut
 		if shadow != null and not gone:
 			shadow.visible = cut == 0
 		if wade != null:

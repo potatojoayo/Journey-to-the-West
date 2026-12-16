@@ -1304,13 +1304,42 @@ func _encounters(room) -> void:
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next >= room.room_steps + room.ENC_QUIET],
 		[true, 2, 0, 33, hp_before + 3, true, true])
 
-	# 도망: 체력 -3
+	# 도망: 체력 -3 (시작 장면은 키 하나로 건너뛴다: 바로 손오공 차례, 요괴는 모두 제자리, 띠·물결은 걷히고 스킬 칸은 제자리)
 	room.start_fight()
 	fv = room.fight_view
+	var sk0 := [fv.intro_on, fv.ui_rise, fv.intro_fx.title.begins_with("요괴 %d마리" % fv.fight.foes().size())]
+	var hc0: Vector2i = fv.fight.hero().cell
+	t = 0.0
+	while t < 0.3:
+		await process_frame
+		t += root.get_process_delta_time()
+	_key(room, KEY_RIGHT)   # 걷다가 만났다: 방향키는 장면을 끊지 않는다
+	_key(room, KEY_D)
+	Input.action_press(room.DIR_ACTIONS[0])   # 누르고 있는 방향
+	t = 0.0
+	while t < 0.3:
+		await process_frame
+		t += root.get_process_delta_time()
+	var mv0 := [fv.intro_on, fv.intro_skip, fv.busy]
+	_key(room, KEY_SPACE)
 	t = 0.0
 	while fv.busy and t < 5.0:
 		await process_frame
 		t += root.get_process_delta_time()
+	var t_skip := t
+	t = 0.0
+	while t < fv.HOLD_DELAY + 0.3:
+		await process_frame
+		t += root.get_process_delta_time()
+	Input.action_release(room.DIR_ACTIONS[0])
+	check("전투 시작 장면: 방향키는 장면을 끊지 않고, 장면 동안 누르고 있던 방향으로 저절로 걷지 않는다", mv0 + [fv.fight.hero().cell == hc0], [true, false, true, true])
+	check("전투 시작 장면: Space로 건너뛰면 곧 손오공 차례, 요괴 그림은 모두 제자리, 띠·물결·번쩍은 걷히고 스킬 칸은 제자리",
+		sk0 + [t_skip < 0.5, fv.intro_on, fv.fight.foes().all(func(u): return fv.arts.has(u.id) and fv.arts[u.id].drop == 0.0),
+			fv.intro_fx.bars, fv.intro_fx.band, fv.intro_fx.flash, fv.ring, fv.ui_rise],
+		[true, 1.0, true, true, false, true, 0.0, 0.0, 0.0, -1.0, 0.0])
+	check("이름 띠 아래 줄: 나온 차례대로, 같은 이름은 ×수",
+		FightView.foe_names([Fight.make_foe("grunt", Vector2i.ZERO), Fight.make_foe("archer", Vector2i.ZERO), Fight.make_foe("grunt", Vector2i.ZERO)]),
+		"%s ×2 · %s" % [Fight.make_foe("grunt", Vector2i.ZERO).name, Fight.make_foe("archer", Vector2i.ZERO).name])
 	var hp0: int = fv.fight.hero().hp
 	fv.flee()
 	t = 0.0
