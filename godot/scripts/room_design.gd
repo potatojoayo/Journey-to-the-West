@@ -75,6 +75,7 @@ const OBJ_INFO := {
 	woodcutter = "묶인 나무꾼: 요괴들이 나무꾼을 나무에 묶어 두고 지킨다(사건은 아직 없다)",
 	buddha = "버려진 절: 부처님 상이 홀로 남았다. 시주함이 비어 있다(사건은 아직 없다)",
 }
+const LOOK_PEOPLE := ["merchant", "woman", "earthgod", "woodcutter"]   # 살펴보기 Shift + 방향키가 건너뛰는 사람(물건 중)
 const TOAST_T := 3.0           # 살펴보기 글이 떠 있는 시간(끝 0.5초에 사라진다)
 const NO_CELL := Vector2i(-999, -999)
 const CHEST_JITTER := 3.0       # 궤짝 자리: 흙길에서 가장 먼 곳을 고르되 이 걸음 안의 차이는 무작위로
@@ -2807,6 +2808,23 @@ func _refresh_ui() -> void:
 
 func look_start() -> Vector2i:
 	return player_cell
+
+
+## 살펴보기 Shift + 방향키가 건너뛰는 캐릭터 칸: 전투 중엔 살아 있는 유닛, 밖에서는 손오공과 사람(어둠 속은 빼고, 넓은 물건은 첫 칸)
+func look_people() -> Array:
+	if fight_view != null:
+		return fight_view.fight.units.filter(func(u): return u.alive()).map(func(u): return u.cell)
+	var out := [player_cell]
+	var seen := {}
+	for c in obj_cells:
+		var kind: String = obj_cells[c]
+		if not LOOK_PEOPLE.has(kind) or seen.has(kind):
+			continue
+		if fow_on and not fow_goal.is_empty() and fow_goal[_cell_fi(c)] > 0.5:
+			continue
+		seen[kind] = true
+		out.append(c)
+	return out
 
 
 func look_ok(c: Vector2i) -> bool:

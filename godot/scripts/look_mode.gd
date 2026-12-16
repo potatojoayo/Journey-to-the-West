@@ -2,6 +2,7 @@ class_name LookMode
 extends Node2D
 ## 살펴보기(Tab): 손오공 대신 금빛 커서가 칸을 옮겨 다니고, 커서 아래 칸이 무엇인지 화면 아래 정보 칸에 보인다.
 ## - 방향키·WASD로 한 칸씩(누르고 있으면 이어서), 커서가 화면 가장자리로 가면 카메라가 따라간다
+## - Shift + 방향키: 그쪽에서 가장 가까운 캐릭터로 건너뛴다(전투 중엔 살아 있는 유닛, 밖에서는 손오공과 사람). 누르고 있어도 한 번만
 ## - 전투 중에 요괴를 가리키면 그 요괴가 다음 차례에 닿는 곳(걸어서 칠 수 있는 칸)을 붉은 점선으로 두른다
 ## - Space: 커서 아래 캐릭터를 자세히(아군 → 파티 창, 요괴 → 요괴 정보). Tab·Esc로 돌아간다
 ## 방(RoomDesign)에 붙는 월드 그림(커서·닿는 곳)이고, 정보 칸(Panel)은 화면 위 층에 따로 붙인다
@@ -43,7 +44,7 @@ func _process(delta: float) -> void:
 	if d == Vector2i.ZERO or d != held:
 		held = d
 		held_t = 0.0
-	elif d != Vector2i.ZERO:
+	elif d != Vector2i.ZERO and not Input.is_key_pressed(KEY_SHIFT):   # 건너뛰기는 누르고 있어도 한 번만
 		held_t += delta
 		if held_t >= REPEAT_T:
 			held_t -= REPEAT_EVERY
@@ -61,7 +62,10 @@ func handle(e: InputEvent) -> bool:
 		if e.is_action_pressed(room.DIR_ACTIONS[i]) or e.keycode == room.DIR_KEYS[i]:
 			held = room.DIRS[i]
 			held_t = 0.0
-			move(room.DIRS[i])
+			if e.shift_pressed:
+				jump(room.DIRS[i])
+			else:
+				move(room.DIRS[i])
 			return true
 	match e.keycode:
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
@@ -77,6 +81,36 @@ func move(d: Vector2i) -> void:
 		return
 	cell = n
 	_moved()
+
+
+## Shift + 방향키: d쪽에서 가장 가까운 캐릭터 칸으로. 그쪽에 아무도 없으면 그대로
+func jump(d: Vector2i) -> void:
+	var n := pick_toward(cell, d, room.look_people())
+	if n == cell:
+		return
+	cell = n
+	_moved()
+
+
+## from에서 d쪽으로 가장 가까운 칸(cells 중). 그쪽 90도 부채꼴 안을 먼저 보고(앞으로 간 만큼 + 옆으로 비낀 만큼 ×2가 작은 것,
+## 같으면 실제로 가까운 것), 부채꼴에 없으면 그쪽 반쪽 전체에서 같은 식으로. 아무것도 없으면 from
+static func pick_toward(from: Vector2i, d: Vector2i, cells: Array) -> Vector2i:
+	var best := from
+	var best_k := INF
+	var best_r := 0
+	for c in cells:
+		var v: Vector2i = c - from
+		var ahead := v.x * d.x + v.y * d.y
+		if ahead <= 0:
+			continue
+		var side := absi(v.x * d.y - v.y * d.x)
+		var k := float(ahead + side * 2) + (1000.0 if side > ahead else 0.0)
+		var r := v.length_squared()
+		if k < best_k or (k == best_k and r < best_r):
+			best_k = k
+			best_r = r
+			best = c
+	return best
 
 
 func _moved() -> void:

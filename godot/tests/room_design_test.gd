@@ -1379,6 +1379,18 @@ func _wait_idle(fv) -> void:
 
 
 ## 키 하나 눌렀다 뗀 것처럼(방이 받는 순서 그대로: 창 → 살펴보기 → Tab·I → 전투 → 필드)
+## Shift를 누른 채 키 하나
+func _shift_key(room, k: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = k
+	e.shift_pressed = true
+	e.pressed = true
+	room._unhandled_input(e)
+	var u := e.duplicate()
+	u.pressed = false
+	room._unhandled_input(u)
+
+
 func _key(room, k: Key) -> void:
 	var e := InputEventKey.new()
 	e.keycode = k
@@ -1501,6 +1513,23 @@ func _inventory(room) -> void:
 	_key(room, KEY_TAB)
 	check("살펴보기: Tab → 커서는 손오공 칸(손오공 정보, Space 됨) · 방향키는 커서만 · Space로 파티 창 · Esc로 창만 닫힘 · Tab으로 돌아감",
 		[l0, l1, l2, l3, room.look == null], [[true, true, "손오공", true], [true, true, true], ["party", true], ["", true], true])
+	# Shift + 방향키가 고르는 칸: 그쪽 90도 부채꼴 안에서 앞 + 옆×2가 작은 것, 없으면 그쪽 반쪽, 그쪽에 아무도 없으면 제자리
+	var o := Vector2i(5, 5)
+	check("살펴보기 건너뛰기 방향: 부채꼴 먼저 · 가까운 것 · 반쪽 · 없으면 그대로",
+		[LookMode.pick_toward(o, Vector2i.RIGHT, [Vector2i(9, 5), Vector2i(7, 6), Vector2i(2, 5)]),
+		LookMode.pick_toward(o, Vector2i.RIGHT, [Vector2i(6, 9), Vector2i(12, 7)]),
+		LookMode.pick_toward(o, Vector2i.RIGHT, [Vector2i(6, 9)]),
+		LookMode.pick_toward(o, Vector2i.UP, [Vector2i(5, 8), Vector2i(1, 5)]),
+		LookMode.pick_toward(o, Vector2i.LEFT, [])],
+		[Vector2i(7, 6), Vector2i(12, 7), Vector2i(6, 9), o, o])
+	# 들판에서는 손오공과 사람만(어둠 속은 빼고): Shift + 방향키가 고른 칸으로, 아무도 없으면 커서는 그대로
+	_key(room, KEY_TAB)
+	var jd: Vector2i = room.DIRS[0]
+	var jwant: Vector2i = LookMode.pick_toward(room.player_cell, jd, room.look_people())
+	_shift_key(room, room.DIR_KEYS[0])
+	var jg := [room.look.cell == jwant, room.look_people()[0] == room.player_cell]
+	_key(room, KEY_TAB)
+	check("살펴보기 Shift + 방향키(들판): 손오공과 사람 칸으로만 건너뛴다", jg, [true, true])
 	# 칸 정보: 땅마다 이름(나무·물·흙길·석등…)
 	var names := {}
 	for y in room.MH:
@@ -1585,6 +1614,12 @@ func _inventory(room) -> void:
 	_key(room, KEY_SPACE)
 	f2 += [room.ui.mode, room.ui.foe == foe]
 	_key(room, KEY_ESCAPE)
+	# Shift + 방향키: 요괴 쪽으로 건너뛰면 캐릭터 칸에 선다(한 칸씩이 아니라)
+	room.look.cell = h.cell
+	var tv: Vector2i = foe.cell - h.cell
+	var td := Vector2i(signi(tv.x), 0) if absi(tv.x) >= absi(tv.y) else Vector2i(0, signi(tv.y))
+	_shift_key(room, room.DIR_KEYS[room.DIRS.find(td)])
+	var j0 := [room.look.cell != h.cell, fv.fight.unit_at(room.look.cell) != null, room.look.cell == LookMode.pick_toward(h.cell, td, room.look_people())]
 	room.look.cell = h.cell
 	_key(room, KEY_SPACE)
 	_key(room, KEY_SPACE)   # 전투 중 파티 창은 볼 수만
@@ -1593,5 +1628,6 @@ func _inventory(room) -> void:
 	_key(room, KEY_TAB)
 	check("전투: 공격 3·방어 1(철갑)·이동 5(장비+축지)·체력 30/36(장비)·충돌 +1, 부적은 떨어진다 / 살펴보기: 요괴 정보·닿는 곳·키 상자 숨김, Space로 요괴 창, 손오공은 볼 수만",
 		[f1, f2, room.look == null], [[3, 1, 5, 36, 30, 1, {}], [true, true, false, "foe", true, true], true])
+	check("살펴보기 Shift + 방향키(전투): 그쪽 가장 가까운 캐릭터 칸으로 건너뛴다", j0, [true, true, true])
 	room.end_fight("won")
 	room.enc_on = false
