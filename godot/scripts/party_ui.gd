@@ -2,8 +2,8 @@ class_name PartyUI
 extends Control
 ## 화면 가운데에 뜨는 창들(키보드로 다룬다. 떠 있는 동안 걷기·전투 조작은 멈춘다):
 ## - 창은 모두 상자 하나(PW×PH)를 가운데 세로 점선으로 두 칸 나눈다(왼쪽 목록 · 오른쪽 설명). 고르기·요괴 정보 창·얻은 장비 상자는 한 칸
-## - bag 주머니 창(I · 오른쪽 아래 주머니 버튼): 왼쪽은 상인 창 같은 한 줄 목록(맨 위 '낀 장비' 파티가 낀 것(있을 때만, 20칸에 안 센다),
-##   '장비' 파티 공용 20칸, '소모품' 6개), 오른쪽은 고른 것의 설명 + 안 낀 장비면 'OO에게 끼면'(지금 그 칸에 낀 것 · 능력치가 어떻게 바뀌나),
+## - bag 주머니 창(I · 오른쪽 아래 주머니 버튼): 왼쪽은 상인 창 같은 한 줄 목록('장비': 파티가 낀 것이 먼저(오른쪽에 낀 동료 얼굴,
+##   20칸에 안 센다), 그다음 파티 공용 주머니 20칸 · '소모품' 6개), 오른쪽은 고른 것의 설명 + 안 낀 장비면 'OO에게 끼면'(지금 그 칸에 낀 것 · 능력치가 어떻게 바뀌나),
 ##   맨 아래(키 칸 위)는 파티 얼굴 줄(_faces: 낀 장비면 낀 동료가 금빛, 안 낀 장비면 낄 동료(Q/E)가 금빛이고 못 끼는 동료는 흐리게).
 ##   Space 끼기·쓰기(낀 장비는 빼기), X 두 번 버리기(낀 장비는 빼고 나서), Q/E 낄 동료 바꾸기. C로 캐릭터 창
 ## - char 캐릭터 창(C, 또는 살펴보기에서 아군에 Space): 왼쪽은 캐릭터를 한 줄 목록으로(얼굴·Lv·체력·경험치·붙은 부적, 공격·방어·이동·기술,
@@ -306,7 +306,7 @@ func _member(step: int) -> void:
 	msg = ""
 
 
-## 주머니 창 '낀 장비' 줄: 파티가 낀 장비마다 ["worn", 동료 자리, 칸](동료 순서, 칸은 무기·머리·몸 순서)
+## 주머니 창 '장비' 맨 앞 낀 장비 줄: 파티가 낀 장비마다 ["worn", 동료 자리, 칸](동료 순서, 칸은 무기·머리·몸 순서)
 func _worn_rows() -> Array:
 	var out := []
 	for j in room.party.size():
@@ -1321,7 +1321,7 @@ func _foot(R: Rect2, font: Font, bold: Font, act: Array, drop := false) -> void:
 	draw_caps(self, Vector2(rx, R.end.y - 38), caps, room)
 
 
-## 주머니 창: 왼쪽 한 줄 목록(낀 장비(있으면) · 장비 · 소모품, 묶음마다 제목, 상인 창처럼 스크롤) ·
+## 주머니 창: 왼쪽 한 줄 목록(장비(낀 것 먼저) · 소모품, 묶음마다 제목, 상인 창처럼 스크롤) ·
 ## 오른쪽 설명과 'OO에게 끼면' · 맨 아래 파티 얼굴 줄(낀 동료 · 낄 동료가 금빛)
 func _draw_bag() -> void:
 	var font := get_theme_default_font()
@@ -1337,13 +1337,12 @@ func _draw_bag() -> void:
 	var worn := _worn_rows()
 	var ks := _cons_list()
 	# 묶음: [제목, 오른쪽 수, 비었을 때 글]. 첫 묶음 제목은 목록 위, 나머지는 목록 안
+	# '장비'는 파티가 낀 것이 먼저(오른쪽에 낀 동료 얼굴, 20칸에 안 센다), 그다음 주머니의 것
 	var groups := []
 	var ns := []
-	if not worn.is_empty():
-		groups.append(["낀 장비", "주머니 칸에 안 센다", ""])
-		ns.append(worn.size())
-	groups.append(["장비", "%d/%d" % [room.bag.size(), Items.BAG_N], "비었다 · 요괴·궤짝·상인에게서 장비를 얻는다"])
-	ns.append(room.bag.size())
+	var bag_n := "%d/%d" % [room.bag.size(), Items.BAG_N]
+	groups.append(["장비", ("낀 것 %d · " % worn.size() if not worn.is_empty() else "") + bag_n, "비었다 · 요괴·궤짝·상인에게서 장비를 얻는다"])
+	ns.append(worn.size() + room.bag.size())
 	groups.append(["소모품", "%d/%d" % [Items.count(room.items), Items.ITEM_N], "작은 함에서 약초와 부적이 나온다"])
 	ns.append(ks.size())
 	text(self, bold, Vector2(lx - 2, o.y + 18), groups[0][0], 11, FightView.head_col(room))
@@ -1587,7 +1586,8 @@ func _draw_pick() -> void:
 		if i == sel:
 			_bracket(r.grow(3), FightView.cursor_col(room))
 		_item_icon(r.position + Vector2(10, 10), it.s, 3, false, it.rar)
-		var bot := _card(it, r.position + Vector2(36, 10), cw - 46, font, bold)   # 이름 윗선이 그림 윗선(10)과 맞게
+		# 글은 그림(10~31, 희귀도 테두리까지 33)에서 한 칸 띄워 46부터(얻은 장비 상자와 같은 틈). 이름 윗선은 그림 윗선(10)에
+		var bot := _card(it, r.position + Vector2(46, 10), cw - 56, font, bold)
 		var m = _wearer(it)
 		var cur = m.eq.get(it.s) if m != null else null
 		text(self, font, Vector2(r.position.x + 10, maxf(bot + 6, r.end.y - 12)), "착용 중인 장비: %s" % (cur.name if cur != null else "없음"), 9, room.pcol(4).darkened(0.4))

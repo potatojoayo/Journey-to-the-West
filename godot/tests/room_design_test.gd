@@ -1765,7 +1765,7 @@ func _inventory(room) -> void:
 	_key(room, KEY_S)   # 몸: 비었고 주머니에 몸 장비가 없다
 	_key(room, KEY_SPACE)
 	var sw4 := [room.ui.swap, room.ui.msg.contains("낄 장비가 없다")]
-	# 주머니 창: 맨 위 '낀 장비' 묶음(20칸에 안 센다) · X는 못 버린다 · Space로 빼면 커서는 주머니에 들어간 그것
+	# 주머니 창: '장비' 맨 앞은 낀 장비(20칸에 안 센다) · X는 못 버린다 · Space로 빼면 커서는 주머니에 들어간 그것
 	_key(room, KEY_I)
 	var wrows: Array = room.ui._bag_rows()
 	var wr1 := [wrows[0], wrows[1], room.ui.idx]
@@ -1774,7 +1774,7 @@ func _inventory(room) -> void:
 	_key(room, KEY_SPACE)
 	var wr2 := [room.party[0].eq.w, room.bag.size(), room.ui._bag_rows()[room.ui.idx], room.bag[2] == wb]
 	_key(room, KEY_ESCAPE)
-	check("캐릭터 창 바꿀 장비: Space로 목록(시험봉 둘 · 빼기, 두건은 다른 칸이라 없다) · ↓는 끝에서 멈춘다 · Esc로 장비 칸 · Space Space로 끼기(원래 것은 그 자리로) · 낄 게 없으면 안내 / 주머니 창 맨 위 낀 장비, X 못 버림, Space 빼기는 커서가 따라간다",
+	check("캐릭터 창 바꿀 장비: Space로 목록(시험봉 둘 · 빼기, 두건은 다른 칸이라 없다) · ↓는 끝에서 멈춘다 · Esc로 장비 칸 · Space Space로 끼기(원래 것은 그 자리로) · 낄 게 없으면 안내 / 주머니 창 장비 맨 앞에 낀 장비, X 못 버림, Space 빼기는 커서가 따라간다",
 		[sw1, sw2, sw3, sw4, wr1, wr2],
 		[[0, [1, -1]], [1, 1, -1, "char"], [true, true, 2, -1, "eq", 0, true], [-1, true], [["worn", 0, "w"], ["gear", 0], 0, true], [null, 3, ["gear", 2], true]])
 
