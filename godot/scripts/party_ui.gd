@@ -14,8 +14,11 @@ const PW := 728              # 두 칸 창 전체 폭
 const PH := 404
 const HALF := 360
 const BAG_ROWS := 10         # 장비 주머니는 상인 창처럼 그림 + 이름 줄(바탕 없이), 열 줄씩 두 열(20칸)
-const BAG_ROW_H := 14        # 주머니·소모품 한 줄 높이(그림 2배 = 14)
+const BAG_ROW_H := 18        # 주머니 한 줄 높이(그림 2배 14 + 위아래 희귀도 테두리 2픽셀씩)
+const BAG_VIS := 7           # 주머니 목록은 일곱 줄만 보이고 스크롤된다(두 열이 함께, 고른 줄이 보이게)
+const BAG_VIEW_H := 140      # 주머니 목록 칸 높이(보이는 일곱 줄 + 아래 세모 자리)
 const CONS_ROWS := 3         # 소모품도 장비와 같은 모양: 제목 아래 세 줄씩 두 열(6개)
+const CONS_ROW_H := 14       # 소모품 한 줄 높이(그림 2배 = 14, 테두리 없음)
 const SHOP_ROW := 24         # 상인 창 한 줄 높이(칸 22 + 틈 2)
 const DROP_T := 2.0          # 버리기: 한 번 누르고 이 안에 한 번 더
 const ACTIVE_N := 4          # 액티브 칸(기본 공격 · 고유 기술 다음 3~6번 · 스킬 칸은 모두 여섯)
@@ -42,6 +45,7 @@ var room                     # RoomDesign
 var mode := ""               # "" 닫힘 · party · pick · shop · foe
 var mi := 0                  # 파티 창: 보고 있는 동료
 var shop_scroll := 0         # 상인 창 목록이 창보다 길면 위에서 이만큼(픽셀) 내려 보인다
+var bag_scroll := 0          # 파티 창 주머니 목록: 맨 위에 보이는 줄
 var focus := "bag"           # 파티 창: eq 장비 칸 · skill 스킬 칸 · pas 패시브 · bag 장비 주머니 · cons 소모품
 var idx := 0
 var msg := ""                # 창 아래 알림(못 한 까닭·한 일)
@@ -108,6 +112,7 @@ func open_party(member := 0, f := "bag") -> void:
 	mi = clampi(member, 0, room.party.size() - 1)
 	focus = f
 	idx = 0
+	bag_scroll = 0
 	_show("party")
 
 
@@ -232,7 +237,7 @@ func _nav(d: Vector2i) -> void:
 					idx = 1 + ACTIVE_N
 			elif d.y > 0 and idx + PASSIVE_COLS < pn:
 				idx += PASSIVE_COLS
-		"bag":   # 열 줄씩 두 열(왼쪽 0~9, 오른쪽 10~19). 위아래·옆은 든 장비 사이로만(빈 줄은 건너뛴다)
+		"bag":   # 열 줄씩 두 열(왼쪽 0~9, 오른쪽 10~19, 일곱 줄만 보이고 스크롤). 위아래·옆은 든 장비 사이로만(빈 줄은 건너뛴다)
 			var n: int = room.bag.size()
 			var col := idx / BAG_ROWS
 			var row := idx % BAG_ROWS
@@ -278,6 +283,17 @@ func _nav(d: Vector2i) -> void:
 					idx = _land_bottom(room.bag.size(), BAG_ROWS, col)
 			elif d.y > 0 and row < CONS_ROWS - 1 and idx + 1 < kn:
 				idx += 1
+
+
+## 주머니 목록 스크롤: 고른 줄(주머니에 있을 때)이 보이는 일곱 줄 안에 오게, 든 줄 수를 넘지 않게
+func fit_bag_scroll() -> void:
+	if focus == "bag":
+		var row := idx % BAG_ROWS
+		if row < bag_scroll:
+			bag_scroll = row
+		elif row >= bag_scroll + BAG_VIS:
+			bag_scroll = row - BAG_VIS + 1
+	bag_scroll = clampi(bag_scroll, 0, maxi(0, mini(room.bag.size(), BAG_ROWS) - BAG_VIS))
 
 
 ## 두 열 목록(rows줄씩, 든 것 n개)의 col열 맨 위 자리. 그 열이 비었으면 0
@@ -582,16 +598,64 @@ func _rule(x0: float, x1: float, y: float) -> void:
 
 
 func _rar_col(it: Dictionary) -> Color:
-	return room.pcol(7 if it.rar == "r" else 4)
+	return room.pcol(rar_slot(it.rar))
 
 
-func _item_icon(at: Vector2, k: String, s: float, dim := false) -> void:
-	item_icon(self, at, k, s, room, dim)
+func _item_icon(at: Vector2, k: String, s: float, dim := false, rar := "", ring_s := 1.0) -> void:
+	item_icon(self, at, k, s, room, dim, rar, ring_s)
 
 
-## 아이템 아이콘(k: 장비 칸 w·h·b 또는 소모품 이름. 부적은 부적 그림에 그 부적 빛깔 표시). 말풍선도 쓴다
-static func item_icon(ci: CanvasItem, at: Vector2, k: String, s: float, rm, dim := false) -> void:
+## 희귀도 색(희귀 금빛 7 · 일반 크림 4): 이름 글자·테두리·띠 막대
+static func rar_slot(rar: String) -> int:
+	return 7 if rar == "r" else 4
+
+
+## 희귀도 테두리 도트: 그림(up배로 키운 것) 둘레 8방향 한 도트 검은 띠(0), 그 바깥 4방향 한 도트 희귀도 색(-1, 그릴 때 정한다).
+## 모서리는 저절로 깎여 그림 모양을 따라 둥글게 감싼다. {Vector2i(키운 격자 자리): 0 또는 -1}, 그림·배율마다 한 번 셈
+static var _rings := {}
+static func ring_of(k: String, up := 1) -> Dictionary:
+	var key := "%s/%d" % [k, up]
+	if _rings.has(key):
+		return _rings[key]
+	var fill := {}
+	var rows: Array = ICON[k]
+	for j in rows.size():
+		for i in (rows[j] as String).length():
+			if rows[j][i] != ".":
+				for v in up:
+					for u in up:
+						fill[Vector2i(i * up + u, j * up + v)] = true
+	var band := {}
+	for p in fill:
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var q: Vector2i = p + Vector2i(dx, dy)
+				if not fill.has(q):
+					band[q] = 0
+	var out := {}
+	for p in band:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q: Vector2i = p + d
+			if not fill.has(q) and not band.has(q):
+				out[q] = -1
+	out.merge(band, true)
+	_rings[key] = out
+	return out
+
+
+## 아이템 아이콘(k: 장비 칸 w·h·b 또는 소모품 이름. 부적은 부적 그림에 그 부적 빛깔 표시). 말풍선도 쓴다.
+## rar(장비 희귀도 m·r)를 주면 둘레에 희귀도 테두리. ring_s: 테두리 도트 크기(1이면 한 픽셀씩 얇게 — 줄이 빽빽한 목록 · s면 그림 도트만큼 굵게)
+static func item_icon(ci: CanvasItem, at: Vector2, k: String, s: float, rm, dim := false, rar := "", ring_s := 1.0) -> void:
 	if ICON.has(k):
+		if rar != "":
+			var up := maxi(1, roundi(s / ring_s))
+			var rc: Color = rm.pcol(rar_slot(rar))
+			var ring := ring_of(k, up)
+			for p in ring:
+				var c: Color = rc if ring[p] < 0 else rm.pcol(0)
+				if dim:
+					c = c.darkened(0.65)
+				ci.draw_rect(Rect2(at + Vector2(p) * (s / up), Vector2(s / up, s / up)), c)
 		icon(ci, at, ICON[k], s, rm, 7, dim)
 	else:   # 부적
 		icon(ci, at + Vector2(s, 0), ICON.charm, s, rm, CHARM_MARK.get(k, 7), dim)
@@ -719,7 +783,7 @@ func _draw_party() -> void:
 			_bracket(row, FightView.cursor_col(room))
 		elif want == s:   # 주머니에서 고른 장비가 들어갈 칸: 각진 점선
 			FightView.frame_dash(self, row, FightView.line_col(room), 2.0, 4.0, 4.0)
-		_item_icon(Vector2(lx + 1, ry + 1), s, 2, it == null)
+		_item_icon(Vector2(lx + 1, ry + 1), s, 2, it == null, "" if it == null else it.rar)
 		text(self, font, Vector2(lx + 24, ry + 12), Items.SLOT_NAME[s], 9, dim)
 		if it == null:
 			text(self, font, Vector2(lx + 52, ry + 12), "비어 있음", 10, dim)
@@ -769,9 +833,14 @@ func _draw_party() -> void:
 	text(self, bold, Vector2(rx - 2, ry0 + 18), "장비", 11, FightView.head_col(room))
 	text(self, font, Vector2(R.end.x - 12, ry0 + 18), "%d/%d" % [room.bag.size(), Items.BAG_N], 9, dim, 2)
 	var colw := (HALF - 24 - 8) / 2.0
+	var used := mini(room.bag.size(), BAG_ROWS)   # 든 줄 수(오른쪽 열은 왼쪽 열이 다 차야 쓴다)
+	fit_bag_scroll()
 	for i in Items.BAG_N:
+		var vr := i % BAG_ROWS - bag_scroll
+		if vr < 0 or vr >= BAG_VIS:
+			continue
 		var x0 := rx + (i / BAG_ROWS) * (colw + 8)
-		var y0 := ry0 + 24 + (i % BAG_ROWS) * BAG_ROW_H
+		var y0 := ry0 + 24 + vr * BAG_ROW_H
 		var it = room.bag[i] if i < room.bag.size() else null
 		var r := Rect2(x0 - 6, y0, colw + 2, BAG_ROW_H)
 		if focus == "bag" and idx == i:
@@ -779,17 +848,24 @@ func _draw_party() -> void:
 			_bracket(r, FightView.cursor_col(room))
 		if it == null:   # 빈 칸은 아무것도 그리지 않는다
 			continue
-		_item_icon(Vector2(x0, y0), it.s, 2)
-		text(self, bold if it.rar == "r" else font, Vector2(x0 + 18, y0 + 11), it.name, 10, _rar_col(it))
+		_item_icon(Vector2(x0, y0 + 2), it.s, 2, false, it.rar)
+		text(self, bold if it.rar == "r" else font, Vector2(x0 + 20, y0 + 13), it.name, 10, _rar_col(it))
+	# 가려진 줄이 있으면 목록 위·아래 가운데에 작은 세모(상인 창과 같다)
+	var mx := R.get_center().x
+	if bag_scroll > 0:
+		draw_colored_polygon(PackedVector2Array([Vector2(mx - 5, ry0 + 22), Vector2(mx + 5, ry0 + 22), Vector2(mx, ry0 + 17)]), FightView.cursor_col(room))
+	if used - bag_scroll > BAG_VIS:
+		var by := ry0 + 24 + BAG_VIS * BAG_ROW_H + 2
+		draw_colored_polygon(PackedVector2Array([Vector2(mx - 5, by), Vector2(mx + 5, by), Vector2(mx, by + 5)]), FightView.cursor_col(room))
 	# 소모품: 장비와 같은 모양(제목 · 개수, 그림 · 이름 · 몇 개 줄을 세 줄씩 두 열)
 	var ks := _cons_list()
-	var yc := ry0 + 24 + BAG_ROWS * BAG_ROW_H + 4
+	var yc := ry0 + 24 + BAG_VIEW_H + 4
 	text(self, bold, Vector2(rx - 2, yc + 18), "소모품", 11, FightView.head_col(room))
 	text(self, font, Vector2(R.end.x - 12, yc + 18), "%d/%d" % [Items.count(room.items), Items.ITEM_N], 9, dim, 2)
 	for i in Items.ITEM_N:
 		var x0 := rx + (i / CONS_ROWS) * (colw + 8)
-		var y0 := yc + 24 + (i % CONS_ROWS) * BAG_ROW_H
-		var r := Rect2(x0 - 6, y0, colw + 2, BAG_ROW_H)
+		var y0 := yc + 24 + (i % CONS_ROWS) * CONS_ROW_H
+		var r := Rect2(x0 - 6, y0, colw + 2, CONS_ROW_H)
 		if focus == "cons" and idx == i:
 			FightView.fill_round(self, r, FightView.sel_col(room), 1.0)
 			_bracket(r, FightView.cursor_col(room))
@@ -799,7 +875,7 @@ func _draw_party() -> void:
 		text(self, font, Vector2(x0 + 18, y0 + 11), Items.CONS[ks[i]].name, 10, room.pcol(4))
 		text(self, bold, Vector2(r.end.x - 8, y0 + 11), "×%d" % int(room.items[ks[i]]), 9, room.pcol(4), 2)
 	# 고른 것의 설명
-	var cy := ry0 + 24 + BAG_ROWS * BAG_ROW_H + 4 + 24 + CONS_ROWS * BAG_ROW_H + 12
+	var cy := ry0 + 24 + BAG_VIEW_H + 4 + 24 + CONS_ROWS * CONS_ROW_H + 12
 	_rule(R.position.x + 6, R.end.x - 6, cy - 6)
 	var cw := HALF - 24
 	match focus:
@@ -817,12 +893,19 @@ func _draw_party() -> void:
 				var bot := _card(it, Vector2(rx, cy), cw, font, bold)
 				var cur = m.eq.get(it.s)
 				text(self, font, Vector2(rx, bot + 14), "지금 %s: %s" % [Items.SLOT_NAME[it.s], cur.name if cur != null else "비어 있음"], 9, dim)
-				if cur != null:
+				if cur != null:   # 지금 낀 것의 효과(아래 단추 줄에 닿으면 거기까지만, 잘린 줄 끝은 …)
 					var cy2 := bot + 27
+					var ws: Array = []
 					for l in Items.lines_of(cur):
-						for w in wrap_text(font, l, 9, cw):
-							text(self, font, Vector2(rx + 8, cy2), w, 9, dim.darkened(0.25))
-							cy2 += 12
+						ws.append_array(wrap_text(font, l, 9, cw))
+					for j in ws.size():
+						if cy2 > R.end.y - 42:
+							break
+						var w: String = ws[j]
+						if j + 1 < ws.size() and cy2 + 12 > R.end.y - 42:
+							w += " …"
+						text(self, font, Vector2(rx + 8, cy2), w, 9, dim.darkened(0.25))
+						cy2 += 12
 			else:
 				text(self, bold, Vector2(rx, cy + 14), "빈 칸", 13, dim)
 				text(self, font, Vector2(rx, cy + 36), "궤짝·상인·요괴 무리에게서 장비를 얻는다", 10, dim)
@@ -930,7 +1013,7 @@ func _draw_pick() -> void:
 		FightView.draw_box(self, r, FightView.sel_col(room) if i == sel else Color(0, 0, 0, 0), room.pcol(7) if it.rar == "r" else FightView.line_col(room, true))
 		if i == sel:
 			_bracket(r.grow(3), FightView.cursor_col(room))
-		_item_icon(r.position + Vector2(10, 10), it.s, 3)
+		_item_icon(r.position + Vector2(10, 10), it.s, 3, false, it.rar)
 		var bot := _card(it, r.position + Vector2(36, 0), cw - 46, font, bold)
 		var m = _wearer(it)
 		var cur = m.eq.get(it.s) if m != null else null
@@ -1004,7 +1087,7 @@ func _draw_shop() -> void:
 			FightView.fill_round(self, r, FightView.sel_col(room))
 			_bracket(r, FightView.cursor_col(room))
 			cur_it = it
-		_item_icon(Vector2(lx, y + 4), it.s, 2)
+		_item_icon(Vector2(lx, y + 4), it.s, 2, false, it.rar)
 		text(self, bold if it.rar == "r" else font, Vector2(lx + 20, y + 15), it.name, 10, _rar_col(it))
 		var pr := Items.price(it) if row[0] == "buy" else Items.sell_price(it)
 		text(self, bold, Vector2(L.end.x - 12, y + 15), "%s%d" % ["" if row[0] == "buy" else "+", pr], 10, room.pcol(6) if row[0] == "buy" and room.coins < pr else room.pcol(7), 2)

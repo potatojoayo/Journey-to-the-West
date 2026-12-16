@@ -267,6 +267,7 @@ func _run() -> void:
 		ok = ok and f.foes().size() == 4 and area.size == Vector2i(11, 9)
 	check("판 놓기: 넷 모두 4~7칸, 서로 띄워, 판 안", ok, true)
 
+	_loot_tests()
 	_gear_tests()
 
 
@@ -419,3 +420,45 @@ func _gear_tests() -> void:
 	g.stun = 1
 	check("살펴보기: 졸개 위협은 이동 3 + 한 칸(마름모, 제자리 빼고) · 궁수는 이동 2 + 사거리 3 · 기절하면 없다",
 		[all_in, full, arc_th.has(Vector2i(10, 2)), arc_th.has(Vector2i(5, 7)), f.threat(g).is_empty()], [true, true, true, true, true])
+
+
+## 떨어진 장비: 지닌 요괴가 쓰러진 칸에 떨어지고(낭떠러지면 가장 가까운 빈 땅), 아군이 밟거나 지나가면 줍는다(주머니 남은 칸만큼)
+func _loot_tests() -> void:
+	var it := {"s": "h", "rar": "r", "ch": "", "name": "시험 두건", "lines": ["h_move"]}
+	var f := _fight(Board.new(), Vector2i(2, 3), [["grunt", Vector2i(3, 3)], ["grunt", Vector2i(7, 1)]])
+	var g: Fight.Unit = f.units[1]
+	g.hp = 1
+	f.loot_of[g.id] = it
+	f.poke(f.hero(), g)
+	var evs := f.events.map(func(e): return e.e)
+	f.hero().acted = false   # 줍기만 본다(행동한 뒤에는 못 걷는다)
+	var pv := f.clone()
+	pv.move_to(pv.hero(), Vector2i(4, 3))
+	check("떨어진 장비: 지닌 요괴가 밀려 쓰러진 칸에 떨어진다('loot' 일) · 미리 보기(clone)는 땅을 건드리지 않는다",
+		[g.alive(), evs.slice(-2), f.ground.get(Vector2i(4, 3), {}).get("name", ""), f.loot_of.is_empty(), pv.picked.size(), f.ground.size()],
+		[false, ["die", "loot"], "시험 두건", true, 1, 1])
+	f.bag_free = 1
+	f.move_to(f.hero(), Vector2i(4, 3))
+	check("떨어진 장비: 아군이 그 칸을 밟으면 줍는다('pick' 일, 주머니 남은 칸 -1)",
+		[f.ground.is_empty(), f.picked.size(), f.picked[0].at, f.picked[0].it.name, f.bag_free], [true, 1, Vector2i(4, 3), "시험 두건", 0])
+
+	f = _fight(Board.new(), Vector2i(1, 3), [["grunt", Vector2i(7, 1)]])
+	f.ground[Vector2i(2, 3)] = it
+	f.bag_free = 2
+	f.move_to(f.hero(), Vector2i(3, 3))
+	var passed := [f.ground.is_empty(), f.picked.size()]
+	f = _fight(Board.new(), Vector2i(1, 3), [["grunt", Vector2i(7, 1)]])
+	f.ground[Vector2i(2, 3)] = it
+	f.bag_free = 0
+	f.move_to(f.hero(), Vector2i(2, 3))
+	check("떨어진 장비: 지나가는 칸의 것도 줍고, 주머니가 가득(남은 칸 0)이면 밟아도 그 자리에 남는다",
+		[passed, f.ground.has(Vector2i(2, 3)), f.picked.size()], [[true, 1], true, 0])
+
+	var db := Board.new()
+	db.drop = {Vector2i(5, 3): true, Vector2i(5, 2): true, Vector2i(5, 4): true}
+	f = _fight(db, Vector2i(3, 3), [["grunt", Vector2i(4, 3)], ["grunt", Vector2i(8, 1)]])
+	g = f.units[1]
+	f.loot_of[g.id] = it
+	f.poke(f.hero(), g)
+	check("떨어진 장비: 낭떠러지로 떨어지면 가장 가까운 설 수 있는 빈 땅에", [g.alive(), f.ground.keys()], [false, [Vector2i(4, 3)]])
+

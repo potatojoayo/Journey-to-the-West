@@ -7,8 +7,8 @@ extends Control
 ##   새 줄이 들어오면 앞 줄들은 위로 밀려 올라간다(위가 먼저 한 말). 다 들어온 뒤 읽을 만큼 머물고(HOLD + 글자마다 PER_CHAR,
 ##   길어도 HOLD_MAX까지) 함께 옅어지며 사라진다(FADE_T)
 ## - 말하는 쪽(이름: "lead" 대표 캐릭터 등, 자리는 room.speaker(이름)의 발 자리)마다 따로 뜨고, 같은 쪽이 또 말하면 앞 말이 끝난 뒤(GAP)
-## - 줄은 [조각들, 아이콘, 막대 색(팔레트 번호, 없으면 회색)]. 조각은 "글" 또는 [글, 팔레트 번호(색)] 또는 [글, 팔레트 번호, 굵게].
-##   아이콘은 PartyUI.ICON 이름(없으면 "")
+## - 줄은 [조각들, 아이콘, 막대 색(팔레트 번호, 없으면 회색), 희귀도(m·r, 장비면 아이콘 둘레에 희귀도 테두리)].
+##   조각은 "글" 또는 [글, 팔레트 번호(색)] 또는 [글, 팔레트 번호, 굵게]. 아이콘은 PartyUI.ICON 이름(없으면 "")
 
 const POP_T := 0.16          # 줄 하나가 들어오는 시간
 const ROW_DELAY := 0.2       # 다음 줄이 들어오기까지
@@ -18,10 +18,10 @@ const HOLD := 1.6            # 다 들어온 뒤 머무는 시간 바탕(초)
 const PER_CHAR := 0.045      # 글자마다 더(초)
 const HOLD_MAX := 5.5        # 아무리 길어도 이만큼까지
 const GAP := 0.12            # 같은 쪽의 다음 말까지
-const HEAD := 32.0           # 발 자리에서 띠 묶음 아래까지(월드 픽셀, 머리 바로 위)
+const HEAD := 32.0           # 발 자리에서 띠 묶음 아래까지(월드 픽셀, 머리 바로 위. 전투 중에는 room.speaker_head가 체력 칸 위로 올린다)
 const ABOVE := 2.0           # 머리와 맨 아래 띠 사이(화면 픽셀)
 const PAD := 7.0             # 글 양옆 여백
-const ROW_H := 16.0          # 띠 높이(아이콘 14픽셀이 들어간다)
+const ROW_H := 18.0          # 띠 높이(아이콘 14픽셀 + 위아래 희귀도 테두리 2픽셀씩이 들어간다)
 const ROW_GAP := 2.0         # 띠 사이
 const BAR_W := 2.0           # 왼쪽 색 막대
 const FONT_SIZE := 11
@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 		tk.node.visible = shown and who != null and who.is_inside_tree() and who.is_visible_in_tree()
 		if not tk.node.visible:
 			continue
-		var tip: Vector2 = (who.get_global_transform_with_canvas() * Vector2(0, -HEAD)).round()
+		var tip: Vector2 = (who.get_global_transform_with_canvas() * Vector2(0, -room.speaker_head(tk.who))).round()   # 전투 중에는 체력 칸 위로
 		var b: Bubble = tk.node
 		var w := b.width()
 		b.position = Vector2(clampf(roundf(tip.x - w / 2.0), 4.0 + SLIDE, vw - 4.0 - w), tip.y - ABOVE)
@@ -169,8 +169,14 @@ class Strip extends Control:
 	func _font(p) -> Font:
 		return bold if (p is Array and p.size() > 2 and p[2]) else get_theme_default_font()
 
+	func _rar() -> String:
+		return String(row[3]) if row.size() > 3 else ""
+
+	## 아이콘 몫 폭(테두리가 있으면 양옆 2픽셀씩 더)
 	func _icon_w() -> float:
-		return 7.0 * Bubbles.ICON_S + 4.0 if row[1] != "" else 0.0
+		if row[1] == "":
+			return 0.0
+		return 7.0 * Bubbles.ICON_S + 4.0 + (4.0 if _rar() != "" else 0.0)
 
 	func width() -> float:
 		var w := _icon_w()
@@ -184,7 +190,8 @@ class Strip extends Control:
 		draw_rect(Rect2(0, 0, Bubbles.BAR_W, Bubbles.ROW_H), bar)
 		var x := Bubbles.BAR_W + Bubbles.PAD
 		if row[1] != "":
-			PartyUI.item_icon(self, Vector2(x, (Bubbles.ROW_H - 7.0 * Bubbles.ICON_S) / 2.0), row[1], Bubbles.ICON_S, room)
+			var ix := x + (2.0 if _rar() != "" else 0.0)
+			PartyUI.item_icon(self, Vector2(ix, (Bubbles.ROW_H - 7.0 * Bubbles.ICON_S) / 2.0), row[1], Bubbles.ICON_S, room, false, _rar())
 			x += _icon_w()
 		var font := get_theme_default_font()
 		var base := roundf((Bubbles.ROW_H - font.get_height(Bubbles.FONT_SIZE)) / 2.0 + font.get_ascent(Bubbles.FONT_SIZE))

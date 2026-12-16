@@ -219,6 +219,8 @@ var coins := 0                  # 엽전(파티 전체)
 var bag: Array = []             # 장비 주머니(파티 공용, Items.BAG_N칸)
 var items := {}                 # 소모품 → 개수(모두 Items.ITEM_N개까지, 필드에서만 쓴다)
 var new_items := 0              # 파티 창을 마지막으로 연 뒤 새로 얻은 장비·소모품 수(주머니 버튼 뱃지). 파티 창을 열면 0
+var ground_loot := {}           # 땅에 떨어진 장비: 방 자리 → {칸: 아이템}. 전투에서 요괴가 떨어뜨리고, 밟으면 줍는다(안 주우면 그 방에 남는다)
+var loot_nodes := {}            # 지금 방의 떨어진 장비 그림: 칸 → LootArt
 var shops := {}                 # 상인방 자리 → 남은 물건(처음 말을 걸 때 정한다)
 var box_open := {}              # 연 작은 함: Vector3i(방 x, 방 y, 칸 번호)
 var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 부딪히면 연다)
@@ -1133,6 +1135,8 @@ func _build_props() -> void:
 	world = Node2D.new()
 	world.y_sort_enabled = true
 	add_child(world)
+	loot_nodes.clear()
+	_sync_loot()
 	extras = 0
 	var pr := RandomNumberGenerator.new()
 	pr.seed = room_seed * 7 + 1
@@ -2200,6 +2204,7 @@ func room_stage(p: Vector2i) -> int:
 func new_dungeon(seed_: int) -> void:
 	if bubbles != null:
 		bubbles.clear()
+	ground_loot.clear()
 	world_seed = seed_
 	gen_dungeon(world_seed)
 	room_pos = Vector2i.ZERO
@@ -2315,6 +2320,11 @@ func _landed() -> void:
 		return
 	steps += 1
 	room_steps += 1
+	if loot_here().has(player_cell):   # 떨어진 장비를 밟으면 줍는다(주머니가 가득 차면 그 자리에 둔다)
+		if bag.size() < Items.BAG_N:
+			take_loot(loot_here()[player_cell], player_cell)
+		else:
+			bubbles.say("lead", [[["주머니가 가득 찼다… 장비는 그 자리에 둔다"], "", 6]])
 	if enc_on and enc_next >= 0 and room_steps >= enc_next:
 		start_fight()
 
@@ -2353,6 +2363,15 @@ func start_fight() -> void:
 	_use_charms(h)
 	h.face = DIRS[facing]
 	var area := f.setup(h, f.pick_foes(fight_stage), Vector2i(MW, MH), elite)
+	# 이 무리의 장비(무리마다 35%쯤 하나, 정예는 꼭)는 요괴 하나가 지닌다(정예가 있으면 정예): 쓰러지면 그 칸에 떨어진다
+	var drop := Items.drop(loot_rng, fight_stage, elite)
+	if not drop.is_empty():
+		var fs: Array = f.foes()
+		var el: Array = fs.filter(func(u): return u.elite)
+		var carrier: Fight.Unit = el[0] if not el.is_empty() else fs[loot_rng.randi_range(0, fs.size() - 1)]
+		f.loot_of[carrier.id] = drop
+	f.ground = loot_here()
+	f.bag_free = Items.BAG_N - bag.size()
 	reveal_rect(area)
 	fight_view = FightView.new(self, f, area)
 	add_child(fight_view)
@@ -2376,10 +2395,16 @@ func _use_charms(h: Fight.Unit) -> void:
 					m["buffs"].erase(k)
 
 
-## 떨어진 장비 받기: 낄 수 있는 동료의 빈 칸이면 바로 끼고, 아니면 주머니, 주머니가 가득 차면 고르기 창(끼거나 두고 간다). 알림 글
 ## 말풍선을 띄울 캐릭터 그림(발 자리): lead = 대표 캐릭터(손오공). 없으면 null
 func speaker(key: String) -> Node2D:
 	return player if key == "lead" else null
+
+
+## 말풍선 꼬리 끝이 발 자리에서 얼마나 위인지(월드 픽셀). 전투 중에는 머리 위 체력 칸(FightView.HEAD, 여러 줄이면 hp_rise) 위로
+func speaker_head(key: String) -> float:
+	if key == "lead" and fight_view != null and fight_view.fight.hero() != null:
+		return -FightView.HEAD + FightView.hp_rise(fight_view.fight.hero().max_hp) + 6.0
+	return Bubbles.HEAD
 
 
 ## 말풍선 조각: '이름을 얻었다!'(이름은 slot 빛깔, 굵게면 굵게)
@@ -2387,18 +2412,50 @@ static func got_parts(name: String, slot: int, bold := false) -> Array:
 	return [[name, slot, bold], Bubbles.josa(name, "을", "를") + " 얻었다!"]
 
 
-## 떨어진 장비 받기: 낄 수 있는 빈 칸이 있어도 바로 끼지 않고 주머니에(끼는 건 파티 창에서). 주머니가 가득 차면 고르기 창(끼거나 두고 간다)
-func give_gear(it: Dictionary) -> String:
-	if bag.size() < Items.BAG_N:
-		bag.append(it)
-		new_items += 1
-		return "%s(%s) 주머니에" % [it.name, Items.RAR_NAME[it.rar]]
-	ui.open_pick("주머니가 가득 찼다", "떨어진 장비를 끼거나(낀 것은 버린다) 두고 간다", [it], true)
-	return "%s(%s) 주머니가 가득 찼다" % [it.name, Items.RAR_NAME[it.rar]]
+## 지금 방의 떨어진 장비(칸 → 아이템). 전투(Fight.ground)도 이것을 그대로 쓴다
+func loot_here() -> Dictionary:
+	if not ground_loot.has(room_pos):
+		ground_loot[room_pos] = {}
+	return ground_loot[room_pos]
 
 
-## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업·장비)이나 대가를 치르고 방으로 돌아간다.
-## 얻은 것·잃은 것은 대표 캐릭터 머리 위에 줄마다 띠로 하나씩 쌓인다(엽전과 경험치 · 레벨 업 · 장비는 아이콘과 함께 · 요기가 짙어짐).
+## 떨어진 장비 그림을 지금 방의 땅 장비에 맞춘다(없어진 칸은 지우고 새 칸은 놓는다)
+func _sync_loot() -> void:
+	var here := loot_here()
+	for c in loot_nodes.keys():
+		if not here.has(c):
+			if is_instance_valid(loot_nodes[c]):
+				loot_nodes[c].queue_free()
+			loot_nodes.erase(c)
+	for c in here:
+		if not loot_nodes.has(c) and world != null:
+			var a := LootArt.new()
+			a.it = here[c]
+			a.position = foot(c) - Vector2(0, 1)   # 같은 칸에 선 캐릭터보다 한 줄 뒤(발밑에 깔린다)
+			world.add_child(a)
+			loot_nodes[c] = a
+
+
+## 요괴가 쓰러지며 장비를 떨어뜨린다: from 칸에서 at 칸으로 포물선을 그리며 날아가 떨어진다(at은 이미 땅 장비에 있다)
+func loot_fall(from: Vector2i, at: Vector2i) -> void:
+	_sync_loot()
+	if loot_nodes.has(at):
+		loot_nodes[at].fall_from(foot(from) - Vector2(0, 1))
+
+
+## 떨어진 장비를 주웠다: 주머니에(새 아이템 +1), 대표 캐릭터가 '이름을 얻었다!'. 땅에서는 치운다
+func take_loot(it: Dictionary, at: Vector2i) -> void:
+	loot_here().erase(at)
+	bag.append(it)
+	new_items += 1
+	_sync_loot()
+	var rare: bool = it.rar == "r"
+	bubbles.say("lead", [[got_parts(it.name, 7 if rare else 4, rare), it.s, 7 if rare else 4, it.rar]])
+	_refresh_hud()
+
+
+## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업. 장비는 요괴가 떨어뜨린 것을 주워서)이나 대가를 치르고 방으로 돌아간다.
+## 얻은 것·잃은 것은 대표 캐릭터 머리 위에 줄마다 띠로 하나씩 쌓인다(엽전과 경험치 · 레벨 업 · 요기가 짙어짐. 장비는 주울 때 take_loot가).
 ## 쓰러지면 새 던전이라 화면 아래 알림 글로.
 ## 장비: 경험치 +%(xp), 레벨업하면 회복(lv_heal), 끝나면 회복(rest, 이겨도 도망쳐도)
 func end_fight(how: String) -> void:
@@ -2408,7 +2465,6 @@ func end_fight(how: String) -> void:
 	var m: Dictionary = party[0]
 	var g := Items.fx(m)
 	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘, 왼쪽 막대 색]
-	var drop := {}
 	match how:
 		"won":
 			m["hp"] = f.hero().hp
@@ -2424,7 +2480,6 @@ func end_fight(how: String) -> void:
 			if fight_elite:
 				room_todo.erase(room_pos)
 			Items.heal(m, int(g.get("rest", 0)))
-			drop = Items.drop(loot_rng, fight_stage, fight_elite)
 		"fled":
 			m["hp"] = maxi(1, f.hero().hp - FLEE_HP)
 			Items.heal(m, int(g.get("rest", 0)))
@@ -2445,9 +2500,6 @@ func end_fight(how: String) -> void:
 		_refresh_hud()
 		show_toast("손오공이 쓰러졌다… 새 던전에서 다시 시작한다")
 		return
-	if not drop.is_empty():
-		give_gear(drop)
-		says.append([got_parts(drop.name, 7 if drop.rar == "r" else 4, drop.rar == "r"), drop.s, 7 if drop.rar == "r" else 4])
 	if not fight_elite and room_stage(room_pos) > fight_stage:
 		says.append([["이 방의 요기가 짙어졌다…"], "", 6])
 	_refresh_hud()
@@ -2900,6 +2952,10 @@ func look_info(c: Vector2i) -> Dictionary:
 		return out
 	if fow_on and not fow_goal.is_empty() and fow_goal[_cell_fi(c)] > 0.5:
 		return {"title": "어둠", "lines": ["아직 밝히지 않은 곳이다"]}
+	if loot_here().has(c):
+		var it: Dictionary = loot_here()[c]
+		return {"title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
+			"slot": 7 if it.rar == "r" else 4, "lines": Items.lines_of(it) + ["밟으면 줍는다"]}
 	if box_sprites.has(c):
 		var shut := not box_open.has(_box_key(c))
 		return {"title": "작은 함" if shut else "빈 함", "slot": 5 if shut else 4,
@@ -3988,3 +4044,70 @@ class HudArt extends Control:
 			draw_rect(Rect2(o + Vector2(q), Vector2.ONE), black)
 		for q in dots:
 			draw_rect(Rect2(o + Vector2(q), Vector2.ONE), room.pcol(dots[q]))
+
+
+## 땅에 떨어진 장비(세계 그림, 칸 발 자리 바로 뒤): 아이템 아이콘(PartyUI.ICON 7×7, 도트 하나 = K픽셀)을 희귀도 테두리
+## (PartyUI.ring_of: 검은 띠 + 희귀 금빛 7 · 일반 크림 4)로 감싸 땅에서 띄워 그리고 밑에 그늘.
+## 천천히 한 도트 오르내리고(BOB_T), 가끔 테두리 바깥 오른쪽 위에 십자 반짝(희귀도 색).
+## 떨어질 때(fall_from)는 쓰러진 자리에서 포물선(ARC)으로 날아와 FALL_T에 내려앉고 한 번 통 튄다
+class LootArt extends Node2D:
+	const FALL_T := 0.36
+	const ARC := 26.0
+	const BOB_T := 1.6
+	const GLINT_T := 2.4         # 반짝이는 간격
+	const GLINT_ON := 0.3
+	var it: Dictionary = {}
+	var age := 0.0
+	var fall_t := -1.0           # 떨어지는 중이면 0부터(-1 = 놓였다)
+	var from := Vector2.ZERO
+	var to := Vector2.ZERO
+
+	func fall_from(p: Vector2) -> void:
+		to = position
+		from = p
+		fall_t = 0.0
+		position = from
+
+	func _process(delta: float) -> void:
+		age += delta
+		if fall_t >= 0.0:
+			fall_t += delta
+			var k := clampf(fall_t / FALL_T, 0.0, 1.0)
+			position = (from.lerp(to, k) + Vector2(0, -sin(PI * k) * ARC)).round()
+			if k >= 1.0:
+				fall_t = -1.0
+				position = to
+				age = 0.0
+		queue_redraw()
+
+	func _draw() -> void:
+		var k: float = RoomDesign.K
+		var flying := fall_t >= 0.0
+		if not flying:   # 그늘(땅에 붙은 납작한 검은 타원)
+			draw_rect(Rect2(-3 * k, -k, 7 * k, k), RoomDesign.ix(0, 0.5))
+			draw_rect(Rect2(-4 * k, -k, k, k), RoomDesign.ix(0, 0.25))
+			draw_rect(Rect2(4 * k, -k, k, k), RoomDesign.ix(0, 0.25))
+		var hop := 0.0
+		if not flying and age < 0.2:   # 내려앉으며 한 번 통
+			hop = roundf(sin(age / 0.2 * PI) * 2.0) * k
+		var bob := k if (not flying and fmod(age, BOB_T) < BOB_T / 2.0) else 0.0
+		var o := Vector2(-3 * k - k / 2.0, -10 * k - bob - hop).round()   # 테두리 아래 끝이 그늘 위에 오게 한 도트 더 띄운다
+		var sk := String(it.get("s", "b"))
+		var rows: Array = PartyUI.ICON.get(sk, PartyUI.ICON.b)
+		var ring := PartyUI.ring_of(sk if PartyUI.ICON.has(sk) else "b")   # 희귀도 테두리(검은 띠 + 희귀 금빛 · 일반 크림)
+		var rs := PartyUI.rar_slot(String(it.get("rar", "m")))
+		for p in ring:
+			draw_rect(Rect2(o + Vector2(p) * k, Vector2(k, k)), RoomDesign.ix(rs) if ring[p] < 0 else RoomDesign.ix(0, 0.85))
+		for j in rows.size():
+			var row: String = rows[j]
+			for i in row.length():
+				if row[i] != ".":
+					draw_rect(Rect2(o + Vector2(i, j) * k, Vector2(k, k)), RoomDesign.ix(int(row[i])))
+		if not flying and fmod(age, GLINT_T) < GLINT_ON:   # 반짝
+			var g := RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4)
+			var c := o + Vector2(9, -3) * k   # 테두리 바깥 오른쪽 위
+			draw_rect(Rect2(c, Vector2(k, k)), g)
+			draw_rect(Rect2(c + Vector2(-k, 0), Vector2(k, k)), RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4, 0.6))
+			draw_rect(Rect2(c + Vector2(k, 0), Vector2(k, k)), RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4, 0.6))
+			draw_rect(Rect2(c + Vector2(0, -k), Vector2(k, k)), RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4, 0.6))
+			draw_rect(Rect2(c + Vector2(0, k), Vector2(k, k)), RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4, 0.6))

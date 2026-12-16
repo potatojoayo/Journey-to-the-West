@@ -1485,22 +1485,43 @@ func _inventory(room) -> void:
 	var u5 := Items.use(pt, its, "geumgang")
 	check("소모품: 가득하면 약초 못 씀 · 약초 +5 · 다 쓰면 없다 · 금강 부적은 하나만 붙는다", [u1, u2, hp_herb, u3, u4, u5, pt[0].buffs, its], ["모두 체력이 가득하다", "", 25, "", "", "같은 부적은 한 전투에 하나만", {"geumgang": 1}, {"geumgang": 1}])
 
-	# 떨어진 장비 받기: 빈 칸이 있어도 끼지 않고 주머니 → 주머니가 가득 차면 고르기 창
+	# 땅에 떨어진 장비(필드): 그림이 놓이고, 살펴보기에 뜨고, 밟으면 주머니에(끼지 않는다) → 주머니가 가득 차면 그 자리에 남는다
 	room.party = [room.new_member("wukong")]
 	room.bag.clear()
 	room.items.clear()
 	room.new_items = 0
-	var g1: String = room.give_gear({"s": "h", "rar": "m", "ch": "", "name": "날쌘 두건", "lines": ["h_move"]})
-	var g2: String = room.give_gear({"s": "h", "rar": "m", "ch": "", "name": "지혜로운 삿갓", "lines": ["h_xp"]})
-	var new_after_two: int = room.new_items
-	var got2 := [g1.ends_with("주머니에"), g2.ends_with("주머니에"), room.party[0].eq.h, room.bag.size()]
-	Items.wear(room.party[0], "h", room.bag.pop_front())   # 날쌘 두건을 끼고 가득 찬 주머니를 본다
+	var keep_enc: int = room.enc_next
+	room.enc_next = -1   # 밟아도 숨은 요괴는 안 나오게
+	var here: Dictionary = room.loot_here()
+	here.clear()
+	var lc: Vector2i = room.player_cell
+	var lc2: Vector2i = lc
+	for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+		if room.walkable(lc + d) and not room.box_sprites.has(lc + d) and not room.obj_cells.has(lc + d):
+			lc2 = lc + d
+			break
+	here[lc] = {"s": "h", "rar": "m", "ch": "", "name": "날쌘 두건", "lines": ["h_move"]}
+	here[lc2] = {"s": "w", "rar": "r", "ch": "", "name": "번개 쇠테봉", "lines": ["w_atk"]}
+	room._sync_loot()
+	var drawn := [room.loot_nodes.has(lc), room.loot_nodes.has(lc2)]
+	var li: Dictionary = room.look_info(lc2)
+	room._landed()
+	var got1 := [here.has(lc), room.bag.size(), room.party[0].eq.h, room.new_items, room.loot_nodes.has(lc), room.bubbles.lines_of("lead").back()]
+	check("떨어진 장비(필드): 땅에 그림 · 살펴보기는 이름·등급·효과·'밟으면 줍는다' · 밟으면 끼지 않고 주머니에(새 아이템 +1, '얻었다!')",
+		[drawn, li.title, li.sub, li.lines.back(), got1], [[true, true], "번개 쇠테봉", "떨어진 장비 · 희귀 무기", "밟으면 줍는다", [false, 1, null, 1, false, "날쌘 두건을 얻었다!"]])
 	for i in Items.BAG_N - 1:
 		room.bag.append(Items.make(rng, "m", "b"))
-	room.give_gear(Items.make(rng, "m", "h"))
-	check("새 아이템 수: 주머니에 들어가면 하나씩, 가득 차 고르기 창이 뜨면 세지 않는다", [new_after_two, room.new_items], [2, 2])
-	check("떨어진 장비: 빈 칸이 있어도 바로 끼지 않고 주머니에 → 가득 차면 고르기 창(넣기 없이)",
-		[got2, room.bag.size(), room.ui.mode, room.ui.picks[0].full], [[true, true, null, 2], Items.BAG_N, "pick", true])
+	room.player_cell = lc2
+	room._landed()
+	check("떨어진 장비(필드): 주머니가 가득 차면 밟아도 그 자리에 남는다",
+		[here.has(lc2), room.bag.size(), room.bubbles.lines_of("lead").back().contains("가득")], [true, Items.BAG_N, true])
+	room.player_cell = lc
+	here.clear()
+	room._sync_loot()
+	room.enc_next = keep_enc
+	# 가득 찬 주머니로 장비를 고르는 창(끼면 낀 것은 버린다)
+	room.party[0].eq.h = {"s": "h", "rar": "m", "ch": "", "name": "날쌘 두건", "lines": ["h_move"]}
+	room.ui.open_pick("주머니가 가득 찼다", "끼거나(낀 것은 버린다) 두고 간다", [Items.make(rng, "m", "h")], true)
 	_key(room, KEY_ENTER)   # 가득 차 못 넣는다
 	var full_msg: String = room.ui.msg
 	_key(room, KEY_SPACE)   # 끼면 낀 것은 버린다(주머니가 가득)
@@ -1533,6 +1554,36 @@ func _inventory(room) -> void:
 		[bag_now, b_look], [[true, true, true, true, true, true], false])
 	check("주머니 버튼을 누르면 파티 창(새 아이템 수 0, 뱃지 없음, 버튼은 숨는다) → 닫으면 다시 · I 키도 수를 지운다",
 		[b_open, b_close, b_key], [["party", 0, false, 0], ["", true], ["party", 0]])
+
+	# 희귀도 테두리: 그림 둘레 검은 띠(0) + 바깥 희귀도 색(-1), 그림 도트와 겹치지 않는다. 얇게(up 2)는 픽셀 격자
+	var rg := PartyUI.ring_of("h")
+	var rg_hit := false
+	for p in rg:
+		var row_s: String = PartyUI.ICON.h[p.y] if p.y >= 0 and p.y < 7 else ""
+		if p.x >= 0 and p.x < 7 and row_s != "" and row_s[p.x] != ".":
+			rg_hit = true
+	var rg2 := PartyUI.ring_of("h", 2)
+	check("희귀도 테두리: 그림 모양을 따라 검은 띠 + 바깥 희귀도 색(희귀 금빛 · 일반 크림), 그림과 겹치지 않는다",
+		[rg.values().has(0), rg.values().has(-1), rg_hit, rg.has(Vector2i(3, -2)), rg2.has(Vector2i(6, -2)), PartyUI.rar_slot("r"), PartyUI.rar_slot("m")],
+		[true, true, false, true, true, 7, 4])
+	# 주머니 목록 스크롤: 일곱 줄만 보이고 고른 줄을 따라 내려간다(두 열 함께)
+	room.bag.clear()
+	for i in Items.BAG_N:
+		room.bag.append(vest)
+	room.ui.open_party(0)
+	var sc := []
+	for i in [3, 9, 15, 10, 0]:
+		room.ui.idx = i
+		room.ui.fit_bag_scroll()
+		sc.append(room.ui.bag_scroll)
+	room.bag.resize(5)
+	room.ui.idx = 4
+	room.ui.fit_bag_scroll()
+	sc.append(room.ui.bag_scroll)
+	room.ui.close()
+	room.bag.clear()
+	check("주머니 목록: 일곱 줄만 보이고 고른 줄이 보이게 스크롤(줄 3 → 0, 줄 9 → 3, 오른쪽 열 15 → 3, 10 → 0), 일곱 줄 이하면 스크롤 없음",
+		sc, [0, 3, 3, 0, 0, 0])
 
 	# 파티 창(I): 주머니 → Space로 끼기(바꾼 것은 주머니로) · 장비 칸 Space로 빼기 · X 두 번 버리기 · 소모품 쓰기
 	room.bag.clear()

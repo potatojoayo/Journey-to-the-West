@@ -110,6 +110,13 @@ var phase := "player"         # player · foe · won · lost
 var events: Array = []        # 화면이 차례로 보여 줄 일: {e: move|face|strike|slide|bump|dmg|stun|skip|wake|die, u: id, …}
 var rng := RandomNumberGenerator.new()
 var next_id := 0
+# 떨어진 장비: 요괴 하나가 장비를 지니고 있다가(loot_of) 쓰러지면 그 칸(설 수 없으면 가장 가까운 빈 땅)에 떨어뜨린다(ground, 'loot' 일).
+# 아군이 그 칸을 밟거나 지나가면 줍는다(picked, 'pick' 일. 주머니 남은 칸 bag_free만큼). ground는 방이 넘겨준 그 방의 땅 장비와 같은 것이라
+# 전투가 끝나도 안 주운 장비는 그 방에 남는다
+var ground := {}              # 칸 → 아이템
+var loot_of := {}             # 요괴 id → 쓰러지면 떨어뜨릴 아이템
+var bag_free := 999           # 주울 수 있는 남은 주머니 칸
+var picked: Array = []        # 이 전투에서 주운 것 [{it, at}] (화면이 차례로 보인다)
 
 
 func _init(m: Object = null, seed_ := 0) -> void:
@@ -355,6 +362,8 @@ func move_to(u: Unit, to: Vector2i) -> bool:
 		return false
 	u.face = away(p[p.size() - 2] if p.size() > 1 else u.cell, to)
 	u.cell = to
+	if u.ally:
+		_pick_at(u, p)   # 지나가는 칸의 장비도 줍는다
 	return true
 
 
@@ -548,12 +557,15 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, later: Array) -> void:
 		t.cell = nx
 	if t.cell != start:
 		events.append({"e": "slide", "u": t.id, "from": start, "to": t.cell})
+		if t.ally and not fell and not sank:
+			_pick_at(t, [t.cell])
 	if not t.ally:
 		t.face = -d   # 밀리면 민 쪽을 본다
 	if fell:
 		events.append({"e": "fall", "u": t.id, "at": t.cell, "dir": d})
 		t.hp = 0
 		events.append({"e": "die", "u": t.id})
+		_drop_loot(t)
 		return
 	if sank:
 		events.append({"e": "sink", "u": t.id, "at": t.cell})
@@ -599,6 +611,7 @@ func _hit(t: Unit, n: int, back: bool, crash := false) -> void:
 	events.append({"e": "dmg", "u": t.id, "n": n, "back": back, "crash": crash})
 	if not t.alive():
 		events.append({"e": "die", "u": t.id})
+		_drop_loot(t)
 
 
 func _stun(u: Unit) -> void:
@@ -637,6 +650,51 @@ func _swim_to(e: Unit) -> Vector2i:
 			bs = sc
 			best = c
 	return best
+
+
+## 장비를 지닌 요괴가 쓰러졌다: 그 칸에 떨어뜨린다
+func _drop_loot(t: Unit) -> void:
+	if not loot_of.has(t.id):
+		return
+	var it: Dictionary = loot_of[t.id]
+	loot_of.erase(t.id)
+	var at := loot_cell(t.cell)
+	ground[at] = it
+	events.append({"e": "loot", "u": t.id, "at": at})
+	var a := unit_at(at)
+	if a != null and a.ally:
+		_pick_at(a, [at])
+
+
+## 장비가 떨어질 칸: 쓰러진 칸이 설 수 있는 빈 땅(장비가 없는)이면 거기, 아니면(낭떠러지·깊은 물·이미 장비) 가장 가까운 그런 칸.
+## 유닛이 없는 칸을 먼저 고른다
+func loot_cell(c: Vector2i) -> Vector2i:
+	var ok := func(p: Vector2i, free: bool) -> bool:
+		return stand_ok(p) and not deep_at(p) and not drop_at(p) and not ground.has(p) and (not free or unit_at(p) == null)
+	for free in [true, false]:
+		if ok.call(c, free):
+			return c
+		for r in range(1, 8):
+			var ring := []
+			for dy in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					if absi(dx) + absi(dy) == r:
+						ring.append(c + Vector2i(dx, dy))
+			for p in ring:
+				if ok.call(p, free):
+					return p
+	return c
+
+
+## 아군이 cells를 밟았다: 떨어진 장비가 있으면 줍는다(주머니 남은 칸만큼)
+func _pick_at(u: Unit, cells: Array) -> void:
+	for c in cells:
+		if ground.has(c) and bag_free > 0:
+			var it: Dictionary = ground[c]
+			ground.erase(c)
+			bag_free -= 1
+			picked.append({"it": it, "at": c})
+			events.append({"e": "pick", "u": u.id, "at": c})
 
 
 func _check_end() -> void:
@@ -993,6 +1051,10 @@ func clone() -> Fight:
 	f.next_id = next_id
 	for u in units:
 		f.units.append(u.copy())
+	f.ground = ground.duplicate()   # 미리 보기가 방의 땅 장비를 건드리지 않게
+	f.loot_of = loot_of.duplicate()
+	f.bag_free = bag_free
+	f.picked = picked.duplicate()
 	return f
 
 

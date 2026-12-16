@@ -130,6 +130,7 @@ var hero_halo: Array[Halo] = []   # 손오공 기절 고리(뒤 · 앞): room.pl
 var wait_ring: Array[WaitRing] = []   # 대기 방향 고리(뒤 · 앞): 같은 자리
 var busy := true               # 보여 주는 중(조작을 받지 않는다)
 var walking := false           # 손오공이 고른 칸으로 걷는 중(조작은 막고, 바닥 표시·안내 글은 그대로)
+var _shown_picks := 0          # 규칙이 주운 장비(fight.picked) 가운데 이미 주머니에 넣고 보인 수
 var aim := ""                  # "" · poke · stretch · wait(대기: 바라볼 쪽을 고른다)
 var face0 := 0                 # 겨누기 전에 보던 쪽(스킬 겨눔을 취소하면 돌아간다. 대기 방향 고르기는 취소해도 고른 쪽 그대로)
 var aim_t := -1                # 찌르기가 맞힐 요괴 id(겨눈 쪽에 붙은 요괴, 없으면 -1)
@@ -516,6 +517,10 @@ func _play(evs: Array) -> void:
 					var a: FoeArt = arts[u.id]
 					arts.erase(u.id)
 					await a.die()
+			"loot":   # 지니던 장비가 쓰러진 자리에서 튀어 떨어진다
+				room.loot_fall(u.cell, ev.at)
+				await _wait(RoomDesign.LootArt.FALL_T)
+				top.dust(room.foot(ev.at), false)
 			"skip":
 				if arts.has(u.id):
 					arts[u.id].wobble = 0.3
@@ -536,6 +541,7 @@ func _play(evs: Array) -> void:
 		await top.staff_in()
 	if room.pose_row >= 0:
 		_pose(false)
+	_take_picks()
 	_sync()
 
 
@@ -1040,6 +1046,14 @@ func _press_dir(d: Vector2i) -> void:
 	_refresh()
 
 
+## 규칙이 주운 장비(fight.picked)를 아직 안 보였으면: 주머니에 넣고 땅에서 치우고 '이름을 얻었다!'
+func _take_picks() -> void:
+	while _shown_picks < fight.picked.size():
+		var pk: Dictionary = fight.picked[_shown_picks]
+		_shown_picks += 1
+		room.take_loot(pk.it, pk.at)
+
+
 func _move_hero(to: Vector2i) -> void:
 	var h := fight.hero()
 	var path := fight.path_to(h, to)
@@ -1050,6 +1064,7 @@ func _move_hero(to: Vector2i) -> void:
 	fight.move_to(h, to)
 	_refresh()
 	await _hero_walk(path)
+	_take_picks()
 	walking = false
 	busy = false
 	_refresh()
