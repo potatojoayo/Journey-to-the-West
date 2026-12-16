@@ -1303,6 +1303,13 @@ func _encounters(room) -> void:
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 다음 숨은 요괴는 40걸음 뒤로",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next >= room.room_steps + room.ENC_QUIET],
 		[true, 2, 0, 33, hp_before + 3, true, true])
+	var bl: Array = room.bubbles.lines_of("lead")
+	check("이기면 대표 캐릭터가 말풍선 하나에 줄마다: 엽전과 경험치를 얻었다 · 레벨이 올랐다",
+		[bl.size() >= 2, bl[0], bl[1].begins_with("레벨이 올랐다! Lv 2"), room.bubbles.talks.size(), room.bubbles.talks[0].queue.size()], [true, "엽전 %d닢과 경험치 30을 얻었다!" % (room.coins - c0), true, 1, 1])
+	check("말풍선 조사: 받침이면 과·을, 아니면 와·를(끝이 숫자면 읽는 소리로)",
+		[Bubbles.josa("엽전 6닢", "과", "와"), Bubbles.josa("경험치 30", "을", "를"), Bubbles.josa("경험치 24", "을", "를"), Bubbles.josa("경험치 68", "을", "를"),
+		Bubbles.josa("두건", "을", "를"), Bubbles.josa("약초", "을", "를"), RoomDesign.got_parts("날쌘 두건", 4)[1]],
+		["과", "을", "를", "을", "을", "를", "을 얻었다!"])
 
 	# 도망: 체력 -3 (시작 장면은 키 하나로 건너뛴다: 바로 손오공 차례, 요괴는 모두 제자리, 띠·물결은 걷히고 스킬 칸은 제자리)
 	room.start_fight()
@@ -1346,7 +1353,7 @@ func _encounters(room) -> void:
 	while room.fight_view != null and t < 3.0:
 		await process_frame
 		t += root.get_process_delta_time()
-	check("도망: 체력 -3, 경험치 없음", [room.fight_view == null, m["hp"], m["xp"]], [true, hp0 - 3, 0])
+	check("도망: 체력 -3, 경험치 없음, 말풍선으로 알린다", [room.fight_view == null, m["hp"], m["xp"], room.bubbles.lines_of("lead")], [true, hp0 - 3, 0, ["도망치다 등을 맞았다… 체력 -3"]])
 
 	# 숨은 요괴 셋마다 그 방 요기 +1
 	room.room_fights[room.room_pos] = 2

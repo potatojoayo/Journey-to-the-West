@@ -594,10 +594,15 @@ func _rar_col(it: Dictionary) -> Color:
 
 
 func _item_icon(at: Vector2, k: String, s: float, dim := false) -> void:
+	item_icon(self, at, k, s, room, dim)
+
+
+## 아이템 아이콘(k: 장비 칸 w·h·b 또는 소모품 이름. 부적은 부적 그림에 그 부적 빛깔 표시). 말풍선도 쓴다
+static func item_icon(ci: CanvasItem, at: Vector2, k: String, s: float, rm, dim := false) -> void:
 	if ICON.has(k):
-		icon(self, at, ICON[k], s, room, 7, dim)
+		icon(ci, at, ICON[k], s, rm, 7, dim)
 	else:   # 부적
-		icon(self, at + Vector2(s, 0), ICON.charm, s, room, CHARM_MARK.get(k, 7), dim)
+		icon(ci, at + Vector2(s, 0), ICON.charm, s, rm, CHARM_MARK.get(k, 7), dim)
 
 
 ## 얼굴 그림: 손오공은 서 있는 그림(아래 보기), 그 밖은 HUD 얼굴 도트

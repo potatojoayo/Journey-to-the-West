@@ -178,6 +178,7 @@ var obj_sprite: Sprite2D      # 이 방 물건 그림(없으면 null)
 var room_event := {}          # 사건방 자리 → 사건(EVENTS 하나, 방마다 다르다)
 var touched := NO_CELL        # 방향키를 누른 채 부딪힌 물건 칸(한 번 누름에 한 번만 살펴본다)
 var toast: Label              # 살펴보기 글(화면 아래 가운데)
+var bubbles: Bubbles          # 캐릭터 머리 위 말풍선(전투가 끝나면 얻은 것을 말한다)
 var toast_t := 0.0
 var lantern_sprites: Array[Sprite2D] = []   # 석등 그림(불 켜짐·꺼짐을 바꾼다)
 var tall := {}                # 긴풀 칸 → 모양(0·1). 지나갈 수 있다
@@ -2194,6 +2195,8 @@ func room_stage(p: Vector2i) -> int:
 
 
 func new_dungeon(seed_: int) -> void:
+	if bubbles != null:
+		bubbles.clear()
 	world_seed = seed_
 	gen_dungeon(world_seed)
 	room_pos = Vector2i.ZERO
@@ -2322,6 +2325,7 @@ static func yogi_mul(st: int, pct: int) -> float:
 func start_fight() -> void:
 	if fight_view != null:
 		return
+	bubbles.clear()
 	var elite: bool = room_type.get(room_pos, "field") == "elite" and room_todo.has(room_pos)
 	_enc_fire()
 	fight_elite = elite
@@ -2370,6 +2374,16 @@ func _use_charms(h: Fight.Unit) -> void:
 
 
 ## 떨어진 장비 받기: 낄 수 있는 동료의 빈 칸이면 바로 끼고, 아니면 주머니, 주머니가 가득 차면 고르기 창(끼거나 두고 간다). 알림 글
+## 말풍선을 띄울 캐릭터 그림(발 자리): lead = 대표 캐릭터(손오공). 없으면 null
+func speaker(key: String) -> Node2D:
+	return player if key == "lead" else null
+
+
+## 말풍선 조각: '이름을 얻었다!'(이름은 slot 빛깔, 굵게면 굵게)
+static func got_parts(name: String, slot: int, bold := false) -> Array:
+	return [[name, slot, bold], Bubbles.josa(name, "을", "를") + " 얻었다!"]
+
+
 func give_gear(it: Dictionary) -> String:
 	for m in party:
 		if Items.can_wear(m, it) and m["eq"].get(it.s) == null:
@@ -2383,6 +2397,8 @@ func give_gear(it: Dictionary) -> String:
 
 
 ## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업·장비)이나 대가를 치르고 방으로 돌아간다.
+## 얻은 것·잃은 것은 대표 캐릭터가 머리 위 말풍선 하나에 줄마다 말한다(엽전과 경험치 · 레벨 업 · 장비는 아이콘과 함께 · 요기가 짙어짐).
+## 쓰러지면 새 던전이라 화면 아래 알림 글로.
 ## 장비: 경험치 +%(xp), 레벨업하면 회복(lv_heal), 끝나면 회복(rest, 이겨도 도망쳐도)
 func end_fight(how: String) -> void:
 	if fight_view == null:
@@ -2390,7 +2406,7 @@ func end_fight(how: String) -> void:
 	var f: Fight = fight_view.fight
 	var m: Dictionary = party[0]
 	var g := Items.fx(m)
-	var msg := ""
+	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘]
 	var drop := {}
 	match how:
 		"won":
@@ -2399,9 +2415,11 @@ func end_fight(how: String) -> void:
 			var coin := roundi((COIN_RAND + enc_rng.randi_range(-2, 2)) * yogi_mul(fight_stage, COIN_YOGI) * (2.0 if fight_elite else 1.0))
 			coins += coin
 			var ups := gain_xp(m, xp)
-			msg = "%s 경험치 +%d · 엽전 +%d" % ["정예 무리를 물리쳤다!" if fight_elite else "이겼다!", xp, coin]
+			var cs := "엽전 %d닢" % coin
+			var xs := "경험치 %d" % xp
+			says.append([[[cs, 7], Bubbles.josa(cs, "과", "와") + " ", [xs, 3], Bubbles.josa(xs, "을", "를") + " 얻었다!"], ""])
 			if ups > 0:
-				msg += " · 레벨 업! Lv %d (체력 +%d)" % [m["lv"], LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups)]
+				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d" % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups))], ""])
 			if fight_elite:
 				room_todo.erase(room_pos)
 			Items.heal(m, int(g.get("rest", 0)))
@@ -2409,9 +2427,7 @@ func end_fight(how: String) -> void:
 		"fled":
 			m["hp"] = maxi(1, f.hero().hp - FLEE_HP)
 			Items.heal(m, int(g.get("rest", 0)))
-			msg = "도망치다 등을 맞았다: 체력 -%d" % FLEE_HP
-		_:
-			msg = "손오공이 쓰러졌다… 새 던전에서 다시 시작한다"
+			says.append([["도망치다 등을 맞았다… ", ["체력 -%d" % FLEE_HP, 6]], ""])
 	fight_view.queue_free()
 	fight_view = null
 	last_fight = steps
@@ -2424,12 +2440,16 @@ func end_fight(how: String) -> void:
 		steps = 0
 		last_fight = -1000000
 		new_dungeon(randi() % 100000)
-	elif not fight_elite and room_stage(room_pos) > fight_stage:
-		msg += " · 이 방의 요기가 짙어졌다"
+		_refresh_hud()
+		show_toast("손오공이 쓰러졌다… 새 던전에서 다시 시작한다")
+		return
 	if not drop.is_empty():
-		msg += " · 장비 " + give_gear(drop)
+		give_gear(drop)
+		says.append([got_parts(drop.name, 7 if drop.rar == "r" else 4, drop.rar == "r"), drop.s])
+	if not fight_elite and room_stage(room_pos) > fight_stage:
+		says.append([["이 방의 요기가 짙어졌다…"], ""])
 	_refresh_hud()
-	show_toast(msg)
+	bubbles.say("lead", says)
 
 
 ## 경험치를 받고 넘치는 만큼 레벨 업(최대 체력 +LV_HP, 지금 체력도). 오른 레벨 수
@@ -2990,6 +3010,9 @@ func _build_hud() -> void:
 	toast.add_theme_constant_override("outline_size", 5)
 	toast.visible = false
 	layer.add_child(toast)
+	bubbles = Bubbles.new()
+	bubbles.room = self
+	layer.add_child(bubbles)
 	var top := CanvasLayer.new()   # 창(파티 창·장비 고르기·상인·요괴 정보)은 HUD 위에
 	top.layer = 3
 	add_child(top)
