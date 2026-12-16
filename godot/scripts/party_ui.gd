@@ -1922,6 +1922,8 @@ func _draw_foe() -> void:
 		st.append("깊은 물: 행동 못 하고 한 칸만 옮긴다")
 	elif u.wet > 0:
 		st.append("젖음 %d: 이동 -1" % u.wet)
+	if u.chase > 0:
+		st.append("추격 %d: 이동 +%d · 맞으면 풀린다" % [u.chase, u.chase])
 	for s in st:
 		text(self, bold, Vector2(o.x + 14, y + 8), s, 10, room.pcol(3))
 		y += 15

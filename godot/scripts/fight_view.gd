@@ -103,6 +103,8 @@ const FALL_T := 0.45
 const FALL_DY := 48.0
 ## 발밑 젖음 표시: 청록 물방울(흰 빛 하나)과 남은 차례(청록). 물 밖에서만(물속은 물결 고리로 보인다)
 const WET_ICON := ["..2..", ".222.", "24222", "22222", ".222."]
+## 발밑 추격 표시: 붉은 >>(빨라진다)와 추격 수(붉게) = 늘어난 이동
+const CHASE_ICON := ["6.6..", ".6.6.", "..6.6", ".6.6.", "6.6.."]
 const BADGE_T := 0.25           # 발밑 기절 표시가 나타나고 사라지는 데 걸리는 시간: 옅게 아래에서 두 도트 올라오며 짙어진다(사라질 땐 거꾸로)
 ## 피해 숫자: '부딪힘!'처럼 곧게 떠오르며(ease out) 절반부터 옅어져 NUM_T에 사라진다
 const NUM_T := 0.6
@@ -561,6 +563,9 @@ func _play(evs: Array) -> void:
 				if arts.has(u.id):
 					arts[u.id].stun = 0
 				await _wait(0.1)
+			"chase":   # 추격이 붙거나(못 쳤다) 풀린다(쳤다 · 맞았다): 발밑 표시만
+				if arts.has(u.id):
+					arts[u.id].chase = int(ev.n)
 			"heal":   # 장비 효과로 회복: 초록 숫자
 				top.float_num(_head(u), "+%d" % ev.n, 3)
 				if u.ally:
@@ -586,6 +591,7 @@ func _sync() -> void:
 		a.hp = u.hp
 		a.stun = 2 if u.stun > 0 else (1 if u.hold > 0 else 0)
 		a.wet = u.wet
+		a.chase = u.chase
 		a.deep = fight.deep_at(u.cell)
 		a.cell = u.cell
 		a.position = room.foot(u.cell)
@@ -1206,6 +1212,8 @@ func _refresh() -> void:
 			st += " · 깊은 물(행동 못 함, 한 칸만)"
 		elif o.wet > 0:
 			st += " · 젖음 %d" % o.wet
+		if o.chase > 0:
+			st += " · 추격 %d" % o.chase
 		info.text = "%s  체력 %d/%d · 공격 %d · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
 	else:
 		info.text = ""
@@ -1299,7 +1307,7 @@ static func wet_badge_rows(turns: int) -> Array:
 	return rows
 
 
-## 발밑 표시들([rows, a] 목록: 기절 ★·젖음 물방울)을 한 줄로, 한 도트씩 띄워 발 자리 가운데에. a = 나타난 몫(옅을수록 두 도트까지 아래)
+## 발밑 표시들([rows, a] 목록: 기절 ★·젖음 물방울·추격 >>)을 한 줄로, 한 도트씩 띄워 발 자리 가운데에. a = 나타난 몫(옅을수록 두 도트까지 아래)
 static func draw_badges(ci: CanvasItem, foot: Vector2, items: Array) -> void:
 	var shown := items.filter(func(it): return float(it[1]) > 0.0 and not (it[0] as Array).is_empty())
 	if shown.is_empty():
@@ -1314,6 +1322,14 @@ static func draw_badges(ci: CanvasItem, foot: Vector2, items: Array) -> void:
 		var a: float = it[1]
 		pix_pattern(ci, Vector2(x + w, f.y + STUN_DY + roundf((1.0 - a) * 2.0) * 2.0), it[0], 2.0, true, a)
 		x += (w + 1) * 2.0
+
+
+static func chase_badge_rows(n: int) -> Array:
+	var g: Array = RoomDesign.HudArt.FONT.get(str(n), [])
+	var rows := []
+	for j in (5 if n > 0 and not g.is_empty() else 0):
+		rows.append(CHASE_ICON[j] + "." + (g[j] as String).replace("1", "6"))
+	return rows
 
 
 static func stun_badge_rows(turns: int) -> Array:
@@ -2396,6 +2412,9 @@ class FoeArt extends Node2D:
 	var wet := 0               # 젖음 남은 차례
 	var wet_a := 0.0
 	var wet_n := 0
+	var chase := 0             # 추격(이동 +chase)
+	var chase_a := 0.0
+	var chase_n := 0
 	var deep := false          # 깊은 물에 있다
 	var sink := 0.0            # 물에 잠긴 몫(SINK_T 동안 0 ↔ 1)
 	var shadow: Node2D
@@ -2476,9 +2495,9 @@ class FoeArt extends Node2D:
 		await tw.finished
 		queue_free()
 
-	## 발밑 표시: 기절 ★, 젖음 물방울
+	## 발밑 표시: 기절 ★, 젖음 물방울, 추격 >>
 	func badges() -> Array:
-		return [[FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a]]
+		return [[FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a], [FightView.chase_badge_rows(chase_n), chase_a]]
 
 	func _process(delta: float) -> void:
 		idle_t += delta
@@ -2500,6 +2519,10 @@ class FoeArt extends Node2D:
 		if w_on:
 			wet_n = wet
 		wet_a = move_toward(wet_a, 1.0 if w_on else 0.0, delta / FightView.BADGE_T)
+		var c_on := chase > 0 and not gone and drop <= 0.5
+		if c_on:
+			chase_n = chase
+		chase_a = move_toward(chase_a, 1.0 if c_on else 0.0, delta / FightView.BADGE_T)
 		sink = move_toward(sink, 1.0 if deep and not gone else 0.0, delta / FightView.SINK_T)
 		_frame()
 		queue_redraw()

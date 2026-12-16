@@ -195,7 +195,18 @@ var room_met := {}              # 정예와 한 번이라도 싸운 방(그 전�
 var icon_known := {}            # 정체가 드러난 방(지도에 기호): 방 물건이 밝혀지거나, 물건 없는 방은 빈 땅을 FOUND_EMPTY 넘게 밝히면. 보스방은 들어설 때(시작방은 늘 안다: RoomMap.look)
 const LOOK_EDGE := 2.5         # 살펴보기: 커서가 화면 가장자리 이만큼(칸) 안으로 오면 카메라가 민다
 const FOUND_EMPTY := 0.75       # 물건 없는 방(들판·싸우기 전 정예)은 걸을 수 있는 칸의 이 몫을 밝히면 '눈에 띄는 것 없음'으로 확정
-const EMPTY_SAY := [["다 둘러봤다… 이 방엔 눈에 띄는 것이 없다"], "", 4]   # 빈 방으로 확정될 때 말풍선 줄
+const EMPTY_LINES := [   # 빈 방으로 확정될 때 손오공 말풍선(하나를 무작위로)
+	"화안금정으로 훑어봐도… 텅 빈 방이군.",
+	"쳇, 허탕이다. 다음 방으로!",
+	"요괴 냄새도, 보물 냄새도 없다.",
+	"개미 새끼 한 마리 없군.",
+	"여의봉 휘두를 일도 없겠네.",
+]
+
+
+## 빈 방 말풍선 줄 하나(EMPTY_LINES에서 무작위)
+static func empty_line() -> Array:
+	return [[EMPTY_LINES[randi() % EMPTY_LINES.size()]], "", 4]
 var floor_fi := PackedInt32Array()   # 이 방 걸을 수 있는 칸마다 탐색 어둠 반 칸 번호(칸 가운데)
 var boss_pos := Vector2i.ZERO   # 보스방 자리(줄기 끝). 바로 옆 방에 들어서면 지도에 뜬다
 var links := {}                 # 문이 난 변(_edge_key). 던전 밖이나 이어지지 않은 변에는 문이 없다
@@ -1493,7 +1504,7 @@ func _index_floor() -> void:
 
 ## 방 정체 드러내기(기획: 들어가서 찾아야 안다): 방 물건(궤짝·상인·산신각·굴 입구·사건)의 발 칸이 밝혀지면 그 방 기호가 지도에 붙는다.
 ## 물건 없는 방(들판, 싸우기 전 정예)은 걸을 수 있는 칸의 FOUND_EMPTY 넘게 밝히면 '눈에 띄는 것 없음'으로 확정(지도 점 셋이 빈칸으로,
-## 손오공 머리 위 말풍선 EMPTY_SAY. 싸우는 중에 확정되면 전투가 끝난 뒤 말풍선에 함께).
+## 손오공 머리 위 말풍선(EMPTY_LINES 중 무작위). 싸우는 중에 확정되면 전투가 끝난 뒤 말풍선에 함께).
 ## 흙길만 지나가면 보통 절반쯤만 밝혀지니 확정하려면 돌아다녀야 한다. 시작방은 처음부터 알고, 보스방은 들어설 때 드러난다
 func _check_found() -> void:
 	if icon_known.has(room_pos) or room_type.get(room_pos, "field") == "start" or fow_goal.is_empty():
@@ -1515,7 +1526,7 @@ func _check_found() -> void:
 		if fight_view != null or starting_fight:
 			empty_say = true
 		elif bubbles != null:
-			bubbles.say("lead", [EMPTY_SAY])
+			bubbles.say("lead", [empty_line()])
 
 
 ## M: 전체 지도를 펴고 접는다(Esc로도 접는다). 펴면 지금 방이 가운데, 펴 있는 동안 작은 지도는 숨고 방향키는 손오공 대신 지도를 민다
@@ -2570,7 +2581,7 @@ func end_fight(how: String) -> void:
 	if not fight_elite and room_stage(room_pos) > fight_stage:
 		says.append([["이 방의 요기가 짙어졌다…"], "", 6])
 	if empty_say:   # 싸우는 동안 빈 방으로 확정됐다
-		says.append(EMPTY_SAY)
+		says.append(empty_line())
 		empty_say = false
 	_refresh_hud()
 	if not fight_gains.is_empty() and not ui.is_open():   # 전투에서 주운 장비는 상자로 한 번에, 말풍선은 상자를 닫은 뒤
@@ -3123,6 +3134,8 @@ func _unit_info(u: Fight.Unit, c: Vector2i) -> Dictionary:
 		lines.append("깊은 물: 행동 못 하고 한 칸만 옮긴다")
 	elif u.wet > 0:
 		lines.append("젖음 %d: 이동 -1" % u.wet)
+	if u.chase > 0:
+		lines.append("추격 %d: 이동 +%d · 맞으면 풀린다" % [u.chase, u.chase])
 	if u.ally:
 		return {"title": u.name, "sub": ground, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
 			"stats": "공격 %d · 방어 %d · 이동 %d" % [u.atk + u.f("dmg"), u.def, f.move_of(u)]}

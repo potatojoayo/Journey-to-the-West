@@ -813,6 +813,7 @@ func _run() -> void:
 		room.fow_goal[room.floor_fi[k]] = 0.0 if k < ceili(nf * 0.76) else 1.0
 	room._check_found()
 	var say76: Array = room.bubbles.lines_of("lead")
+	say76 = [say76.size() == 1 and RoomDesign.EMPTY_LINES.has(say76[0])]
 	room._check_found()   # 이미 확정된 방은 다시 말하지 않는다
 	say76.append(room.bubbles.lines_of("lead").size())
 	room.bubbles.clear()
@@ -846,9 +847,9 @@ func _run() -> void:
 	room.room_pos = fd_keep
 	room.doors = fd_keep_doors
 	room.regenerate(room.seed_at(fd_keep))
-	check("방 정체는 찾아야: 문 앞에선 모름, 궤짝이 밝혀지면 드러남, 물건 없는 방은 70% 밝혀도 모름·76%면 빈 방(지도 빈칸, 아래 알림 글 없이 손오공 말풍선 한 번), 보스방은 들어서면",
+	check("방 정체는 찾아야: 문 앞에선 모름, 궤짝이 밝혀지면 드러남, 물건 없는 방은 70% 밝혀도 모름·76%면 빈 방(지도 빈칸, 아래 알림 글 없이 손오공 말풍선 한 번, 다섯 줄 중 무작위), 보스방은 들어서면",
 		[at_door, chest_found, at70, say70, at76, say76, boss_known],
-		[false, true, false, [], [true, false, ""], ["다 둘러봤다… 이 방엔 눈에 띄는 것이 없다", 1], true])
+		[false, true, false, [], [true, false, ""], [true, 1], true])
 	# HUD(칸 없이 그림만, 두 배 도트, 반투명 + 부드러운 그늘): 왼쪽 아래 파티(엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과, 손오공이 맨 아래),
 	# 작은 지도(맨 위) 아래 요기(지금 방 단계: 시작방에서 3방마다 한 단계, 넘으면 +N)
 	var ph = room.party_hud
