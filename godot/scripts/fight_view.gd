@@ -1268,6 +1268,11 @@ static func slot_col(room) -> Color:
 	return FightView.gray(room, 0.74)
 
 
+## 창 안 커서가 있는 줄·칸의 바탕: 물건 칸보다 한 단 밝은 어두운 회색(흐린 글도 읽힌다)
+static func sel_col(room) -> Color:
+	return FightView.gray(room, 0.68)
+
+
 ## 창 안 커서(고른 칸을 감싸는 꺾쇠) 색: 연한 회색
 static func cursor_col(room) -> Color:
 	return FightView.gray(room, 0.08)
