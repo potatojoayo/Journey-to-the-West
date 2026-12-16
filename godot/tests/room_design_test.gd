@@ -1662,9 +1662,9 @@ func _inventory(room) -> void:
 	p_nav += [room.ui.focus, room.ui.on_tab]
 	_key(room, KEY_W)
 	p_nav += [room.ui.on_tab]
-	_key(room, KEY_A)   # 탭 줄에서 ←: 주머니 창, 커서는 탭 줄에
+	_key(room, KEY_D)   # 탭 줄에서 →: 주머니 창(탭은 왼쪽 캐릭터 · 오른쪽 주머니), 커서는 탭 줄에
 	p_nav += [room.ui.mode, room.ui.on_tab]
-	_key(room, KEY_D)   # → 캐릭터 창
+	_key(room, KEY_A)   # ← 캐릭터 창
 	p_nav += [room.ui.mode, room.ui.on_tab]
 	_key(room, KEY_TAB)   # 탭 줄에서 Tab: 주머니 창, 커서는 탭 줄에
 	p_nav += [room.ui.mode, room.ui.on_tab]

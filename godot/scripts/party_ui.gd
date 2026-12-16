@@ -8,7 +8,7 @@ extends Control
 ## - char 캐릭터 창(C, 또는 살펴보기에서 아군에 Space): 왼쪽은 캐릭터를 한 줄 목록으로(얼굴·Lv·체력·경험치·붙은 부적, 공격·방어·이동·기술,
 ##   장비 세 줄, 스킬 여섯 줄: 기본 공격·고유 기술·액티브 넷, 패시브 이름 세 줄로), 오른쪽은 고른 것(장비·스킬·패시브)의 설명.
 ##   장비 칸 Space 빼기(끼는 건 주머니 창에서), Q/E 동료 바꾸기. I로 주머니 창
-## - 두 창은 위 가운데 제목 자리에 [I] 주머니 · [C] 캐릭터(지금 창은 금빛 밑줄)를 함께 보이고 그 키로 오간다. Tab은 서로 바꾼다(아래 키 칸에 'Tab 캐릭터'·'Tab 주머니'). 전투 중에는 볼 수만 있다
+## - 두 창은 위 가운데 제목 자리에 캐릭터 · 주머니(키 그림 없이 글만, 지금 창은 금빛 밑줄)를 함께 보이고 C·I 키로 오간다. Tab은 서로 바꾼다(아래 키 칸에 'Tab 캐릭터'·'Tab 주머니'). 전투 중에는 볼 수만 있다
 ## - pick 장비 고르기(붉은 궤짝 셋 중 하나, 주머니가 가득 찼을 때 떨어진 장비): Space 끼기(낀 것은 주머니로) · Enter 주머니에 · Esc 두고 가기
 ## - shop 떠돌이 상인: 위는 상인의 물건(사기), 아래는 주머니의 장비(팔기, 값의 25%)
 ## - foe 요괴 정보(살펴보기에서 요괴에 Space): 체력·공격·이동·사거리, 하는 짓, 상태
@@ -21,7 +21,7 @@ const PH := 404
 const HALF := 360
 const SHOP_ROW := 24         # 목록 창(상인·주머니) 한 줄 높이(칸 22 + 틈 2)
 const LIST_VIEW := PH - 30 - 14   # 목록이 보이는 높이(위 제목 줄 30, 아래 세모 자리 14)
-const TAB_GAP := 22.0             # 위 두 탭 사이
+const TAB_GAP := 28.0             # 위 두 탭 사이
 const DROP_T := 2.0          # 버리기: 한 번 누르고 이 안에 한 번 더
 const ACTIVE_N := 4          # 액티브 칸(기본 공격 · 고유 기술 다음 3~6번 · 스킬 칸은 모두 여섯)
 const PASSIVE_COLS := 3      # 패시브 이름을 세 줄로 나눠 적는다
@@ -141,9 +141,9 @@ func _tab_key(e: InputEventKey, d: Vector2i) -> bool:
 		return false
 	if d.x != 0:
 		if not e.echo:
-			if d.x < 0 and mode == "char":
+			if d.x > 0 and mode == "char":   # 탭은 왼쪽 캐릭터 · 오른쪽 주머니
 				open_bag(mi, true)
-			elif d.x > 0 and mode == "bag":
+			elif d.x < 0 and mode == "bag":
 				open_char(mi, "", true)
 		return true
 	if d.y > 0 or (not e.echo and e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]):
@@ -837,37 +837,35 @@ func _one_box() -> void:
 		y += SPLIT_DASH * 2
 
 
-## 위 가운데 제목 자리: [I] 주머니  [C] 캐릭터 (지금 창은 금빛 굵게 + 밑줄, 다른 창은 흐리게)
+## 위 가운데 제목 자리: 캐릭터  주머니 (키 그림 없이 글만. 지금 창은 금빛 굵게 + 밑줄, 다른 창은 흐리게)
 func _tabs() -> void:
 	var font := get_theme_default_font()
 	var bold := bold_font(font)
 	var o := _origin()
 	var dim: Color = room.pcol(4).darkened(0.4)
-	var tabs := [["I", "주머니", mode == "bag"], ["C", "캐릭터", mode == "char"]]
+	var tabs := [["char", "캐릭터", mode == "char"], ["bag", "주머니", mode == "bag"]]   # 왼쪽부터(←→ 순서와 같다)
 	var pts: int = room.stat_pts()   # 남은 능력치 점: 캐릭터 탭 글 오른쪽에 붉은 뱃지(캐릭터 버튼과 같다)
 	var ws := []
 	var total := TAB_GAP
 	for t in tabs:
-		var w: float = 22 + (bold if t[2] else font).get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		if t[0] == "C" and pts > 0:
+		var w: float = (bold if t[2] else font).get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		if t[0] == "char" and pts > 0:
 			w += 15
 		ws.append(w)
 		total += w
 	var x := roundf(_vs().x / 2 - total / 2)
-	var kc: Color = FightView.key_col(room)
 	for i in tabs.size():
 		var t: Array = tabs[i]
 		if on_tab and t[2]:   # 커서가 탭 줄에 있으면 지금 창 탭에
-			var tr := Rect2(x - 5, o.y - 25, ws[i] + 10, 22)
+			var tr := Rect2(x - 8, o.y - 25, ws[i] + 16, 22)
 			FightView.fill_round(self, tr, FightView.sel_col(room))
 			_bracket(tr, FightView.cursor_col(room))
-		FightView.draw_key(self, Rect2(x, o.y - 22, 16, 15), kc if t[2] else kc.darkened(0.45), t[0], font, 9, room.pcol(0))
-		text(self, bold if t[2] else font, Vector2(x + 22, o.y - 9), t[1], 12, room.pcol(7) if t[2] else dim)
-		var tw: float = ws[i] - 22 - (15 if t[0] == "C" and pts > 0 else 0)
+		text(self, bold if t[2] else font, Vector2(x, o.y - 9), t[1], 12, room.pcol(7) if t[2] else dim)
+		var tw: float = ws[i] - (15 if t[0] == "char" and pts > 0 else 0)
 		if t[2]:
-			draw_rect(Rect2(x + 22, o.y - 5, tw, 1), room.pcol(7))
-		if t[0] == "C" and pts > 0:
-			var br := Rect2(x + 22 + tw + 3, o.y - 21, 11, 11)
+			draw_rect(Rect2(x, o.y - 5, tw, 1), room.pcol(7))
+		if t[0] == "char" and pts > 0:
+			var br := Rect2(x + tw + 3, o.y - 21, 11, 11)
 			FightView.fill_round(self, br, room.pcol(6), 1.0)
 			text(self, bold, Vector2(br.get_center().x, o.y - 12), str(mini(pts, 9)), 9, room.pcol(4), 1)
 		x += ws[i] + TAB_GAP
