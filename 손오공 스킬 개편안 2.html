@@ -112,7 +112,7 @@ main:first-of-type{padding-bottom:0}.picker-intro{margin-top:18px;font-size:14px
 <article id="swing"><div class="flex"><span class="num">03</span><h3>휘두르기</h3><small class="end">쿨타임 3턴</small><button class="toggle" data-pick="2" aria-pressed="false" aria-label="휘두르기 장착" >담기</button></div>
 <p class="text">여의봉을 크게 돌려 둘레 요괴에게 2 피해를 주고 바깥으로 1칸 민다. 모서리의 적은 대각선으로 민다. 밀린 적끼리 연쇄 이동하지 않는다.</p><p class="sub">오공 중심 · 둘레 8칸</p>
 <div class="up"><span>1레벨</span><button aria-pressed="false" data-up="2.1A"><b><i>1A</i>멀리 날리기</b>밀어내는 거리가 2칸이 된다.</button><button aria-pressed="false" data-up="2.1B"><b><i>1B</i>눌러 치기</b>밀지 않고 피해 +1. 모아 둔 적을 그대로 두고 다음 동료에게 넘긴다.</button></div>
-<div class="up"><span>2레벨</span><button aria-pressed="false" data-up="2.2A"><b><i>2A</i>성큼</b>휘두르기 전 2칸 안의 빈 땅으로 뛰어들 수 있다. 도착한 곳을 중심으로 친다.</button><button aria-pressed="false" data-up="2.2B"><b><i>2B</i>깨진 균형</b>이미 기절했거나 약해진 적에게 피해 +2. 둘 다 있어도 한 번만 더한다.</button></div>
+<div class="up"><span>2레벨</span><button aria-pressed="false" data-up="2.2A"><b><i>2A</i>골병</b>맞은 요괴는 2턴 취약해진다.</button><button aria-pressed="false" data-up="2.2B"><b><i>2B</i>깨진 균형</b>이미 기절했거나 약해진 적에게 피해 +2. 둘 다 있어도 한 번만 더한다.</button></div>
 <div class="up"><span>3레벨</span><button aria-pressed="false" data-up="2.3A"><b><i>3A</i>큰 원</b>5×5 전체로 넓어진다. 바깥 고리부터 친다. 한 적은 한 번만 맞는다.</button><button aria-pressed="false" data-up="2.3B"><b><i>3B</i>한 바퀴 더</b>첫 타격 뒤 같은 범위에 남아 있는 적을 다시 친다. 두 번째는 2 피해만 주고 밀지 않는다. 피해 강화는 첫 타격에만 적용한다.</button></div>
 <p class="tip"><b>다음 수</b>한 놈만 붙었어도 그 뒤에 적이 있으면 둘을 멈춘다. 분신은 밀리지 않으니 바깥에 세워 충돌을 노릴 수도 있다.</p><div class="back"><span id="path2"></span><a class="end" href="#builder">네 칸 조합 ↑</a><a href="#top">목록 ↑</a></div></article>
 <article id="needle"><div class="flex"><span class="num">04</span><h3>여의봉 바늘</h3><small class="end">쿨타임 3턴</small><button class="toggle" data-pick="3" aria-pressed="false" aria-label="여의봉 바늘 장착" >담기</button></div>
@@ -514,7 +514,7 @@ function passiveTips(){
   if(has(4)&&has(11))add('aim','미끼를 적 뒤 대각선으로 옮긴 뒤 찌르기만으로 충돌시킨다. 낙뢰가 빗나가도 남는 수다.');
   if(up(2,'1B'))add('momentum','눌러 치기로 밀지 않아도 둘 이상에게 피해를 주면 기세가 발동한다.');
   if(up(3,'2A'))add('wound','상처 벌리기와 함께 이미 출혈 중인 적을 노린다. 이번에 처음 건 출혈로는 둘 다 발동하지 않는다.');
-  if(has(8)||has(10)||up(9,'1B')||up(5,'2A')||up(7,'2A')||up(6,'1B')||up(0,'2A')||up(1,'2A'))
+  if(has(8)||has(10)||up(9,'1B')||up(5,'2A')||up(7,'2A')||up(6,'1B')||up(0,'2A')||up(1,'2A')||up(2,'2A'))
     add('eyes','약화나 취약을 먼저 걸어 둔다. 다음 행동에는 적의 옆구리를 쳐도 뒷치기가 된다.');
   if(has(4))add('aim','분신을 적 뒤 대각선에 두면 적이 하나뿐이어도 찌르기로 충돌시킬 수 있다.');
   if(has(5))add('hair','다른 스킬을 쓰기 전에 첫 분신부터 움직여 몸 바꾸기의 도착점을 고른다.');
