@@ -1,5 +1,5 @@
 extends SceneTree
-## 전투 규칙(fight.gd)을 작은 판에서 확인한다: 찌르기·늘어나라 여의봉!·밀기·충돌(부딪힌 요괴는 안 밀림)·등 치기·기절·요괴 판단·판 놓기.
+## 전투 규칙(fight.gd)을 작은 판에서 확인한다: 찌르기·늘어나라 여의봉!·밀기·충돌(부딪힌 요괴는 안 밀림)·뒷치기·기절·요괴 판단·판 놓기.
 ## godot --headless --path . --script res://tests/fight_test.gd
 
 var fails := 0
@@ -64,11 +64,11 @@ func _run() -> void:
 	var g: Fight.Unit = f.units[1]
 	check("찌르기: 2 피해, 1칸 밀림, 민 쪽을 본다", [f.poke(f.hero(), g), g.hp, g.cell, g.face, f.hero().acted], [true, 1, Vector2i(4, 3), Vector2i.LEFT, true])
 
-	# 등 치기 +1: 요괴가 손오공 반대쪽을 보고 있으면
+	# 뒷치기 +1: 요괴가 손오공 반대쪽을 보고 있으면
 	f = _fight(Board.new(), Vector2i(2, 3), [["rock", Vector2i(3, 3), Vector2i.RIGHT]])
 	g = f.units[1]
 	f.poke(f.hero(), g)
-	check("등 치기: 찌르기 3", [g.hp, f.events.filter(func(e): return e.e == "dmg")[0].back], [2, true])
+	check("뒷치기: 찌르기 3", [g.hp, f.events.filter(func(e): return e.e == "dmg")[0].back], [2, true])
 	check("등 뒤 부채꼴: 대각선 뒤는 등, 옆은 아니다", [Fight.back_of(Vector2i(5, 5), Vector2i.RIGHT, Vector2i(4, 4)), Fight.back_of(Vector2i(5, 5), Vector2i.RIGHT, Vector2i(5, 4)), Fight.back_of(Vector2i(5, 5), Vector2i.RIGHT, Vector2i(6, 5))], [true, false, false])
 
 	# 바위에 밀어 부딪히면: 충돌(민 쪽의 기술, 손오공 1) + 기절, 그다음 찌르기 2(죽을 요괴도 먼저 밀리고 부딪힌다)

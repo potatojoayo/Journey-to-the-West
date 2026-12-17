@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>손오공 · 한 번만 겨누는 전투</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f1f2df;--dim:#b1c4bb;--line:#33494a;--panel:#142326;--gold:#ffd079;--mint:#9ae3af;--blue:#99ceff}
+body{margin:0;background:#0d1719;color:var(--ink);font:16px/1.67 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1056px;margin:auto;padding:32px 24px 58px}
+h1,h2,h3,p,figure{margin:0}h1,h2,h3{letter-spacing:-.035em;line-height:1.36}h1{font-size:clamp(28px,4.5vw,41px);margin:20px 0 8px}h2{font-size:24px;border-top:2px solid var(--mint);padding-top:13px;margin:36px 0 8px}h3{font-size:17px}
+a{color:var(--mint);text-underline-offset:4px}
+small,footer,.muted{color:var(--dim);font-size:14px}
+header,nav,.bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 20px}header{font-weight:650;font-size:14px;color:var(--gold)}header a{color:var(--dim)}
+nav{justify-content:flex-start;margin:18px 0 12px;font-size:14px;font-weight:650}nav a{text-decoration:none}
+button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.bar{margin:14px 0 10px}.bar button{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 13px;font-size:14px}
+.demo{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+figure{padding:16px;background:var(--panel);border-radius:7px;border:1px solid var(--line)}
+figcaption{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:15px;font-weight:700}
+figcaption span{color:var(--gold)}
+.track{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin:19px 0 12px}
+.tile{position:relative;display:grid;place-items:center;aspect-ratio:1/1;min-width:0;width:100%;background:#203438;border:1px solid transparent;border-radius:3px;margin:0;padding:0}
+.tile i{width:100%;height:100%;image-rendering:pixelated;background-size:contain}
+.hero{background:url("art/blackwind-front-v3/wukong-reference.png") left top;background-size:400% 700%!important}
+.foe{background-image:url("art/blackwind-front-v3/wolf-grunt-16.png")}
+.archer{background-image:url("art/blackwind-front-v3/wolf-archer-16.png")}
+button.tile{border-color:var(--gold);background:#403520}
+button.tile:hover{outline:2px solid var(--gold)}
+.tile.end{border:1px dashed var(--mint);background:#234a3e}.tile.path{color:var(--mint)}.tile.crash{border-color:#ff926d}
+.tile em{position:absolute;top:-15px;right:0;font:bold 17px system-ui;color:var(--gold);text-shadow:1px 2px #000}
+figure p{color:var(--dim);font-size:14px}
+.note{margin:16px 0;padding:11px 16px;border-left:3px solid var(--gold);background:var(--panel);font-size:15px}
+.note b{color:var(--gold)}
+.row{display:grid;grid-template-columns:165px minmax(0,1fr) minmax(0,1.25fr);gap:18px;padding:14px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row h3 a{color:var(--gold);text-decoration:none}.row h3 a:hover,nav a:hover{text-decoration:underline}
+.row p:last-child{color:var(--dim)}.row p b{color:var(--ink)}
+.group{margin-top:21px;color:var(--blue);font-size:14px;font-weight:bold}
+.group+.row{border-top:1px solid var(--line);margin-top:6px}
+footer{margin-top:26px}[id]{scroll-margin-top:20px}
+@media(max-width:890px){.demo{grid-template-columns:1fr}figure{display:grid;grid-template-columns:1fr 275px;align-items:center;gap:6px 20px}.track{grid-area:1/2/3/3;margin:9px 0}figcaption{justify-content:flex-start;gap:14px}.row{grid-template-columns:130px 1fr 1fr;gap:12px}}
+@media(max-width:630px){main{padding:18px 14px 34px}figure{display:block;padding:14px}.track{margin:18px 0 10px;max-width:320px}.row{grid-template-columns:1fr;gap:5px}figcaption{justify-content:space-between}h2{font-size:21px}.bar{font-size:14px}}
+</style>
+</head>
+<body><main id="top">
+<header>흑풍산　/　손오공　·　조작 비교안<a href="손오공 스킬 개편안 2.html">개편안 2로 돌아가기 ↗</a></header>
+<h1>한 번만 겨누는 전투</h1>
+<p>강화를 배울 때 방식을 정한다. 전투에서는 자리와 표적을 정하면 기술이 끝까지 나간다.</p>
+<nav><a href="#poke">찌르기 체험</a><a href="#passives">패시브</a><a href="#actives">액티브 12종</a><a href="#preview">미리보기</a></nav>
+<section id="poke">
+<h2>힘껏 찌르기</h2>
+<p>평소에는 1칸, 이미 기절한 적은 2칸 민다. <b>힘껏 찌르기</b>를 배우면 거리가 두 배가 되어 각각 2칸, 4칸으로 고정된다.</p>
+<div class="bar"><span>노란 테두리의 졸개를 한 번 눌러 보자.</span><button id="reset" type="button">배치 초기화</button></div>
+<div class="demo">
+<figure><figcaption>멀쩡한 졸개<span>2칸</span></figcaption><div class="track"></div><p aria-live="polite">한 번 찌르면 바로 2칸 밀린다.</p></figure>
+<figure><figcaption>기절한 졸개<span>4칸</span></figcaption><div class="track"></div><p aria-live="polite">기절 보너스를 포함해 4칸이다.</p></figure>
+<figure><figcaption>뒤에 궁수가 있다면<span>충돌</span></figcaption><div class="track"></div><p aria-live="polite">4칸을 밀어도 궁수 앞에서 멎는다.</p></figure>
+</div>
+<p class="muted">별은 기절, 점선은 멈출 칸이다. 세 장면은 같은 패시브를 배운 상태다. 밀기와 충돌만 보여 주며 체력과 처치는 계산하지 않는다.</p>
+<div class="note"><b>짧게 밀고 싶을 때는?</b> 짧게 밀어 독물에 남겨 두는 수는 포기해야 한다. 대신 어느 쪽에서 찌를지, 누구 뒤에 분신을 세워 멈출지를 먼저 정한다.</div>
+</section>
+<section id="passives">
+<h2>패시브는 추가 입력 없이 발동</h2>
+<p class="muted">방향을 다시 정하거나 발동 여부를 따로 묻는 효과를 정리했다. 나머지 패시브는 개편안 2와 같다.</p>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#p-aim">노려 찌르기</a></h3><p>곧장 밀면 부딪힐 곳이 있을 때는 직진한다. 그렇지 않고 바로 뒤 대각선 한쪽에만 적이나 내 분신이 있다면 그쪽으로 꺾는다.</p><p>양쪽에 모두 있으면 직진한다. 오공이 모르는 사이 왼쪽이나 오른쪽이 임의로 정해지지 않게 한다. 미리보기 화살표로 방향을 확인한다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#p-sage">제천대성</a></h3><p>전투마다 처음 조건을 만족하면 바로 오공의 차례가 한 번 더 온다. 남은 적이 있어야 한다.</p><p>셋 이상 적중 또는 이미 기절한 적의 뒷치기. 발동한 턴에는 치고 빠지기보다 우선한다. 추가 행동은 평소처럼 조작하며 쿨타임은 갱신하지 않는다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#p-escape">치고 빠지기</a></h3><p>처치하면 다음 자기 차례의 이동력이 2 늘어난다. 여러 마리를 잡아도 한 번만 적용한다.</p><p>처치 직후에는 차례가 끝난다. 즉시 빠져나오던 수가 약해지는 만큼 위험한 진입에는 쏘고 빠지기나 한 바퀴 돌아가 유리하다.</p></div>
+</section>
+<section id="actives"><h2>액티브는 조준 한 번으로 끝낸다</h2>
+<p>기술을 켜고 대상·방향·칸 중 하나를 정한다. 자기 중심 기술은 기존처럼 자신을 누르거나 Enter로 실행한다. 조준 중에는 취소할 수 있다.</p>
+<div class="note"><b>고유 기술 · 여의봉 늘리기 3A</b> 봉 끝을 놓을 칸 하나를 찍는다. 방향과 거리가 함께 정해져 길이를 다시 묻지 않는다.</div>
+<div class="group">여의봉술</div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#pull">이리오너라</a></h3><p>직선 방향만 정하면 맨 앞의 적을 코앞까지 당겨 박치기한다.</p><p>1A는 옆으로 옮기는 대신 대상의 양옆에 붙은 적도 2턴 약화한다. 3B는 박치기 후 대상 바로 뒤의 빈 땅에 분신을 남긴다. 오공은 그대로 선다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#vault">여의봉 넘기기</a></h3><p>던질 칸만 찍는다. 오공을 기준으로 정반대에 붙은 적 하나를 그쪽으로 넘긴다. 중간에 막히면 충돌한다.</p><p>1A를 배우면 첫 칸이 다른 적으로 막혀 있어도 그 적을 찍어 바로 부딪힐 수 있다. 3B는 따라 뛰는 대신 던진 적이 이미 기절해 있었다면 피해 +2.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#swing">휘두르기</a></h3><p>오공을 중심으로 친다. 성큼을 배웠을 때만 내 칸이나 2칸 안의 빈 땅을 한 번 짚어 그곳에서 친다.</p><p>1A는 항상 2칸 밀고, 1B는 항상 제자리에서 피해를 더 준다. 전투 중에 둘을 전환하지 않는다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#needle">여의봉 바늘</a></h3><p>방향 하나를 정해 한 줄을 꿴다. 2A는 맨 뒤 적을 바로 앞의 적에게 자동으로 당긴다.</p><p>3B는 꿴 적 중 출혈이 가장 많이 쌓인 하나의 출혈을 터뜨린다. 동률이면 오공과 가까운 적부터 본다. 터질 적에 미리 표시한다.</p></div>
+<div class="group">칠십이변</div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#hair">털 분신</a></h3><p>빈칸 하나만 짚는다. 그 칸에 하나, 바로 옆 빈 땅 중 적과 가장 가까운 칸에 하나가 선다.</p><p>3A는 같은 방식으로 하나 더 놓는다. 자리가 없으면 그만큼 줄어든다. 2A는 분신의 이동이 끝날 때 붙은 적 하나를 자동으로 민다. 이후 턴의 분신 이동은 그대로다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#swap">몸 바꾸기</a></h3><p>요괴나 내 분신 하나를 눌러 바꾼다. 1B는 교환된 대상을 오공에게서 멀어지는 방향으로 1칸 더 민다.</p><p>2B의 분신은 도착 지점 옆에서 적과 가장 가까운 빈칸에 선다. 3A는 오공과 바뀐 요괴가 도착한 칸의 상하좌우에 있는 다른 적도 기절시킨다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#rock">바위 둔갑</a></h3><p>자기 칸에서 둔갑한다. 2A는 내 분신이 없으면 오공 옆에서 적과 가장 가까운 빈칸에 돌 분신을 세운다.</p><p>3A는 다음 차례에 처음 걸어 나가면 방금 떠난 자리에 바위를 남긴다. 별도로 뛰어 나갈 칸을 지정하지 않는다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#fly">날벌레 둔갑</a></h3><p>적 하나를 짚으면 등 바로 뒤에 내린다. 1B는 그 칸이 막혔을 때만 뒤쪽 대각선 중 오공과 가까운 빈칸으로 간다.</p><p>3B는 기습 후 출발칸으로 바로 복귀한다. 2B로 남긴 분신이 있으면 그 분신과 자리를 바꾼다.</p></div>
+<div class="group">신통술</div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#ride">근두운</a></h3><p>빈칸 하나를 찍으면 그곳에 착지해 주변을 친다.</p><p>3A는 적을 모으고 그 자리에 남는다. 3B는 착지 효과 후 항상 출발칸으로 복귀한다. 구름 꼬리의 분신과는 자리를 바꾼다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#bind">정신법</a></h3><p>요괴 하나를 누르면 오공 쪽을 보며 기절한다. 어느 쪽에 서서 주문을 쓰느냐로 적의 등을 정한다.</p><p>2A는 바로 붙은 적 하나, 3A는 2칸 안의 다른 적 하나에 자동 적용한다. 주 대상과 가까운 적부터 고르고 모두 주 대상과 같은 쪽을 본다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#wind">회오리바람</a></h3><p>중심 한 칸을 찍는다. 1B는 오공과 중심을 잇는 방향으로 5칸짜리 줄을 만들고 양옆을 당긴다.</p><p>3A는 중심이 비면 그곳에, 차 있으면 곁의 빈칸에 분신을 세운다. 3B는 적을 모은 뒤 중심에서 가장 가까운 요괴 하나를 기절시킨다. 첫 바람에만 적용한다.</p></div>
+<div class="row"><h3><a href="손오공 스킬 개편안 2.html#bolt">벼락 부르기</a></h3><p>중심 한 칸만 찍는다. 기본은 요괴 차례가 끝날 때 3×3에 내리는 벼락이다.</p><p>1A를 배우면 항상 즉시 한 칸에 내린다. 1B는 넓은 지연 낙뢰와 비를 남긴다. 어느 쪽이든 시전할 때 모드를 다시 고르지 않는다.</p></div>
+</section>
+<section id="preview"><h2>누르기 전에 결과를 보여 준다</h2>
+<p>표적에 커서를 올리면 밀리는 경로와 멈출 칸, 충돌하는 두 적, 오공과 분신의 최종 위치를 먼저 표시한다. 회오리와 벼락은 실제로 맞는 범위를 칠한다. 누르면 예고한 결과가 바로 나온다.</p>
+<p class="note"><b>자동으로 정하기 어려운 경우</b>　같은 거리라면 위쪽, 그다음 왼쪽부터 본다. 방향이 대각선이면 더 차이가 큰 축, 차이가 같거나 회오리 중심이 자기 칸이면 가로를 쓴다. 추가 분신을 놓을 곳이 없으면 생략한다. 복귀할 칸이 막히면 그 자리에 남는다.</p>
+</section>
+<footer>개편안 2와 비교하기 위한 제안이다. 링크된 기술 이름에서 이전 효과를 볼 수 있다. 변경을 제안한 강화는 효과에 맞춰 이름과 수치를 다시 검토한다.　<a href="#top">맨 위로 ↑</a></footer>
+</main>
+<script>
+const scenes=[
+ {stun:false,blocked:false,description:'2칸 밀렸다.'},
+ {stun:true,blocked:false,description:'기절한 적이 4칸 밀렸다.'},
+ {stun:true,blocked:true,description:'2칸 밀린 뒤 궁수와 충돌했다. 뒤엉키기가 있으면 둘 다 약해진다.'}
+];
+const boards=[...document.querySelectorAll('figure')];
+for (const figure of boards) figure.dataset.preview=figure.querySelector('p').textContent;
+function paint(index,done){
+ const card=boards[index], scene=scenes[index];
+ const target=1, limit=scene.blocked?4:6, distance=scene.stun?4:2;
+ const end=Math.min(target+distance,limit-1);
+ const cells=card.querySelector('.track');
+ cells.replaceChildren();
+ for(let x=0;x<6;x++){
+   const attack=x===target&&!done;
+   const cell=document.createElement(attack?'button':'div');
+   cell.className='tile';
+   let icon=x===0?'hero':x===(done?end:target)?'foe':scene.blocked&&x===limit?'archer':'';
+   if(icon) cell.innerHTML='<i class="'+icon+'"></i>';
+   if((icon==='foe'&&scene.stun)||(done&&icon==='archer')) cell.innerHTML+='<em aria-hidden="true">☆</em>';
+   if(!done&&x>target&&x<end){cell.textContent='→';cell.classList.add('path')}
+   if(x===end)cell.classList.add(done&&scene.blocked?'crash':'end');
+   if(scene.blocked&&x===limit)cell.classList.add('crash');
+   if(attack){
+     cell.type='button';
+     cell.setAttribute('aria-label',card.querySelector('figcaption').firstChild.textContent+' · 찌르기');
+     cell.addEventListener('click',()=>paint(index,true));
+   }
+   cells.append(cell);
+ }
+ card.querySelector('p').textContent=done?scene.description:card.dataset.preview;
+}
+function resetBoards(){boards.forEach((_,i)=>paint(i,false))}
+document.querySelector('#reset').addEventListener('click',resetBoards);
+resetBoards();
+</script></body></html>

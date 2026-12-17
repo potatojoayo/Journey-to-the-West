@@ -2,7 +2,7 @@ class_name FightView
 extends Node2D
 ## 전투 화면: 숨은 요괴가 나오면 방(RoomDesign) 그 자리에서 싸운다. 규칙 계산은 fight.gd(Fight), 여기는 보여 주기와 조작.
 ## - 요괴 그림: art/glyph/yokai_walk.png(요괴마다 64×96, 손오공과 같은 칸 배치 — 열 아래·위·왼·오른, 행 걷기 0~3·숨 내쉼·깜빡임).
-##   칸칸이 뛰어 걷고(손오공처럼 0.12초 포물선), 서 있으면 숨쉬고 깜빡인다. 바라보는 쪽 그림을 쓴다(등 치기가 보인다).
+##   칸칸이 뛰어 걷고(손오공처럼 0.12초 포물선), 서 있으면 숨쉬고 깜빡인다. 바라보는 쪽 그림을 쓴다(뒷치기가 보인다).
 ##   머리 위에 체력 칸(남은 몫에 따라 초록·주황·빨강, 잃은 칸은 1번). 손오공도 머리 위에 같은 규칙의 체력 칸.
 ##   기절하면 머리 위에 금빛 고리(7번)가 걸리고 작은 별 둘(4번)이 돈다(Halo, 고리 뒤쪽 반은 그림 뒤·앞쪽 반은 그림 앞).
 ##   쉬고 난 뒤 아직 기절(곧 깨어남)이면 점을 하나 걸러 찍은 고리만
@@ -1079,14 +1079,7 @@ func _jump(u: Fight.Unit, ev: Dictionary) -> void:
 # ---------- 손오공 걷기 ----------
 func _hero_walk(path: Array) -> void:
 	for c in path:
-		var d: Vector2i = c - room.player_cell
-		if Fight.man(c, room.player_cell) > 1:   # 근두운: 막힌 칸 하나를 넘는다
-			var tw := create_tween()
-			tw.tween_property(room.player, "position", room.foot(c), HOP_T * 2.0)
-			await tw.finished
-			room.place_player(c)
-			continue
-		room._start_hop(d)
+		room._start_hop(c - room.player_cell)
 		while room.hop_t >= 0.0 or room.land_t > 0.0:
 			await get_tree().process_frame
 
@@ -1441,9 +1434,6 @@ func _press_dir(d: Vector2i) -> void:
 	var r := fight.reach(h)
 	if fight.unit_at(to) == null and r.has(to):
 		_move_hero(to)
-		return
-	if r.has(to + d) and fight.unit_at(to + d) == null and fight.path_to(h, to + d).size() == 1:   # 근두운: 막힌 칸 하나를 넘는다
-		_move_hero(to + d)
 		return
 	h.face = d
 	_turn(h, d)

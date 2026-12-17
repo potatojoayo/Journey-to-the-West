@@ -1,6 +1,6 @@
 class_name Skills
 extends RefCounted
-## 손오공 스킬 데이터: 고유 기술 여의봉 늘리기 · 액티브 12종 · 패시브 12종과 강화(손오공 스킬.html의 게임 글 그대로).
+## 손오공 스킬 데이터: 고유 기술 여의봉 늘리기 · 액티브 12종 · 패시브 11종과 강화(손오공 스킬.html의 게임 글 그대로).
 ## 규칙(무엇이 어떻게 맞나)은 Fight에, 여기는 이름 · 쿨타임 · 겨누는 법 · 설명 · 강화 글과 파티원 딕셔너리에 붙는 배운 것들만.
 ## - 파티원 m: "sk" {스킬 id → 고른 강화 글자들("" · "A" · "AB" · "ABA")} · "acts" [낀 액티브 id, 칸 차례(ACTIVE_SLOTS까지)] · "pas" [패시브 id]
 ##   고유 기술은 처음부터 sk에 있고 acts에는 없다. 액티브를 빼면 그 강화도 사라진다(sk에서 지운다)
@@ -106,10 +106,9 @@ const PASSIVES := {
 	"sage": {"name": "제천대성", "legend": ["swing", "stomp"], "desc": "전설. 한 번의 행동으로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 차례를 처음부터 다시 한다: 그 자리에서 이동력만큼 움직이고 한 번 더 행동한다. 전투마다 한 번. 휘두르기나 발구르기가 있어야 후보에 나온다"},
 	"wound": {"name": "상처를 노린다", "desc": "출혈이나 독에 걸린 요괴에게 주는 피해 +1(찌르기·스킬·충돌 모두)"},
 	"furnace": {"name": "팔괘로 단련", "desc": "팔괘로에서 49일을 버틴 몸. 화상에 걸리지 않고 불바닥을 걸어도 타지 않는다. 불바닥 위에 선 요괴를 손오공이 밀면 화상 +2"},
-	"cloudstep": {"name": "근두운", "desc": "턴마다 한 번, 걷다가 요괴·나무·바위 한 칸을 넘어갈 수 있다(넘는 칸도 이동 1로 친다)"},
 	"launch": {"name": "날려 보내기", "desc": "손오공이 민 요괴가 그 행동으로 쓰러지면 밀리던 쪽으로 날아가, 4칸 안에서 처음 닿은 요괴와 부딪힌다(충돌 피해 + 기절). 밀지 않은 공격으로 쓰러지면 날아가지 않는다"},
 }
-const PASSIVE_ORDER := ["hitrun", "hardpoke", "aimpoke", "onehair", "momentum", "slump", "iron", "sage", "wound", "furnace", "cloudstep", "launch"]
+const PASSIVE_ORDER := ["hitrun", "hardpoke", "aimpoke", "onehair", "momentum", "slump", "iron", "sage", "wound", "furnace", "launch"]
 
 
 # ---------- 파티원이 배운 것 ----------

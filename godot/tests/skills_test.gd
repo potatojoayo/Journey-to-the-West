@@ -1,5 +1,5 @@
 extends SceneTree
-## 손오공 스킬 규칙(fight.gd · skills.gd): 여의봉 늘리기 강화 · 액티브 12종 · 패시브 12종 · 레벨업 후보·배우기.
+## 손오공 스킬 규칙(fight.gd · skills.gd): 여의봉 늘리기 강화 · 액티브 12종 · 패시브 11종 · 레벨업 후보·배우기.
 ## godot --headless --path . --script res://tests/skills_test.gd
 
 var fails := 0
@@ -320,8 +320,6 @@ func _passives() -> void:
 	h.pas = ["onehair"]
 	f.setup(h, ["grunt", "grunt"], Vector2i(14, 9))
 	check("털 한 가닥: 시작하면 분신 하나(첫 턴부터 움직인다)", [f.allies().size(), f.allies()[1].acted, f.man(f.allies()[1].cell, h.cell)], [2, false, 1])
-	f = _fight(Vector2i(2, 4), [["grunt", Vector2i(9, 4)]], {}, ["cloudstep"], 0, Board.new(14, 9, [Vector2i(3, 4)]))
-	check("근두운: 나무 한 칸을 넘어간다(넘는 칸도 이동 1)", [f.reach(f.hero()).has(Vector2i(4, 4)), f.reach(f.hero()).has(Vector2i(3, 4)), f.reach(f.hero()).has(Vector2i(5, 4))], [true, false, true])
 
 
 # ---------- 레벨업 ----------

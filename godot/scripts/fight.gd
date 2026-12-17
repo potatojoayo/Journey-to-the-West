@@ -14,7 +14,7 @@ extends RefCounted
 ##   깊은 물로 밀리면 부딪히지 않고 빠져 그 칸에 멈추고 젖는다. 낭떠러지로 밀리면 떨어져 바로 쓰러진다(뒤따르는 피해는 없다)
 ## - 깊은 물: 그 안에서 차례를 시작하면 행동(공격·스킬)은 못 하고, 상하좌우 한 칸(물 밖 땅이나 다른 깊은 물)만 옮길 수 있다.
 ##   젖음(WET): 빠지면 2, 깊은 물에 있는 동안은 계속 2. 물에서 나온 뒤 자기 차례마다 하나씩 줄고, 젖어 있는 동안 이동 -1
-## - 등 치기: 요괴가 바라보는 반대쪽(대각선까지 90도 부채꼴)에서 직접 피해를 주면 +1. 행동을 시작할 때의 방향으로 본다
+## - 뒷치기: 요괴가 바라보는 반대쪽(대각선까지 90도 부채꼴)에서 직접 피해를 주면 +1. 행동을 시작할 때의 방향으로 본다
 ## - 기절: 요괴는 다음 자기 차례를 쉬고, 손오공의 다음 턴에도 기절해 있다가(hold) 그다음 자기 차례가 시작될 때 깨어나 바로 움직인다.
 ##   기절해 있는 동안 다시 기절해도 늘지 않는다. 손오공은 다음 차례를 쉬고, 깨어난 차례에는 다시 기절하지 않는다
 ## - 요괴 차례: 칸마다 점수를 매겨(해치울 수 있는 아군·피해 큰 칸, 원거리 요괴는 붙지 않는 칸) 다가가 친다. 못 치면 다가가기만 한다.
@@ -38,7 +38,7 @@ extends RefCounted
 ##   마른 칸 불바닥) · 바위 둔갑(다음 아군 턴까지 피해·밀림·기절 없음, 친 요괴를 튕겨 낸다). 아군이 거는 출혈·화상은 기술 - 1을 더한다
 
 const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-const BACK := 1            # 등 치기
+const BACK := 1            # 뒷치기
 const CHASE_AT := [2, 4]   # 추격 n+1이 열리는 턴(그 턴의 요괴 차례부터): 2턴에 1까지, 4턴에 2까지. 추격 n = 이동 +n
 const STRETCH_LEN := 4     # 늘어나라 여의봉! 사거리
 const STRETCH_DMG := 2
@@ -111,7 +111,6 @@ class Unit:
 	var cds := {}             # 손오공: 액티브 id → 남은 쿨타임(고유 기술은 cool)
 	var extra := 0            # 치고 빠지기: 행동 뒤에 더 걸을 수 있는 칸
 	var swapped := false      # 털 분신 자리 바꾸기: 이번 아군 차례에 썼다
-	var hopped := false       # 근두운(패시브): 이번 턴에 한 칸을 넘었다
 	var sage := false         # 제천대성: 이 전투에서 썼다
 	var seen := {}            # 이번 차례에 걸어 들어간 칸(불바닥 화상은 한 번만)
 
@@ -127,7 +126,7 @@ class Unit:
 	func copy() -> Unit:
 		var u := Unit.new()
 		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "tech", "used_skill", "killed", "stunned_one", "lasted",
-				"bleed", "burn", "torn", "rock", "life", "owner", "extra", "swapped", "hopped", "sage"]:
+				"bleed", "burn", "torn", "rock", "life", "owner", "extra", "swapped", "sage"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
 		u.sk = sk.duplicate()
@@ -350,8 +349,6 @@ static func _opts(v: float) -> Array:
 # ---------- 움직임 ----------
 ## 걸음 거리(from에서, max 걸음까지): 설 수 있는 칸, 다른 편 칸은 못 지나간다(같은 편은 지나가되 서지는 못한다)
 func bfs(u: Unit, from: Vector2i, max_d: int) -> Dictionary:
-	if _hopper(u):
-		return _bfs_hop(u, from, max_d, func(c): return _walk_ok(u, c))
 	var m := {from: {"d": 0, "prev": null}}
 	var q: Array = [from]
 	while not q.is_empty():
@@ -371,51 +368,6 @@ func bfs(u: Unit, from: Vector2i, max_d: int) -> Dictionary:
 	return m
 
 
-## 근두운(패시브): 손오공은 길마다 한 번, 막힌 칸(나무·바위·꽂힌 봉·물웅덩이 아닌 못 서는 칸·요괴) 하나를 넘는다. 넘는 칸도 1걸음, 거기엔 못 선다
-func _hopper(u: Unit) -> bool:
-	return u.ally and not u.is_clone() and u.has_pas("cloudstep")
-
-
-func _walk_ok(u: Unit, c: Vector2i) -> bool:
-	if not stand_ok(c):
-		return false
-	var o := unit_at(c)
-	return o == null or o == u or o.ally == u.ally
-
-
-func _hop_over(u: Unit, c: Vector2i) -> bool:
-	if not on_board(c) or drop_at(c):
-		return false
-	var o := unit_at(c)
-	return not stand_ok(c) or (o != null and o.ally != u.ally)
-
-
-## 한 번 넘기가 되는 너비 우선: 칸 → {d, prev, hop(넘은 칸, 없으면 null)}. walk: 밟을 수 있는 칸
-func _bfs_hop(u: Unit, from: Vector2i, max_d: int, walk: Callable) -> Dictionary:
-	var st := {[from, 0]: {"d": 0, "prev": null, "hop": null}}
-	var q: Array = [[from, 0]]
-	while not q.is_empty():
-		var k: Array = q.pop_front()
-		var c: Vector2i = k[0]
-		var cd: int = st[k].d
-		for d in D4:
-			var n: Vector2i = c + d
-			if cd + 1 <= max_d and walk.call(n) and not st.has([n, k[1]]):
-				st[[n, k[1]]] = {"d": cd + 1, "prev": k, "hop": null}
-				q.append([n, k[1]])
-			if k[1] == 0 and cd + 2 <= max_d and _hop_over(u, n) and walk.call(n + d) and not st.has([n + d, 1]):
-				st[[n + d, 1]] = {"d": cd + 2, "prev": k, "hop": n}
-				q.append([n + d, 1])
-	var m := {}
-	for k in st:
-		var c: Vector2i = k[0]
-		if not m.has(c) or st[k].d < m[c].d:
-			var pv = st[k].prev
-			m[c] = {"d": st[k].d, "prev": pv[0] if pv != null else null, "hop": st[k].hop, "key": k}
-	m["_st"] = st
-	return m
-
-
 ## 아군이 이번 턴에 설 수 있는 칸(시작 칸에서 이동력 안, 빈 칸) → 걸음 수
 func reach(u: Unit) -> Dictionary:
 	var out := {}
@@ -427,7 +379,6 @@ func reach(u: Unit) -> Dictionary:
 			out[c] = 1
 		return out
 	var m := bfs(u, u.origin, u.extra if u.extra > 0 else move_of(u))
-	m.erase("_st")
 	for c in m:
 		var o := unit_at(c)
 		if o == null or o == u:
@@ -441,17 +392,6 @@ func path_to(u: Unit, to: Vector2i) -> Array:
 	var r := reach(u)
 	if not r.has(to):
 		return []
-	if _hopper(u):   # 근두운: 넘은 칸은 길에 넣지 않는다(밟지 않는다)
-		var hm := _bfs_hop(u, u.cell, 99, func(c): return r.has(c))
-		if not hm.has(to):
-			return []
-		var st: Dictionary = hm["_st"]
-		var k = hm[to].key
-		var hp := []
-		while st[k].prev != null:
-			hp.push_front(k[0])
-			k = st[k].prev
-		return hp
 	var m := {u.cell: null}
 	var q: Array = [u.cell]
 	while not q.is_empty():
@@ -518,13 +458,13 @@ class Act:
 	var u: Unit
 	var id := ""
 	var dir := Vector2i.ZERO      # 방향 스킬의 방향(특성 밀기도 그쪽으로). 없으면 손오공에게서 멀어지는 쪽(대각선 포함)
-	var later: Array = []         # [대상, 피해, 등 치기, 충돌]
+	var later: Array = []         # [대상, 피해, 뒷치기, 충돌]
 	var struck := {}              # 스킬이 직접 친 유닛 id(특성 밀기 후보, 분신 포함)
 	var shoved := {}              # 이 행동에서 손오공 쪽이 민(끈) 유닛 id
 	var bumped := {}              # 밀려가다 부딪힌(움직인) 쪽 id
 	var keep := {}                # 특성으로 밀지 않을 유닛 id(그 스킬이 일부러 그 자리에 둔다)
 	var before := {}              # 요괴 id → [살았나, 기절했나, 체력] (행동을 시작할 때)
-	var face0 := {}               # 요괴 id → 행동을 시작할 때 바라보던 쪽(등 치기)
+	var face0 := {}               # 요괴 id → 행동을 시작할 때 바라보던 쪽(뒷치기)
 	var newstun := {}             # 이 행동에서 새로 기절한 유닛 id(나가떨어지기는 이 요괴를 날리지 않는다)
 	var push_dir := {}            # 날려 보내기: 손오공 쪽이 민(부딪힌) 요괴 id → 방향
 	var corpse_hit := {}          # 날려 보내기: 날아온 몸에 이미 부딪힌 요괴 id
@@ -574,7 +514,7 @@ func _tech_of(src: Unit) -> int:
 	return maxi(1, src.tech)
 
 
-## 스킬이 t를 직접 친다: base 피해(공격 점·부적·체력 절반 이하·전투 첫 스킬·이미 기절한 요괴(장비)·등 치기 더함)를 모아 둔다.
+## 스킬이 t를 직접 친다: base 피해(공격 점·부적·체력 절반 이하·전투 첫 스킬·이미 기절한 요괴(장비)·뒷치기 더함)를 모아 둔다.
 ## 분신은 피해 없이 맞기만 한다(특성 밀기 후보)
 func _strike(a: Act, t: Unit, base: int, bonus := 0) -> void:
 	if t == null or not t.alive():
@@ -797,7 +737,7 @@ func stretch(u: Unit, d: Vector2i) -> bool:
 	return true
 
 
-## 늘어나라 여의봉! 피해(장비·부적 더함, 등 치기·기절 요괴 몫은 빼고)
+## 늘어나라 여의봉! 피해(장비·부적 더함, 뒷치기·기절 요괴 몫은 빼고)
 func stretch_dmg(u: Unit) -> int:
 	var n := STRETCH_DMG + u.f("stretch_dmg") + u.f("dmg") + u.f("sd")
 	if u.hp * 2 <= u.max_hp:
@@ -2159,7 +2099,6 @@ func _new_round() -> void:
 		a.acted = false
 		a.extra = 0
 		a.swapped = false
-		a.hopped = false
 		a.origin = a.cell
 		a.seen = {a.cell: true}
 		a.soak = in_deep(a)
@@ -2480,7 +2419,7 @@ func clone() -> Fight:
 	return f
 
 
-## 아군 행동 결과 미리 보기: {id: {hp: 뒤 체력, cell: 뒤 칸, stun: 기절하나, back: 등 치기}}. kind = poke(t id) · 스킬 id(arg: skill_opts의 하나).
+## 아군 행동 결과 미리 보기: {id: {hp: 뒤 체력, cell: 뒤 칸, stun: 기절하나, back: 뒷치기}}. kind = poke(t id) · 스킬 id(arg: skill_opts의 하나).
 ## who: 행동하는 아군 id(없으면 손오공). 손오공이 옮겨 갈 칸은 preview_hero에
 var preview_hero := Vector2i(-999, -999)
 
