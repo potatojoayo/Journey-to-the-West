@@ -956,6 +956,7 @@ func _run() -> void:
 	await _encounters(room)
 	await _inventory(room)
 	await _skill_view(room)
+	await _pull_view(room)
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
 
@@ -1328,8 +1329,8 @@ func _encounters(room) -> void:
 	room.end_fight("won")
 	var lv_open := [room.ui.mode, int(m.picks), m.offers.size(), room.bubbles.lines_of("lead").size()]
 	_key(room, KEY_SPACE)   # 첫 카드(새 액티브)를 배운다
-	check("레벨이 오르면 스킬 고르기 창부터(후보 셋, 말풍선은 고른 뒤) → Space로 첫 카드(새 액티브)를 배운다",
-		[lv_open, room.ui.mode, int(m.picks), m.acts.size()], [["lvup", 1, 3, 0], "", 0, 1])
+	check("레벨이 오르면 스킬 고르기 창부터(후보 셋, 다듬는 중이면 그 스킬 하나 · 말풍선은 고른 뒤) → Space로 첫 카드(새 액티브)를 배운다",
+		[lv_open, room.ui.mode, int(m.picks), m.acts.size()], [["lvup", 1, 3 if Skills.OFFER_ONLY.is_empty() else 1, 0], "", 0, 1])
 	check("전투가 끝나면 파티·엽전 HUD·주머니 버튼과 알림 글 자리가 돌아온다", [room.party_hud.visible, room.bag_btn.visible, room.toast.offset_bottom], [true, true, -14.0])
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 다음 숨은 요괴는 40걸음 뒤로",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next >= room.room_steps + room.ENC_QUIET],
@@ -2186,3 +2187,44 @@ func _skill_view(room) -> void:
 	room.end_fight("fled")
 	room.ui.close()
 
+
+## 전투 화면의 이리오너라(개편안 2): 끌어와 박치기 → 넋 빼기 취약 발밑 표시 · 단숨에(행동이 남아 손오공 차례가 이어진다)
+func _pull_view(room) -> void:
+	room.ui.close()
+	var m: Dictionary = room.party[0]
+	m.hp = m.max
+	m.picks = 0
+	m.offers = []
+	m.acts = ["pull"]
+	m.sk = {"stretch": "", "pull": "AAB"}
+	m.pas = []
+	room.enc_rng.seed = 11
+	room.start_fight()
+	var fv = room.fight_view
+	var t := 0.0
+	while (fv.busy or fv.intro_on) and t < 8.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	_key(room, KEY_SPACE)
+	_key(room, KEY_ESCAPE)
+	await _wait_idle(fv)
+	var f: Fight = fv.fight
+	var h: Fight.Unit = f.hero()
+	var e: Fight.Unit = f.foes()[0]
+	var placed := false
+	for d in Fight.D4:   # 요괴 하나를 손오공에게서 3칸 떨어진 곧은 줄에 옮겨 둔다(사이는 빈 땅)
+		var c3: Vector2i = h.cell + d * 3
+		if f.free_at(h.cell + d) and f.free_at(h.cell + d * 2) and (f.free_at(c3) or f.unit_at(c3) == e):
+			e.cell = c3
+			placed = true
+			break
+	fv._sync()
+	var at: Vector2i = e.cell
+	var ok: bool = placed and f.use(h, "pull", at)
+	await fv._after_act()
+	await _wait_idle(fv)
+	check("이리오너라 넋 빼기 · 단숨에: 코앞으로 끌려와 취약 2(발밑 표시) · 행동이 남아 손오공 차례가 이어진다",
+		[ok, Fight.man(h.cell, e.cell), e.frail, fv.arts[e.id].frail if fv.arts.has(e.id) else -1, h.acted, f.phase, fv.cur == h.id],
+		[true, 1, 2, 2, false, "player", true])
+	room.end_fight("fled")
+	room.ui.close()

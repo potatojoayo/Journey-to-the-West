@@ -115,6 +115,7 @@ const CHASE_ICON := ["6.6..", ".6.6.", "..6.6", ".6.6.", "6.6.."]
 const BLEED_ICON := ["..6..", ".666.", "66666", "66766", ".666."]   # 출혈: 붉은 핏방울
 const BURN_ICON := ["..7..", ".7.7.", ".767.", "76667", ".666."]    # 화상: 불꽃
 const TORN_ICON := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]    # 찢어진 상처
+const FRAIL_ICON := ["..5..", ".55..", "..55.", ".55..", "..5.."]   # 취약: 금 간 자국
 const ROCK_ICON := [".555.", "55555", "55455", "55555", ".555."]    # 바위 둔갑
 const CHASE_HOPS := 2           # 추격이 붙을 때 제자리 콩콩 수
 const BADGE_T := 0.25           # 발밑 기절 표시가 나타나고 사라지는 데 걸리는 시간: 옅게 아래에서 두 도트 올라오며 짙어진다(사라질 땐 거꾸로)
@@ -725,6 +726,18 @@ func _play(evs: Array) -> void:
 				if arts.has(u.id):
 					arts[u.id].burn = u.burn
 				await _wait(0.1)
+			"frail":
+				word_layer.add(_head(u) + Vector2(0, -6), "취약 %d" % ev.n, "", 5)
+				if arts.has(u.id):
+					arts[u.id].frail = u.frail
+				await _wait(0.1)
+			"frail_out":
+				if arts.has(u.id):
+					arts[u.id].frail = u.frail
+			"quick":
+				word_layer.add(_head(u) + Vector2(0, -6), "단숨에!", "", 7)
+				room.show_toast("단숨에: 아직 행동이 남았다")
+				await _wait(0.2)
 			"dry":
 				word_layer.add(_head(u) + Vector2(0, -6), "치익", "", 4)
 			"cloud":
@@ -768,6 +781,7 @@ func _sync() -> void:
 		a.bleed = u.bleed
 		a.burn = u.burn
 		a.torn = u.torn
+		a.frail = u.frail
 		a.hp = u.hp
 		a.stun = 2 if u.stun > 0 else (1 if u.hold > 0 else 0)
 		a.wet = u.wet
@@ -1634,6 +1648,8 @@ func _refresh() -> void:
 			st += " · 화상 %d" % o.burn
 		if o.torn > 0:
 			st += " · 찢어진 상처 %d" % o.torn
+		if o.frail > 0:
+			st += " · 취약 %d(받는 피해 +25%%)" % o.frail
 		info.text = "%s  체력 %d/%d · 공격 %d · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
 	elif o != null and o.is_clone() and not room.ui_blocking():
 		info.text = "털 분신  체력 %d/%d · 이동 %d · %d턴 남음%s" % [o.hp, o.max_hp, o.move, o.life, " · 움직였다" if o.acted else ""]
@@ -2905,6 +2921,7 @@ class FoeArt extends Node2D:
 	var bleed := 0             # 출혈 · 화상 · 찢어진 상처(발밑 표시)
 	var burn := 0
 	var torn := 0
+	var frail := 0             # 취약 남은 차례(발밑 표시)
 	var hero_tex: Texture2D    # 털 분신이면 손오공 그림(옅게)
 	var sink := 0.0            # 물에 잠긴 몫(SINK_T 동안 0 ↔ 1)
 	var shadow: Node2D
@@ -2990,7 +3007,7 @@ class FoeArt extends Node2D:
 		var on := 0.0 if gone or drop > 0.5 else 1.0
 		return [[FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a], [FightView.chase_badge_rows(chase_n), chase_a],
 			[FightView.icon_badge_rows(FightView.BLEED_ICON, bleed, "6"), on], [FightView.icon_badge_rows(FightView.BURN_ICON, burn, "7"), on],
-			[FightView.icon_badge_rows(FightView.TORN_ICON, torn, "6"), on]]
+			[FightView.icon_badge_rows(FightView.TORN_ICON, torn, "6"), on], [FightView.icon_badge_rows(FightView.FRAIL_ICON, frail, "5"), on]]
 
 	func _process(delta: float) -> void:
 		idle_t += delta

@@ -199,15 +199,52 @@ func _actives() -> void:
 	f.use(f.hero(), "ram", Vector2i.RIGHT)
 	check("근두운 2A 들이받아 기절(안 부딪혀도) · 3B 충돌 강화", [f.units[1].stun, f.units[1].cell, f.units[1].hp], [1, Vector2i(4, 4), 5])
 
-	# 이리오너라
-	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)], ["grunt", Vector2i(1, 5)]], {"pull": ""}, [], 9)
-	check("이리오너라: 붙은 요괴는 못 고른다", [f.skill_opts(f.hero(), "pull").has(Vector2i(5, 4)), f.skill_opts(f.hero(), "pull").has(Vector2i(1, 5))], [true, false])
+	# 이리오너라(개편안 2)
+	f = _fight(Vector2i(1, 4), [["grunt", Vector2i(2, 4)], ["rock", Vector2i(4, 4)], ["grunt", Vector2i(1, 6)]], {"pull": ""}, [], 9)
+	var po := f.skill_opts(f.hero(), "pull")
+	check("이리오너라: 2~5칸, 붙은 요괴 너머도 건다(붙은 요괴 자신은 못 고른다)", [po.has(Vector2i(4, 4)), po.has(Vector2i(2, 4)), po.has(Vector2i(1, 6))], [true, false, true])
+	f.use(f.hero(), "pull", Vector2i(4, 4))
+	check("이리오너라: 사이의 요괴 앞에서 멎어 둘이 부딪힌다(박치기 없음)", [f.units[2].cell, f.units[2].hp, f.units[1].hp, f.units[2].stun, f.units[1].stun], [Vector2i(3, 4), 8, 8, 1, 1])
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": ""}, [], 9)
 	f.use(f.hero(), "pull", Vector2i(5, 4))
-	check("이리오너라: 바로 앞까지 끌어와 2 피해 + 기절(특성으로 안 민다)", [f.units[1].cell, f.units[1].hp, f.units[1].stun, f.units[1].face], [Vector2i(2, 4), 7, 1, Vector2i.LEFT])
-	f = _fight(Vector2i(3, 4), [["rock", Vector2i(7, 4)]], {"pull": "BA"}, [], 9)
+	check("이리오너라: 코앞까지 끌어와 박치기 2 + 기절(특성으로 안 민다)", [f.units[1].cell, f.units[1].hp, f.units[1].stun, f.units[1].face, f.hero().acted], [Vector2i(2, 4), 7, 1, Vector2i.LEFT, true])
+	f = _fight(Vector2i(1, 4), [["grunt", Vector2i(3, 4)], ["rock", Vector2i(5, 4)]], {"pull": "A"}, [], 9)
+	f.use(f.hero(), "pull", Vector2i(5, 4))
+	check("1A 몰아오기: 부딪혀도 함께 코앞까지, 앞놈은 충돌 + 박치기", [f.units[1].cell, f.units[1].hp, f.units[2].cell, f.units[2].hp, f.units[2].face], [Vector2i(2, 4), 6, Vector2i(3, 4), 8, Vector2i.LEFT])
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "B"}, [], 9)
+	f.use(f.hero(), "pull", Vector2i(5, 4))
+	var scare := f.allies().filter(func(x): return x.is_clone())
+	check("1B 허수아비: 끌려 나간 칸에 털 분신(이번 차례는 못 움직인다)", [scare.size(), scare[0].cell if scare.size() > 0 else null, scare[0].acted if scare.size() > 0 else null, scare[0].life if scare.size() > 0 else null], [1, Vector2i(5, 4), true, 2])
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AA"}, [], 9)
+	f.use(f.hero(), "pull", Vector2i(5, 4))
+	var r: Fight.Unit = f.units[1]
+	check("2A 넋 빼기: 박치기 피해가 다 들어간 뒤 취약 2", [r.hp, r.frail], [7, 2])
+	check("취약: 받는 피해 25% 증가, 올림(1→2 · 2→3 · 4→5 · 6→8)", [Fight.frail_dmg(1), Fight.frail_dmg(2), Fight.frail_dmg(4), Fight.frail_dmg(6)], [2, 3, 5, 8])
+	f._hit(r, 2, false, true)
+	var hp_crash := r.hp
+	r.hp = 9
+	r.bleed = 2
+	r.burn = 1
+	f._dot_tick(r)
+	check("취약: 충돌도 커지고, 화상·출혈은 합쳐서 한 번(1+2=3 → 4)", [hp_crash, r.hp], [4, 5])
+	f.end_player_turn()
+	check("취약: 기절해 쉰 자기 차례에도 1 준다", [r.frail, r.stun], [1, 0])
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AB"}, [], 9)
+	f.units[1].stun = 1
+	f.use(f.hero(), "pull", Vector2i(5, 4))
+	check("2B 박살 내기: 이미 기절해 있던 요괴 박치기 +3", f.units[1].hp, 4)
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AB"}, [], 9)
+	f.use(f.hero(), "pull", Vector2i(5, 4))
+	check("2B 박살 내기: 이 박치기로 처음 기절하면 그대로", f.units[1].hp, 7)
+	f = _fight(Vector2i(3, 4), [["rock", Vector2i(7, 4)], ["grunt", Vector2i(3, 3)], ["grunt", Vector2i(2, 5)], ["grunt", Vector2i(3, 6)]], {"pull": "ABA"}, [], 9)
 	f.use(f.hero(), "pull", Vector2i(7, 4))
-	check("이리오너라 1B 다가가 박치기 · 2A 받아 넘기기(너머 2칸)", [f.hero().cell, f.units[1].cell], [Vector2i(6, 4), Vector2i(4, 4)])
-
+	check("3A 매달아 돌리기: 둘레 8칸 요괴가 매달린 요괴와 부딪힌다(매달린 요괴는 한 번), 둘레 밖은 그대로",
+		[f.units[1].hp, f.units[2].hp, f.units[3].hp, f.units[4].hp, f.units[2].stun, f.units[3].stun, f.units[2].cell], [6, 8, 8, 9, 1, 1, Vector2i(3, 3)])
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AAB"}, [], 9)
+	f.use(f.hero(), "pull", Vector2i(5, 4))
+	var quick := [f.hero().acted, f.cd_left(f.hero(), "pull") > 0]
+	var poked := f.poke(f.hero(), f.units[1])
+	check("3B 단숨에: 쓰고 나서도 행동이 남는다 → 찌르기(취약이라 2 → 3)", [quick, poked, f.units[1].hp, f.hero().acted], [[false, true], true, 4, true])
 
 func _actives2() -> void:
 	# 여의봉 던지기
@@ -329,7 +366,13 @@ func _levelup() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var o := Skills.offers(m, rng)
-	check("후보 셋: 새 액티브 · 강화 · 패시브", o.map(func(x): return x.t), ["new", "up", "pas"])
+	check("후보는 다듬는 중인 스킬(OFFER_ONLY: 이리오너라)과 그 강화만", [Skills.OFFER_ONLY, o], [["pull"], [{"t": "new", "id": "pull"}]])
+	var mp := RoomDesign.new_member("wukong")
+	Skills.learn(mp, {"t": "new", "id": "pull"})
+	var o2 := Skills.offers(mp, rng)
+	for lv in 3:
+		Skills.learn(mp, {"t": "up", "id": "pull"}, "A")
+	check("이리오너라를 배우면 그 강화만, 다 배우면 후보 없음", [o2, Skills.offers(mp, rng)], [[{"t": "up", "id": "pull"}], []])
 	check("제천대성은 휘두르기·발구르기가 있어야", Skills._pas_pool(m).any(func(x): return x.id == "sage"), false)
 	Skills.learn(m, {"t": "new", "id": "swing"})
 	check("휘두르기를 배우면 제천대성 후보", Skills._pas_pool(m).any(func(x): return x.id == "sage"), true)
