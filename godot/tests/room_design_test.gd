@@ -955,6 +955,7 @@ func _run() -> void:
 	check("막 시작한 시작방(아직 나간 적 없음)도 지도에 절 기호 + 흰 테두리('?' 아님)", [lk_first["icon"], lk_first["frame"]], ["start", 4])
 	await _encounters(room)
 	await _inventory(room)
+	await _skill_view(room)
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
 
@@ -1325,6 +1326,10 @@ func _encounters(room) -> void:
 	var hp_before: int = h.hp
 	var c0: int = room.coins
 	room.end_fight("won")
+	var lv_open := [room.ui.mode, int(m.picks), m.offers.size(), room.bubbles.lines_of("lead").size()]
+	_key(room, KEY_SPACE)   # 첫 카드(새 액티브)를 배운다
+	check("레벨이 오르면 스킬 고르기 창부터(후보 셋, 말풍선은 고른 뒤) → Space로 첫 카드(새 액티브)를 배운다",
+		[lv_open, room.ui.mode, int(m.picks), m.acts.size()], [["lvup", 1, 3, 0], "", 0, 1])
 	check("전투가 끝나면 파티·엽전 HUD·주머니 버튼과 알림 글 자리가 돌아온다", [room.party_hud.visible, room.bag_btn.visible, room.toast.offset_bottom], [true, true, -14.0])
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 다음 숨은 요괴는 40걸음 뒤로",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next >= room.room_steps + room.ENC_QUIET],
@@ -2102,9 +2107,82 @@ func _inventory(room) -> void:
 	var has_coin := func() -> bool: return room.bubbles.lines_of("lead").any(func(l): return l.contains("엽전"))
 	var fg_end := [room.ui.mode, room.ui.gains.size(), room.ui.gain_title, room.gain_says.size() > 0, room.bag.size() - bag0, has_coin.call()]
 	_key(room, KEY_ESCAPE)
+	var fg_lv := [room.ui.mode, has_coin.call()]
+	_key(room, KEY_SPACE)   # 레벨이 올랐으면 스킬 고르기 다음에
 	var fg_after := [room.ui.mode, room.gain_says.is_empty(), has_coin.call()]
-	check("전투 중에 주운 장비는 말풍선만 · 끝나면 '전투에서 장비 2개를 얻었다' 상자 · 닫으면 엽전·경험치 말풍선",
-		[fg_during, fg_end, fg_after], [["", 2, "싸움 쇠테봉을 얻었다!"], ["gain", 2, "전투에서 장비 2개를 얻었다", true, 2, false], ["", true, true]])
+	check("전투 중에 주운 장비는 말풍선만 · 끝나면 '전투에서 장비 2개를 얻었다' 상자 · 닫으면 레벨업 스킬 고르기 · 고르면 엽전·경험치 말풍선",
+		[fg_during, fg_end, fg_lv, fg_after], [["", 2, "싸움 쇠테봉을 얻었다!"], ["gain", 2, "전투에서 장비 2개를 얻었다", true, 2, false], ["lvup", false], ["", true, true]])
 	room.bag = room.bag.filter(func(it): return not String(it.name).begins_with("싸움 "))
 	room.new_items = 0
 	room.enc_on = false
+
+
+## 전투 화면의 액티브: 스킬 칸 3~6 · 자기 자리 겨눔 · 바위 둔갑 · 털 분신 세우기와 분신 차례(X · E)
+func _skill_view(room) -> void:
+	room.ui.close()
+	var m: Dictionary = room.party[0]
+	m.hp = m.max
+	m.picks = 0
+	m.offers = []
+	m.acts = ["swing", "hair", "rock"]
+	m.sk = {"stretch": "", "swing": "", "hair": "", "rock": ""}
+	m.pas = []
+	room.enc_rng.seed = 11
+	room.start_fight()
+	var fv = room.fight_view
+	var t := 0.0
+	while (fv.busy or fv.intro_on) and t < 8.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	_key(room, KEY_SPACE)
+	_key(room, KEY_ESCAPE)
+	await _wait_idle(fv)
+	var f: Fight = fv.fight
+	var h: Fight.Unit = f.hero()
+	var sb = fv.bar
+	var bar := [fv.slot_ids(), sb.slot(2).name, sb.slot(2).kind, sb.slot(2).lv, sb.slot(2).cd, sb.slot(5)]
+	_key(room, KEY_3)
+	var sw := [fv.aim, fv.aim_arg == h.cell, fv.keys.caps.map(func(c): return c[0] + " " + c[1])]
+	_key(room, KEY_ESCAPE)
+	sw.append(fv.aim)
+	check("스킬 칸: 1 찌르기 · 2 고유 기술 · 3~5 배운 액티브(휘두르기 · 털 분신 · 바위 둔갑, 액티브 Lv1 쿨 3) · 6 빈 칸 → 3 휘두르기는 손오공 칸을 골라 둔 채 겨눔(Space 확정 · Esc 취소)",
+		[bar, sw], [[["poke", "stretch", "swing", "hair", "rock"], "휘두르기", "액티브", 1, 3, null], ["swing", true, ["Space 확정", "Esc 취소"], ""]])
+	var hp_rk: int = h.hp
+	_key(room, KEY_5)
+	_key(room, KEY_SPACE)
+	var rk := [h.rock, int(h.cds.get("rock", 0)), h.acted]
+	t = 0.0
+	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	check("5 바위 둔갑 → Space: 바위가 되고 쿨타임 4 · 요괴 차례 동안 맞아도 체력 그대로 · 다음 턴에 풀리고 쿨타임 3, 스킬 칸에 남은 턴",
+		[rk, h.hp == hp_rk, h.rock, int(h.cds.rock), sb.slot(4).left], [[true, 4, true], true, false, 3, 3])
+	_key(room, KEY_4)
+	var hair_aim := [fv.aim, fv.aim_opts.size() > 1, fv.keys.caps.map(func(c): return c[0] + " " + c[1])]
+	_key(room, KEY_SPACE)
+	var one := [fv.aim_sel.size(), f.allies().size()]
+	_key(room, KEY_SPACE)
+	await _wait_idle(fv)
+	var cl: Array = f.allies().filter(func(u): return u.is_clone())
+	check("4 털 분신: 칸을 하나씩 고른다(Space 세우기) → 둘을 고르면 선다(분신 그림은 손오공 그림, 체력 1/4)",
+		[hair_aim, one, cl.size(), cl.all(func(k): return fv.arts.has(k.id) and fv.arts[k.id].hero_tex != null), cl[0].max_hp if cl.size() > 0 else 0],
+		[["hair", true, ["Space 세우기", "Esc 취소"]], [1, 1], 2, true, h.max_hp / 4])
+	t = 0.0
+	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	var alive_cl: Array = f.allies().filter(func(u): return u.is_clone())
+	var turn0: int = f.turn
+	var caps0: Array = fv.keys.caps.map(func(c): return c[0])
+	_key(room, KEY_X)
+	var cur1: bool = fv.me().is_clone()
+	_key(room, KEY_E)
+	t = 0.0
+	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
+		await process_frame
+		t += root.get_process_delta_time()
+	check("분신이 남은 다음 턴: 키 칸 Space 대기 · X 바꾸기 · E 턴 끝 · F 도망 → X로 분신 차례 → E로 남은 아군 모두 대기, 요괴 차례가 지나 다음 턴",
+		[alive_cl.size() > 0, caps0, cur1, f.turn == turn0 + 1 or fv.done != ""], [true, ["Space", "X", "E", "F"], true, true])
+	room.end_fight("fled")
+	room.ui.close()
+

@@ -15,6 +15,9 @@ extends Control
 ## - pick 장비 고르기(붉은 궤짝 셋 중 하나): Space·Enter 가져가기(주머니에, 끼는 것은 주머니 창에서) · Esc 두고 가기
 ## - shop 떠돌이 상인: 위는 상인의 물건(사기), 아래는 주머니의 장비(팔기, 값의 25%)
 ## - foe 요괴 정보(살펴보기에서 요괴에 Space): 체력·공격·이동·사거리, 하는 짓, 상태
+## - lvup 레벨업 스킬 고르기(전투 끝 레벨이 오르면, 얻은 장비 상자 다음): 후보 카드 셋(새 액티브 · 가진 스킬의 강화 · 패시브, Skills.offers) 중 하나.
+##   강화 카드는 A·B 둘 중 하나(↑↓). 새 액티브인데 액티브 칸 넷이 다 찼으면 뺄 액티브를 고른다(그 강화도 사라진다). 고르지 않고 닫지는 못한다.
+##   후보는 동료 딕셔너리(offers)에 남아 다시 열어도 같다. 레벨이 여럿 올랐으면 고를 때마다 새 후보
 ## - gain 얻은 장비(필드에서 주우면 · 전투에서 주운 것은 끝나고 한 번에): 작은 상자에 카드(여럿이면 목록) · [주머니 열기][닫기], 기본은 닫기.
 ##   ←→ 고르기, Space 고른 것, Esc 닫기, I 주머니 창(커서는 얻은 장비에). 마우스로도 누른다
 ## 글은 테마 기본 글꼴, 그림(장비·소모품 기호, 얼굴)은 팔레트 색 도트
@@ -68,6 +71,10 @@ var _gain_btns: Array = []   # 그린 두 버튼 자리(마우스)
 var sel := 0
 var stock: Array = []        # 상인 물건(상인방마다 하나, 사면 빠진다)
 var foe = null               # 요괴 정보: Fight.Unit
+var lv_sel := 0              # 레벨업 창: 고른 후보 카드
+var lv_ab := 0               # 레벨업 창 강화 카드: 0 A · 1 B
+var lv_drop := -1            # 레벨업 창: 새 액티브인데 칸이 찼으면 뺄 액티브 자리(-1이면 카드 고르는 중)
+var _lv_hits: Array = []     # 그린 자리(마우스): [Rect2, 카드, A·B(-1이면 카드 전체)]
 var foe_fight: Fight
 var _tex := {}               # 얼굴 그림(팔레트 색으로 바꾼 것)
 
@@ -213,6 +220,9 @@ func _gain_open_bag() -> void:
 
 ## 얻은 장비 상자: 마우스를 올리면 그 버튼을 고르고, 누르면 그대로
 func _gui_input(e: InputEvent) -> void:
+	if mode == "lvup":
+		_lvup_mouse(e)
+		return
 	if mode != "gain":
 		return
 	var click: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
@@ -280,6 +290,8 @@ func handle(e: InputEvent) -> bool:
 				close()
 		"gain":
 			_gain_key(e, d)
+		"lvup":
+			_lvup_key(e, d)
 	queue_redraw()
 	return true
 
@@ -411,7 +423,7 @@ func _bag_key(e: InputEventKey, d: Vector2i) -> void:
 
 
 func _nav(d: Vector2i) -> void:
-	var pn: int = room.party[mi].get("passives", []).size()
+	var pn: int = room.party[mi].get("pas", []).size()
 	match focus:
 		"stat":   # 능력치 넷은 한 줄: ←→ · ↑ 탭 줄 · ↓ 장비
 			if d.x != 0:
@@ -465,21 +477,32 @@ func _nav(d: Vector2i) -> void:
 
 
 ## 스킬 칸 여섯: 1 기본 공격 · 2 고유 기술 · 3~6 액티브(빈 칸은 null).
-## 칸마다 {name, kind, lv(0이면 레벨 없음), cd(0이면 매 턴), desc, up: 고른 강화 글들}
+## 칸마다 {id, name, kind, lv(0이면 레벨 없음), cd(0이면 매 턴), desc, up: 고른 강화 글들("이름: 글")}
 func _skills(m: Dictionary) -> Array:
 	var st := Items.stats(m)
 	var g := Items.fx(m)
+	Skills.start(m)
 	var out: Array = [
-		{"name": "찌르기", "kind": "기본 공격", "lv": 0, "cd": 0, "desc": "붙은 요괴 하나 %d 피해, 1칸 민다" % st.atk, "up": []},
-		{"name": "늘어나라 여의봉!", "kind": "고유 기술", "lv": int(m.get("sig_lv", 1)),
-			"cd": maxi(mini(2, Fight.STRETCH_CD), Fight.STRETCH_CD - int(g.get("stretch_cd", 0))),
-			"desc": "일직선 %d칸, 처음 맞은 요괴 %d 피해, %d칸째까지 민다" % [Fight.STRETCH_LEN, Fight.STRETCH_DMG + int(g.get("stretch_dmg", 0)), Fight.STRETCH_LEN + 1],
-			"up": m.get("sig_up", [])},
+		{"id": "poke", "name": "찌르기", "kind": "기본 공격", "lv": 0, "cd": 0, "desc": "붙은 요괴 하나 %d 피해, 1칸 민다" % st.atk, "up": []},
+		skill_row(m, Skills.SIG, g),
 	]
-	var acts: Array = m.get("actives", [])
+	var acts: Array = m.acts
 	for i in ACTIVE_N:
-		out.append(acts[i] if i < acts.size() else null)
+		out.append(skill_row(m, acts[i], g) if i < acts.size() else null)
 	return out
+
+
+## 배운 스킬 하나의 칸: 이름 · 종류 · 강화 레벨 · 쿨타임(장비·손에 익다 반영) · 설명 · 고른 강화
+static func skill_row(m: Dictionary, id: String, g := {}) -> Dictionary:
+	var d: Dictionary = Skills.DEFS[id]
+	var ups := Skills.up_lines(m, id).map(func(l): return "%s: %s" % [l[0], l[1]])
+	return {"id": id, "name": d.name, "kind": "고유 기술" if id == Skills.SIG else "액티브", "lv": Skills.level(m, id),
+		"cd": Fight.skill_cd(id, Skills.ups(m, id), g), "desc": d.desc, "up": ups}
+
+
+## 고른 패시브: [{name, desc, legend}]
+static func passives(m: Dictionary) -> Array:
+	return m.get("pas", []).map(func(id): return {"id": id, "name": Skills.PASSIVES[id].name, "desc": Skills.PASSIVES[id].desc, "legend": Skills.PASSIVES[id].has("legend")})
 
 
 func _cons_list() -> Array:
@@ -1055,6 +1078,8 @@ func _draw() -> void:
 			_draw_foe()
 		"gain":
 			_draw_gain()
+		"lvup":
+			_draw_lvup()
 
 
 ## 화면 크기(창은 화면 층에 붙어 있어 화면 전체를 쓴다)
@@ -1273,7 +1298,7 @@ func _draw_char() -> void:
 		text(self, font, Vector2(L.end.x - 12, sy + 12), String(v.kind) if int(v.cd) == 0 else "쿨 %d" % int(v.cd), 9, dim, 2)
 	_rule(L.position.x + 6, L.end.x - 6, ly + 326)
 	# 패시브: 제목 옆부터 이름을 세 줄로(효과는 오른쪽 설명 칸)
-	var ps: Array = m.get("passives", [])
+	var ps: Array = passives(m)
 	text(self, bold, Vector2(lx - 2, ly + 342), "패시브", 11, FightView.head_col(room))
 	if ps.is_empty():
 		text(self, font, Vector2(lx + 50, ly + 342), "아직 없음 · 레벨업 때 고른다", 9, dim)
@@ -1832,6 +1857,248 @@ func _draw_pick() -> void:
 	caps.append(["Esc", "두고 가기"])
 	var cwid := caps_width(self, caps)
 	draw_caps(self, Vector2(o.x + (w - cwid) / 2, o.y + h - 38), caps, room)
+
+
+# ---------- 레벨업 스킬 고르기 ----------
+## 레벨업 창(동료 member에게 남은 고르기가 있을 때). 후보는 동료에 남겨 둔다(다시 열어도 같다)
+func open_lvup(member := 0) -> void:
+	mi = clampi(member, 0, room.party.size() - 1)
+	var m: Dictionary = room.party[mi]
+	if int(m.get("picks", 0)) <= 0:
+		return
+	Skills.start(m)
+	if m.get("offers", []).is_empty():
+		m["offers"] = Skills.offers(m, room.loot_rng)
+	if m.offers.is_empty():   # 배울 것이 남지 않았다
+		m["picks"] = 0
+		return
+	lv_sel = 0
+	lv_ab = 0
+	lv_drop = -1
+	_show("lvup")
+
+
+## 레벨업 고르기가 남은 첫 동료(없으면 -1)
+func lvup_due() -> int:
+	for i in room.party.size():
+		if int(room.party[i].get("picks", 0)) > 0:
+			return i
+	return -1
+
+
+func _lvup_key(e: InputEventKey, d: Vector2i) -> void:
+	var m: Dictionary = room.party[mi] if mi < room.party.size() else {}
+	if m.get("offers", []).is_empty():   # 동료가 바뀌었거나 고를 것이 없다
+		close()
+		return
+	var offers: Array = m.offers
+	if lv_drop >= 0:   # 뺄 액티브 고르기
+		if d.y != 0:
+			lv_drop = clampi(lv_drop + d.y, 0, m.acts.size() - 1)
+		elif not e.echo:
+			match e.keycode:
+				KEY_ESCAPE, KEY_BACKSPACE:
+					lv_drop = -1
+					msg = ""
+				KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
+					_lvup_take(String(m.acts[lv_drop]))
+		return
+	if d.x != 0:
+		lv_sel = clampi(lv_sel + d.x, 0, offers.size() - 1)
+		lv_ab = 0
+		msg = ""
+	elif d.y != 0 and String(offers[lv_sel].t) == "up":
+		lv_ab = clampi(lv_ab + d.y, 0, 1)
+	elif not e.echo and e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		_lvup_ok()
+	elif not e.echo and e.keycode == KEY_ESCAPE:
+		msg = "하나를 골라야 한다"
+
+
+## 고른 카드로 배운다(새 액티브인데 칸이 찼으면 뺄 액티브부터 고른다)
+func _lvup_ok() -> void:
+	var m: Dictionary = room.party[mi]
+	var o: Dictionary = m.offers[lv_sel]
+	if String(o.t) == "new" and Skills.slots_full(m):
+		lv_drop = 0
+		msg = ""
+		return
+	_lvup_take("AB"[lv_ab] if String(o.t) == "up" else "")
+
+
+func _lvup_take(pick: String) -> void:
+	var m: Dictionary = room.party[mi]
+	var o: Dictionary = m.offers[lv_sel]
+	var drop_name := String(Skills.DEFS[pick].name) if Skills.DEFS.has(pick) else ""
+	if not Skills.learn(m, o, pick):
+		return
+	m["offers"] = []
+	m["picks"] = int(m.picks) - 1
+	match String(o.t):
+		"new":
+			var nm: String = Skills.DEFS[o.id].name
+			room.show_toast(("%s%s 빼고 " % [drop_name, Bubbles.josa(drop_name, "을", "를")] if drop_name != "" else "") + "%s%s 배웠다" % [nm, Bubbles.josa(nm, "을", "를")])
+		"up":
+			var l: Array = Skills.up_lines(m, o.id).back()
+			room.show_toast("%s 강화: %s" % [Skills.DEFS[o.id].name, l[0]])
+		"pas":
+			var pn: String = Skills.PASSIVES[o.id].name
+			room.show_toast("패시브 %s%s 얻었다" % [pn, Bubbles.josa(pn, "을", "를")])
+	if int(m.picks) > 0:
+		open_lvup(mi)
+		if mode == "lvup":
+			return
+	close()
+
+
+func _lvup_mouse(e: InputEvent) -> void:
+	var click: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
+	if not (e is InputEventMouseMotion or click) or lv_drop >= 0:
+		if click and lv_drop >= 0:   # 뺄 액티브 줄
+			for h in _lv_hits:
+				if int(h[1]) < 0 and (h[0] as Rect2).has_point(e.position):
+					lv_drop = int(h[2])
+					_lvup_take(String(room.party[mi].acts[lv_drop]))
+					accept_event()
+					return
+		return
+	for h in _lv_hits:
+		if int(h[1]) >= 0 and (h[0] as Rect2).has_point(e.position):
+			var ch: bool = lv_sel != int(h[1]) or (int(h[2]) >= 0 and lv_ab != int(h[2]))
+			lv_sel = int(h[1])
+			if int(h[2]) >= 0:
+				lv_ab = int(h[2])
+			if ch:
+				msg = ""
+				queue_redraw()
+			if click and (int(h[2]) >= 0 or String(room.party[mi].offers[lv_sel].t) != "up"):
+				_lvup_ok()
+				queue_redraw()
+				accept_event()
+			return
+
+
+const LV_CW := 220.0         # 레벨업 카드 폭
+const LV_CH := 240.0         # 레벨업 카드 높이
+
+
+## 레벨업 창: 제목 · 카드 셋(종류 · 기호 · 이름 · 쿨타임 · 설명, 강화 카드는 A·B 두 칸) · 키. 뺄 액티브를 고르는 중이면 가운데 작은 창
+func _draw_lvup() -> void:
+	var font := get_theme_default_font()
+	var bold := bold_font(font)
+	var dim: Color = room.pcol(4).darkened(0.4)
+	var m: Dictionary = room.party[mi]
+	var offers: Array = m.offers
+	var n := offers.size()
+	var w := n * LV_CW + (n - 1) * 10 + 28
+	var h := 56 + LV_CH + 56
+	var o := ((_vs() - Vector2(w, h)) / 2.0).round()
+	_lv_hits = []
+	_box(Rect2(o, Vector2(w, h)))
+	text(self, bold, Vector2(o.x + w / 2, o.y + 24), "레벨업! %s Lv %d" % [NAMES.get(m.id, ""), int(m.lv)], 14, room.pcol(7), 1)
+	var left := int(m.picks)
+	text(self, font, Vector2(o.x + w / 2, o.y + 42), "셋 중 하나를 배운다" + (" · 남은 고르기 %d" % left if left > 1 else "") + " · 액티브 %d/%d" % [m.acts.size(), Skills.ACTIVE_SLOTS], 10, room.pcol(4).darkened(0.3), 1)
+	for i in n:
+		var r := Rect2(o.x + 14 + i * (LV_CW + 10), o.y + 56, LV_CW, LV_CH)
+		_lv_card(m, offers[i], r, i, i == lv_sel and lv_drop < 0, font, bold, dim)
+		_lv_hits.append([r, i, -1])
+	if msg != "":
+		text(self, bold, Vector2(o.x + w / 2, o.y + h - 44), msg, 10, room.pcol(7), 1)
+	var caps := [["←→", "고르기"]]
+	if String(offers[lv_sel].t) == "up":
+		caps.append(["↑↓", "A·B"])
+	caps.append(["Space", "배우기"])
+	if lv_drop < 0:
+		var cwid := caps_width(self, caps)
+		draw_caps(self, Vector2(o.x + (w - cwid) / 2, o.y + h - 34), caps, room)
+	else:
+		_lv_drop_dialog(m, font, bold, dim)
+
+
+## 카드 하나. 강화 카드면 A·B 칸 자리를 _lv_hits에 앞에 넣는다(마우스가 카드보다 먼저 본다)
+func _lv_card(m: Dictionary, of: Dictionary, r: Rect2, ci: int, on: bool, font: Font, bold: Font, dim: Color) -> void:
+	var id: String = of.id
+	var t: String = of.t
+	var legend: bool = t == "pas" and Skills.PASSIVES[id].has("legend")
+	FightView.draw_box(self, r, FightView.sel_col(room) if on else Color(0, 0, 0, 0), room.pcol(7) if legend else FightView.line_col(room, not on))
+	if on:
+		_bracket(r.grow(3), FightView.cursor_col(room))
+	var x := r.position.x + 10
+	var tag: String = {"new": "새 액티브", "up": "강화 · Lv %d" % (Skills.level(m, id) + 1), "pas": "전설 패시브" if legend else "패시브"}[t]
+	text(self, bold, Vector2(x, r.position.y + 16), tag, 9, room.pcol(7) if t != "pas" or legend else room.pcol(3))
+	var rows: Array = FightView.skill_rows(id) if t != "pas" else []
+	var nx := x
+	if not rows.is_empty():
+		icon(self, Vector2(x, r.position.y + 24), rows, 3, room)
+		nx = x + 30
+	var nm: String = Skills.PASSIVES[id].name if t == "pas" else Skills.DEFS[id].name
+	text(self, bold, Vector2(nx, r.position.y + 40), nm, 13, room.pcol(7) if legend else room.pcol(4))
+	var y := r.position.y + 58
+	var cw := r.size.x - 20
+	match t:
+		"pas":
+			for l in wrap_text(font, Skills.PASSIVES[id].desc, 10, cw):
+				text(self, font, Vector2(x, y + 8), l, 10, room.pcol(4))
+				y += 14
+		"new":
+			text(self, font, Vector2(x, y + 4), "액티브 · 쿨타임 %d턴" % Fight.skill_cd(id, ""), 9, dim)
+			y += 12
+			for l in wrap_text(font, Skills.DEFS[id].desc, 10, cw):
+				if y > r.end.y - 18:
+					break
+				text(self, font, Vector2(x, y + 8), l, 10, room.pcol(4))
+				y += 14
+		"up":
+			var lv := Skills.level(m, id)
+			text(self, font, Vector2(x, y + 4), Skills.DEFS[id].q[lv], 9, dim)
+			y += 12
+			var u: Array = Skills.DEFS[id].up[lv]
+			var bh := (r.end.y - 8 - y - 4) / 2.0
+			for k in 2:
+				var br := Rect2(x - 4, y + k * (bh + 4), cw + 8, bh)
+				var pick := on and lv_ab == k
+				FightView.draw_box(self, br, Color(room.pcol(1), 0.9) if pick else Color(0, 0, 0, 0), room.pcol(7) if pick else FightView.line_col(room, true), 1.0)
+				text(self, bold, Vector2(br.position.x + 6, br.position.y + 14), "%s  %s" % ["AB"[k], u[k * 2]], 10, room.pcol(7) if pick else room.pcol(4))
+				var yy := br.position.y + 28
+				for l in wrap_text(font, u[k * 2 + 1], 9, br.size.x - 12):
+					if yy > br.end.y - 4:
+						break
+					text(self, font, Vector2(br.position.x + 6, yy), l, 9, room.pcol(4) if pick else dim)
+					yy += 12
+				_lv_hits.push_front([br, ci, k])
+
+
+## 뺄 액티브 고르기(가운데 작은 창): 낀 액티브 넷 · 강화 점 · 커서
+func _lv_drop_dialog(m: Dictionary, font: Font, bold: Font, dim: Color) -> void:
+	draw_rect(Rect2(Vector2.ZERO, _vs()), Color(room.pcol(0), 0.6))
+	var acts: Array = m.acts
+	var w := 320.0
+	var h := 64 + acts.size() * 26 + 44
+	var o := ((_vs() - Vector2(w, h)) / 2.0).round()
+	_box(Rect2(o, Vector2(w, h)))
+	var nw: String = Skills.DEFS[m.offers[lv_sel].id].name
+	text(self, bold, Vector2(o.x + w / 2, o.y + 24), "%s%s 배우려면 하나를 뺀다" % [nw, Bubbles.josa(nw, "을", "를")], 12, room.pcol(4), 1)
+	text(self, font, Vector2(o.x + w / 2, o.y + 42), "뺀 스킬의 강화도 사라진다", 9, room.pcol(6).lightened(0.1), 1)
+	for i in acts.size():
+		var rr := Rect2(o.x + 12, o.y + 56 + i * 26, w - 24, 24)
+		if i == lv_drop:
+			FightView.fill_round(self, rr, FightView.sel_col(room))
+			_bracket(rr, FightView.cursor_col(room))
+		var rows: Array = FightView.skill_rows(acts[i])
+		if not rows.is_empty():
+			icon(self, rr.position + Vector2(6, 2), rows, 3, room)
+		text(self, bold, rr.position + Vector2(36, 16), Skills.DEFS[acts[i]].name, 11, room.pcol(4))
+		var lv := Skills.level(m, acts[i])
+		for k in 3:
+			var dot := Rect2(rr.end.x - 40 + k * 9, rr.position.y + 9, 6, 6)
+			if k < lv:
+				draw_rect(dot, room.pcol(7))
+			else:
+				FightView.frame_round(self, dot, dim.darkened(0.3), 1.0)
+		_lv_hits.append([rr, -1, i])
+	var caps := [["↑↓", "고르기"], ["Space", "빼고 배우기"], ["Esc", "돌아가기"]]
+	var cwid := caps_width(self, caps)
+	draw_caps(self, Vector2(o.x + (w - cwid) / 2, o.y + h - 32), caps, room)
 
 
 func _draw_shop() -> void:

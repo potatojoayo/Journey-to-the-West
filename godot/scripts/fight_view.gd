@@ -23,6 +23,13 @@ extends Node2D
 ##   겨누지 않았으면 시작 칸으로),
 ##   F 두 번 도망(체력 -3). 마우스: 칸을 누르면 그리로 걷고, 겨누는 중이면 마우스 쪽으로 방향, 누르면 확정.
 ##   스킬 칸·키 칸을 누르면 그 키를 누른 것과 같다
+## - 액티브(3~6, Skills.DEFS의 aim): 방향 스킬(바늘 · 근두운 박치기)은 늘어나라 여의봉!처럼 방향을 고르고, 나머지는 칸을 고른다 —
+##   고를 수 있는 칸에 작은 2번 귀퉁이, 고른 칸 4번 귀퉁이, 닿는 칸은 붉게, 손오공이 옮겨 갈 칸은 금빛 귀퉁이. 방향키는 그쪽 가장 가까운
+##   고를 칸으로, 마우스는 그 칸으로, Space·클릭 확정. 자기 자리 스킬(휘두르기 · 발구르기 · 바위 둔갑)은 처음부터 손오공 칸을 골라 둔다.
+##   털 분신은 칸을 하나씩 고르고(금빛), 다 고르거나 고른 칸을 다시 누르면 세운다. 모션은 아직 없다(뛰기·던지기는 곧게 옮긴다)
+## - 털 분신: 손오공 그림을 옅게(FoeArt.hero_tex). 손오공이 행동하면 아직 안 움직인 분신 차례(조작 중인 분신에 금빛 귀퉁이):
+##   방향키 2칸 · Space 대기 · 1 찌르기(2레벨 찌르기) · X 다음 아군 · E 남은 아군 모두 대기하고 턴 끝 · R 분신과 자리 바꾸기(2레벨 자리 바꾸기)
+## - 발밑 표시: 기절 ★ · 젖음 · 추격 >> · 출혈(핏방울) · 화상(불꽃) · 찢어진 상처, 손오공은 바위 둔갑도. 바닥에 불바닥 · 꽂힌 봉 · 먹구름
 
 const HOP_T := 0.12
 const LAND_T := 0.05
@@ -105,6 +112,10 @@ const FALL_DY := 48.0
 const WET_ICON := ["..2..", ".222.", "24222", "22222", ".222."]
 ## 발밑 추격 표시: 붉은 >>(빨라진다)와 추격 수(붉게) = 늘어난 이동
 const CHASE_ICON := ["6.6..", ".6.6.", "..6.6", ".6.6.", "6.6.."]
+const BLEED_ICON := ["..6..", ".666.", "66666", "66766", ".666."]   # 출혈: 붉은 핏방울
+const BURN_ICON := ["..7..", ".7.7.", ".767.", "76667", ".666."]    # 화상: 불꽃
+const TORN_ICON := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]    # 찢어진 상처
+const ROCK_ICON := [".555.", "55555", "55455", "55555", ".555."]    # 바위 둔갑
 const CHASE_HOPS := 2           # 추격이 붙을 때 제자리 콩콩 수
 const BADGE_T := 0.25           # 발밑 기절 표시가 나타나고 사라지는 데 걸리는 시간: 옅게 아래에서 두 도트 올라오며 짙어진다(사라질 땐 거꾸로)
 ## 피해 숫자: '부딪힘!'처럼 곧게 떠오르며(ease out) 절반부터 옅어져 NUM_T에 사라진다
@@ -125,6 +136,7 @@ const BAR_UP := BAR_H + 8     # 전투 동안 알림 글을 이만큼 올린다(
 const SKILL_ICONS_PNG := "res://art/glyph/skill_icons.png"
 const SKILL_ICON_ORDER := ["poke", "stretch", "swing", "clone", "plant", "stomp"]
 static var _skill_icons := {}
+const ICON_ALIAS := {"hair": "clone", "slam": "plant"}   # 스킬 id → 기호 그림 이름(그림이 아직 없는 스킬은 이름 첫 글자)
 const SKILLS := [
 	{"id": "poke", "name": "찌르기", "tag": "기본 공격", "desc": "붙은 요괴 하나 %d 피해,\n1칸 민다"},
 	{"id": "stretch", "name": "늘어나라 여의봉!", "desc": "일직선 %d칸, 처음 맞은 요괴\n%d 피해, %d칸째까지 민다"},
@@ -142,7 +154,12 @@ var wait_ring: Array[WaitRing] = []   # 대기 방향 고리(뒤 · 앞): 같은
 var busy := true               # 보여 주는 중(조작을 받지 않는다)
 var walking := false           # 손오공이 고른 칸으로 걷는 중(조작은 막고, 바닥 표시·안내 글은 그대로)
 var _shown_picks := 0          # 규칙이 주운 장비(fight.picked) 가운데 이미 주머니에 넣고 보인 수
-var aim := ""                  # "" · poke · stretch · wait(대기: 바라볼 쪽을 고른다)
+var aim := ""                  # "" · poke · wait(대기: 바라볼 쪽을 고른다) · 스킬 id(Skills.DEFS)
+var cur := -1                  # 지금 조작하는 아군 id(손오공 · 털 분신). me()
+var aim_opts: Array = []       # 겨눈 스킬이 고를 수 있는 것(방향 스킬은 방향, 아니면 칸: Fight.skill_opts)
+var aim_arg = null             # 칸을 고르는 스킬이 지금 고른 칸
+var aim_sel: Array = []        # 털 분신: 이미 고른 칸들
+var hero_at := NO              # 미리보기에서 손오공이 옮겨 갈 칸(Fight.preview_hero)
 var face0 := 0                 # 겨누기 전에 보던 쪽(스킬 겨눔을 취소하면 돌아간다. 대기 방향 고르기는 취소해도 고른 쪽 그대로)
 var aim_t := -1                # 찌르기가 맞힐 요괴 id(겨눈 쪽에 붙은 요괴, 없으면 -1)
 var aim_dir := Vector2i.ZERO
@@ -231,6 +248,10 @@ func _ready() -> void:
 	hero_tex = room.wk_sprite.texture
 	white_tex(hero_tex)          # 흰 실루엣 그림을 미리 만들어 둔다(첫 타격에 걸리지 않게)
 	white_tex(load(FoeArt.TEX))
+	cur = fight.hero().id
+	for u in fight.allies():   # 털 한 가닥: 처음부터 선 분신
+		if u.is_clone():
+			_foe_art(u)
 	_intro()
 
 
@@ -362,6 +383,9 @@ func _foe_art(u: Fight.Unit) -> FoeArt:
 	var a := FoeArt.new()
 	a.view = self
 	a.art = u.art
+	if u.is_clone():   # 털 분신: 손오공 그림을 옅게
+		a.art = -1
+		a.hero_tex = hero_tex
 	a.max_hp = u.max_hp
 	a.hp = u.hp
 	a.elite = u.elite
@@ -394,7 +418,7 @@ static func skill_rows(id: String) -> Array:
 					r += "." if c.a < 0.5 else str(int(round(c.r * 7.0)))
 				rows.append(r)
 			_skill_icons[SKILL_ICON_ORDER[i]] = rows
-	return _skill_icons.get(id, [])
+	return _skill_icons.get(ICON_ALIAS.get(id, id), [])
 
 
 ## 판 끝까지 가는 걸음 수(손오공 칸에서 판 네 귀퉁이까지 중 가장 먼 것)
@@ -420,12 +444,79 @@ func _player_turn() -> void:
 	aim_t = -1
 	preview = {}
 	var h := fight.hero()
-	if h.acted:   # 기절해서 이번 턴을 쉰다
+	cur = h.id
+	if h.acted:   # 기절해서 이번 턴을 쉰다(움직일 털 분신이 있으면 분신 차례)
 		room.show_toast("손오공이 기절해 이번 턴을 쉰다")
 		_refresh()
 		await _wait(0.7)
-		_foe_turn()
+		if not _next_unit():
+			_foe_turn()
+			return
+	busy = false
+	_refresh()
+
+
+## 지금 조작하는 아군(손오공 · 털 분신)
+func me() -> Fight.Unit:
+	var u := fight.by_id(cur)
+	return u if u != null and u.alive() and u.ally else fight.hero()
+
+
+## 지금 아군이 끝났으면 아직 안 움직인 다음 아군(손오공 먼저, 분신은 나온 차례로)으로. 없으면 false
+func _next_unit() -> bool:
+	var u := me()
+	if u.alive() and not u.acted:
+		cur = u.id
+		return true
+	for a in fight.allies():
+		if not a.acted:
+			cur = a.id
+			return true
+	return false
+
+
+## X: 아직 안 움직인 다음 아군으로 바꾼다
+func _cycle() -> void:
+	var ls: Array = fight.allies().filter(func(a): return not a.acted)
+	if ls.size() < 2:
 		return
+	if aim != "":
+		_cancel()
+	var i := ls.find(me())
+	cur = ls[(i + 1) % ls.size()].id
+	room.show_toast("%s 차례" % me().name)
+	_refresh()
+
+
+## E: 남은 아군 모두 대기하고 턴을 넘긴다
+func _end_turn() -> void:
+	if not can_act():
+		return
+	if aim != "":
+		_cancel()
+	for a in fight.allies():
+		if not a.acted:
+			fight.wait(a)
+	room.show_toast("턴을 넘긴다")
+	_foe_turn()
+
+
+## 털 분신 자리 바꾸기(R): 고른 분신과 손오공 자리를 바꾼다(행동을 쓰지 않는다)
+func _swap_clone() -> void:
+	var k := me()
+	if not k.is_clone():
+		for a in fight.allies():
+			if a.is_clone() and fight.can_swap_clone(a):
+				k = a
+				break
+	if not fight.can_swap_clone(k):
+		room.show_toast("자리를 바꿀 분신이 없다")
+		return
+	if aim != "":
+		_cancel()
+	fight.swap_clone(k)
+	busy = true
+	await _play(fight.events.duplicate())
 	busy = false
 	_refresh()
 
@@ -451,6 +542,17 @@ func _after_act() -> void:
 	_refresh()
 	await _play(fight.events.duplicate())
 	if await _check_over():
+		return
+	if fight.phase == "player" and _next_unit():   # 아직 움직일 아군(제천대성 · 치고 빠지기 · 털 분신)
+		busy = false
+		var u := me()
+		if u.is_clone():
+			room.show_toast("털 분신 차례: 방향키로 2칸 · Space 대기 · E 턴 끝")
+		elif u.extra > 0:
+			room.show_toast("치고 빠지기: %d칸 더 걷는다(Space로 끝)" % u.extra)
+		elif u.sage:
+			room.show_toast("제천대성: 한 번 더 움직인다")
+		_refresh()
 		return
 	_foe_turn()
 
@@ -495,7 +597,7 @@ func _play(evs: Array) -> void:
 	for i in evs.size():
 		_at = i
 		var ev: Dictionary = evs[i]
-		var u: Fight.Unit = fight.by_id(ev.u)
+		var u: Fight.Unit = fight.by_id(int(ev.get("u", -1)))
 		if top.staff_on and String(ev.e) != "slide":
 			top.staff_in()   # 닿고 밀어낸 데까지 늘어났으면 서지 않고 곧바로 줄어든다(부딪힘·쓰러짐과 함께)
 		match String(ev.e):
@@ -539,6 +641,10 @@ func _play(evs: Array) -> void:
 					arts[u.id].stun = 2
 				elif u.ally:
 					top.hero_stun = maxi(1, u.stun)
+				if String(ev.get("how", "")) == "shock":
+					word_layer.add(_head(u) + Vector2(0, -6), "감전!", "", 7)
+				elif int(ev.get("n", 1)) >= 2:
+					word_layer.add(_head(u) + Vector2(0, -6), "혼절!", "", 7)
 				await _wait(0.05)
 			"dmg":
 				if not _done.has(i):   # 닿거나 부딪힌 순간에 앞당겨 보인 피해는 건너뛴다(규칙은 밀고 나서 피해)
@@ -583,6 +689,62 @@ func _play(evs: Array) -> void:
 			"endure":   # 장비 효과로 쓰러질 피해를 체력 1로 버틴다
 				word_layer.add(_head(u) + Vector2(0, -6), "버텼다!", "", 7)
 				await _wait(0.2)
+			"leap", "fly", "throw", "swap":   # 뛰어내리기 · 근두운 · 던져 놓기 · 자리 바꾸기(모션은 나중에: 지금은 곧게 옮긴다)
+				await _jump(u, ev)
+			"launch":   # 날려 보내기: 쓰러진 요괴가 날아간다
+				var la: FoeArt = arts.get(u.id)
+				if la != null:
+					var tw := create_tween()
+					tw.tween_property(la, "position", room.foot(ev.to), SLIDE_T * Fight.man(ev.from, ev.to))
+					await tw.finished
+					la.cell = ev.to
+				word_layer.add(_head(u) + Vector2(0, -6), "날려 보내기!", "", 7)
+			"clone":   # 털 분신이 선다
+				var ca2 := _foe_art(u)
+				ca2.drop = 1.0
+				var tw := create_tween()
+				tw.tween_property(ca2, "drop", 0.0, INTRO_DROP_T)
+				await tw.finished
+				top.dust(ca2.position, false)
+			"vanish":   # 털 분신이 사라진다
+				if arts.has(u.id):
+					var va: FoeArt = arts[u.id]
+					arts.erase(u.id)
+					va.vanish()
+				await _wait(0.1)
+			"rock":
+				word_layer.add(_head(u) + Vector2(0, -6), "바위 둔갑!", "", 5)
+				await _wait(0.2)
+			"bleed":
+				word_layer.add(_head(u) + Vector2(0, -6), "출혈 +%d" % ev.n, "", 6)
+				if arts.has(u.id):
+					arts[u.id].bleed = u.bleed
+				await _wait(0.1)
+			"burn":
+				word_layer.add(_head(u) + Vector2(0, -6), "화상 +%d" % ev.n, "", 7)
+				if arts.has(u.id):
+					arts[u.id].burn = u.burn
+				await _wait(0.1)
+			"dry":
+				word_layer.add(_head(u) + Vector2(0, -6), "치익", "", 4)
+			"cloud":
+				word_layer.add(room.foot(ev.at) + Vector2(0, -12 - UP), "먹구름", "", 2)
+				marks.queue_redraw()
+				await _wait(0.15)
+			"bolt":   # 벼락(모션은 나중에): 가운데 불꽃 · 화면 툭
+				top.sparks.append({"p": room.foot(ev.at) + Vector2(0, -14 - UP), "t": 0.35})
+				word_layer.add(room.foot(ev.at) + Vector2(0, -12 - UP), "벼락!", "", 7)
+				_kick(Vector2.DOWN, 3.0)
+				marks.queue_redraw()
+				await _wait(0.2)
+			"fire", "fire_out", "post", "post_out", "cloud_move", "unrock", "stay":
+				marks.queue_redraw()
+			"sage":
+				word_layer.add(_head(u) + Vector2(0, -6), "제천대성!", "", 7)
+				await _wait(0.2)
+			"hitrun":
+				word_layer.add(_head(u) + Vector2(0, -6), "치고 빠지기!", "", 7)
+				await _wait(0.2)
 	if top.staff_on:
 		await top.staff_in()
 	if room.pose_row >= 0:
@@ -594,9 +756,18 @@ func _play(evs: Array) -> void:
 ## 화면을 계산 결과에 맞춘다(체력·기절·자리·방향)
 func _sync() -> void:
 	for u in fight.units:
-		if u.ally or not arts.has(u.id):
+		if u.is_clone() and u.alive() and not arts.has(u.id):
+			_foe_art(u)
+		if (u.ally and not u.is_clone()) or not arts.has(u.id):
 			continue
 		var a: FoeArt = arts[u.id]
+		if not u.alive():
+			arts.erase(u.id)
+			a.vanish()
+			continue
+		a.bleed = u.bleed
+		a.burn = u.burn
+		a.torn = u.torn
 		a.hp = u.hp
 		a.stun = 2 if u.stun > 0 else (1 if u.hold > 0 else 0)
 		a.wet = u.wet
@@ -708,7 +879,7 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 	var d: Vector2i = ev.dir
 	hit_kind = String(ev.kind) if u.ally else "foe"
 	hit_from = _body(u)
-	if u.ally:
+	if u.ally and not u.is_clone():
 		if d != Vector2i.ZERO:
 			room.facing = DIRS.find(d)
 		_pose(true)   # 두 손으로 여의봉을 내민 자세(이 행동의 사건이 다 끝나면 _play가 푼다)
@@ -855,7 +1026,7 @@ func _lunge(s: Node2D, d: Vector2i, ev := {}) -> void:
 
 func _slide(u: Fight.Unit, from: Vector2i, to: Vector2i) -> void:
 	var n := Fight.man(from, to)
-	if u.ally:
+	if u.ally and not u.is_clone():
 		var tw := create_tween()
 		tw.tween_property(room.player, "position", room.foot(to), SLIDE_T * n)
 		await tw.finished
@@ -876,10 +1047,45 @@ func _wait(t: float) -> void:
 	await get_tree().create_timer(t).timeout
 
 
+## 곧게 옮긴다(뛰어내리기 · 근두운 · 던지기 · 자리 바꾸기. 모션은 나중에): u는 from → to, 자리 바꾸기면 ev.o는 거꾸로
+func _jump(u: Fight.Unit, ev: Dictionary) -> void:
+	var movers := [[u, ev.to]]
+	if String(ev.e) == "swap":
+		movers.append([fight.by_id(int(ev.o)), ev.from])
+	var tw := create_tween().set_parallel()
+	for mv in movers:
+		var w: Fight.Unit = mv[0]
+		if w == null:
+			continue
+		if w.ally and not w.is_clone():
+			tw.tween_property(room.player, "position", room.foot(mv[1]), 0.18)
+		elif arts.has(w.id):
+			tw.tween_property(arts[w.id], "position", room.foot(mv[1]), 0.18)
+	await tw.finished
+	for mv in movers:
+		var w: Fight.Unit = mv[0]
+		if w == null:
+			continue
+		if w.ally and not w.is_clone():
+			room.place_player(mv[1])
+			room.facing = DIRS.find(w.face) if DIRS.has(w.face) else room.facing
+			room._show_frame()
+		elif arts.has(w.id):
+			arts[w.id].cell = mv[1]
+	if String(ev.e) == "leap":
+		top.dust(room.foot(ev.to), false)
+
+
 # ---------- 손오공 걷기 ----------
 func _hero_walk(path: Array) -> void:
 	for c in path:
 		var d: Vector2i = c - room.player_cell
+		if Fight.man(c, room.player_cell) > 1:   # 근두운: 막힌 칸 하나를 넘는다
+			var tw := create_tween()
+			tw.tween_property(room.player, "position", room.foot(c), HOP_T * 2.0)
+			await tw.finished
+			room.place_player(c)
+			continue
 		room._start_hop(d)
 		while room.hop_t >= 0.0 or room.land_t > 0.0:
 			await get_tree().process_frame
@@ -929,7 +1135,7 @@ func physics(delta: float) -> void:
 
 ## 누르고 있는 방향으로 한 칸 더(이번 턴 이동 범위 안의 빈 칸일 때만)
 func _walk_on(d: Vector2i) -> void:
-	var h := fight.hero()
+	var h := me()
 	var to := h.cell + d
 	if fight.unit_at(to) == null and fight.reach(h).has(to):
 		_move_hero(to)
@@ -972,6 +1178,20 @@ func handle(event: InputEvent) -> bool:
 			_toggle_poke()
 		KEY_2, KEY_KP_2, KEY_Q:
 			_toggle_stretch()
+		KEY_3, KEY_KP_3:
+			use_skill(2)
+		KEY_4, KEY_KP_4:
+			use_skill(3)
+		KEY_5, KEY_KP_5:
+			use_skill(4)
+		KEY_6, KEY_KP_6:
+			use_skill(5)
+		KEY_X:
+			_cycle()
+		KEY_E:
+			_end_turn()
+		KEY_R:
+			_swap_clone()
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			_confirm()
 		KEY_ESCAPE, KEY_BACKSPACE:
@@ -998,21 +1218,41 @@ func can_act() -> bool:
 	return not busy and done == ""
 
 
+## 스킬 칸에 놓인 것: 1 찌르기 · 2 고유 기술 · 3~6 배운 액티브(동료 창의 차례)
+func slot_ids() -> Array:
+	var out := ["poke", "stretch"]
+	var h := fight.hero()
+	for id in room.party[0].get("acts", []):
+		if h.sk.has(id) and out.size() < 2 + Skills.ACTIVE_SLOTS:
+			out.append(id)
+	return out
+
+
 ## 스킬 칸 i를 눌렀다(숫자 키와 같다)
 func use_skill(i: int) -> void:
 	if not can_act():
 		return
-	match String(SKILLS[i].id):
+	var ids := slot_ids()
+	if i >= ids.size():
+		return
+	match String(ids[i]):
 		"poke":
 			_toggle_poke()
 		"stretch":
 			_toggle_stretch()
+		_:
+			_toggle_skill(ids[i])
 
 
 ## 스킬 칸에 쓸 것: 이름 · 쿨타임(0이면 tag) · 설명 · 남은 턴
 func skill_info(i: int) -> Dictionary:
-	var s: Dictionary = SKILLS[i]
+	var ids := slot_ids()
 	var h := fight.hero()
+	if i >= SKILLS.size():
+		var id: String = ids[i]
+		var dd: Dictionary = Skills.DEFS[id]
+		return {"id": id, "name": dd.name, "tag": "", "cd": fight.cd_of(h, id), "left": fight.cd_left(h, id), "desc": dd.what}
+	var s: Dictionary = SKILLS[i]
 	var out := {"id": s.id, "name": s.name, "tag": s.get("tag", ""), "cd": 0, "left": 0}
 	match String(s.id):
 		"poke":
@@ -1042,36 +1282,148 @@ func _set_hover(c: Vector2i) -> void:
 	hover = c
 	# 겨누는 중이면 마우스 쪽으로 방향을 바꾼다(겨누지 않았을 때 요괴에 올려도 겨누지 않는다: 스킬은 숫자 키·스킬 칸으로만 고른다)
 	if not busy and done == "" and aim != "" and c != NO:
-		var d := _dir_to(c)
-		if d != Vector2i.ZERO and d != aim_dir:
-			_set_aim(aim, d)
+		if not is_dir_aim(aim):
+			if aim_opts.has(c) and c != aim_arg:
+				_set_pick(aim, c)
+		else:
+			var d := _dir_to(c)
+			if d != Vector2i.ZERO and d != aim_dir:
+				_set_aim(aim, d)
 	_refresh()
 
 
-## 손오공에서 c쪽(같은 줄이면 그 방향, 아니면 가로·세로 중 큰 쪽)
+## 조작하는 아군에서 c쪽(같은 줄이면 그 방향, 아니면 가로·세로 중 큰 쪽)
 func _dir_to(c: Vector2i) -> Vector2i:
-	return Fight.away(fight.hero().cell, c)
+	return Fight.away(me().cell, c)
+
+
+## 방향으로 겨누는 것인가(찌르기 · 대기 · 늘어나라 여의봉! · 바늘 · 근두운 박치기). 아니면 칸을 고른다
+func is_dir_aim(kind: String) -> bool:
+	return kind in ["poke", "wait"] or (Skills.DEFS.has(kind) and String(Skills.DEFS[kind].aim) == "dir")
+
+
+## 아군 u가 d쪽을 본다(손오공은 room 그림, 분신은 그 그림)
+func _turn(u: Fight.Unit, d: Vector2i) -> void:
+	if d == Vector2i.ZERO:
+		return
+	if u.is_clone():
+		if arts.has(u.id):
+			arts[u.id].facing = DIRS.find(d)
+		return
+	room.facing = DIRS.find(d)
+	room._show_frame()
+
+
+func _facing_of(u: Fight.Unit) -> int:
+	if u.is_clone():
+		return arts[u.id].facing if arts.has(u.id) else 0
+	return room.facing
+
+
+## 칸을 고르는 스킬 kind의 칸 c를 고른다(손오공은 그쪽을 본다) · 미리보기
+func _set_pick(kind: String, c: Vector2i) -> void:
+	var h := me()
+	if aim == "":
+		face0 = _facing_of(h)
+	aim = kind
+	aim_arg = c
+	aim_t = -1
+	var d := Fight.away(h.cell, c)
+	if d != Vector2i.ZERO:
+		aim_dir = d
+		_turn(h, d)
+	preview = {} if kind == "hair" else fight.preview(kind, c)
+	hero_at = fight.preview_hero
+	_refresh()
+
+
+## 칸을 고르는 중 방향키: 그쪽에 있는 고를 칸 가운데 가장 가까운 칸(옆으로 벗어난 만큼은 두 배로 친다)
+func _pick_step(d: Vector2i) -> void:
+	var at: Vector2i = aim_arg
+	var best = null
+	var bs := 1 << 30
+	for c in aim_opts:
+		var v: Vector2i = c - at
+		var along := v.x * d.x + v.y * d.y
+		if along <= 0:
+			continue
+		var side := absi(v.x * d.y) + absi(v.y * d.x)
+		var sc := along + side * 2
+		if sc < bs:
+			bs = sc
+			best = c
+	if best != null:
+		_set_pick(aim, best)
+
+
+## 3~6: 배운 액티브 겨눔. 방향 스킬은 바라보는 쪽(맞힐 것이 있는 쪽 먼저), 칸 스킬은 자기 칸 · 가까운 요괴 칸 · 바라보는 쪽 칸 차례로
+func _toggle_skill(id: String) -> void:
+	if aim == id:
+		_cancel()
+		return
+	var h := fight.hero()
+	var nm: String = Skills.DEFS[id].name
+	if me() != h:
+		room.show_toast("스킬은 손오공만 쓴다(X로 손오공)")
+		return
+	if not fight.can_act(h):
+		room.show_toast("이제는 걷기만 한다(Space로 끝)" if h.extra > 0 else "이번 턴에는 더 못 쓴다")
+		return
+	var left := fight.cd_left(h, id)
+	if left > 0:
+		room.show_toast("%s: %d턴 뒤에 다시 쓴다" % [nm, left])
+		return
+	var opts := fight.skill_opts(h, id)
+	if opts.is_empty():
+		room.show_toast("%s: 쓸 수 있는 곳이 없다" % nm)
+		return
+	if aim != "":
+		_cancel()
+	aim_opts = opts
+	aim_sel = []
+	if is_dir_aim(id):
+		var d: Vector2i = DIRS[room.facing]
+		var pick: Vector2i = d if opts.has(d) else opts[0]
+		for dd in [d] + DIRS:
+			if opts.has(dd) and fight.skill_target(h, id, dd) != null:
+				pick = dd
+				break
+		_set_aim(id, pick)
+		return
+	var c: Vector2i = opts[0]
+	if opts.has(h.cell):
+		c = h.cell
+	else:
+		var best := 1 << 30
+		for o in opts:
+			var u := fight.unit_at(o)
+			if u != null and not u.ally and Fight.man(h.cell, o) < best:
+				best = Fight.man(h.cell, o)
+				c = o
+		if best == 1 << 30 and opts.has(h.cell + DIRS[room.facing]):
+			c = h.cell + DIRS[room.facing]
+	_set_pick(id, c)
 
 
 ## 겨눔: kind(poke · stretch)를 d쪽으로. 손오공이 그쪽을 보고, 맞을 요괴와 미리보기를 새로 한다
 func _set_aim(kind: String, d: Vector2i) -> void:
-	var h := fight.hero()
+	var h := me()
 	if aim == "":
-		face0 = room.facing
+		face0 = _facing_of(h)
 	aim = kind
 	aim_dir = d
-	room.facing = DIRS.find(d)
-	room._show_frame()
+	_turn(h, d)
 	aim_t = -1
 	if kind == "poke":
 		var o := fight.unit_at(h.cell + d)
-		if o != null and not o.ally:
+		if o != null and (not o.ally or (o.is_clone() and not h.is_clone())):
 			aim_t = o.id
-		preview = fight.preview("poke", aim_t) if aim_t >= 0 else {}
-	elif kind == "stretch":
-		preview = fight.preview("stretch", d)
-	else:
+		preview = fight.preview("poke", aim_t, h.id) if aim_t >= 0 else {}
+	elif kind == "wait":
 		preview = {}
+	else:
+		preview = fight.preview(kind, d)
+	hero_at = fight.preview_hero if kind not in ["poke", "wait"] else NO
 	_refresh()
 
 
@@ -1079,17 +1431,22 @@ func _set_aim(kind: String, d: Vector2i) -> void:
 ## 이동 범위 끝) 그쪽으로 돌아서기만 한다. 요괴 쪽으로 눌러도 찌르지 않는다 — 찌르기는 1로 고른다
 func _press_dir(d: Vector2i) -> void:
 	if aim != "":
-		if d != aim_dir:
+		if not is_dir_aim(aim):
+			_pick_step(d)
+		elif d != aim_dir:
 			_set_aim(aim, d)
 		return
-	var h := fight.hero()
+	var h := me()
 	var to := h.cell + d
-	if fight.unit_at(to) == null and fight.reach(h).has(to):
+	var r := fight.reach(h)
+	if fight.unit_at(to) == null and r.has(to):
 		_move_hero(to)
 		return
+	if r.has(to + d) and fight.unit_at(to + d) == null and fight.path_to(h, to + d).size() == 1:   # 근두운: 막힌 칸 하나를 넘는다
+		_move_hero(to + d)
+		return
 	h.face = d
-	room.facing = DIRS.find(d)
-	room._show_frame()
+	_turn(h, d)
 	_refresh()
 
 
@@ -1102,15 +1459,19 @@ func _take_picks() -> void:
 
 
 func _move_hero(to: Vector2i) -> void:
-	var h := fight.hero()
+	var h := me()
 	var path := fight.path_to(h, to)
 	if path.is_empty():
 		return
+	var from := h.cell
 	busy = true
 	walking = true
 	fight.move_to(h, to)
 	_refresh()
-	await _hero_walk(path)
+	if h.is_clone():
+		await _walk_foe(h, [from] + path)
+	else:
+		await _hero_walk(path)
 	_take_picks()
 	walking = false
 	busy = false
@@ -1119,15 +1480,26 @@ func _move_hero(to: Vector2i) -> void:
 
 ## 클릭: 겨누는 중이면 그쪽으로 확정, 아니면 이동 범위 안 빈 칸으로 걷는다(요괴를 눌러도 겨누지 않는다)
 func _click(c: Vector2i) -> void:
-	var h := fight.hero()
+	var h := me()
 	if aim != "":
+		if not is_dir_aim(aim):
+			if aim_opts.has(c):
+				if c != aim_arg:
+					_set_pick(aim, c)
+				_confirm()
+			return
 		var d := _dir_to(c)
 		if d != Vector2i.ZERO:
 			if d != aim_dir:
 				_set_aim(aim, d)
 			_confirm()
 		return
-	if c == h.cell or fight.unit_at(c) != null:
+	var o := fight.unit_at(c)
+	if o != null and o.ally and o != h and not o.acted:   # 다른 아군(분신)을 누르면 그쪽 차례로
+		cur = o.id
+		_refresh()
+		return
+	if c == h.cell or o != null:
 		return
 	if fight.reach(h).has(c):
 		_move_hero(c)
@@ -1138,8 +1510,16 @@ func _toggle_poke() -> void:
 	if aim == "poke":
 		_cancel()
 		return
-	var h := fight.hero()
-	var d: Vector2i = DIRS[room.facing]
+	var h := me()
+	if h.is_clone() and fight._owner_up(h, "hair", 2) != "A":
+		room.show_toast("털 분신은 찌르지 못한다(털 분신 2레벨 찌르기)")
+		return
+	if not fight.can_act(h):
+		room.show_toast("이제는 걷기만 한다(Space로 끝)" if h.extra > 0 else "이번 턴에는 더 못 친다")
+		return
+	if aim != "":
+		_cancel()
+	var d: Vector2i = DIRS[_facing_of(h)]
 	for dd in [d] + DIRS:
 		var o := fight.unit_at(h.cell + dd)
 		if o != null and not o.ally:
@@ -1154,9 +1534,18 @@ func _toggle_stretch() -> void:
 	if aim == "stretch":
 		_cancel()
 		return
-	if not fight.stretch_ready(h):
-		room.show_toast("늘어나라 여의봉!: %d턴 뒤에 다시 쓴다" % h.cool)
+	if me() != h:
+		room.show_toast("스킬은 손오공만 쓴다(X로 손오공)")
 		return
+	if not fight.stretch_ready(h):
+		if h.cool > 0:
+			room.show_toast("늘어나라 여의봉!: %d턴 뒤에 다시 쓴다" % h.cool)
+		else:
+			room.show_toast("이제는 걷기만 한다(Space로 끝)" if h.extra > 0 else "이번 턴에는 더 못 쓴다")
+		return
+	if aim != "":
+		_cancel()
+	aim_opts = fight.skill_opts(h, Skills.SIG)
 	var d: Vector2i = DIRS[room.facing]
 	for dd in [d] + DIRS:
 		if fight.stretch_target(h, dd) != null:
@@ -1166,10 +1555,28 @@ func _toggle_stretch() -> void:
 
 
 func _confirm() -> void:
-	var h := fight.hero()
-	if aim == "stretch":
-		if fight.stretch(h, aim_dir):
+	var h := me()
+	if aim == "hair":   # 털 분신: 칸을 하나씩 고른다. 다 골랐거나(고를 칸이 모자라도) 고른 칸을 다시 누르면 세운다
+		var cs := aim_sel.duplicate()
+		var again := cs.has(aim_arg)
+		if not again:
+			cs.append(aim_arg)
+		if again or cs.size() >= fight.hair_need(h) or cs.size() >= aim_opts.size():
+			if fight.use(h, "hair", cs):
+				_after_act()
+			return
+		aim_sel = cs
+		for c in aim_opts:   # 다음 칸으로
+			if not aim_sel.has(c):
+				_set_pick("hair", c)
+				break
+		return
+	if aim != "" and aim not in ["poke", "wait"]:
+		var arg = aim_dir if is_dir_aim(aim) else aim_arg
+		if fight.use(h, aim, arg):
 			_after_act()
+		else:
+			room.show_toast("거기로는 쓸 수 없다")
 		return
 	if aim == "poke":
 		var t := fight.by_id(aim_t)
@@ -1184,6 +1591,10 @@ func _confirm() -> void:
 			room.show_toast("대기")
 			_after_act()
 		return
+	if h.is_clone():   # 분신은 바로 대기
+		if fight.wait(h):
+			_after_act()
+		return
 	_set_aim("wait", DIRS[room.facing])   # 겨누지 않았으면 대기: 먼저 바라볼 쪽을 고른다(방향키·마우스), 한 번 더 Space로 넘긴다
 
 
@@ -1191,17 +1602,21 @@ func _confirm() -> void:
 ## (다시 Space를 누르면 그쪽에서 시작). 겨누지 않았으면 시작 칸으로
 func _cancel() -> void:
 	if aim != "":
+		var u := me()
 		if aim == "wait":
-			fight.hero().face = aim_dir
+			u.face = aim_dir
 		else:
-			room.facing = face0
-			room._show_frame()
+			_turn(u, DIRS[face0])
 		aim = ""
 		aim_t = -1
+		aim_arg = null
+		aim_opts = []
+		aim_sel = []
 		preview = {}
+		hero_at = NO
 		_refresh()
 		return
-	var h := fight.hero()
+	var h := me()
 	if h.cell != h.origin:
 		_move_hero(h.origin)
 
@@ -1223,7 +1638,19 @@ func _refresh() -> void:
 			st += " · 젖음 %d" % o.wet
 		if o.chase > 0:
 			st += " · 추격 %d" % o.chase
+		if o.bleed > 0:
+			st += " · 출혈 %d" % o.bleed
+		if o.burn > 0:
+			st += " · 화상 %d" % o.burn
+		if o.torn > 0:
+			st += " · 찢어진 상처 %d" % o.torn
 		info.text = "%s  체력 %d/%d · 공격 %d · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
+	elif o != null and o.is_clone() and not room.ui_blocking():
+		info.text = "털 분신  체력 %d/%d · 이동 %d · %d턴 남음%s" % [o.hp, o.max_hp, o.move, o.life, " · 움직였다" if o.acted else ""]
+	elif fight.fire.has(hover) and not room.ui_blocking():
+		info.text = "불바닥 %d턴 · 들어오면 화상" % fight.fire[hover].t
+	elif fight.posts.has(hover) and not room.ui_blocking():
+		info.text = "꽂힌 봉 %d턴 · 막힌 칸" % fight.posts[hover]
 	else:
 		info.text = ""
 	info.add_theme_color_override("font_color", room.pcol(4))
@@ -1331,6 +1758,17 @@ static func draw_badges(ci: CanvasItem, foot: Vector2, items: Array) -> void:
 		var a: float = it[1]
 		pix_pattern(ci, Vector2(x + w, f.y + STUN_DY + roundf((1.0 - a) * 2.0) * 2.0), it[0], 2.0, true, a)
 		x += (w + 1) * 2.0
+
+
+## 기호 + 숫자 발밑 표시(출혈 · 화상 · 찢어진 상처 · 바위). n이 0이면 없음. slot: 숫자 색
+static func icon_badge_rows(icon: Array, n: int, slot: String) -> Array:
+	if n <= 0:
+		return []
+	var g: Array = RoomDesign.HudArt.FONT.get(str(mini(n, 9)), [])
+	var rows := []
+	for j in (5 if not g.is_empty() else 0):
+		rows.append(icon[j] + "." + (g[j] as String).replace("1", slot))
+	return rows
 
 
 static func chase_badge_rows(n: int) -> Array:
@@ -1652,11 +2090,11 @@ class SkillBar extends Control:
 	## 칸 i에 그릴 것(배운 스킬이 없으면 null): id · name · kind · desc · cd · left · lv
 	func slot(i: int):
 		var v = view
-		if i >= FightView.SKILLS.size():
+		if i >= v.slot_ids().size():
 			return null
 		var s: Dictionary = v.skill_info(i)
-		s.kind = "기본 공격" if i == 0 else "고유 기술"
-		s.lv = 0 if i == 0 else int(v.room.party[0].get("sig_lv", 1))
+		s.kind = "기본 공격" if i == 0 else ("고유 기술" if i == 1 else "액티브")
+		s.lv = 0 if i == 0 else Skills.level(v.room.party[0], String(s.id)) + 1
 		s.desc = String(s.desc).replace("\n", " ")
 		return s
 
@@ -1681,8 +2119,9 @@ class SkillBar extends Control:
 	## 설명 칸에 보일 칸: 겨눈 스킬, 없으면 마우스를 올린 칸
 	func tip_i() -> int:
 		var v = view
-		for i in FightView.SKILLS.size():
-			if v.aim == FightView.SKILLS[i].id:
+		var ids: Array = v.slot_ids()
+		for i in ids.size():
+			if v.aim == ids[i]:
 				return i
 		return hot if hot >= 0 and slot(hot) != null else -1
 
@@ -1709,13 +2148,16 @@ class SkillBar extends Control:
 			if sel:
 				_bracket(r.grow(2), FightView.cursor_col(rm))
 			var rows: Array = FightView.skill_rows(s.id)
-			PartyUI.icon(self, r.position + Vector2(8, 6), rows, 4, rm, 7, cool)
+			if rows.is_empty():
+				FightView.hud_text(self, bold, Vector2(r.get_center().x, r.get_center().y + 6), String(s.name).left(1), 16, rm.pcol(1 if cool else 4), 1)
+			else:
+				PartyUI.icon(self, r.position + Vector2(8, 6), rows, 4, rm, 7, cool)
 			if cool:   # 남은 턴: 가운데 큰 숫자
 				FightView.hud_text(self, bold, Vector2(r.get_center().x, r.get_center().y + 7), str(s.left), 18, rm.pcol(4), 1)
-			if int(s.lv) > 0:   # 강화 점(칸 안 아래, 셋 중 lv개 금빛)
+			if int(s.lv) > 0:   # 강화 점(칸 안 아래, 셋 중 고른 강화 수만큼 금빛)
 				for k in 3:
 					var d := Rect2(r.get_center().x - 8 + k * 6, SLOT - 6, 4, 3)
-					draw_rect(d, rm.pcol(7) if k < int(s.lv) else rm.pcol(1))
+					draw_rect(d, rm.pcol(7) if k < int(s.lv) - 1 else rm.pcol(1))
 			FightView.draw_key(self, kr, FightView.key_col(rm) if not aimed else rm.pcol(4), str(i + 1), font, 9, rm.pcol(0), aimed)
 		var t := tip_i()
 		if t >= 0:
@@ -1773,7 +2215,11 @@ class KeyCaps extends Control:
 	func layout() -> void:
 		var v = view
 		var pairs := [["Space", "대기"], ["F", "도망"]]
-		if v.aim == "wait":
+		if v.fight.allies().filter(func(a): return not a.acted).size() > 1:   # 움직일 털 분신이 있다
+			pairs = [["Space", "대기"], ["X", "바꾸기"], ["E", "턴 끝"], ["F", "도망"]]
+		if v.aim == "hair":
+			pairs = [["Space", "세우기"], ["Esc", "취소"]]
+		elif v.aim == "wait":
 			pairs = [["Space", "대기"], ["Esc", "취소"]]
 		elif v.aim != "":
 			pairs = [["Space", "확정"], ["Esc", "취소"]]
@@ -1816,6 +2262,10 @@ class KeyCaps extends Control:
 						view._cancel()
 					"F":
 						view._press_flee()
+					"X":
+						view._cycle()
+					"E":
+						view._end_turn()
 			accept_event()
 
 	func _draw() -> void:
@@ -1870,7 +2320,7 @@ class Marks extends Node2D:
 		if v == null or v.done != "":
 			return
 		var f: Fight = v.fight
-		var h := f.hero()
+		var hh := f.hero()
 		if v.ring >= 0.0:   # 시작 장면 칸 물결: 손오공에게서 v.ring걸음째 칸에 테두리. 판 밖으로도 RING_OUT걸음 더 가고 끝 RING_FADE걸음은 옅어진다.
 			# 빛깔은 거리로(가까우면 흰빛, 멀면 어두운 청록), 지나간 칸은 옅어진다
 			var end: float = v._ring_end()
@@ -1879,7 +2329,7 @@ class Marks extends Node2D:
 			for y in range(v.area.position.y - out, v.area.end.y + out):
 				for x in range(v.area.position.x - out, v.area.end.x + out):
 					var c := Vector2i(x, y)
-					var dist := absi(x - h.cell.x) + absi(y - h.cell.y)
+					var dist := absi(x - hh.cell.x) + absi(y - hh.cell.y)
 					var k: float = v.ring - float(dist)
 					if k < 0.0 or k >= FightView.RING_TRAIL or dist > end or not f.stand_ok(c):
 						continue
@@ -1891,6 +2341,26 @@ class Marks extends Node2D:
 					draw_rect(Rect2(o + Vector2(2, 28), Vector2(28, 2)), col)
 					draw_rect(Rect2(o + Vector2(2, 4), Vector2(2, 24)), col)
 					draw_rect(Rect2(o + Vector2(28, 4), Vector2(2, 24)), col)
+		for c in f.fire:   # 불바닥: 옅은 붉은 바탕 + 칸 안 불씨(남은 턴만큼 금빛 점)
+			var o := Vector2(c) * 32
+			draw_rect(Rect2(o + Vector2(2, 2), Vector2(28, 28)), RoomDesign.ix(6, 0.22))
+			for k in int(f.fire[c].t):
+				draw_rect(Rect2(o + Vector2(8 + k * 6, 24), Vector2(2, 2)), RoomDesign.ix(7))
+				draw_rect(Rect2(o + Vector2(8 + k * 6, 22), Vector2(2, 2)), RoomDesign.ix(6))
+		for c in f.posts:   # 꽂힌 봉: 흙빛 대 + 금빛 끝
+			var o := Vector2(c) * 32
+			draw_rect(Rect2(o + Vector2(14, 6), Vector2(4, 22)), RoomDesign.ix(0))
+			draw_rect(Rect2(o + Vector2(15, 8), Vector2(2, 20)), RoomDesign.ix(5))
+			draw_rect(Rect2(o + Vector2(15, 6), Vector2(2, 2)), RoomDesign.ix(7))
+		for cl in f.clouds:   # 먹구름: 범위에 어두운 바탕 + 2번 경계
+			var cells := {}
+			for dy in range(-int(cl.r), int(cl.r) + 1):
+				for dx in range(-int(cl.r), int(cl.r) + 1):
+					cells[Vector2i(cl.at) + Vector2i(dx, dy)] = true
+			_area(cells, RoomDesign.ix(0, 0.35), RoomDesign.ix(2))
+		var h: Fight.Unit = v.me()
+		if h.is_clone() and not v.busy:   # 조작하는 털 분신: 금빛 귀퉁이
+			_corners(h.cell, 7, 6.0, 2.0)
 		if (not v.busy or v.walking) and v.aim == "":   # 걷는 동안에도 이번 턴 이동 범위(시작 칸 기준이라 그대로)를 깔아 둔다
 			# 이번 턴에 설 수 있는 칸: 짙은 1번 바탕 + 2번 경계(시작 칸은 따로 표시하지 않는다)
 			var r := f.reach(h)
@@ -1900,15 +2370,28 @@ class Marks extends Node2D:
 		if v.aim != "" and v.aim != "wait" and not v.busy:
 			# 겨눈 스킬이 닿는 칸: 붉은(6번) 칸 모양(이동 범위와 같은 경계 규칙), 맞을 요괴는 4번 귀퉁이
 			var cells := {}
-			if v.aim == "stretch":
-				for c in f.stretch_line(h.cell, v.aim_dir):
+			var dir_aim: bool = v.is_dir_aim(v.aim)
+			if v.aim == "poke":
+				if not f.shot_blocked(h.cell + v.aim_dir):
+					cells[h.cell + v.aim_dir] = true
+			elif v.aim_arg != null or dir_aim:
+				var arg = v.aim_dir if dir_aim else (v.aim_sel + [v.aim_arg] if v.aim == "hair" else v.aim_arg)
+				for c in f.skill_area(h, v.aim, arg):
 					cells[c] = true
-			elif not f.shot_blocked(h.cell + v.aim_dir):
-				cells[h.cell + v.aim_dir] = true
 			_area(cells, RoomDesign.ix(6, 0.3), RoomDesign.ix(6))
-			var t: Fight.Unit = f.stretch_target(h, v.aim_dir) if v.aim == "stretch" else f.by_id(v.aim_t)
+			if not dir_aim:   # 고를 수 있는 칸: 작은 2번 귀퉁이, 고른 칸 4번, 이미 고른 분신 칸 금빛
+				for c in v.aim_opts:
+					if c != v.aim_arg and not v.aim_sel.has(c):
+						_corners(c, 2, 4.0, 6.0)
+				for c in v.aim_sel:
+					_corners(c, 7, 8.0, 0.0)
+				if v.aim_arg != null:
+					_corners(v.aim_arg, 4, 8.0, 0.0)
+			var t: Fight.Unit = f.by_id(v.aim_t) if v.aim == "poke" else (f.skill_target(h, v.aim, v.aim_dir if dir_aim else v.aim_arg) if v.aim_arg != null or dir_aim else null)
 			if t != null:
 				_corners(t.cell, 4, 8.0, 0.0)
+			if v.hero_at != FightView.NO and v.hero_at != h.cell:   # 손오공이 옮겨 갈 칸
+				_corners(v.hero_at, 7, 8.0, 4.0)
 		for id in v.preview:
 			var u := f.by_id(id)
 			var p: Dictionary = v.preview[id]
@@ -2261,6 +2744,10 @@ class Top extends Node2D:
 			FightView.draw_stun_badge(self, hp, hero_badge_n, hero_badge_a)
 		for a in v.arts.values():
 			FightView.draw_badges(self, a.position, a.badges())
+		var wk: Fight.Unit = v.fight.hero()
+		if v.done == "" and hero_badge_a <= 0.0:   # 손오공 출혈 · 화상 · 바위 둔갑(기절 표시가 없을 때)
+			FightView.draw_badges(self, hp, [[FightView.icon_badge_rows(FightView.ROCK_ICON, 1 if wk.rock else 0, "5"), 1.0],
+				[FightView.icon_badge_rows(FightView.BLEED_ICON, wk.bleed, "6"), 1.0], [FightView.icon_badge_rows(FightView.BURN_ICON, wk.burn, "7"), 1.0]])
 		if staff_on:   # 늘어난 여의봉: 스킬 자세의 끝 도트에서 곧게, 그림과 같은 1도트 굵기(대 5번 · 끝 금빛 7번 · 양옆과 끝 둘레 0번)
 			var u := Vector2(v.staff_dir)
 			var n := maxi(0, int(floorf((staff_end - staff_from).dot(u) / 2.0)))
@@ -2425,6 +2912,10 @@ class FoeArt extends Node2D:
 	var chase_a := 0.0
 	var chase_n := 0
 	var deep := false          # 깊은 물에 있다
+	var bleed := 0             # 출혈 · 화상 · 찢어진 상처(발밑 표시)
+	var burn := 0
+	var torn := 0
+	var hero_tex: Texture2D    # 털 분신이면 손오공 그림(옅게)
 	var sink := 0.0            # 물에 잠긴 몫(SINK_T 동안 0 ↔ 1)
 	var shadow: Node2D
 	var wade: Node2D
@@ -2446,7 +2937,7 @@ class FoeArt extends Node2D:
 		shadow.position.y = -FightView.UP
 		add_child(shadow)
 		sprite = Sprite2D.new()
-		sprite.texture = load(TEX)
+		sprite.texture = hero_tex if hero_tex != null else load(TEX)
 		sprite.centered = false
 		sprite.region_enabled = true
 		sprite.scale = Vector2(2, 2)
@@ -2506,7 +2997,10 @@ class FoeArt extends Node2D:
 
 	## 발밑 표시: 기절 ★, 젖음 물방울, 추격 >>
 	func badges() -> Array:
-		return [[FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a], [FightView.chase_badge_rows(chase_n), chase_a]]
+		var on := 0.0 if gone or drop > 0.5 else 1.0
+		return [[FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a], [FightView.chase_badge_rows(chase_n), chase_a],
+			[FightView.icon_badge_rows(FightView.BLEED_ICON, bleed, "6"), on], [FightView.icon_badge_rows(FightView.BURN_ICON, burn, "7"), on],
+			[FightView.icon_badge_rows(FightView.TORN_ICON, torn, "6"), on]]
 
 	func _process(delta: float) -> void:
 		idle_t += delta
@@ -2540,7 +3034,7 @@ class FoeArt extends Node2D:
 		if sprite == null:
 			return
 		var cut := roundi(sink * FightView.SINK_PX)   # 물에 잠긴 아래 도트(몸이 그만큼 내려가고 물 밑은 안 보인다)
-		sprite.region_rect = Rect2(art * 64 + facing * 16, row * 16, 16, 16 - cut)
+		sprite.region_rect = Rect2(facing * 16, 0, 16, 16 - cut) if hero_tex != null else Rect2(art * 64 + facing * 16, row * 16, 16, 16 - cut)
 		var wob := (1.0 if int(wobble * 40) % 2 == 0 else -1.0) * 2.0 if wobble > 0.0 else 0.0
 		sprite.position.x = wob if sprite.position.y == 0.0 else sprite.position.x
 		sprite.offset.y = -15 - RoomDesign.STAND_UP - roundi(lift) - roundi(drop * FightView.INTRO_DROP_PX) + cut
@@ -2549,9 +3043,9 @@ class FoeArt extends Node2D:
 		if wade != null:
 			wade.visible = cut > 0 and not gone
 		sprite.visible = white > 0.0 or int(flash * 25) % 2 == 0
-		var base: Texture2D = load(TEX)
+		var base: Texture2D = hero_tex if hero_tex != null else load(TEX)
 		sprite.texture = FightView.white_tex(base) if white > 0.0 else base
-		modulate.a = minf(modulate.a, 1.0) if gone else (1.0 - drop * 0.6)
+		modulate.a = minf(modulate.a, 1.0) if gone else (1.0 - drop * 0.6) * (0.65 if hero_tex != null else 1.0)
 		for hl in [halo_back, halo_front]:
 			hl.stun = 0 if gone or drop > 0.5 else stun
 			hl.position = Vector2(sprite.position.x, sprite.offset.y * 2.0)

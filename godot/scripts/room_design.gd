@@ -2253,7 +2253,9 @@ static func xp_need(lv: int) -> int:
 ## 새 파티원(Lv 1, 체력 가득)
 static func new_member(id: String) -> Dictionary:
 	var mx: int = CHAR_HP[id]
-	return {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}, "pts": 0, "ups": {}}
+	var m := {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}, "pts": 0, "ups": {}}
+	Skills.start(m)   # 배운 스킬: 고유 기술만(sk · acts · pas)
+	return m
 
 
 ## 방 p의 요기 단계: 시작방에서 YOGI_DIST 방마다 한 단계(1부터). 5를 넘으면 폭주(HUD에 +N).
@@ -2425,6 +2427,10 @@ func start_fight() -> void:
 	h.def = st.def
 	h.tech = st.tech
 	h.fx = Items.fx(m)
+	h.fx["sd"] = int(h.fx.get("sd", 0)) + Items.up_of(m, "atk")   # 능력치 점 공격 +1은 스킬 직접 피해도 +1
+	Skills.start(m)
+	h.sk = m.sk.duplicate()
+	h.pas = m.pas.duplicate()
 	_use_charms(h)
 	h.face = DIRS[facing]
 	var area := f.setup(h, f.pick_foes(fight_stage), Vector2i(MW, MH), elite)
@@ -2592,6 +2598,10 @@ func end_fight(how: String) -> void:
 		gain_says = says
 		return
 	fight_gains = []
+	if ui.lvup_due() >= 0 and not ui.is_open():   # 레벨이 올랐으면 스킬 고르기 창부터, 말풍선은 고른 뒤
+		gain_says = says
+		ui.open_lvup(ui.lvup_due())
+		return
 	bubbles.say("lead", says)
 
 
@@ -2606,6 +2616,7 @@ static func gain_xp(m: Dictionary, xp: int) -> int:
 		m["hp"] += LV_HP
 		if m["lv"] % STAT_LV == 0:
 			m["pts"] = int(m.get("pts", 0)) + 1
+		m["picks"] = int(m.get("picks", 0)) + 1   # 레벨마다 스킬 하나 고르기(레벨업 창)
 		n += 1
 	return n
 
@@ -2631,6 +2642,16 @@ func fight_deep(p: Vector2i) -> bool:
 ## 전투: 낭떠러지 칸(방보다 낮은 아래 변 절벽, 밀리면 떨어진다). 위·옆 변 절벽은 방보다 높은 벽이라 부딪힌다
 func fight_drop(p: Vector2i) -> bool:
 	return in_map(p) and cliff.has(p) and not cliff_high(p)
+
+
+## 전투: 물 칸(연못 둘레 얕은 물과 가운데 깊은 물). 불바닥이 붙지 않는다
+func fight_water(p: Vector2i) -> bool:
+	return pond.has(p)
+
+
+## 전투: 방 안 칸(나무·바위·물도). 먹구름·뛰어넘기가 고르는 판
+func fight_in(p: Vector2i) -> bool:
+	return in_map(p)
 
 
 ## 전투: 화살·여의봉을 막는 칸(방 밖·나무·바위·절벽·석등·물건). 물은 깊어도 막지 않는다
@@ -2971,7 +2992,11 @@ func ui_closed() -> void:
 	if look != null:
 		look.refresh()
 	_refresh_ui()
-	if not gain_says.is_empty() and not ui.is_open():   # 전투 끝 얻은 장비 상자를 닫았으면 미뤄 둔 말풍선(엽전·경험치·레벨 업)
+	if fight_view == null and not ui.is_open() and ui.lvup_due() >= 0:   # 얻은 장비 상자 다음은 레벨업 스킬 고르기
+		ui.open_lvup(ui.lvup_due())
+		if ui.is_open():
+			return
+	if not gain_says.is_empty() and not ui.is_open():   # 전투 끝 얻은 장비 상자·레벨업 창을 닫았으면 미뤄 둔 말풍선(엽전·경험치·레벨 업)
 		var says := gain_says
 		gain_says = []
 		bubbles.say("lead", says)

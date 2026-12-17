@@ -4,7 +4,8 @@ extends RefCounted
 ## 화면(fight_view.gd)은 행동을 부르고, 그 행동이 남긴 일(events)을 차례로 보여 준다. 계산은 그 자리에서 다 끝난다.
 ## - 판: 방 칸 그대로(map.fight_stand(칸)이 설 수 있는 칸, map.fight_shot(칸)이 화살·여의봉을 막는 칸). 판 밖·나무·바위·깊은 물·석등·물건은 막힌다.
 ##   map.fight_deep(칸)은 깊은 물, map.fight_drop(칸)은 낭떠러지(방보다 낮은 아래 변 절벽). 둘 다 걸어서는 못 들어간다
-## - 아군 차례: 이번 턴 시작 칸에서 걸음 수(이동력) 안이면 몇 번이든 옮기고, 행동 하나(찌르기·늘어나라 여의봉!·대기)로 끝낸다
+## - 아군 차례: 이번 턴 시작 칸에서 걸음 수(이동력) 안이면 몇 번이든 옮기고, 행동 하나(찌르기·늘어나라 여의봉!·배운 액티브·대기)로 끝낸다.
+##   털 분신도 아군이다(2칸 걷고 대기, 2레벨 찌르기면 찌르기). 아군이 다 움직였거나 화면이 턴을 넘기면 요괴 차례
 ##   찌르기: 상하좌우로 붙은 요괴 하나에 공격(2) 피해, 1칸 민다. 늘어나라 여의봉!(쿨타임 3): 일직선 4칸(나무·바위에서 멈춤)에서
 ##   처음 맞은 요괴 하나에 2 피해, 손오공에게서 5칸째까지 밀어낸다
 ## - 밀기: 먼저 밀고(충돌·기절은 그때), 충돌 피해, 그다음 직접 피해(죽을 요괴도 밀리고 부딪힌다). 막히면 부딪힌 둘 다 충돌 피해와 기절.
@@ -25,7 +26,16 @@ extends RefCounted
 ##   dmg(부적, 직접 피해 +) · vs(이미 기절해 있던 요괴 +) · push_stun(찌르기가 기절해 있던 요괴를 더 민다) · stretch_dmg · stretch_cd ·
 ##   first_dmg·first_cd(전투 첫 스킬) · lowhp(체력 절반 이하 스킬 피해 +) · bump(민 충돌 피해 +) · kill(쓰러뜨리면 회복) ·
 ##   kill_cd(첫 처치에 쿨타임 -) · deep(첫 기절은 한 턴 더) · two_stun(한 행동에 둘 이상 기절이면 회복) · open(시작 때 가장 가까운 요괴 기절) ·
-##   first_move(첫 턴 이동 +) · ranged(쏜 피해 -) · last(한 번 체력 1로 버틴다)
+##   first_move(첫 턴 이동 +) · ranged(쏜 피해 -) · last(한 번 체력 1로 버틴다) · sd(능력치 점 공격: 스킬 직접 피해 +)
+## - 손오공 스킬(Skills · 손오공 스킬.html, 규칙은 M6 프로토타입 wn_*): u.sk(스킬 id → 고른 강화 글자 "A"·"AB"…) · u.pas(패시브 id).
+##   use(u, id, arg)가 액티브 열둘을 부른다(arg: skill_opts의 하나 — 방향 · 칸, 털 분신은 칸 배열). 쿨타임은 맞힌 것이 없어도 돈다(u.cds,
+##   고유 기술은 u.cool). 손에 익다(3A)는 장비 하한 2 아래로도 줄인다.
+##   먼저 밀고 때리기: 밀기·충돌·기절은 그때, 직접 피해와 요괴가 받는 충돌 피해는 Act.later에 모았다가 행동 끝(_flush)에.
+##   특성 주체할 수 없는 힘(_force): 스킬에 맞고 밀리지도 부딪히지도 않은(keep도 아닌) 요괴는 1칸 밀린다 — 방향 스킬은 그 방향, 아니면 손오공 반대쪽 8방향.
+##   손오공의 공격은 털 분신을 피해 없이 민다. 밀려 분신에 부딪히면 충돌(손오공에게 밀리면 그 앞에서 그냥 멈춘다)
+## - 상태: 출혈·화상(자기 차례 시작에 그만큼 피해, 1씩 준다. 화상 → 출혈 차례, 기절해도) · 찢어진 상처(다음 충돌에 출혈 +) ·
+##   불바닥(3턴, 들어오면 화상 +2, 젖었으면 마르기만) · 꽂힌 봉(2턴 막힌 칸) · 먹구름(요괴 차례 끝에 벼락: 가운데 4 피해 · 감전 · 물은 이어진 곳 모두 감전 ·
+##   마른 칸 불바닥) · 바위 둔갑(다음 아군 턴까지 피해·밀림·기절 없음, 친 요괴를 튕겨 낸다). 아군이 거는 출혈·화상은 기술 - 1을 더한다
 
 const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const BACK := 1            # 등 치기
@@ -35,6 +45,9 @@ const STRETCH_DMG := 2
 const STRETCH_CD := 3      # 1턴에 쓰면 4턴에 다시
 const WET := 2             # 젖음: 깊은 물에 빠지면(그 안에 있는 동안 계속) 2. 물에서 나온 뒤 자기 차례 두 번 이동 -1
 const AREA := Vector2i(11, 9)   # 요괴가 나타나는 판(손오공 둘레)
+const FIRE_T := 3          # 불바닥 남은 턴
+const FIRE_BURN := 2       # 불바닥에 들어오면 화상
+const POST_T := 2          # 꽂힌 여의봉 남은 턴
 
 ## 잡요괴(M6 프로토타입 ENEMIES). art = 요괴 그림 칸(yokai_walk.png의 atlas_order: 0 늑대 졸개 · 1 늑대 궁수 · 2 독사 · 3 여우 술사 · 4 곰 문지기 · 5 바위 요괴 · 6 잿불 요괴)
 const FOES := {
@@ -87,6 +100,20 @@ class Unit:
 	var killed := false       # 이 전투에서 요괴를 쓰러뜨렸다
 	var stunned_one := false  # 이 전투에서 요괴를 기절시켰다
 	var lasted := false       # 쓰러질 피해를 버텼다(전투마다 한 번)
+	var bleed := 0            # 출혈: 자기 차례가 시작될 때 bleed 피해, 1 준다
+	var burn := 0             # 화상: 출혈과 같다(출혈보다 먼저). 젖어 있으면 걸리지 않고 젖음만 마른다
+	var torn := 0             # 찢어진 상처(여의봉 바늘): 다음에 부딪힐 때 출혈 +torn
+	var rock := false         # 손오공: 바위 둔갑(다음 아군 턴이 올 때까지 피해·밀림·끌림·기절 없음)
+	var life := 0             # 털 분신: 남은 턴(아군 턴이 새로 올 때마다 1 준다, 0이면 사라진다)
+	var owner := -1           # 털 분신: 부른 아군 id
+	var sk := {}              # 손오공: 스킬 id → 고른 강화 글자들("" ~ "ABA", Skills)
+	var pas: Array = []       # 손오공: 패시브 id
+	var cds := {}             # 손오공: 액티브 id → 남은 쿨타임(고유 기술은 cool)
+	var extra := 0            # 치고 빠지기: 행동 뒤에 더 걸을 수 있는 칸
+	var swapped := false      # 털 분신 자리 바꾸기: 이번 아군 차례에 썼다
+	var hopped := false       # 근두운(패시브): 이번 턴에 한 칸을 넘었다
+	var sage := false         # 제천대성: 이 전투에서 썼다
+	var seen := {}            # 이번 차례에 걸어 들어간 칸(불바닥 화상은 한 번만)
 
 	func f(k: String) -> int:
 		return int(fx.get(k, 0))
@@ -99,10 +126,26 @@ class Unit:
 
 	func copy() -> Unit:
 		var u := Unit.new()
-		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "used_skill", "killed", "stunned_one", "lasted"]:
+		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "tech", "used_skill", "killed", "stunned_one", "lasted",
+				"bleed", "burn", "torn", "rock", "life", "owner", "extra", "swapped", "hopped", "sage"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
+		u.sk = sk.duplicate()
+		u.pas = pas.duplicate()
+		u.cds = cds.duplicate()
+		u.seen = seen.duplicate()
 		return u
+
+	## 고른 강화: 레벨 lv(1~3)에서 고른 글자("A" · "B" · 없으면 "")
+	func up(id: String, lv: int) -> String:
+		var s := String(sk.get(id, ""))
+		return s.substr(lv - 1, 1) if s.length() >= lv else ""
+
+	func has_pas(id: String) -> bool:
+		return pas.has(id)
+
+	func is_clone() -> bool:
+		return kind == "clone"
 
 
 var map: Object               # fight_stand(칸) · fight_shot(칸)
@@ -119,6 +162,10 @@ var ground := {}              # 칸 → 아이템
 var loot_of := {}             # 요괴 id → 쓰러지면 떨어뜨릴 아이템
 var bag_free := 999           # 주울 수 있는 남은 주머니 칸
 var picked: Array = []        # 이 전투에서 주운 것 [{it, at}] (화면이 차례로 보인다)
+# 바닥과 판 위의 것(손오공 스킬이 만든다). 라운드가 끝날 때(요괴 차례 뒤) 남은 턴이 1씩 준다
+var fire := {}                # 불바닥: 칸 → {t: 남은 턴, tech: 깐 유닛의 기술}. 들어올 때마다 화상 +FIRE_BURN(+기술-1)
+var posts := {}               # 꽂힌 여의봉: 칸 → 남은 턴. 바위처럼 이동·화살을 막고 부딪힌다
+var clouds: Array = []        # 먹구름: {at, r, tech, follow(따라갈 요괴 id, -1), stay(한 번 더), pull, fire} 요괴 차례가 끝나면 벼락
 
 
 func _init(m: Object = null, seed_ := 0) -> void:
@@ -180,11 +227,21 @@ func pick_foes(st: int) -> Array:
 
 # ---------- 판 ----------
 func stand_ok(p: Vector2i) -> bool:
-	return map.fight_stand(p)
+	return map.fight_stand(p) and not posts.has(p)
 
 
 func shot_blocked(p: Vector2i) -> bool:
-	return map.fight_shot(p)
+	return map.fight_shot(p) or posts.has(p)
+
+
+## 물 칸(얕은 물·깊은 물): 불이 붙지 않는다
+func water_at(p: Vector2i) -> bool:
+	return deep_at(p) or (map != null and map.has_method("fight_water") and map.fight_water(p))
+
+
+## 판 안 칸(설 수 없어도: 나무·바위·물 포함). 벼락·뛰어넘기가 고를 수 있는 칸
+func on_board(p: Vector2i) -> bool:
+	return map != null and (not map.has_method("fight_in") or map.fight_in(p))
 
 
 ## 깊은 물 칸(밀리면 빠진다)
@@ -293,6 +350,8 @@ static func _opts(v: float) -> Array:
 # ---------- 움직임 ----------
 ## 걸음 거리(from에서, max 걸음까지): 설 수 있는 칸, 다른 편 칸은 못 지나간다(같은 편은 지나가되 서지는 못한다)
 func bfs(u: Unit, from: Vector2i, max_d: int) -> Dictionary:
+	if _hopper(u):
+		return _bfs_hop(u, from, max_d, func(c): return _walk_ok(u, c))
 	var m := {from: {"d": 0, "prev": null}}
 	var q: Array = [from]
 	while not q.is_empty():
@@ -312,6 +371,51 @@ func bfs(u: Unit, from: Vector2i, max_d: int) -> Dictionary:
 	return m
 
 
+## 근두운(패시브): 손오공은 길마다 한 번, 막힌 칸(나무·바위·꽂힌 봉·물웅덩이 아닌 못 서는 칸·요괴) 하나를 넘는다. 넘는 칸도 1걸음, 거기엔 못 선다
+func _hopper(u: Unit) -> bool:
+	return u.ally and not u.is_clone() and u.has_pas("cloudstep")
+
+
+func _walk_ok(u: Unit, c: Vector2i) -> bool:
+	if not stand_ok(c):
+		return false
+	var o := unit_at(c)
+	return o == null or o == u or o.ally == u.ally
+
+
+func _hop_over(u: Unit, c: Vector2i) -> bool:
+	if not on_board(c) or drop_at(c):
+		return false
+	var o := unit_at(c)
+	return not stand_ok(c) or (o != null and o.ally != u.ally)
+
+
+## 한 번 넘기가 되는 너비 우선: 칸 → {d, prev, hop(넘은 칸, 없으면 null)}. walk: 밟을 수 있는 칸
+func _bfs_hop(u: Unit, from: Vector2i, max_d: int, walk: Callable) -> Dictionary:
+	var st := {[from, 0]: {"d": 0, "prev": null, "hop": null}}
+	var q: Array = [[from, 0]]
+	while not q.is_empty():
+		var k: Array = q.pop_front()
+		var c: Vector2i = k[0]
+		var cd: int = st[k].d
+		for d in D4:
+			var n: Vector2i = c + d
+			if cd + 1 <= max_d and walk.call(n) and not st.has([n, k[1]]):
+				st[[n, k[1]]] = {"d": cd + 1, "prev": k, "hop": null}
+				q.append([n, k[1]])
+			if k[1] == 0 and cd + 2 <= max_d and _hop_over(u, n) and walk.call(n + d) and not st.has([n + d, 1]):
+				st[[n + d, 1]] = {"d": cd + 2, "prev": k, "hop": n}
+				q.append([n + d, 1])
+	var m := {}
+	for k in st:
+		var c: Vector2i = k[0]
+		if not m.has(c) or st[k].d < m[c].d:
+			var pv = st[k].prev
+			m[c] = {"d": st[k].d, "prev": pv[0] if pv != null else null, "hop": st[k].hop, "key": k}
+	m["_st"] = st
+	return m
+
+
 ## 아군이 이번 턴에 설 수 있는 칸(시작 칸에서 이동력 안, 빈 칸) → 걸음 수
 func reach(u: Unit) -> Dictionary:
 	var out := {}
@@ -322,7 +426,8 @@ func reach(u: Unit) -> Dictionary:
 		for c in swim_cells(u, u.origin):
 			out[c] = 1
 		return out
-	var m := bfs(u, u.origin, move_of(u))
+	var m := bfs(u, u.origin, u.extra if u.extra > 0 else move_of(u))
+	m.erase("_st")
 	for c in m:
 		var o := unit_at(c)
 		if o == null or o == u:
@@ -336,6 +441,17 @@ func path_to(u: Unit, to: Vector2i) -> Array:
 	var r := reach(u)
 	if not r.has(to):
 		return []
+	if _hopper(u):   # 근두운: 넘은 칸은 길에 넣지 않는다(밟지 않는다)
+		var hm := _bfs_hop(u, u.cell, 99, func(c): return r.has(c))
+		if not hm.has(to):
+			return []
+		var st: Dictionary = hm["_st"]
+		var k = hm[to].key
+		var hp := []
+		while st[k].prev != null:
+			hp.push_front(k[0])
+			k = st[k].prev
+		return hp
 	var m := {u.cell: null}
 	var q: Array = [u.cell]
 	while not q.is_empty():
@@ -358,33 +474,204 @@ func path_to(u: Unit, to: Vector2i) -> Array:
 	return out
 
 
+## 걷는다. 지나는 칸마다 불바닥(이번 차례에 처음 들어간 칸만)·장비 줍기. 일어난 일(화상 등)은 events에
 func move_to(u: Unit, to: Vector2i) -> bool:
 	var p := path_to(u, to)
 	if p.is_empty() or phase != "player":
 		return false
+	events.clear()
 	u.face = away(p[p.size() - 2] if p.size() > 1 else u.cell, to)
 	u.cell = to
-	if u.ally:
+	for c in p:
+		_enter(u, c, true)
+	if u.ally and not u.is_clone():
 		_pick_at(u, p)   # 지나가는 칸의 장비도 줍는다
+	_check_end()
+	return true
+
+
+## 털 분신 자리 바꾸기(2레벨 B): 아군 차례마다 한 번, 아직 안 움직인 분신과 손오공의 자리를 바꾼다(행동을 쓰지 않는다)
+func can_swap_clone(k: Unit) -> bool:
+	var w := hero()
+	return phase == "player" and k != null and k.is_clone() and k.alive() and not k.acted and _owner_up(k, "hair", 2) == "B" \
+		and not w.swapped and w.alive() and not w.rock
+
+
+func swap_clone(k: Unit) -> bool:
+	if not can_swap_clone(k):
+		return false
+	events.clear()
+	var w := hero()
+	w.swapped = true
+	var f := w.cell
+	w.cell = k.cell
+	k.cell = f
+	k.origin = k.cell
+	events.append({"e": "swap", "u": w.id, "o": k.id, "from": f, "to": w.cell})
 	return true
 
 
 # ---------- 아군 행동 ----------
-func poke_targets(u: Unit) -> Array:
-	var out := []
-	if u.soak:
-		return out
-	for d in D4:
-		var o := unit_at(u.cell + d)
-		if o != null and not o.ally:
-			out.append(o)
-	return out
+## 아군 행동 하나(찌르기 · 스킬)의 기록. 먼저 밀고(충돌·기절은 그때), 피해(직접·충돌)는 later에 모았다가 한꺼번에(_flush).
+## 스킬이면 그 사이에 특성(주체할 수 없는 힘)으로 직접 맞힌 것 중 아직 안 밀린 것을 1칸 민다
+class Act:
+	var u: Unit
+	var id := ""
+	var dir := Vector2i.ZERO      # 방향 스킬의 방향(특성 밀기도 그쪽으로). 없으면 손오공에게서 멀어지는 쪽(대각선 포함)
+	var later: Array = []         # [대상, 피해, 등 치기, 충돌]
+	var struck := {}              # 스킬이 직접 친 유닛 id(특성 밀기 후보, 분신 포함)
+	var shoved := {}              # 이 행동에서 손오공 쪽이 민(끈) 유닛 id
+	var bumped := {}              # 밀려가다 부딪힌(움직인) 쪽 id
+	var keep := {}                # 특성으로 밀지 않을 유닛 id(그 스킬이 일부러 그 자리에 둔다)
+	var before := {}              # 요괴 id → [살았나, 기절했나, 체력] (행동을 시작할 때)
+	var face0 := {}               # 요괴 id → 행동을 시작할 때 바라보던 쪽(등 치기)
+	var newstun := {}             # 이 행동에서 새로 기절한 유닛 id(나가떨어지기는 이 요괴를 날리지 않는다)
+	var push_dir := {}            # 날려 보내기: 손오공 쪽이 민(부딪힌) 요괴 id → 방향
+	var corpse_hit := {}          # 날려 보내기: 날아온 몸에 이미 부딪힌 요괴 id
+	var stun_n := 1               # 이 스킬로 생긴 기절의 턴(혼절시키기 2)
+	var rupture := 0              # 내장파열: 이 스킬로 부딪힌 요괴 출혈 +n
+	var impact := 0               # 충돌 강화: 이 스킬로 생긴 충돌 피해 +n
+	var rup_done := {}            # 내장파열을 이미 받은 요괴 id(행동마다 한 번)
+	var skill := false            # 스킬(특성 밀기 · 장비의 스킬 피해)
 
 
-## 늘어나라 여의봉!가 닿는 칸(나무·바위 앞에서 멈춘다)
-func stretch_line(from: Vector2i, d: Vector2i) -> Array:
+var act: Act = null           # 지금 하는 아군 행동(밀기·충돌·피해가 기록을 남긴다)
+
+
+## 아군 u가 행동할 수 있나(이번 차례에 아직, 치고 빠지기로 더 걷는 중이 아니고, 깊은 물이 아니다)
+func can_act(u: Unit) -> bool:
+	return phase == "player" and u != null and u.alive() and not u.acted and u.extra == 0 and not u.soak
+
+
+func _begin(u: Unit, id: String, skill := false) -> Act:
+	events.clear()
+	var a := Act.new()
+	a.u = u
+	a.id = id
+	a.skill = skill
+	for e in units:
+		if not e.ally:
+			a.before[e.id] = [e.alive(), e.stunned(), e.hp]
+			a.face0[e.id] = e.face
+	act = a
+	return a
+
+
+## src(손오공이나 그 분신)의 주인이 패시브 id를 가졌나
+func _wk_pas(src: Unit, id: String) -> bool:
+	if src == null or not src.ally:
+		return false
+	if src.is_clone():
+		var o := by_id(src.owner)
+		return o != null and o.has_pas(id)
+	return src.has_pas(id)
+
+
+## 아군이 거는 것의 기술(분신은 주인 것)
+func _tech_of(src: Unit) -> int:
+	if src == null or not src.ally:
+		return 1
+	return maxi(1, src.tech)
+
+
+## 스킬이 t를 직접 친다: base 피해(공격 점·부적·체력 절반 이하·전투 첫 스킬·이미 기절한 요괴(장비)·등 치기 더함)를 모아 둔다.
+## 분신은 피해 없이 맞기만 한다(특성 밀기 후보)
+func _strike(a: Act, t: Unit, base: int, bonus := 0) -> void:
+	if t == null or not t.alive():
+		return
+	a.struck[t.id] = true
+	if t.ally:
+		return
+	var u := a.u
+	var back := back_of(t.cell, a.face0.get(t.id, t.face), u.cell)
+	var n := base + bonus + u.f("dmg") + u.f("sd") + (u.f("vs") if a.before.has(t.id) and a.before[t.id][1] else 0) + (BACK if back else 0)
+	if a.skill:
+		if u.hp * 2 <= u.max_hp:
+			n += u.f("lowhp")
+		if not u.used_skill:
+			n += u.f("first_dmg")
+	a.later.append([t, n, back, false])
+
+
+## 행동을 시작할 때 기절해 있던 요괴인가(정수리 깨기 등)
+func was_stunned(a: Act, t: Unit) -> bool:
+	return a.before.has(t.id) and a.before[t.id][1]
+
+
+## 모아 둔 피해를 차례로(쓰러진 것은 건너뛴다). 상처를 노린다: 출혈 중인 요괴 +1
+func _flush(a: Act) -> void:
+	var q := a.later
+	a.later = []
+	for p in q:
+		var t: Unit = p[0]
+		if not t.alive():
+			continue
+		var n: int = p[1]
+		if not t.ally and t.bleed > 0 and _wk_pas(a.u, "wound"):
+			n += 1
+		_hit(t, n, p[2], p[3])
+
+
+## 특성 주체할 수 없는 힘: 스킬이 직접 친 것 가운데 이 행동에서 밀리지도 부딪히지도 않았고 그 스킬이 그 자리에 두지 않은 것을 1칸(먼 것부터)
+func _force(a: Act) -> void:
+	var ts := []
+	for id in a.struck:
+		var t := by_id(id)
+		if t != null and t.alive() and not a.shoved.has(id) and not a.bumped.has(id) and not a.keep.has(id):
+			ts.append(t)
+	var c := a.u.cell
+	ts.sort_custom(func(x, y): return man(x.cell, c) > man(y.cell, c))
+	for t in ts:
+		var d := a.dir if a.dir != Vector2i.ZERO else away8(c, t.cell)
+		if d != Vector2i.ZERO:
+			_push(t, d, 1, a.u, a)
+
+
+## f에서 t 쪽 여덟 방향(대각선 포함)
+static func away8(f: Vector2i, t: Vector2i) -> Vector2i:
+	return Vector2i(signi(t.x - f.x), signi(t.y - f.y))
+
+
+## 행동 끝: 스킬이면 특성 밀기 → 피해 → 장비 효과 · 기세 · 제천대성 · 치고 빠지기 → 차례 끝(또는 더 한다)
+func _end(a: Act) -> void:
+	var u := a.u
+	if a.skill:
+		_force(a)
+	_flush(a)
+	var hits := 0
+	var kills := 0
+	for e in units:
+		if e.ally or not a.before.has(e.id) or not a.before[e.id][0]:
+			continue
+		if not e.alive():
+			kills += 1
+			hits += 1
+		elif e.hp < int(a.before[e.id][2]) or (e.stunned() and not a.before[e.id][1]):
+			hits += 1
+	act = null
+	if a.skill:
+		u.used_skill = true
+	if a.id == "swing" and kills >= 2 and u.up("swing", 3) == "B":   # 피바람: 둘 이상 쓰러뜨리면 다음 턴에 바로 다시
+		u.cds["swing"] = mini(int(u.cds.get("swing", 0)), 1)
+	if u.is_clone():
+		_act_done(u)
+		return
+	_after_hit(u, a.before)
+	if hits >= 2 and u.has_pas("momentum"):   # 기세: 맞힌 요괴 하나당 체력 1(기술-1 더)
+		_heal(u, hits + _tech_of(u) - 1)
+	var again := ""
+	if u.alive() and not foes().is_empty():
+		if hits >= 3 and u.has_pas("sage") and not u.sage:
+			again = "sage"
+		elif kills > 0 and u.has_pas("hitrun"):
+			again = "hitrun"
+	_act_done(u, again)
+
+
+## 늘어나라 여의봉!가 닿는 칸(나무·바위 앞에서 멈춘다). n: 사거리(없으면 늘어나라!·굵은 봉을 본 손오공의 사거리)
+func stretch_line(from: Vector2i, d: Vector2i, n := STRETCH_LEN) -> Array:
 	var out := []
-	for i in range(1, STRETCH_LEN + 1):
+	for i in range(1, n + 1):
 		var c := from + d * i
 		if shot_blocked(c):
 			break
@@ -392,67 +679,127 @@ func stretch_line(from: Vector2i, d: Vector2i) -> Array:
 	return out
 
 
+## 손오공의 늘리기 사거리: 바탕 4, 늘어나라! +2, 굵은 봉 -1
+func stretch_len(u: Unit) -> int:
+	match u.up(Skills.SIG, 1):
+		"A":
+			return STRETCH_LEN + 2
+		"B":
+			return STRETCH_LEN - 1
+	return STRETCH_LEN
+
+
 func stretch_ready(u: Unit) -> bool:
-	return u.cool <= 0 and not u.acted and not u.soak
+	return u.cool <= 0 and can_act(u)
 
 
 ## 늘어나라 여의봉!가 d쪽으로 처음 맞힐 요괴(없으면 null)
 func stretch_target(u: Unit, d: Vector2i) -> Unit:
-	for c in stretch_line(u.cell, d):
+	return _first_foe(stretch_line(u.cell, d, stretch_len(u)))
+
+
+## 칸들에서 처음 만나는 요괴(clone: 털 분신도 친다 — 손오공의 공격은 분신을 피해 없이 민다). 손오공은 지나친다
+func _first_foe(cells: Array, clone := false) -> Unit:
+	for c in cells:
 		var o := unit_at(c)
-		if o != null and not o.ally:
+		if o != null and (not o.ally or (clone and o.is_clone())):
 			return o
 	return null
 
 
+## 늘리기가 맞힐 것들: 가운데 줄 + 굵은 봉이면 양옆 줄(손오공 대각선 앞 칸부터 같은 쪽으로)의 첫 요괴(털 분신이 앞에 있으면 분신이 막는다)
+func stretch_hits(u: Unit, d: Vector2i) -> Array:
+	var out := []
+	var n := stretch_len(u)
+	var lanes := [0, -1, 1] if u.up(Skills.SIG, 1) == "B" else [0]
+	for k in lanes:
+		var o := _first_foe(lane(u.cell, d, n, k), true)
+		if o != null and not out.has(o):
+			out.append(o)
+	return out
+
+
+## from에서 d쪽 n칸 줄(옆으로 k칸 비킨 줄은 대각선 앞 칸부터). 나무·바위·꽂힌 봉·판 밖에서 멈추고, 유닛은 뚫고 지나간다
+func lane(from: Vector2i, d: Vector2i, n: int, k := 0) -> Array:
+	return stretch_line(from + Vector2i(-d.y, d.x) * k, d, n)
+
+
+## 찌르기: 상하좌우로 붙은 요괴(분신이면 Shift로 분신도) 하나를 1칸 밀고(힘껏 찌르기 2칸, 노려 찌르기는 뒤 요괴 쪽으로) 공격 피해.
+## 분신이 찌르면(찌르기 강화) 피해 없이 1칸
 func poke(u: Unit, t: Unit) -> bool:
-	if phase != "player" or u.acted or u.soak or t == null or man(u.cell, t.cell) != 1:
+	if not can_act(u) or t == null or t == u or not t.alive() or man(u.cell, t.cell) != 1 or t.rock:
 		return false
-	events.clear()
-	var before := _foe_state()
-	var back := back_of(t.cell, t.face, u.cell)
+	if u.is_clone() and String(_owner_up(u, "hair", 2)) != "A":
+		return false
+	var a := _begin(u, "poke")
 	var stun0 := t.stunned()
 	var d := away(u.cell, t.cell)
+	var back := back_of(t.cell, t.face, u.cell) and not t.ally
 	u.face = d
 	events.append({"e": "strike", "u": u.id, "t": t.id, "kind": "poke", "dir": d, "at": t.cell})
-	var later := []
-	_push(t, d, 1 + (u.f("push_stun") if stun0 else 0), u, later)
-	_flush(later)
-	if t.alive():
-		_hit(t, u.atk + u.f("dmg") + (u.f("vs") if stun0 else 0) + (BACK if back else 0), back)
-	_after_hit(u, before)
-	_act_done(u)
+	var n := 1
+	var pd := d
+	if not u.is_clone():
+		n += u.f("push_stun") if stun0 else 0
+		if u.has_pas("hardpoke"):
+			n += 1
+		if u.has_pas("aimpoke") and not t.ally:
+			pd = _aim_dir(t, d)
+	_push(t, pd, n, u, a)
+	_flush(a)
+	if t.alive() and not t.ally and not u.is_clone():
+		a.later.append([t, u.atk + u.f("dmg") + (u.f("vs") if stun0 else 0) + (BACK if back else 0), back, false])
+	_end(a)
 	return true
 
 
+## 노려 찌르기: 민 요괴 바로 뒤, 그다음 대각선 뒤 둘에 다른 요괴가 있으면 그쪽(대각선이면 대각선으로 민다)
+func _aim_dir(t: Unit, f: Vector2i) -> Vector2i:
+	var s := Vector2i(-f.y, f.x)
+	for dd in [f, f + s, f - s]:
+		var o := unit_at(t.cell + dd)
+		if o != null and not o.ally and o != t:
+			return dd
+	return f
+
+
+## 분신 o의 주인이 고른 털 분신 강화(레벨 lv)
+func _owner_up(o: Unit, id: String, lv: int) -> String:
+	var w := by_id(o.owner) if o.is_clone() else o
+	return w.up(id, lv) if w != null else ""
+
+
+## 여의봉 늘리기: d쪽 일직선(4칸, 늘어나라! 6 · 굵은 봉 3)에서 처음 맞은 요괴에 2 피해, 봉 끝(사거리+1칸)까지 민다.
+## 굵은 봉이면 양옆 줄의 첫 요괴도. 내장파열(부딪힌 요괴 출혈 +2) · 정수리 깨기(기절한 요괴 +4) · 혼절시키기
 func stretch(u: Unit, d: Vector2i) -> bool:
-	if phase != "player" or not stretch_ready(u) or not D4.has(d):
+	if not stretch_ready(u) or not D4.has(d):
 		return false
-	events.clear()
-	var before := _foe_state()
+	var a := _begin(u, Skills.SIG, true)
+	a.dir = d
 	u.face = d
-	var line := stretch_line(u.cell, d)
-	var t := stretch_target(u, d)
-	events.append({"e": "strike", "u": u.id, "t": t.id if t != null else -1, "kind": "stretch", "dir": d, "len": line.size(), "at": t.cell if t != null else u.cell})
-	if t != null:
-		var back := back_of(t.cell, t.face, u.cell)
-		var stun0 := t.stunned()
-		var n := STRETCH_LEN + 1 - man(u.cell, t.cell)
-		var later := []
-		_push(t, d, n, u, later)
-		_flush(later)
-		if t.alive():
-			_hit(t, stretch_dmg(u) + (u.f("vs") if stun0 else 0) + (BACK if back else 0), back)
+	var L := stretch_len(u)
+	var line := stretch_line(u.cell, d, L)
+	var ts := stretch_hits(u, d)
+	var t: Unit = ts[0] if not ts.is_empty() and line.has(ts[0].cell) else null
 	u.cool = stretch_cd(u)
-	u.used_skill = true
-	_after_hit(u, before)
-	_act_done(u)
+	events.append({"e": "strike", "u": u.id, "t": t.id if t != null else -1, "kind": "stretch", "dir": d, "len": line.size(), "at": t.cell if t != null else u.cell})
+	if u.up(Skills.SIG, 2) == "A":
+		a.rupture = 2
+	if u.up(Skills.SIG, 3) == "B":
+		a.stun_n = 2
+	for o in ts:
+		var lead: int = (o.cell - u.cell).x * d.x + (o.cell - u.cell).y * d.y   # 봉 방향으로 떨어진 칸 수
+		var bonus := u.f("stretch_dmg") + (4 if u.up(Skills.SIG, 2) == "B" and was_stunned(a, o) else 0)
+		_strike(a, o, STRETCH_DMG, bonus)
+		a.keep[o.id] = true
+		_push(o, d, L + 1 - lead, u, a)
+	_end(a)
 	return true
 
 
 ## 늘어나라 여의봉! 피해(장비·부적 더함, 등 치기·기절 요괴 몫은 빼고)
 func stretch_dmg(u: Unit) -> int:
-	var n := STRETCH_DMG + u.f("stretch_dmg") + u.f("dmg")
+	var n := STRETCH_DMG + u.f("stretch_dmg") + u.f("dmg") + u.f("sd")
 	if u.hp * 2 <= u.max_hp:
 		n += u.f("lowhp")
 	if not u.used_skill:
@@ -460,12 +807,827 @@ func stretch_dmg(u: Unit) -> int:
 	return n
 
 
-## 늘어나라 여의봉! 쿨타임(장비 줄은 2 아래로 안 내려가고, 전투 첫 스킬은 거기서 더 짧게)
+## 늘어나라 여의봉! 쿨타임(장비 줄은 2 아래로 안 내려가고, 손에 익다 -1, 전투 첫 스킬은 거기서 더 짧게)
 func stretch_cd(u: Unit) -> int:
-	var c := maxi(mini(2, STRETCH_CD), STRETCH_CD - u.f("stretch_cd"))
+	var c := skill_cd(Skills.SIG, String(u.sk.get(Skills.SIG, "")), u.fx)
 	if not u.used_skill:
 		c = maxi(1, c - u.f("first_cd"))
 	return c
+
+
+## '손에 익다'(쿨타임 -1)가 있는 스킬과 그 레벨·글자
+const KNACK := {"stretch": "A", "pull": "A", "throw": "A", "swap": "A", "rock": "A"}
+
+
+## 스킬 쿨타임: 바탕(Skills.DEFS) · 고유 기술은 장비 stretch_cd 줄(2 아래로는 안 내려간다) · 3레벨 손에 익다 -1(최소 1)
+static func skill_cd(id: String, ups: String, fx := {}) -> int:
+	var c: int = Skills.DEFS[id].cd
+	if id == Skills.SIG:
+		c = maxi(mini(2, c), c - int(fx.get("stretch_cd", 0)))
+	if KNACK.has(id) and ups.length() >= 3 and ups[2] == KNACK[id]:
+		c -= 1
+	return maxi(1, c)
+
+
+# ---------- 손오공 액티브(Skills.DEFS · 손오공 스킬.html, 규칙은 M6 프로토타입 wn_*) ----------
+## 배운 액티브의 남은 쿨타임(고유 기술은 cool)
+func cd_left(u: Unit, id: String) -> int:
+	return u.cool if id == Skills.SIG else int(u.cds.get(id, 0))
+
+
+## 이번에 쓰면 걸릴 쿨타임(손에 익다 · 전투 첫 스킬 장비)
+func cd_of(u: Unit, id: String) -> int:
+	if id == Skills.SIG:
+		return stretch_cd(u)
+	var c := skill_cd(id, String(u.sk.get(id, "")), u.fx)
+	if not u.used_skill:
+		c = maxi(1, c - u.f("first_cd"))
+	return c
+
+
+## 스킬 id를 지금 쓸 수 있나(배웠고 쿨타임이 돌았고 행동할 수 있다)
+func skill_ready(u: Unit, id: String) -> bool:
+	return u != null and not u.is_clone() and u.sk.has(id) and cd_left(u, id) <= 0 and can_act(u)
+
+
+## 칸 c가 판 위 빈 땅인가(뛰어 내리거나 세울 수 있는 칸)
+func free_at(c: Vector2i) -> bool:
+	return stand_ok(c) and unit_at(c) == null
+
+
+## 맨해튼 1~n 안의 빈 땅(사이는 보지 않는다: 요괴·나무·바위·물을 넘는다)
+func leap_cells(from: Vector2i, n: int) -> Array:
+	var out := []
+	for dy in range(-n, n + 1):
+		for dx in range(-n, n + 1):
+			var k := absi(dx) + absi(dy)
+			var c := from + Vector2i(dx, dy)
+			if k >= 1 and k <= n and free_at(c):
+				out.append(c)
+	return out
+
+
+## 체비쇼프 r 고리(정확히 r칸 떨어진 칸들)
+static func ring(c: Vector2i, r: int) -> Array:
+	var out := []
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if maxi(absi(dx), absi(dy)) == r:
+				out.append(c + Vector2i(dx, dy))
+	return out
+
+
+## 칸들 위의 요괴(clone이면 털 분신도), 손오공에게서 먼 것부터
+func foes_on(cells: Array, from: Vector2i, clone := true) -> Array:
+	var out := []
+	for c in cells:
+		var o := unit_at(c)
+		if o != null and (not o.ally or (clone and o.is_clone())) and not out.has(o):
+			out.append(o)
+	out.sort_custom(func(x, y): return man(x.cell, from) > man(y.cell, from))
+	return out
+
+
+## 네 방향 n칸 안에서 처음 보이는 유닛이 요괴면 그 요괴(나무·바위·꽂힌 봉에서 멈추고, 분신·아군도 막는다). 맨해튼 lo 이상만
+func first_in_lines(u: Unit, n: int, lo := 1) -> Array:
+	var out := []
+	for d in D4:
+		for i in range(1, n + 1):
+			var c: Vector2i = u.cell + d * i
+			if shot_blocked(c) or not on_board(c):
+				break
+			var o := unit_at(c)
+			if o != null:
+				if not o.ally and i >= lo:
+					out.append(o)
+				break
+	return out
+
+
+## 아군 u가 c로 뛰거나 날아간다(사이는 보지 않는다). 내린 칸의 불바닥·장비
+func _leap(u: Unit, c: Vector2i, how := "leap") -> void:
+	if c == u.cell:
+		return
+	var f := u.cell
+	u.face = away(f, c) if away(f, c) != Vector2i.ZERO else u.face
+	u.cell = c
+	events.append({"e": how, "u": u.id, "from": f, "to": c})
+	_enter(u, c, false)
+	_pick_at(u, [c])
+
+
+## 유닛 t를 c에 옮겨 놓는다(던지기·자리 바꾸기). 깊은 물이면 빠지고 낭떠러지면 떨어진다. 빠지거나 떨어졌으면 false
+func _place(t: Unit, c: Vector2i, how := "throw") -> bool:
+	var f := t.cell
+	t.cell = c
+	events.append({"e": how, "u": t.id, "from": f, "to": c})
+	if drop_at(c):
+		events.append({"e": "fall", "u": t.id, "at": c, "dir": away(f, c)})
+		t.hp = 0
+		events.append({"e": "die", "u": t.id})
+		_drop_loot(t)
+		return false
+	if deep_at(c):
+		t.wet = WET
+		t.burn = 0
+		events.append({"e": "sink", "u": t.id, "at": c})
+		return false
+	_enter(t, c, false)
+	return true
+
+
+## 손오공 쪽 피해를 바로(스킬 보너스 없이, 상처를 노린다만): 바늘 터뜨리기 · 벼락 · 가시 바위
+func _wk_hit(a: Act, t: Unit, n: int) -> void:
+	if not t.alive() or t.ally:
+		return
+	if t.bleed > 0 and _wk_pas(a.u, "wound"):
+		n += 1
+	_hit(t, n, false)
+
+
+## 스킬이 겨눌 수 있는 것: dir 방향들 · 아니면 누를 칸들(self는 손오공 칸 + 뛸 칸, unit은 그 유닛 칸, cells는 세울 칸)
+func skill_opts(u: Unit, id: String) -> Array:
+	var out := []
+	match id:
+		Skills.SIG, "needle":
+			for d in D4:
+				if not stretch_line(u.cell, d, 1).is_empty():
+					out.append(d)
+		"ram":
+			for d in D4:
+				var c: Vector2i = u.cell + d
+				var o := unit_at(c)
+				if on_board(c) and (stand_ok(c) or deep_at(c) or (o != null and not o.ally)) and (o == null or not o.ally):
+					out.append(d)
+		"swing":
+			out.append(u.cell)
+			if u.up("swing", 2) == "A":
+				out.append_array(leap_cells(u.cell, 2))
+		"stomp":
+			out.append(u.cell)
+			if u.up("stomp", 2) != "":
+				out.append_array(leap_cells(u.cell, 2))
+		"rock":
+			out.append(u.cell)
+		"hair":
+			for c in leap_cells(u.cell, 3):
+				out.append(c)
+		"slam":
+			for d in D4:
+				for k in range(1, 4):
+					var at: Vector2i = u.cell + d * k
+					if free_at(at) and not _slam_foes(u, at, false).is_empty():
+						out.append(at)
+		"vault":
+			for d in D4:
+				var e := unit_at(u.cell + d)
+				if e == null or e.ally or e.rock:
+					continue
+				for i in range(1, (6 if u.up("vault", 1) == "A" else 4) + 1):
+					var c: Vector2i = u.cell - d * i
+					if on_board(c):
+						out.append(c)
+		"pull":
+			for e in first_in_lines(u, 5, 2):
+				out.append(e.cell)
+		"throw":
+			for e in first_in_lines(u, 7, 2):
+				out.append(e.cell)
+		"swap":
+			for o in units:
+				if o.alive() and o != u and (not o.ally or (o.is_clone() and o.owner == u.id)) and man(u.cell, o.cell) <= 4:
+					out.append(o.cell)
+		"cloud":
+			for dy in range(-5, 6):
+				for dx in range(-5, 6):
+					var c: Vector2i = u.cell + Vector2i(dx, dy)
+					if absi(dx) + absi(dy) <= 5 and on_board(c):
+						out.append(c)
+	return out
+
+
+## 털 분신: 한 번에 세울 분신 수(찌르기 -1, 분신 +1)
+func hair_need(u: Unit) -> int:
+	return 2 - (1 if u.up("hair", 2) == "A" else 0) + (1 if u.up("hair", 3) == "A" else 0)
+
+
+## 겨눈 스킬이 닿는 칸(붉은 표시): arg는 skill_opts의 하나(털 분신은 고른 칸들)
+func skill_area(u: Unit, id: String, arg) -> Array:
+	match id:
+		Skills.SIG:
+			var out := []
+			for k in ([0, -1, 1] if u.up(Skills.SIG, 1) == "B" else [0]):
+				out.append_array(lane(u.cell, arg, stretch_len(u), k))
+			return out
+		"needle":
+			return stretch_line(u.cell, arg, 6 if u.up("needle", 1) == "B" else 4)
+		"ram":
+			var f := _fly_line(u, arg, 6)
+			return f.path + ([f.ram.cell] if f.ram != null else [])
+		"swing":
+			var c: Vector2i = arg
+			var out := []
+			for r in range(1, (2 if u.up("swing", 3) == "A" else 1) + 1):
+				out.append_array(ring(c, r))
+			return out
+		"stomp":
+			var c: Vector2i = arg if u.up("stomp", 2) == "A" else u.cell
+			var out := []
+			for r in range(1, (2 if u.up("stomp", 3) == "A" else 1) + 1):
+				out.append_array(ring(c, r))
+			return out
+		"rock":
+			return ring(u.cell, 1) if u.up("rock", 2) == "A" else [u.cell]
+		"hair":
+			return arg if arg is Array else [arg]
+		"slam":
+			var p := _slam_parts(u, arg)
+			return p.hit + p.over
+		"vault":
+			var d := away(u.cell, arg)
+			var out := []
+			for i in range(1, man(u.cell, arg) + 1):
+				out.append(u.cell + d * i)
+			return out
+		"pull", "throw", "swap":
+			return [arg]
+		"cloud":
+			var r := 2 if u.up("cloud", 1) == "A" else 1
+			var out := [arg]
+			for k in range(1, r + 1):
+				out.append_array(ring(arg, k))
+			return out.filter(func(c): return on_board(c))
+	return []
+
+
+## 겨눈 스킬이 맞힐 유닛(노란 귀퉁이): 미리 해 본 판에서 맞거나 밀린 것들은 화면이 따로 본다. 여기는 처음 맞을 것만
+func skill_target(u: Unit, id: String, arg) -> Unit:
+	match id:
+		Skills.SIG:
+			var hs := stretch_hits(u, arg)
+			return hs[0] if not hs.is_empty() else null
+		"ram":
+			return _fly_line(u, arg, 6).ram
+		"pull", "throw", "swap":
+			return unit_at(arg)
+		"vault":
+			return unit_at(u.cell + away(arg, u.cell))
+	return null
+
+
+## 스킬을 쓴다(쿨타임은 맞힌 것이 없어도 돈다). arg: skill_opts의 하나(털 분신은 칸 배열)
+func use(u: Unit, id: String, arg) -> bool:
+	if id == Skills.SIG:
+		return stretch(u, arg)
+	if not skill_ready(u, id):
+		return false
+	var opts := skill_opts(u, id)
+	if id == "hair":
+		var cs: Array = arg if arg is Array else [arg]
+		if cs.is_empty() or cs.size() > hair_need(u) or not cs.all(func(c): return opts.has(c)):
+			return false
+	elif not opts.has(arg):
+		return false
+	var a := _begin(u, id, true)
+	u.cds[id] = cd_of(u, id)
+	match id:
+		"swing":
+			_do_swing(a, arg)
+		"hair":
+			_do_hair(a, arg if arg is Array else [arg])
+		"slam":
+			_do_slam(a, arg)
+		"stomp":
+			_do_stomp(a, arg)
+		"vault":
+			_do_vault(a, arg)
+		"ram":
+			_do_ram(a, arg)
+		"pull":
+			_do_pull(a, unit_at(arg))
+		"throw":
+			_do_throw(a, unit_at(arg))
+		"swap":
+			_do_swap(a, unit_at(arg))
+		"rock":
+			_do_rock(a)
+		"needle":
+			_do_needle(a, arg)
+		"cloud":
+			_do_cloud(a, arg)
+	_end(a)
+	return true
+
+
+## 휘두르기: 둘레 8칸(큰 바퀴 5×5) 2 피해. 날려 버리기 2칸 밀기 · 묵직하게 4 피해·안 밀기 · 뛰어들어(2칸 안 빈 칸) · 휘감아 치기(바깥 한 바퀴 1칸 끌기)
+func _do_swing(a: Act, at: Vector2i) -> void:
+	var u := a.u
+	var R := 2 if u.up("swing", 3) == "A" else 1
+	a.dir = Vector2i.ZERO
+	events.append({"e": "strike", "u": u.id, "t": -1, "kind": "swing", "dir": u.face, "at": at})
+	if at != u.cell:
+		_leap(u, at)
+	if u.up("swing", 2) == "B":   # 휘감아 치기: 끌려와 부딪혀도 휘두르기에 맞고 특성으로 다시 밀린다
+		var sv := a.shoved.duplicate()
+		var bm := a.bumped.duplicate()
+		var outer := foes_on(ring(u.cell, R + 1), u.cell)
+		outer.reverse()   # 가까운 것부터
+		for e in outer:
+			_push(e, -away8(u.cell, e.cell), 1, u, a)
+		a.shoved = sv
+		a.bumped = bm
+	var cells := []
+	for r in range(1, R + 1):
+		cells.append_array(ring(u.cell, r))
+	var es := foes_on(cells, u.cell)
+	var heavy := u.up("swing", 1) == "B"
+	for e in es:
+		_strike(a, e, 4 if heavy else 2)
+		if heavy:
+			a.keep[e.id] = true
+	if u.up("swing", 1) == "A":
+		for e in es:
+			_push(e, away8(u.cell, e.cell), 2, u, a)
+
+
+## 털 분신: 고른 빈 칸마다 분신(손오공 최대 체력의 1/4, 다음 턴이 지나면 사라진다, 이번 차례에는 못 움직인다)
+func _do_hair(a: Act, cs: Array) -> void:
+	events.append({"e": "strike", "u": a.u.id, "t": -1, "kind": "hair", "dir": a.u.face, "at": a.u.cell})
+	for c in cs:
+		if free_at(c):
+			spawn_clone(a.u, c, true)
+
+
+## 털 분신 하나를 c에 세운다(acted: 이번 아군 차례에는 못 움직인다)
+func spawn_clone(w: Unit, c: Vector2i, acted := true) -> Unit:
+	var k := Unit.new()
+	k.ally = true
+	k.kind = "clone"
+	k.name = "털 분신"
+	k.hp = maxi(1, w.max_hp / 4)
+	k.max_hp = k.hp
+	k.atk = 0
+	k.move = 2
+	k.cell = c
+	k.origin = c
+	k.face = w.face
+	k.owner = w.id
+	k.tech = w.tech
+	k.life = 2 + (1 if w.up("hair", 1) == "A" else 0)
+	k.acted = acted
+	k.seen = {c: true}
+	add_unit(k)
+	events.append({"e": "clone", "u": k.id, "at": c, "from": w.cell})
+	return k
+
+
+## 장대 내려꽂기가 at에 내리면 칠 칸들: hit(앞쪽 직선 4 · 긴 장대 6 · 넓은 장대 2×3줄) · over(넘으며 걷어차기면 뛰어넘은 칸)
+func _slam_parts(u: Unit, at: Vector2i) -> Dictionary:
+	var d := away(u.cell, at)
+	var hit := []
+	if u.up("slam", 1) == "B":
+		for k in [0, -1, 1]:
+			hit.append_array(lane(at, d, 2, k))
+	else:
+		hit = stretch_line(at, d, 6 if u.up("slam", 1) == "A" else 4)
+	var over := []
+	if u.up("slam", 2) == "A":
+		for i in range(1, man(u.cell, at)):
+			over.append(u.cell + d * i)
+	return {"d": d, "hit": hit, "over": over}
+
+
+## 장대가 맞힐 요괴(clone: 분신까지). 앞줄에 요괴가 있어야 쓸 수 있다
+func _slam_foes(u: Unit, at: Vector2i, clone := true) -> Array:
+	var p := _slam_parts(u, at)
+	return foes_on(p.hit + p.over, at, clone)
+
+
+## 장대 내려꽂기: 상하좌우 3칸 안 빈 칸에 뛰어내려 앞줄을 2 피해 + 기절(밀지 않는다). 착지 충격 · 불타는 장대 · 혼절
+func _do_slam(a: Act, at: Vector2i) -> void:
+	var u := a.u
+	var p := _slam_parts(u, at)
+	a.dir = p.d
+	if u.up("slam", 3) == "B":
+		a.stun_n = 2
+	var over := foes_on(p.over, u.cell)
+	events.append({"e": "strike", "u": u.id, "t": -1, "kind": "slam", "dir": p.d, "at": at})
+	_leap(u, at)
+	var es := foes_on(p.hit, at) + over
+	for e in es:
+		a.keep[e.id] = true
+		_strike(a, e, 2)
+		_stun(e, a.stun_n)
+	if u.up("slam", 2) == "B":
+		var ring1 := ring(at, 1).filter(func(c): return not p.hit.has(c))
+		for e in foes_on(ring1, at):
+			_push(e, away8(at, e.cell), 1, u, a)
+	if u.up("slam", 3) == "A":
+		for c in p.hit:
+			_set_fire(c, _tech_of(u))
+
+
+## 발구르기: 둘레 8칸(땅울림 5×5) 모두 기절, 피해·밀기 없음. 묵직한 발 2 피해 · 밀쳐내기 · 뛰어 찍기(먼저 뛴다) · 찍고 뛰기(구른 뒤 뛴다) · 혼절
+func _do_stomp(a: Act, at: Vector2i) -> void:
+	var u := a.u
+	if u.up("stomp", 3) == "B":
+		a.stun_n = 2
+	events.append({"e": "strike", "u": u.id, "t": -1, "kind": "stomp", "dir": u.face, "at": u.cell})
+	if u.up("stomp", 2) == "A" and at != u.cell:
+		_leap(u, at)
+	var R := 2 if u.up("stomp", 3) == "A" else 1
+	var cells := []
+	for r in range(1, R + 1):
+		cells.append_array(ring(u.cell, r))
+	var es := foes_on(cells, u.cell)
+	for e in es:
+		a.keep[e.id] = true
+		if u.up("stomp", 1) == "A":
+			_strike(a, e, 2)
+		_stun(e, a.stun_n)
+	if u.up("stomp", 1) == "B":
+		for e in es:
+			_push(e, away8(u.cell, e.cell), 1, u, a)
+	if u.up("stomp", 2) == "B" and at != u.cell:
+		if unit_at(at) == null:
+			_leap(u, at)
+		else:
+			events.append({"e": "stay", "u": u.id})
+
+
+## 여의봉 넘기기: 붙은 요괴에 2 피해(묵직하게 4), 손오공 너머 반대편 고른 칸까지 날린다. 막히면 거기서, 빈 칸에 떨어져도 패대기로 부딪힌다.
+## 충격파(떨어진 요괴 상하좌우 기절) · 내장파열 +3 · 혼절 · 여파(상하좌우 2 피해)
+func _do_vault(a: Act, at: Vector2i) -> void:
+	var u := a.u
+	var d := away(u.cell, at)
+	var e := unit_at(u.cell - d)
+	var k := man(u.cell, at)
+	if u.up("vault", 2) == "B":
+		a.rupture = 3
+	if u.up("vault", 3) == "A":
+		a.stun_n = 2
+	a.keep[e.id] = true
+	u.face = -d
+	events.append({"e": "strike", "u": u.id, "t": e.id, "kind": "vault", "dir": -d, "at": e.cell})
+	_strike(a, e, 4 if u.up("vault", 1) == "B" else 2)
+	a.shoved[e.id] = true
+	var x1 := u.cell + d
+	var b := unit_at(x1)
+	var landed := true
+	if b != null:
+		_bump_pair(a, e, b, x1, d)
+	elif not on_board(x1) or (not stand_ok(x1) and not deep_at(x1) and not drop_at(x1)):
+		_bump_pair(a, e, null, x1, d)
+	else:
+		landed = _place(e, x1)
+		if landed and k > 1:
+			_push(e, d, k - 1, u, a)
+	if e.alive() and landed and not a.bumped.has(e.id) and not deep_at(e.cell):   # 패대기
+		a.bumped[e.id] = true
+		events.append({"e": "bump", "u": e.id, "o": -1, "at": e.cell, "n": bump_of(u) + a.impact, "slam": true})
+		_crash(e, u, a)
+	if not e.alive() and not landed:
+		return
+	var near := []
+	for dd in D4:
+		var o := unit_at(e.cell + dd)
+		if o != null and not o.ally and o != e:
+			near.append(o)
+	for o in near:
+		if u.up("vault", 2) == "A":
+			_stun(o, a.stun_n)
+		if u.up("vault", 3) == "B":
+			_strike(a, o, 2)
+
+
+## 그 자리에서 부딪힌다(움직이지 않고): mover t와 b(없으면 벽). 손오공 쪽이 일으킨 충돌
+func _bump_pair(a: Act, t: Unit, b: Unit, at: Vector2i, d: Vector2i) -> void:
+	a.bumped[t.id] = true
+	if b != null and not b.ally:
+		a.push_dir[b.id] = d
+	events.append({"e": "bump", "u": t.id, "o": b.id if b != null else -1, "at": at, "n": bump_of(a.u) + a.impact})
+	_crash(t, a.u, a)
+	if b != null:
+		_crash(b, a.u, a)
+
+
+## 근두운으로 d쪽 n칸: {path: 날아간 칸들, land: 내릴 칸(마지막 빈 땅), ram: 처음 만난 요괴}. 나무·바위·판 끝·아군·분신 앞에서 멈춘다
+func _fly_line(u: Unit, d: Vector2i, n: int) -> Dictionary:
+	var path := []
+	var land := u.cell
+	var ram: Unit = null
+	for i in range(1, n + 1):
+		var c: Vector2i = u.cell + d * i
+		if not on_board(c) or shot_blocked(c) or drop_at(c):
+			break
+		var o := unit_at(c)
+		if o != null:
+			if not o.ally:
+				ram = o
+			break
+		path.append(c)
+		if stand_ok(c):
+			land = c
+	return {"path": path, "land": land, "ram": ram}
+
+
+## 근두운 박치기: 6칸까지 날아 처음 부딪힌 요괴 2 피해, 2칸 민다. 몰아붙이기(6칸 끝까지 함께) · 묵직한 +2 · 들이받아 기절 · 가속(날아온 칸 +1) · 혼절 · 충돌 강화 +2
+func _do_ram(a: Act, d: Vector2i) -> void:
+	var u := a.u
+	a.dir = d
+	var f := _fly_line(u, d, 6)
+	var m: Unit = f.ram
+	var flown := man(u.cell, f.land)
+	u.face = d
+	events.append({"e": "strike", "u": u.id, "t": m.id if m != null else -1, "kind": "ram", "dir": d, "at": m.cell if m != null else f.land})
+	_leap(u, f.land, "fly")
+	if m == null:
+		return
+	if u.up("ram", 3) == "A":
+		a.stun_n = 2
+	if u.up("ram", 3) == "B":
+		a.impact = 2
+	_strike(a, m, 2 + (2 if u.up("ram", 1) == "B" else 0) + (flown if u.up("ram", 2) == "B" else 0))
+	var n := maxi(2, 6 - flown) if u.up("ram", 1) == "A" else 2
+	var c0 := m.cell
+	_push(m, d, n, u, a)
+	if u.up("ram", 1) == "A":   # 민 만큼 뒤따라 날아간다(요괴 바로 뒤까지)
+		var go := u.cell
+		for i in man(c0, m.cell):
+			var c := go + d
+			if not free_at(c):
+				break
+			go = c
+		_leap(u, go, "fly")
+	if u.up("ram", 2) == "A" and m.alive() and not a.bumped.has(m.id):
+		_stun(m, a.stun_n)
+
+
+## 이리오너라: 네 줄 5칸 안 처음 보이는 요괴(붙은 것 빼고)를 바로 앞까지 끌어와 2 피해 + 기절. 묵직한 +2 · 다가가 박치기(손오공이 간다) ·
+## 받아 넘기기(너머로 2칸, 막히면 부딪힌다) · 정수리 깨기 +4 · 혼절
+func _do_pull(a: Act, e: Unit) -> void:
+	var u := a.u
+	var d := away(u.cell, e.cell)
+	var n := man(u.cell, e.cell)
+	var was := was_stunned(a, e)
+	if u.up("pull", 3) == "B":
+		a.stun_n = 2
+	a.keep[e.id] = true
+	u.face = d
+	events.append({"e": "strike", "u": u.id, "t": e.id, "kind": "pull", "dir": d, "at": e.cell})
+	if u.up("pull", 1) == "B":
+		_leap(u, e.cell - d, "fly")
+	else:
+		_push(e, -d, n - 1, u, a, true)
+	if not e.alive() or man(u.cell, e.cell) != 1:
+		return
+	_strike(a, e, 2 + (2 if u.up("pull", 1) == "A" else 0) + (4 if u.up("pull", 2) == "B" and was else 0))
+	_stun(e, a.stun_n)
+	if u.up("pull", 2) == "A":
+		var x1 := u.cell - d
+		var b := unit_at(x1)
+		if b != null:
+			_bump_pair(a, e, b, x1, -d)
+		elif not on_board(x1) or (not stand_ok(x1) and not deep_at(x1) and not drop_at(x1)):
+			_bump_pair(a, e, null, x1, -d)
+		elif _place(e, x1):
+			_push(e, -d, 1, u, a)
+
+
+## 여의봉 던지기: 네 줄 2~7칸 처음 보이는 요괴를 기절(피해·밀기 없음). 묵직한 봉 2 · 꽂히는 봉(뒤 칸 2턴 막기) · 튕겨 내기 1칸 · 봉 따라가기 · 혼절
+func _do_throw(a: Act, e: Unit) -> void:
+	var u := a.u
+	var d := away(u.cell, e.cell)
+	var at := e.cell
+	if u.up("throw", 3) == "B":
+		a.stun_n = 2
+	a.keep[e.id] = true
+	u.face = d
+	events.append({"e": "strike", "u": u.id, "t": e.id, "kind": "throw", "dir": d, "at": at})
+	if u.up("throw", 1) == "A":
+		_strike(a, e, 2)
+	_stun(e, a.stun_n)
+	if u.up("throw", 1) == "B":
+		var c := e.cell + d
+		if free_at(c) and not deep_at(c):
+			posts[c] = POST_T
+			events.append({"e": "post", "at": c})
+	if u.up("throw", 2) == "A":
+		_push(e, d, 1, u, a)
+	if u.up("throw", 2) == "B" and free_at(at - d):
+		_leap(u, at - d, "fly")
+
+
+## 몸 바꾸기: 4칸 안 요괴·털 분신과 자리를 바꾼다(사이가 막혀도). 요괴는 기절. 바꾸며 치기 2 · 내던지기 1칸 · 흩어 놓기(둘레 8칸 1칸씩) · 정수리 깨기 4 · 혼절
+func _do_swap(a: Act, o: Unit) -> void:
+	var u := a.u
+	var was := was_stunned(a, o)
+	if u.up("swap", 3) == "B":
+		a.stun_n = 2
+	events.append({"e": "strike", "u": u.id, "t": o.id, "kind": "swap", "dir": u.face, "at": o.cell})
+	var f := u.cell
+	var c := o.cell
+	u.cell = c
+	o.cell = f
+	events.append({"e": "swap", "u": u.id, "o": o.id, "from": f, "to": c})
+	_enter(o, f, false)
+	_enter(u, c, false)
+	_pick_at(u, [c])
+	if not o.ally:
+		a.keep[o.id] = true
+		var dm := (2 if u.up("swap", 1) == "A" else 0) + (4 if u.up("swap", 2) == "B" and was else 0)
+		if dm > 0:
+			_strike(a, o, dm)
+		_stun(o, a.stun_n)
+		if u.up("swap", 1) == "B":
+			_push(o, away(u.cell, o.cell), 1, u, a)
+	else:
+		o.origin = o.cell
+	if u.up("swap", 2) == "A":
+		var ring1 := ring(u.cell, 1)
+		for e in foes_on(ring1, u.cell):
+			if e != o:
+				_push(e, away8(u.cell, e.cell), 1, u, a)
+
+
+## 바위 둔갑: 다음 아군 턴까지 피해·밀림·기절 없음, 친 요괴는 그 차례 끝에 튕겨 낸다(_rock_back). 굴러 내리기(둔갑하며 둘레 8칸 1칸씩)
+func _do_rock(a: Act) -> void:
+	var u := a.u
+	if u.up("rock", 3) == "B":
+		a.stun_n = 2
+	events.append({"e": "strike", "u": u.id, "t": -1, "kind": "rock", "dir": u.face, "at": u.cell})
+	if u.up("rock", 2) == "A":
+		for e in foes_on(ring(u.cell, 1), u.cell):
+			_push(e, away8(u.cell, e.cell), 1, u, a)
+	u.rock = true
+	events.append({"e": "rock", "u": u.id})
+
+
+## 요괴 e가 손오공을 친 뒤: 바위 둔갑이면 튕겨 낸다(1칸, 동두철액이면 2. 가시 바위 2 피해 · 울리는 바위 기절 · 내장파열 · 혼절),
+## 아니면 동두철액(붙어서 쳤으면 1칸). 손오공이 민 것으로 친다
+func _bounce(e: Unit, w: Unit, rock: bool) -> void:
+	if not e.alive() or not w.alive():
+		return
+	var a := Act.new()
+	a.u = w
+	a.id = "rock" if rock else "iron"
+	act = a
+	var n := 1
+	if rock:
+		n += 1 if w.has_pas("iron") else 0
+		a.stun_n = 2 if w.up("rock", 3) == "B" else 1
+		a.rupture = 2 if w.up("rock", 2) == "B" else 0
+		if w.up("rock", 1) == "A":
+			_wk_hit(a, e, 2)
+	if e.alive():
+		_push(e, away(w.cell, e.cell), n, w, a)
+	_flush(a)
+	if rock and w.up("rock", 1) == "B" and e.alive() and not a.bumped.has(e.id):
+		_stun(e, a.stun_n)
+	act = null
+
+
+## 여의봉 바늘: 일직선 4칸(깊이 찌르기 6)의 요괴 모두 출혈 +2(+3). 피해·밀기 없음. 꿰어 당기기(맨 끝 요괴를 앞까지) · 터뜨리기(쌓인 출혈만큼 바로) ·
+## 찢어진 상처(다음 충돌 출혈 +2) · 급소 찌르기(기절한 요괴 두 배) · 꿰미(꿰뚫은 수만큼 +)
+func _do_needle(a: Act, d: Vector2i) -> void:
+	var u := a.u
+	a.dir = d
+	u.face = d
+	var line := stretch_line(u.cell, d, 6 if u.up("needle", 1) == "B" else 4)
+	var es := []
+	for c in line:
+		var o := unit_at(c)
+		if o != null and not o.ally:
+			es.append(o)
+	events.append({"e": "strike", "u": u.id, "t": es[0].id if not es.is_empty() else -1, "kind": "needle", "dir": d, "len": line.size(), "at": line.back() if not line.is_empty() else u.cell})
+	if es.is_empty():
+		return
+	var base := (3 if u.up("needle", 1) == "B" else 2) + (es.size() if u.up("needle", 3) == "B" else 0)
+	var tech := _tech_of(u)
+	for e in es:
+		a.keep[e.id] = true
+		if u.up("needle", 2) == "A" and e.bleed > 0:
+			_wk_hit(a, e, e.bleed)
+			if not e.alive():
+				continue
+		var n := base + tech - 1
+		if u.up("needle", 3) == "A" and was_stunned(a, e):
+			n *= 2
+		_bleed(e, n)
+		if u.up("needle", 2) == "B":
+			e.torn = 2 + tech - 1
+	if u.up("needle", 1) == "A":
+		var far: Unit = es.back()
+		var k := man(u.cell, far.cell) - 1
+		if far.alive() and k > 0:
+			_push(far, -d, k, u, a)
+
+
+## 벼락 부르기: 5칸 안 칸에 먹구름(3×3, 키우기 5×5). 요괴 차례가 끝나면 벼락(_cloud_strike). 마른하늘에 날벼락이면 바로
+func _do_cloud(a: Act, at: Vector2i) -> void:
+	var u := a.u
+	var c := {"at": at, "r": 2 if u.up("cloud", 1) == "A" else 1, "owner": u.id, "tech": _tech_of(u),
+		"pull": u.up("cloud", 2) == "A", "fire": u.up("cloud", 2) == "B", "center": u.up("cloud", 1) == "B",
+		"left": 2 if u.up("cloud", 3) == "B" else 1, "follow": -1}
+	if u.up("cloud", 3) == "A":
+		var o := unit_at(at)
+		if o != null and not o.ally:
+			c.follow = o.id
+	events.append({"e": "strike", "u": u.id, "t": -1, "kind": "cloud", "dir": u.face, "at": at})
+	events.append({"e": "cloud", "at": at, "r": c.r})
+	if c.center:
+		_cloud_strike(c, a)
+		c.left -= 1
+	if c.left > 0:
+		clouds.append(c)
+
+
+## 먹구름 c에 벼락: 휘몰아치는 구름(바깥 한 바퀴 요괴를 1칸 안으로) → 가운데 요괴 4 피해 → 범위 요괴 감전(날벼락이면 가운데만, 젖은 요괴를 타고 번진다)
+## → 불벼락(감전된 요괴 화상 +2) → 물 칸이면 이어진 물 위 유닛 모두 감전, 마른 칸은 3턴 불바닥. 아군은 직접 맞지 않는다
+func _cloud_strike(c: Dictionary, a0: Act = null) -> void:
+	var w := by_id(int(c.owner))
+	var a := a0
+	if a == null:
+		a = Act.new()
+		a.u = w
+		a.id = "cloud"
+		act = a
+	var fo := by_id(int(c.follow))
+	if fo != null and fo.alive():
+		c.at = fo.cell
+	var ctr: Vector2i = c.at
+	var r: int = c.r
+	events.append({"e": "bolt", "at": ctr, "r": r})
+	if c.pull:
+		var outer := foes_on(ring(ctr, r + 1), ctr, false)
+		outer.reverse()
+		for e in outer:
+			_push(e, -away8(ctr, e.cell), 1, w, a)
+		_flush(a)
+	var mid := unit_at(ctr)
+	if mid != null and not mid.ally:
+		_wk_hit(a, mid, 4)
+	var es := []
+	if c.center:
+		if mid != null and not mid.ally and mid.alive():
+			es.append(mid)
+	else:
+		for e in foes():
+			if cheb(e.cell, ctr) <= r:
+				es.append(e)
+	for e in es:
+		_shock(e)
+	if c.fire:
+		for e in es:
+			if e.alive():
+				_burn(e, 2, int(c.tech))
+	var cells := [ctr]
+	for k in range(1, r + 1):
+		cells.append_array(ring(ctr, k))
+	var zapped := {}
+	for p in cells:
+		if not on_board(p):
+			continue
+		if water_at(p):
+			if not zapped.has(p):
+				_zap_water(p, zapped)
+		else:
+			_set_fire(p, int(c.tech))
+	if a0 == null:
+		_flush(a)
+		act = null
+
+
+## 감전(기절과 같다): 젖은 요괴면 상하좌우로 이어진 젖은 요괴에게 번진다
+func _shock(e: Unit) -> void:
+	var q := [e]
+	var seen := {e.id: true}
+	while not q.is_empty():
+		var v: Unit = q.pop_front()
+		_stun(v, 1, "shock")
+		if v.wet <= 0:
+			continue
+		for d in D4:
+			var o := unit_at(v.cell + d)
+			if o != null and not o.ally and o.wet > 0 and not seen.has(o.id):
+				seen[o.id] = true
+				q.append(o)
+
+
+## 벼락이 물에 닿으면: 이어진 물(상하좌우) 위의 유닛 모두(아군도) 감전
+func _zap_water(p: Vector2i, zapped: Dictionary) -> void:
+	var q := [p]
+	zapped[p] = true
+	while not q.is_empty():
+		var c: Vector2i = q.pop_front()
+		var o := unit_at(c)
+		if o != null:
+			_stun(o, 1, "shock")
+		for d in D4:
+			var n: Vector2i = c + d
+			if not zapped.has(n) and water_at(n):
+				zapped[n] = true
+				q.append(n)
 
 
 ## 요괴마다 [살았나, 기절했나](아군 행동 앞뒤를 견준다)
@@ -510,38 +1672,74 @@ func _heal(u: Unit, n: int) -> void:
 	events.append({"e": "heal", "u": u.id, "n": g})
 
 
+## 대기: 행동 없이 이 아군의 차례를 끝낸다(치고 빠지기로 더 걷는 중이면 그것도 끝)
 func wait(u: Unit) -> bool:
 	if phase != "player" or u.acted:
 		return false
 	events.clear()
+	u.extra = 0
 	_act_done(u)
 	return true
 
 
-func _act_done(u: Unit) -> void:
-	_wet_tick(u)
-	u.acted = true
+## 아군 하나의 차례 끝. again: sage(제천대성, 그 자리에서 이동력만큼 다시 움직이고 한 번 더 행동) · hitrun(치고 빠지기, 2칸 더 걷기만)
+func _act_done(u: Unit, again := "") -> void:
 	u.origin = u.cell
+	u.seen = {u.cell: true}
+	match again:
+		"sage":
+			u.sage = true
+			u.acted = false
+			u.extra = 0
+			events.append({"e": "sage", "u": u.id})
+		"hitrun":
+			u.acted = false
+			u.extra = 2
+			events.append({"e": "hitrun", "u": u.id})
+		_:
+			_wet_tick(u)
+			u.acted = true
+			u.extra = 0
 	_check_end()
 
 
+## 이번 아군 차례에 아직 할 것이 남은 아군이 있나(분신 포함. 없으면 요괴 차례로)
+func allies_left() -> bool:
+	for a in allies():
+		if not a.acted:
+			return true
+	return false
+
+
 # ---------- 밀기·충돌·피해 ----------
-## t를 d쪽으로 n칸. 막히면 거기서 멈추고 부딪힌다(둘 다 충돌 피해와 기절, 부딪힌 요괴는 밀리지 않는다).
-## 깊은 물이면 빠져 그 칸에 멈추고(sink, 젖음), 낭떠러지면 떨어져 쓰러진다(fall · die).
-## 충돌 피해는 later에 모아 둔다(아군이 민 것). 지나간 길은 slide, 부딪힘은 bump로 남긴다
-func _push(t: Unit, d: Vector2i, n: int, src: Unit, later: Array) -> void:
-	if t == null or not t.alive() or n <= 0:
+## t를 d쪽(대각선도 된다)으로 n칸. 막히면 거기서 멈추고 부딪힌다(둘 다 충돌 피해와 기절, 부딪힌 요괴는 밀리지 않는다).
+## 손오공 쪽이 밀다 손오공에게 막히면 그냥 멈춘다(분신에는 부딪힌다). 깊은 물이면 빠져 그 칸에 멈추고(sink, 젖음), 낭떠러지면 떨어져 쓰러진다.
+## 지나는 칸마다 불바닥. 아군이 민 충돌 피해는 a.later에 모아 둔다. pull: 끌어오기(끈 쪽을 보고, 나가떨어지기 없음)
+## 손오공 쪽이 밀면: 팔괘로 단련(불바닥 위에서 밀리기 시작하면 화상 +2), 나가떨어지기(행동 전부터 기절해 있던 요괴는 4칸), 날려 보내기 표시
+func _push(t: Unit, d: Vector2i, n: int, src: Unit, a: Act = null, pull := false) -> void:
+	if t == null or not t.alive() or n <= 0 or t.rock or d == Vector2i.ZERO:
 		return
+	var wk := src != null and src.ally
+	if a != null and wk:
+		a.shoved[t.id] = true
+	if wk and not t.ally:
+		if fire.has(t.cell) and _wk_pas(src, "furnace"):
+			_burn(t, FIRE_BURN, _tech_of(src))
+		if not pull and n < 4 and t.stunned() and _wk_pas(src, "slump") and (a == null or not a.newstun.has(t.id)):
+			n = 4
+		if a != null:
+			a.push_dir[t.id] = d
 	var start := t.cell
 	var hit_u: Unit = null
 	var hit_wall := false
 	var sank := false
 	var fell := false
+	var path := []
 	for i in n:
 		var nx := t.cell + d
 		var b := unit_at(nx)
 		if b != null:
-			if not (b.ally and src != null and src.ally):
+			if not (wk and b.ally and not b.is_clone()):
 				hit_u = b
 			break
 		if drop_at(nx):
@@ -552,17 +1750,19 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, later: Array) -> void:
 			t.cell = nx
 			sank = not deep_at(start)   # 이미 물속이면 한 칸 옮겨 멈추기만
 			t.wet = WET
+			t.burn = 0
 			break
 		if not stand_ok(nx):
 			hit_wall = true
 			break
 		t.cell = nx
+		path.append(nx)
 	if t.cell != start:
 		events.append({"e": "slide", "u": t.id, "from": start, "to": t.cell})
 		if t.ally and not fell and not sank:
 			_pick_at(t, [t.cell])
 	if not t.ally:
-		t.face = -d   # 밀리면 민 쪽을 본다
+		t.face = d if pull else -d   # 밀리면 민 쪽을, 끌려오면 끈 쪽을 본다
 	if fell:
 		events.append({"e": "fall", "u": t.id, "at": t.cell, "dir": d})
 		t.hp = 0
@@ -571,37 +1771,77 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, later: Array) -> void:
 		return
 	if sank:
 		events.append({"e": "sink", "u": t.id, "at": t.cell})
+	for c in path:
+		_enter(t, c, false)
 	if hit_wall or hit_u != null:
-		events.append({"e": "bump", "u": t.id, "o": hit_u.id if hit_u != null else -1, "at": t.cell + d, "n": bump_of(src)})   # n: 부딪힌 쪽마다 받을 충돌 피해
-		_crash(t, src, later)
+		if a != null:
+			a.bumped[t.id] = true
+			if wk and hit_u != null and not hit_u.ally:
+				a.push_dir[hit_u.id] = d
+		events.append({"e": "bump", "u": t.id, "o": hit_u.id if hit_u != null else -1, "at": t.cell + d, "n": bump_of(src) + (a.impact if a != null else 0)})   # n: 부딪힌 쪽마다 받을 충돌 피해
+		_crash(t, src, a)
 		if hit_u != null:
-			_crash(hit_u, src, later)
+			_crash(hit_u, src, a)
 
 
-func _crash(v: Unit, src: Unit, later: Array) -> void:
-	if src != null and src.ally and not v.ally:
-		later.append([v, bump_of(src)])
+## 부딪힘: 충돌 피해(민 쪽의 기술 + 장비 bump + 충돌 강화)와 기절(혼절시키기면 2턴). 아군이 민 요괴의 피해는 모아 둔다.
+## 내장파열·찢어진 상처면 출혈
+func _crash(v: Unit, src: Unit, a: Act = null) -> void:
+	var n := bump_of(src) + (a.impact if a != null else 0)
+	if a != null and src != null and src.ally and not v.ally:
+		a.later.append([v, n, false, true])
 	else:
-		_hit(v, bump_of(src), false, true)
-	_stun(v)
+		_hit(v, n, false, true)
+	_stun(v, a.stun_n if a != null else 1)
+	if not v.ally and v.alive() and src != null and src.ally:
+		if a != null and a.rupture > 0 and not a.rup_done.has(v.id):
+			a.rup_done[v.id] = true
+			_bleed(v, a.rupture, src)
+		if v.torn > 0:
+			var k := v.torn
+			v.torn = 0
+			_bleed(v, k, src)
 
 
-## src가 밀어 부딪힐 때 충돌 피해 = 민 쪽의 기술(+ 아군은 장비 bump). 민 쪽이 없으면 1
+## src가 밀어 부딪힐 때 충돌 피해 = 민 쪽의 기술(+ 아군은 장비 bump, 분신은 주인 것). 민 쪽이 없으면 1
 func bump_of(src: Unit) -> int:
 	if src == null:
 		return 1
-	return maxi(1, src.tech) + (src.f("bump") if src.ally else 0)
+	var w := by_id(src.owner) if src.is_clone() else src
+	if w == null:
+		w = src
+	return maxi(1, w.tech) + (w.f("bump") if w.ally else 0)
 
 
-func _flush(later: Array) -> void:
-	for p in later:
-		if p[0].alive():
-			_hit(p[0], p[1], false, true)   # later에는 충돌 피해만 모인다
+## 날려 보내기: 손오공 쪽이 민 요괴가 이 행동에서 쓰러지면 밀리던 쪽으로 4칸 안에서 처음 닿는 요괴와 부딪힌다(충돌 피해 + 기절).
+## 나무·바위·판 끝이면 그냥 멈춘다. 몸은 마지막 빈 칸에
+func _launch(a: Act, c: Unit, d: Vector2i) -> void:
+	var at := c.cell
+	var hit: Unit = null
+	for i in 4:
+		var nx := at + d
+		var b := unit_at(nx)
+		if b != null:
+			if not b.ally and not a.corpse_hit.has(b.id):
+				hit = b
+			break
+		if not stand_ok(nx) or drop_at(nx) or deep_at(nx):
+			break
+		at = nx
+	events.append({"e": "launch", "u": c.id, "from": c.cell, "to": at, "o": hit.id if hit != null else -1})
+	c.cell = at
+	if hit != null:
+		a.corpse_hit[hit.id] = true
+		a.push_dir[hit.id] = d
+		events.append({"e": "bump", "u": c.id, "o": hit.id, "at": at + d, "n": bump_of(a.u) + a.impact})
+		_hit(hit, bump_of(a.u) + a.impact, false, true)
+		_stun(hit, a.stun_n)
 
 
-## crash: 충돌 피해(화면은 따로 숫자를 띄우지 않고 '부딪힘! n'으로 보인다)
-func _hit(t: Unit, n: int, back: bool, crash := false) -> void:
-	if not t.alive() or n <= 0:
+## crash: 충돌 피해(화면은 따로 숫자를 띄우지 않고 '부딪힘! n'으로 보인다). dot: 차례 시작 피해(burn · bleed)
+## 바위 둔갑한 손오공은 피해를 받지 않는다
+func _hit(t: Unit, n: int, back: bool, crash := false, dot := "") -> void:
+	if not t.alive() or n <= 0 or t.rock:
 		return
 	if n >= t.hp and t.f("last") > 0 and not t.lasted:   # 장비: 전투마다 한 번 쓰러질 피해를 체력 1로 버틴다
 		t.lasted = true
@@ -610,10 +1850,12 @@ func _hit(t: Unit, n: int, back: bool, crash := false) -> void:
 		if n <= 0:
 			return
 	t.hp = maxi(0, t.hp - n)
-	events.append({"e": "dmg", "u": t.id, "n": n, "back": back, "crash": crash})
+	events.append({"e": "dmg", "u": t.id, "n": n, "back": back, "crash": crash, "dot": dot})
 	if t.alive():
 		_set_chase(t, 0)   # 피해를 받으면 추격이 모두 사라진다
 	if not t.alive():
+		if act != null and not t.ally and dot == "" and act.push_dir.has(t.id) and _wk_pas(act.u, "launch"):
+			_launch(act, t, act.push_dir[t.id])
 		events.append({"e": "die", "u": t.id})
 		_drop_loot(t)
 
@@ -635,18 +1877,73 @@ func _set_chase(u: Unit, n: int) -> void:
 	events.append({"e": "chase", "u": u.id, "n": n})
 
 
-func _stun(u: Unit) -> void:
-	if not u.alive():
+## 기절(n = 쉬는 자기 차례 수, 혼절이면 2). how: stun · shock(감전, 기절과 같다). 바위 둔갑한 손오공은 기절하지 않는다
+func _stun(u: Unit, n := 1, how := "stun") -> void:
+	if not u.alive() or u.rock:
 		return
 	if u.ally:
 		if u.imm > 0:
 			return
-		u.stun = maxi(u.stun, 1)
+		u.stun = maxi(u.stun, n)
 	else:
 		if u.stunned():
 			return   # 이미 기절해 있으면 늘지 않는다
-		u.stun = 1
-	events.append({"e": "stun", "u": u.id})
+		u.stun = n
+	if act != null:
+		act.newstun[u.id] = true
+	events.append({"e": "stun", "u": u.id, "n": n, "how": how})
+
+
+## 출혈 +n(아군이 걸면 기술-1만큼 더: src). 독과 같은 효과
+func _bleed(u: Unit, n: int, src: Unit = null) -> void:
+	if not u.alive() or n <= 0 or u.rock:
+		return
+	if src != null and src.ally:
+		n += maxi(0, src.tech - 1)
+	u.bleed += n
+	events.append({"e": "bleed", "u": u.id, "n": n})
+
+
+## 화상 +n(아군이 걸면 기술-1만큼 더). 젖어 있으면 걸리지 않고 젖음만 마른다. 팔괘로 단련이면 걸리지 않는다
+func _burn(u: Unit, n: int, src_tech := 1) -> void:
+	if not u.alive() or n <= 0 or u.rock or u.has_pas("furnace"):
+		return
+	if u.wet > 0:
+		u.wet = 0
+		events.append({"e": "dry", "u": u.id})
+		return
+	n += maxi(0, src_tech - 1)
+	u.burn += n
+	events.append({"e": "burn", "u": u.id, "n": n})
+
+
+## 차례가 시작될 때: 화상 · 출혈 차례로 쌓인 만큼 피해, 1씩 준다. 살아 있으면 true
+func _dot_tick(u: Unit) -> bool:
+	for k in ["burn", "bleed"]:
+		var n: int = u.get(k)
+		if n > 0 and u.alive():
+			u.set(k, n - 1)
+			_hit(u, n, false, false, k)
+	return u.alive()
+
+
+## u가 c에 들어왔다(걸어서면 walk: 이번 차례에 들어갔던 칸은 다시 받지 않는다). 불바닥이면 화상
+func _enter(u: Unit, c: Vector2i, walk: bool) -> void:
+	if walk:
+		if u.seen.has(c):
+			return
+		u.seen[c] = true
+	if fire.has(c):
+		_burn(u, FIRE_BURN, int(fire[c].tech))
+
+
+## 불바닥을 깐다(물·깊은 물·설 수 없는 칸에는 붙지 않는다). 같은 칸이면 턴을 새로, 기술은 높은 쪽
+func _set_fire(c: Vector2i, tech: int) -> void:
+	if water_at(c) or not map.fight_stand(c):
+		return
+	var t := maxi(tech, int(fire[c].tech)) if fire.has(c) else tech
+	fire[c] = {"t": FIRE_T, "tech": t}
+	events.append({"e": "fire", "at": c})
 
 
 ## 차례 끝 젖음: 깊은 물에서 시작했거나 지금 깊은 물이면 다시 WET, 아니면 하나 준다
@@ -735,6 +2032,12 @@ func end_player_turn() -> void:
 	for e in units.duplicate():
 		if e.ally or not e.alive():
 			continue
+		e.seen = {e.cell: true}
+		if not _dot_tick(e):   # 화상·출혈로 쓰러졌다
+			_check_end()
+			if phase != "foe":
+				return
+			continue
 		e.soak = in_deep(e)
 		if e.stun > 0:
 			e.stun -= 1
@@ -760,17 +2063,62 @@ func end_player_turn() -> void:
 			e.face = away(path[path.size() - 2] if path.size() > 1 else e.cell, path[path.size() - 1])
 			events.append({"e": "move", "u": e.id, "path": [e.cell] + path})
 			e.cell = path[path.size() - 1]
+			for c in path:
+				_enter(e, c, true)
 		var tg: Unit = plan.target
-		var struck := tg != null and tg.alive() and can_hit(e, e.cell, tg.cell)
+		var struck: bool = e.alive() and tg != null and tg.alive() and can_hit(e, e.cell, tg.cell)
 		if struck:
 			_strike_foe(e, tg)
 		if e.alive():
 			_set_chase(e, 0 if struck else maxi(e.chase, mini(chase_cap(), e.chase + 1)))
+		if struck and not tg.is_clone() and tg.ally:   # 바위 둔갑(멀리서 쏜 것도) · 동두철액(붙어서 친 것만)
+			if tg.rock:
+				_bounce(e, tg, true)
+			elif tg.has_pas("iron") and man(e.cell, tg.cell) == 1:
+				_bounce(e, tg, false)
+		_follow_clouds()
 		_wet_tick(e)
 		_check_end()
 		if phase != "foe":
 			return
+	_round_end()
+	_storm()
+	_check_end()
+	if phase != "foe":
+		return
 	_new_round()
+
+
+## 요괴 차례 끝: 먹구름마다 벼락(벼락 부르기). 머무는 구름은 다음 요괴 차례 끝에 한 번 더
+func _storm() -> void:
+	for c in clouds.duplicate():
+		_cloud_strike(c)
+		c.left -= 1
+		if c.left <= 0:
+			clouds.erase(c)
+
+
+## 쫓는 구름: 따라가는 요괴가 살아 있으면 구름 가운데를 그 요괴 칸으로
+func _follow_clouds() -> void:
+	for c in clouds:
+		var o := by_id(int(c.follow))
+		if o != null and o.alive() and o.cell != c.at:
+			c.at = o.cell
+			events.append({"e": "cloud_move", "at": c.at, "r": c.r})
+
+
+## 라운드 끝(요괴 차례 뒤): 불바닥·꽂힌 봉의 남은 턴이 1씩 준다
+func _round_end() -> void:
+	for c in fire.keys():
+		fire[c].t -= 1
+		if fire[c].t <= 0:
+			fire.erase(c)
+			events.append({"e": "fire_out", "at": c})
+	for c in posts.keys():
+		posts[c] -= 1
+		if posts[c] <= 0:
+			posts.erase(c)
+			events.append({"e": "post_out", "at": c})
 
 
 func _strike_foe(e: Unit, t: Unit) -> void:
@@ -780,19 +2128,43 @@ func _strike_foe(e: Unit, t: Unit) -> void:
 	var mel := e.reach_l > 1 and man(e.cell, t.cell) == 1
 	events.append({"e": "strike", "u": e.id, "t": t.id, "kind": "shoot" if e.reach_l > 1 and not mel else "bite", "dir": f})
 	_hit(t, est_dmg(e, t, e.cell), false)
+	if t.is_clone():
+		if _owner_up(t, "hair", 1) == "B":   # 가시털: 분신을 친 요괴 출혈 +1(주인 기술)
+			_bleed(e, 1 + _tech_of(by_id(t.owner)) - 1)
+		if not t.alive() and _owner_up(t, "hair", 3) == "B":   # 펑!: 분신을 쓰러뜨린 요괴는 기절
+			_stun(e, 1)
 
 
+## 새 아군 턴: 분신은 남은 턴이 다하면 사라진다, 바위 둔갑이 풀린다, 쿨타임 -1, 화상·출혈, 기절이면 쉰다
 func _new_round() -> void:
 	turn += 1
 	phase = "player"
 	for a in allies():
+		if a.is_clone():
+			a.life -= 1
+			if a.life <= 0:
+				a.hp = 0
+				events.append({"e": "vanish", "u": a.id})
+				continue
+		if a.rock:
+			a.rock = false
+			events.append({"e": "unrock", "u": a.id})
 		if a.cool > 0:
 			a.cool -= 1
+		for k in a.cds.keys():
+			if a.cds[k] > 0:
+				a.cds[k] -= 1
 		if a.imm > 0:
 			a.imm -= 1
 		a.acted = false
+		a.extra = 0
+		a.swapped = false
+		a.hopped = false
 		a.origin = a.cell
+		a.seen = {a.cell: true}
 		a.soak = in_deep(a)
+		if not _dot_tick(a):
+			continue
 		if a.stun > 0:
 			a.stun -= 1
 			if a.stun == 0:
@@ -800,6 +2172,7 @@ func _new_round() -> void:
 			a.acted = true   # 기절해서 이번 턴을 쉰다
 			_wet_tick(a)
 			events.append({"e": "skip", "u": a.id})
+	_check_end()
 
 
 ## 요괴 e가 다음 차례에 칠 수 있는 칸(걸어서 설 수 있는 칸 어디서든 칠 수 있는 곳, 설 수 있는 칸만). 기절해 쉬거나 깊은 물에 있으면 없다
@@ -849,7 +2222,8 @@ func est_dmg(e: Unit, a: Unit, x: Vector2i) -> int:
 	var shot := e.reach_l > 1 and man(x, a.cell) > 1
 	if e.reach_l > 1 and not shot:
 		d = maxi(1, d / 2)
-	d -= a.def + (a.f("ranged") if shot else 0)
+	if not a.is_clone():
+		d -= a.def + (a.f("ranged") if shot else 0)
 	return maxi(1, d)
 
 
@@ -863,10 +2237,14 @@ func _tile_risk(e: Unit, x: Vector2i) -> float:
 	return r
 
 
+## 요괴가 x에서 아군 a를 칠 값: 피해 + 쓰러뜨리면 15 + 털 분신(미끼) 12 + 다친 아군 쪽. 바위 둔갑한 손오공은 피해가 없다
 func _attack_val(e: Unit, x: Vector2i, a: Unit) -> float:
-	var loss := est_dmg(e, a, x)
+	var loss := 0 if a.rock else est_dmg(e, a, x)
 	var v := float(loss) + (15.0 if loss >= a.hp else 0.0)
-	v += 2.0 * (1.0 - float(a.hp) / a.max_hp)
+	if a.is_clone():
+		v += 12.0
+	else:
+		v += 2.0 * (1.0 - float(a.hp) / a.max_hp)
 	return v
 
 
@@ -1007,6 +2385,24 @@ func setup(h: Unit, kinds: Array, room_size: Vector2i, elite := false) -> Rect2i
 	h.acted = false
 	h.origin = h.cell
 	h.cool = 0
+	h.cds = {}
+	h.seen = {h.cell: true}
+	fire.clear()
+	posts.clear()
+	clouds.clear()
+	if h.has_pas("onehair") and not foes().is_empty():   # 털 한 가닥: 손오공 상하좌우 빈 칸 중 요괴 무리 쪽에 분신(3레벨 분신 +1이면 둘), 첫 턴부터 움직인다
+		var mid := Vector2.ZERO
+		for o in foes():
+			mid += Vector2(o.cell)
+		mid /= foes().size()
+		var cs := []
+		for d in D4:
+			if free_at(h.cell + d):
+				cs.append(h.cell + d)
+		cs.sort_custom(func(x, y): return Vector2(x).distance_to(mid) < Vector2(y).distance_to(mid))
+		for i in mini(cs.size(), 2 if h.up("hair", 3) == "A" else 1):
+			spawn_clone(h, cs[i], false)
+		events.clear()
 	if h.f("open") > 0 and not foes().is_empty():   # 장비: 전투 시작 때 가장 가까운 요괴 하나 기절
 		var near: Unit = foes()[0]
 		for o in foes():
@@ -1078,20 +2474,31 @@ func clone() -> Fight:
 	f.loot_of = loot_of.duplicate()
 	f.bag_free = bag_free
 	f.picked = picked.duplicate()
+	f.fire = fire.duplicate(true)
+	f.posts = posts.duplicate()
+	f.clouds = clouds.duplicate(true)
 	return f
 
 
-## 아군 행동 결과 미리 보기: {id: {hp: 뒤 체력, cell: 뒤 칸, stun: 기절하나, back: 등 치기}}. kind = poke(t) · stretch(d)
-func preview(kind: String, arg) -> Dictionary:
+## 아군 행동 결과 미리 보기: {id: {hp: 뒤 체력, cell: 뒤 칸, stun: 기절하나, back: 등 치기}}. kind = poke(t id) · 스킬 id(arg: skill_opts의 하나).
+## who: 행동하는 아군 id(없으면 손오공). 손오공이 옮겨 갈 칸은 preview_hero에
+var preview_hero := Vector2i(-999, -999)
+
+
+func preview(kind: String, arg, who := -1) -> Dictionary:
+	preview_hero = Vector2i(-999, -999)
+	if kind == "hair":
+		return {}
 	var f := clone()
-	var h := f.hero()
+	var h := f.by_id(who) if who >= 0 else f.hero()
 	var ok := false
 	if kind == "poke":
 		ok = f.poke(h, f.by_id(arg))
 	else:
-		ok = f.stretch(h, arg)
+		ok = f.use(h, kind, arg)
 	if not ok:
 		return {}
+	preview_hero = h.cell
 	var out := {}
 	for u in f.units:
 		var o := by_id(u.id)
