@@ -2196,7 +2196,7 @@ func _pull_view(room) -> void:
 	m.picks = 0
 	m.offers = []
 	m.acts = ["pull"]
-	m.sk = {"stretch": "", "pull": "AAB"}
+	m.sk = {"stretch": "", "pull": "BAB"}
 	m.pas = []
 	room.enc_rng.seed = 11
 	room.start_fight()

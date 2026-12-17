@@ -211,14 +211,14 @@ func _actives() -> void:
 	f = _fight(Vector2i(1, 4), [["grunt", Vector2i(3, 4)], ["rock", Vector2i(5, 4)]], {"pull": "A"}, [], 9)
 	f.use(f.hero(), "pull", Vector2i(5, 4))
 	check("1A 몰아오기: 부딪혀도 함께 코앞까지, 앞놈은 충돌 + 박치기", [f.units[1].cell, f.units[1].hp, f.units[2].cell, f.units[2].hp, f.units[2].face], [Vector2i(2, 4), 6, Vector2i(3, 4), 8, Vector2i.LEFT])
-	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "B"}, [], 9)
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AAA"}, [], 9)
 	f.use(f.hero(), "pull", Vector2i(5, 4))
 	var scare := f.allies().filter(func(x): return x.is_clone())
-	check("1B 허수아비: 끌려 나간 칸에 털 분신(이번 차례는 못 움직인다)", [scare.size(), scare[0].cell if scare.size() > 0 else null, scare[0].acted if scare.size() > 0 else null, scare[0].life if scare.size() > 0 else null], [1, Vector2i(5, 4), true, 2])
-	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AA"}, [], 9)
+	check("3A 허수아비: 끌려 나간 칸에 털 분신(이번 차례는 못 움직인다)", [scare.size(), scare[0].cell if scare.size() > 0 else null, scare[0].acted if scare.size() > 0 else null, scare[0].life if scare.size() > 0 else null], [1, Vector2i(5, 4), true, 2])
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "B"}, [], 9)
 	f.use(f.hero(), "pull", Vector2i(5, 4))
 	var r: Fight.Unit = f.units[1]
-	check("2A 넋 빼기: 박치기 피해가 다 들어간 뒤 취약 2", [r.hp, r.frail], [7, 2])
+	check("1B 넋 빼기: 박치기 피해가 다 들어간 뒤 취약 2", [r.hp, r.frail], [7, 2])
 	check("취약: 받는 피해 25% 증가, 올림(1→2 · 2→3 · 4→5 · 6→8)", [Fight.frail_dmg(1), Fight.frail_dmg(2), Fight.frail_dmg(4), Fight.frail_dmg(6)], [2, 3, 5, 8])
 	f._hit(r, 2, false, true)
 	var hp_crash := r.hp
@@ -236,11 +236,15 @@ func _actives() -> void:
 	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AB"}, [], 9)
 	f.use(f.hero(), "pull", Vector2i(5, 4))
 	check("2B 박살 내기: 이 박치기로 처음 기절하면 그대로", f.units[1].hp, 7)
-	f = _fight(Vector2i(3, 4), [["rock", Vector2i(7, 4)], ["grunt", Vector2i(3, 3)], ["grunt", Vector2i(2, 5)], ["grunt", Vector2i(3, 6)]], {"pull": "ABA"}, [], 9)
-	f.use(f.hero(), "pull", Vector2i(7, 4))
-	check("3A 매달아 돌리기: 둘레 8칸 요괴가 매달린 요괴와 부딪힌다(매달린 요괴는 한 번), 둘레 밖은 그대로",
-		[f.units[1].hp, f.units[2].hp, f.units[3].hp, f.units[4].hp, f.units[2].stun, f.units[3].stun, f.units[2].cell], [6, 8, 8, 9, 1, 1, Vector2i(3, 3)])
-	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AAB"}, [], 9)
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AA"}, [], 9)
+	f.hero().hp = 20
+	f.use(f.hero(), "pull", Vector2i(5, 4))
+	var hp_drain := f.hero().hp
+	f = _fight(Vector2i(1, 4), [["grunt", Vector2i(3, 4)], ["rock", Vector2i(5, 4)]], {"pull": "BA"}, [], 9)
+	f.hero().hp = 20
+	f.use(f.hero(), "pull", Vector2i(5, 4))
+	check("2A 빼앗은 기운: 박치기를 맞히면 체력 1, 막혀서 박치기가 없으면 그대로", [hp_drain, f.hero().hp], [21, 20])
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "BAB"}, [], 9)
 	f.use(f.hero(), "pull", Vector2i(5, 4))
 	var quick := [f.hero().acted, f.cd_left(f.hero(), "pull") > 0]
 	var poked := f.poke(f.hero(), f.units[1])

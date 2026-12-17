@@ -99,9 +99,9 @@ main:first-of-type{padding-bottom:0}.picker-intro{margin-top:18px;font-size:14px
 </ul></details></section><section class="f0" id="staff"><h2>여의봉술</h2><p>늘리기는 멀리 밀고, 이리오너라는 곁에 둔다. 충돌이 나면 다음 턴에는 등을 치거나 난타로 몰아 박는다.</p>
 <article id="pull"><div class="flex"><span class="num">01</span><h3>이리오너라</h3><small class="end">쿨타임 3턴</small><button class="toggle" data-pick="0" aria-pressed="false" aria-label="이리오너라 장착" >담기</button></div>
 <p class="text">여의봉을 옷깃에 걸어 오공 쪽으로 당긴다. 코앞까지 오면 박치기로 2 피해를 주고 기절시킨다. 사이에 다른 적이 있으면 그 앞에서 멎어 둘이 부딪힌다(둘 다 충돌 피해와 기절). 바로 앞칸에 적이 붙어 있어도 쓸 수 있다.</p><p class="sub">상하좌우 직선 2~5칸 · 적 하나 · 사이의 적 너머도 건다</p>
-<div class="up"><span>1레벨</span><button aria-pressed="false" data-up="0.1A"><b><i>1A</i>몰아오기</b>사이의 적과 부딪혀도 멎지 않고 함께 코앞까지 밀려온다. 앞놈은 박치기도 맞는다.</button><button aria-pressed="false" data-up="0.1B"><b><i>1B</i>허수아비</b>걸린 적이 끌려 나간 칸에 털 분신 하나가 선다.</button></div>
-<div class="up"><span>2레벨</span><button aria-pressed="false" data-up="0.2A"><b><i>2A</i>넋 빼기</b>박치기를 맞은 적은 2턴 취약해진다.</button><button aria-pressed="false" data-up="0.2B"><b><i>2B</i>박살 내기</b>이미 기절한 적에게 박치기하면 피해 +3. 처음 기절한 적에게는 적용하지 않는다.</button></div>
-<div class="up"><span>3레벨</span><button aria-pressed="false" data-up="0.3A"><b><i>3A</i>매달아 돌리기</b>코앞에 온 적을 박치기 전에 봉 끝에 매달아 한 바퀴 돌린다. 둘레 8칸의 다른 적이 매달린 적과 부딪힌다(매달린 적은 한 번만 받는다).</button><button aria-pressed="false" data-up="0.3B"><b><i>3B</i>단숨에</b>이동처럼 쓴다. 쓰고 나서도 행동이 남는다.</button></div>
+<div class="up"><span>1레벨</span><button aria-pressed="false" data-up="0.1A"><b><i>1A</i>몰아오기</b>사이의 적과 부딪혀도 멎지 않고 함께 코앞까지 밀려온다. 앞놈은 박치기도 맞는다.</button><button aria-pressed="false" data-up="0.1B"><b><i>1B</i>넋 빼기</b>박치기를 맞은 적은 2턴 취약해진다.</button></div>
+<div class="up"><span>2레벨</span><button aria-pressed="false" data-up="0.2A"><b><i>2A</i>빼앗은 기운</b>박치기를 맞히면 체력 1을 회복한다.</button><button aria-pressed="false" data-up="0.2B"><b><i>2B</i>박살 내기</b>이미 기절한 적에게 박치기하면 피해 +3. 처음 기절한 적에게는 적용하지 않는다.</button></div>
+<div class="up"><span>3레벨</span><button aria-pressed="false" data-up="0.3A"><b><i>3A</i>허수아비</b>걸린 적이 끌려 나간 칸에 털 분신 하나가 선다.</button><button aria-pressed="false" data-up="0.3B"><b><i>3B</i>단숨에</b>이동처럼 쓴다. 쓰고 나서도 행동이 남는다.</button></div>
 <p class="tip"><b>다음 수</b>적이 붙어 있으면 그 뒤의 적을 당겨 둘을 함께 멈춘다. 당기고 나면 오공 뒤로 던질 길이 있을까? 없다면 다음 턴에 옆으로 돌아 찌르기로 벽에 박는다.</p><div class="back"><span id="path0"></span><a class="end" href="#builder">네 칸 조합 ↑</a><a href="#top">목록 ↑</a></div></article>
 <article id="vault"><div class="flex"><span class="num">02</span><h3>여의봉 넘기기</h3><small class="end">쿨타임 3턴</small><button class="toggle" data-pick="1" aria-pressed="false" aria-label="여의봉 넘기기 장착" >담기</button></div>
 <p class="text">요괴를 들어 오공 반대편으로 던져 2 피해. 도중에 막히면 충돌한다. 빈 땅까지 가면 땅에 한 번 부딪혀 충돌 피해와 기절을 받는다. 오공 너머 첫 칸에 다른 유닛이나 장애물이 있으면 던질 수 없다.</p><p class="sub">상하좌우 인접 1체 · 오공 너머 직선 1~4칸</p>
@@ -509,7 +509,7 @@ function passiveTips(){
   if(has(10)&&has(11))add('eyes','벼락이 여의치 않으면 회오리 다음 턴에 약해진 적의 옆을 친다. 낙뢰 자체에는 뒷치기가 붙지 않는다.');
   if(has(4)&&has(11))add('aim','미끼를 적 뒤 대각선으로 옮긴 뒤 찌르기만으로 충돌시킨다. 낙뢰가 빗나가도 남는 수다.');
   if(up(2,'1B'))add('momentum','눌러 치기로 밀지 않아도 둘 이상에게 피해를 주면 기세가 발동한다.');
-  if(has(8)||has(10)||up(9,'1B')||up(5,'2A')||up(7,'2A')||up(6,'1A')||up(6,'1B')||up(0,'2A')||up(2,'2A')||up(3,'1A'))
+  if(has(8)||has(10)||up(9,'1B')||up(5,'2A')||up(7,'2A')||up(6,'1A')||up(6,'1B')||up(0,'1B')||up(2,'2A')||up(3,'1A'))
     add('eyes','약화나 취약을 먼저 걸어 둔다. 다음 행동에는 적의 옆구리를 쳐도 뒷치기가 된다.');
   if(has(4))add('aim','분신을 적 뒤 대각선에 두면 적이 하나뿐이어도 찌르기로 충돌시킬 수 있다.');
   if(has(5))add('hair','다른 스킬을 쓰기 전에 첫 분신부터 움직여 몸 바꾸기의 도착점을 고른다.');

@@ -1329,8 +1329,8 @@ func _do_ram(a: Act, d: Vector2i) -> void:
 
 ## 이리오너라(개편안 2): 네 줄 2~5칸의 요괴 e를 옷깃에 걸어 끌어온다. 코앞에 오면 박치기 2 피해 + 기절.
 ## 사이의 요괴에 막히면 그 앞에서 멎어 둘이 부딪힌다. 몰아오기(1A): 멎지 않고 함께 코앞까지, 앞놈이 박치기를 맞는다 ·
-## 허수아비(1B): e가 떠난 칸에 털 분신 · 넋 빼기(2A): 박치기 맞은 요괴 취약 2턴 · 박살 내기(2B): 이미 기절해 있던 요괴 +3 ·
-## 매달아 돌리기(3A): 박치기 전에 둘레 8칸의 다른 요괴가 매달린 요괴와 부딪힌다(매달린 요괴는 한 번) · 단숨에(3B, _end): 행동이 남는다
+## 넋 빼기(1B): 박치기 맞은 요괴 취약 2턴 · 빼앗은 기운(2A): 박치기를 맞히면 체력 1 · 박살 내기(2B): 이미 기절해 있던 요괴 +3 ·
+## 허수아비(3A): e가 떠난 칸에 털 분신 · 단숨에(3B, _end): 행동이 남는다
 func _do_pull(a: Act, e: Unit) -> void:
 	var u := a.u
 	var d := away(u.cell, e.cell)
@@ -1356,27 +1356,17 @@ func _do_pull(a: Act, e: Unit) -> void:
 			break
 		tail.push_front(front)
 		front = b
-	if u.up("pull", 1) == "B" and e.cell != from and free_at(from):
+	if u.up("pull", 3) == "A" and e.cell != from and free_at(from):
 		spawn_clone(u, from, true, true)
 	if not front.alive() or man(u.cell, front.cell) != 1:
 		return
 	a.keep[front.id] = true
-	if u.up("pull", 3) == "A":
-		var hung := false
-		for c in ring(u.cell, 1):
-			var o := unit_at(c)
-			if o == null or o.ally or o == front or not o.alive():
-				continue
-			hung = true
-			events.append({"e": "bump", "u": front.id, "o": o.id, "at": o.cell, "n": bump_of(u) + a.impact})
-			_crash(o, u, a)
-		if hung:
-			a.bumped[front.id] = true
-			_crash(front, u, a)
 	_strike(a, front, 2 + (3 if u.up("pull", 2) == "B" and was_stunned(a, front) else 0))
 	_stun(front, a.stun_n)
-	if u.up("pull", 2) == "A":
+	if u.up("pull", 1) == "B":
 		a.frail[front.id] = FRAIL_T
+	if u.up("pull", 2) == "A":
+		_heal(u, 1)
 
 
 ## t를 to까지 곧게 끌어 옮긴다(몰아오기의 뒤따르는 요괴: 부딪히지 않는다). 지나는 칸의 불바닥
