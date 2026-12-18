@@ -1366,19 +1366,40 @@ func _encounters(room) -> void:
 
 	# 이긴 방: 기습은 끝나고, 10걸음 뒤 길 밖에 떠도는 그림자. 닿으면 싸운다
 	room.regenerate(7)   # 그림자가 떠돌 만큼 넓은 방(지금 시험 방은 막다른 좁은 방)
-	check("첫 승리로 이 방의 기습은 끝나고 그림자는 아직 없다(10걸음 뒤)",
-		[room.hunt_cells.has(room.room_pos), room.hunt_art == null, room.hunt_at[room.room_pos] - room.steps, room.enc_next], [true, true, room.HUNT_WAIT, -1])
+	check("첫 승리로 이 방의 기습은 끝나고 그림자 둘은 아직 없다(10걸음 뒤)",
+		[room.hunt_cells.has(room.room_pos), room.shades().is_empty(), room.hunt_at[room.room_pos].map(func(a): return a - room.steps), room.enc_next], [true, true, [room.HUNT_WAIT, room.HUNT_WAIT], -1])
 	for i in room.HUNT_WAIT - 1:
 		room._landed()
-	var early: bool = room.hunt_art == null
+	var early: bool = room.shades().is_empty()
 	room._landed()
-	var s0 = room.hunt_art
-	check("10걸음째에 그림자가 나타나고 처음 한 번 알려 준다", [early, s0 != null, room.bubbles.lines_of("lead").any(func(l): return l.begins_with("그림자가 떠돈다"))], [true, true, true])
-	if s0 == null:
+	var s0 = room.hunt_arts[0]
+	var sh2 = room.hunt_arts[1]
+	check("10걸음째에 그림자 둘이 나타나고 처음 한 번 알려 준다", [early, room.SHADE_N, room.shades().size(), room.bubbles.lines_of("lead").any(func(l): return l.begins_with("그림자가 떠돈다"))], [true, 2, 2, true])
+	if s0 == null or sh2 == null:
 		return
 	var sd: Dictionary = room._hunt_distances()
-	check("그림자는 손오공에게서 걸어서 5걸음 넘게 떨어진 길 밖에 나타나고, 살펴보기로 보인다",
-		[room._hunt_ground(s0.cell), int(sd.get(s0.cell, 0)) >= room.SHADE_FAR, room.look_info(s0.cell).title, room.look_people().has(s0.cell)], [true, true, "떠도는 그림자", true])
+	check("그림자는 둘 다 손오공에게서 걸어서 5걸음 넘게 떨어진 길 밖에 나타나고, 살펴보기로 보인다",
+		[room._hunt_ground(s0.cell), int(sd.get(s0.cell, 0)) >= room.SHADE_FAR, room.look_info(s0.cell).title, room.look_people().has(s0.cell),
+			room._hunt_ground(sh2.cell), int(sd.get(sh2.cell, 0)) >= room.SHADE_FAR, room.look_info(sh2.cell).title, room.look_people().has(sh2.cell)],
+		[true, true, "떠도는 그림자", true, true, true, "떠도는 그림자", true])
+	check("둘째 그림자는 첫째에게서 멀리(12칸 넘게) 나타난다", [Vector2(s0.cell).distance_to(Vector2(sh2.cell)) > room.SHADE_APART, room.SHADE_APART], [true, 12.0])
+	var sb_cell: Vector2i = sh2.cell
+	var sb_to: Vector2i = sh2.to
+	var near_d := Vector2i.ZERO
+	for d in room.D4:
+		if room._hunt_ground(s0.cell + d) and room._hunt_ground(s0.cell - d):
+			near_d = d
+			break
+	sh2.cell = s0.cell + near_d * 3   # 잠깐 가까이 옮겨 본다
+	sh2.to = sh2.cell
+	var keep := [near_d != Vector2i.ZERO, room._shade_apart(s0, s0.cell + near_d), room._shade_apart(s0, s0.cell - near_d), room._shade_taken(s0, sh2.cell)]
+	var wander := {}
+	for i in 40:
+		wander[room.shade_next(s0)] = true
+	keep.append(wander.has(s0.cell + near_d))
+	sh2.cell = sb_cell
+	sh2.to = sb_to
+	check("떠돌 때 다른 그림자와 8칸 안이면 더 가까워지는 칸으로는 가지 않고, 다른 그림자 칸에는 들어가지 않는다", keep, [true, false, true, true, false])
 	var wn: Vector2i = room.shade_next(s0)
 	check("멀리 있으면 길 밖을 떠돈다(한 칸 또는 제자리)", [s0.chasing, wn == s0.cell or (room._hunt_ground(wn) and Fight.man(wn, s0.cell) == 1)], [false, true])
 	var cd := Vector2i.ZERO
@@ -1389,13 +1410,28 @@ func _encounters(room) -> void:
 	room.place_player(s0.cell + cd * 2)
 	room.room_steps = 500
 	var cn: Vector2i = room.shade_next(s0)
-	check("손오공이 3칸 안이면 다가온다(눈을 크게 뜬다)", [cd != Vector2i.ZERO, cn, s0.chasing], [true, s0.cell + cd, true])
+	check("손오공이 4칸 안이면 다가온다(눈을 크게 뜬다)", [cd != Vector2i.ZERO, cn, s0.chasing], [true, s0.cell + cd, true])
+	var ft: float = room.foot(s0.cell).y
+	check("그림자 눈은 손오공 눈동자 줄과 같은 높이(그림 16줄 중 7번째, 발에서 10도트 위)",
+		ft - 2.0 + s0.EYE_Y * room.K, ft + (7 - 15 - room.STAND_UP) * room.K)
+	s0.notice(true, 0.0)
+	var nb := [s0.alert, s0.bang, s0.chasing]
+	s0.notice(false, 0.5)   # 잠깐 놓쳤다
+	s0.bang = 0.0
+	s0.notice(true, 0.0)
+	nb.append(s0.bang)
+	s0.notice(false, room.SHADE_BANG_GAP)   # 한참 놓쳤다
+	s0.notice(true, 0.0)
+	nb.append(s0.bang)
+	check("알아차리면 머리 위에 '!'가 뜨고(잠깐 놓쳤다 다시 보면 안 뜬다, 한참 뒤면 다시) 곧바로 다가온다(손오공보다 훨씬 느려 달아날 수 있다) · 알아차리는 거리는 4칸",
+		nb + [room.SHADE_CHASE_T >= room.HOP_T * 3.0, room.SHADE_SEE],
+		[true, room.SHADE_BANG_T, true, 0.0, room.SHADE_BANG_T, true, 4.0])
 	var pack: Array = s0.pack.duplicate()
 	room.place_player(s0.cell + cd)
 	s0.step()
 	s0._process(room.SHADE_CHASE_T * 0.6)
 	fv = room.fight_view
-	check("그림자가 손오공 칸에 들어오면 그 무리와 싸운다", [fv != null, s0.visible, room.chapter_wins], [true, false, 1])
+	check("그림자가 손오공 칸에 들어오면 그 무리와 싸운다(싸우는 동안 다른 그림자도 숨는다)", [fv != null, s0.visible, sh2.visible, room.fight_shade, room.chapter_wins], [true, false, false, s0.slot, 1])
 	if fv == null:
 		return
 	check("그림자 무리와 실제 무리가 일치한다", fv.fight.foes().map(func(u): return u.kind), pack)
@@ -1441,20 +1477,23 @@ func _encounters(room) -> void:
 		t += root.get_process_delta_time()
 	check("도망: 체력 -3, 경험치 없음, 말풍선으로 알린다", [room.fight_view == null, m["hp"], m["xp"], room.bubbles.lines_of("lead")], [true, hp0 - 3, 0, ["도망치다 등을 맞았다… 체력 -3"]])
 
-	check("선택 전투에서 도망쳐도 기습이 돌아오지 않고, 그림자는 10걸음 뒤 다시", [room.chapter_wins, room.enc_next, room.hunt_art == null, room.hunt_at[room.room_pos] - room.steps], [1, -1, true, room.HUNT_WAIT])
+	check("선택 전투에서 도망쳐도 기습이 돌아오지 않고, 싸운 그림자만 10걸음 뒤 다시(다른 그림자는 그대로 떠돈다)",
+		[room.chapter_wins, room.enc_next, room.hunt_arts[0] == null, room.hunt_at[room.room_pos][0] - room.steps, room.hunt_arts[1] != null and room.hunt_arts[1].visible, room.fight_shade],
+		[1, -1, true, room.HUNT_WAIT, true, -1])
 	for i in room.HUNT_WAIT:
 		room._landed()
-	check("10걸음 걸으면 그림자가 다시 떠돈다", room.hunt_art != null, true)
+	check("10걸음 걸으면 그림자가 다시 둘 떠돈다", room.shades().size(), 2)
 	var exit: int = room.doors[0]
 	room.place_player(room.door_at(exit))
 	room.go_room(exit, false)
-	check("새 방에서 승수는 유지, 지난 방의 그림자는 따라오지 않는다", [room.chapter_wins, room.hunt_art == null], [1, true])
+	check("새 방에서 승수는 유지, 지난 방의 그림자는 따라오지 않는다", [room.chapter_wins, room.shades().is_empty()], [1, true])
 	room.place_player(room.door_at(room.OPP[exit]))
 	room.go_room(room.OPP[exit], false)
-	check("다시 들어오면 그림자가 손오공에게서 떨어진 곳에 있고 기습은 없다",
-		[room.hunt_art != null, int(room._hunt_distances(room.NO_CELL, room.door_at(exit)).get(room.hunt_art.cell if room.hunt_art != null else room.NO_CELL, 0)) >= room.SHADE_FAR, room.enc_next, room.chapter_wins], [true, true, -1, 1])
+	var ed: Dictionary = room._hunt_distances(room.NO_CELL, room.door_at(exit))
+	check("다시 들어오면 그림자 둘이 손오공에게서 떨어진 곳에 있고 기습은 없다",
+		[room.shades().size(), room.shades().all(func(s): return int(ed.get(s.cell, 0)) >= room.SHADE_FAR), room.enc_next, room.chapter_wins], [2, true, -1, 1])
 	# 찌르면 사라진다: 바로 앞의 그림자를 Space로(싸우지 않는다)
-	var s1 = room.hunt_art
+	var s1 = room.hunt_arts[0]
 	if s1 != null:
 		var hd := Vector2i.ZERO
 		for d in room.D4:
@@ -1474,9 +1513,9 @@ func _encounters(room) -> void:
 		if not sts.is_empty():
 			var st = sts[0]
 			reach_cell = Vector2i(((st.tip() + Vector2(-hd) * st.reach + Vector2(1, 1)) / room.CS).floor())
-		check("앞에 그림자가 오면 오른쪽 아래 버튼이 '치기' · Space로 찌르면 여의봉이 앞 칸까지 늘어나고, 그림자는 흩어져 사라진다(싸우지 않는다, 10걸음 뒤 다른 곳에)",
-			btn + [reach_cell, room.fight_view == null, room.hunt_art == null, s1.fade >= 0.0, room.hunt_at[room.room_pos] - room.steps, room.hunt_cells[room.room_pos], room.chapter_wins],
-			[true, "치기", true, s1.cell, true, true, true, room.HUNT_WAIT, room.NO_CELL, wins0])
+		check("앞에 그림자가 오면 오른쪽 아래 버튼이 '치기' · Space로 찌르면 여의봉이 앞 칸까지 늘어나고, 그 그림자만 흩어져 사라진다(싸우지 않는다, 10걸음 뒤 다른 곳에)",
+			btn + [reach_cell, room.fight_view == null, room.hunt_arts[0] == null, s1.fade >= 0.0, room.hunt_at[room.room_pos][0] - room.steps, room.hunt_cells[room.room_pos][0], room.chapter_wins, room.hunt_arts[1] != null],
+			[true, "치기", true, s1.cell, true, true, true, room.HUNT_WAIT, room.NO_CELL, wins0, true])
 		var fxs: Array = []
 		var tw1 := 0.0
 		while fxs.is_empty() and tw1 < 0.5:
@@ -1486,7 +1525,7 @@ func _encounters(room) -> void:
 		var hit := [fxs.size()]
 		if not fxs.is_empty():
 			var fx = fxs[0]
-			hit.append_array([fx.at.distance_to(s1.position) <= 10.0, fx.embers.size(), s1.white > 0.0, room.position != Vector2.ZERO, fx.big])
+			hit.append_array([fx.at.distance_to(s1.position + Vector2(0, s1.MID_Y * room.K)) <= 10.0, fx.embers.size(), s1.white > 0.0, room.position != Vector2.ZERO, fx.big])
 		check("여의봉 끝이 닿으면 전투에서 요괴가 찌르기에 맞는 것과 같다: 흰 실루엣 · 닿은 자리 타격 불꽃과 불티 · 화면 툭(쓰러뜨리지 않는 찌르기 세기)",
 			hit, [1, true, FightView.EMBERS, true, true, false])
 		var t_end := Time.get_ticks_msec() + 700   # 진짜 시간으로(멈칫 동안은 시간 흐름이 0)
@@ -1498,7 +1537,7 @@ func _encounters(room) -> void:
 			[false, false, -1, false, Vector2.ZERO, [], 1.0])
 		room.swing_t = 0.0
 		var away: Vector2i = room.player_cell + room.DIRS[room.facing]
-		var whiff := [room.swing(), room.pose_row == room.ROW_THRUST, room.swing_t > 0.0, room.fight_view == null, room.swing(), room.hunt_art == null or room.hunt_art.cell != away]
+		var whiff := [room.swing(), room.pose_row == room.ROW_THRUST, room.swing_t > 0.0, room.fight_view == null, room.swing(), room.shade_at(away) == null]
 		var tw0 := 0.0
 		while tw0 < 0.3:
 			await process_frame
@@ -1511,7 +1550,7 @@ func _encounters(room) -> void:
 	room.start_fight()
 	room.end_fight("fled")
 	check("첫 승리 전에 도망치면 승수가 그대로이고 40걸음 뒤 기습이 남는다",
-		[room.chapter_wins, room.hunt_art == null, room.enc_next - room.room_steps], [3, true, room.ENC_QUIET])
+		[room.chapter_wins, room.shades().is_empty(), room.enc_next - room.room_steps], [3, true, room.ENC_QUIET])
 
 	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 +2 → 3단계 넷), 이기면 할 일 끝, 경험치 ×1.5
 	room.room_type[room.room_pos] = "elite"
@@ -1528,11 +1567,12 @@ func _encounters(room) -> void:
 	room.end_fight("won")
 	for i in room.HUNT_WAIT:
 		room._landed()
-	check("정예도 1승. 4번째 승리 보상은 전투 시작 기준, 다음 무리부터 전역 2단계", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1, room.chapter_wins, room.chapter_stage(), room.yogi, room.hunt_art.pack.size() if room.hunt_art != null else -1], [true, 3, 4, true, true, 3, false, 68, 4, 2, 1, 4])
-	room.start_fight()
-	check("정예 처치 후에는 일반 무리만", [room.fight_stage, room.fight_elite], [2, false])
+	check("정예도 1승. 4번째 승리 보상은 전투 시작 기준, 다음 무리부터 전역 2단계", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1, room.chapter_wins, room.chapter_stage(), room.yogi, room.shades().map(func(s): return s.pack.size())], [true, 3, 4, true, true, 3, false, 68, 4, 2, 1, [4, 4]])
+	var sf = room.hunt_arts[1]
+	room.start_fight(sf)
+	check("정예 처치 후에는 일반 무리만(닿은 그림자의 무리)", [room.fight_stage, room.fight_elite, room.fight_view.fight.foes().map(func(u): return u.kind) == sf.pack], [2, false, true])
 	room.end_fight("won")
-	check("선택 전투를 이겨도 기습은 없고, 그림자는 10걸음 뒤 다시", [room.chapter_wins, room.hunt_art == null, room.hunt_at[room.room_pos] - room.steps, room.enc_next], [5, true, room.HUNT_WAIT, -1])
+	check("선택 전투를 이겨도 기습은 없고, 싸운 그림자만 10걸음 뒤 다시", [room.chapter_wins, room.hunt_arts[1] == null, room.hunt_at[room.room_pos][1] - room.steps, room.enc_next, room.hunt_arts[0] != null], [5, true, room.HUNT_WAIT, -1, true])
 	room.room_type[room.room_pos] = "start"
 
 	# 쓰러지면: 새 던전, 파티 처음부터
@@ -1541,7 +1581,7 @@ func _encounters(room) -> void:
 	room.end_fight("lost")
 	await process_frame
 	check("쓰러지면 새 던전·파티 처음부터(Lv 1, 체력 30, 엽전 0)", [room.fight_view == null, room.world_seed != ws, room.party[0]["lv"], room.party[0]["hp"], room.coins, room.room_pos], [true, true, 1, 30, 0, Vector2i.ZERO])
-	check("새 던전은 승수·요기·선택 전투 초기화", [room.chapter_wins, room.chapter_stage(), room.yogi, room.hunt_cells.is_empty(), room.hunt_at.is_empty(), room.hunt_art == null], [0, 1, 0, true, true, true])
+	check("새 던전은 승수·요기·선택 전투 초기화", [room.chapter_wins, room.chapter_stage(), room.yogi, room.hunt_cells.is_empty(), room.hunt_at.is_empty(), room.shades().is_empty()], [0, 1, 0, true, true, true])
 	room.enc_on = false
 
 

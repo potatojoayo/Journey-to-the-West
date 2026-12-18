@@ -455,9 +455,9 @@ func cycle_palette() -> void:
 # ---------- 다시 짓기 ----------
 ## 같은 자리에서 다른 방(seed)으로 다시 짓는다
 func regenerate(seed_: int) -> void:
-	hunt_art = null  # 이전 방 그림은 아래에서 world와 함께 지운다
+	hunt_arts.fill(null)  # 이전 방 그림은 아래에서 world와 함께 지운다
 	if hunt_cells.has(room_pos) and room_seeds.get(room_pos) != seed_:
-		hunt_cells[room_pos] = NO_CELL  # R로 지형을 바꾸면 새 길 밖에서 다시 고른다
+		hunt_cells[room_pos] = _fresh_cells()  # R로 지형을 바꾸면 새 길 밖에서 다시 고른다
 	room_seed = seed_
 	room_seeds[room_pos] = seed_
 	for c in get_children():
@@ -2320,10 +2320,15 @@ func new_dungeon(seed_: int) -> void:
 ## 전투 뒤 ENC_QUIET걸음은 기습하지 않는다(다른 방에도 이어짐). 이긴 방에서는 떠도는 그림자에 닿을 때만 싸운다.
 const ENC_MIN := 5
 const HUNT_WAIT := 10     # 이긴 방: 전투가 끝나고 이만큼 걸으면 떠도는 그림자가 (다시) 나타난다
-const SHADE_SEE := 3.0    # 그림자가 손오공을 알아차리는 거리(칸)
+const SHADE_N := 2        # 이긴 방에 떠도는 그림자 수(하나만 있으면 방 구석에 있을 때 잘 안 보인다)
+const SHADE_APART := 12.0 # 그림자가 나타날 자리는 다른 그림자에게서 이만큼(칸) 넘게 떨어진 곳을 먼저
+const SHADE_KEEP := 8.0   # 떠돌 때 다른 그림자와 이만큼(칸) 안이면 더 가까워지는 칸으로는 가지 않는다
+const SHADE_SEE := 4.0    # 그림자가 손오공을 알아차리는 거리(칸)
 const SHADE_FAR := 5      # 그림자가 나타나는 자리: 손오공에게서 걸어서 이만큼 넘게 떨어진 길 밖
 const SHADE_WANDER_T := 0.9   # 떠돌 때 한 칸 옮기는 시간(초)
-const SHADE_CHASE_T := 0.4    # 다가올 때 한 칸(손오공 한 칸 HOP_T보다 훨씬 느려 달아날 수 있다)
+const SHADE_CHASE_T := 0.4    # 알아차리고 다가올 때 한 칸(손오공 한 칸 HOP_T보다 훨씬 느려 달아날 수 있다)
+const SHADE_BANG_T := 0.7     # 알아차린 '!'가 떠 있는 시간(전투 조우 '!'처럼 처음엔 크게 튀어나온다)
+const SHADE_BANG_GAP := 1.5   # 놓친 지 이만큼 지나야 다시 알아차릴 때 '!'를 띄운다(4칸 언저리에서 깜빡이지 않게)
 const SWING_T := 0.3      # Space 휘두르기 한 번(이 동안 다시 못 휘두른다)
 const ENC_DEAD := 16
 const ENC_QUIET := 40
@@ -2342,9 +2347,10 @@ var room_steps := 0       # 이 방에 들어선 뒤 걸음
 var enc_next := -1        # 이 방에서 다음 숨은 요괴가 나올 걸음(-1 없음)
 var last_fight := -1000000   # 마지막 전투가 끝난 걸음
 var chapter_wins := 0
-var hunt_cells := {}      # 첫 승리를 거둔 방 → 떠도는 그림자가 마지막으로 있던 칸(NO_CELL이면 새로 고른다). 이 방의 기습은 끝났다
-var hunt_at := {}         # 첫 승리를 거둔 방 → 그림자가 (다시) 나타나는 걸음(steps가 이만큼이 되면)
-var hunt_art: HuntArt     # 지금 방의 떠도는 그림자(없으면 null)
+var hunt_cells := {}      # 첫 승리를 거둔 방 → 그림자 SHADE_N마리가 저마다 마지막으로 있던 칸(NO_CELL이면 새로 고른다). 이 방의 기습은 끝났다
+var hunt_at := {}         # 첫 승리를 거둔 방 → 그림자마다 (다시) 나타나는 걸음(steps가 이만큼이 되면)
+var hunt_arts: Array = [] # 지금 방의 떠도는 그림자(자리 번호 HuntArt.slot마다, 없으면 null)
+var fight_shade := -1     # 지금 싸우는 그림자의 자리 번호(그림자와 싸우는 게 아니면 -1)
 var shade_rng := RandomNumberGenerator.new()
 var shade_told := false   # 그림자를 처음 봤을 때 한 번 알려 준다
 var swing_t := 0.0        # 휘두르는 중(남은 초). 이 동안은 다시 못 휘두른다
@@ -2425,50 +2431,116 @@ func _hunt_distances(block := NO_CELL, from := NO_CELL) -> Dictionary:
 	return dist
 
 
-## 그림자가 나타날 자리: 손오공에게서 걸어서 SHADE_FAR걸음 넘게 떨어진 길 밖 빈 땅, SHADE_FAR+2걸음쯤을 먼저(같으면 방 seed로)
-func _shade_spot(from := NO_CELL) -> Vector2i:
+## 그림자가 나타날 자리: 손오공에게서 걸어서 SHADE_FAR걸음 넘게 떨어진 길 밖 빈 땅. 다른 그림자(others)에게서
+## SHADE_APART칸 넘게 떨어진 곳을 먼저(모자라면 가장 먼 곳), 그다음 손오공에게서 SHADE_FAR+2걸음쯤을(같으면 방 seed로)
+func _shade_spot(from := NO_CELL, others: Array = []) -> Vector2i:
 	var dist := _hunt_distances(NO_CELL, from)
 	var best := NO_CELL
 	var best_s := 1 << 40
 	for c in dist:
-		if dist[c] < 3 or not _hunt_ground(c):
+		if dist[c] < 3 or not _hunt_ground(c) or others.has(c):
 			continue
 		var s: int = absi(dist[c] - SHADE_FAR - 2) * 1000 + cell_hash(c.x, c.y, room_seed + steps) % 1000
 		if dist[c] < SHADE_FAR:
-			s += 1000000
+			s += 100000000
+		var near := SHADE_APART
+		for o in others:
+			near = minf(near, Vector2(c).distance_to(Vector2(o)))
+		s += int(ceilf(SHADE_APART - near)) * 100000
 		if s < best_s:
 			best_s = s
 			best = c
 	return best
 
 
-## 이긴 방이고 나타날 걸음(hunt_at)이 됐으면 떠도는 그림자를 둔다. 다시 들어오면 마지막 칸에서(손오공에게 너무 가까우면 새 자리).
-## 무리는 나타날 때 챕터의 지금 단계로 정하고, 그 무리가 그대로 싸운다. from: 거리를 잴 칸(기본은 손오공 칸, 옆 방에서 들어올 땐 처음 디딜 칸)
-func _restore_hunt(replace := false, from := NO_CELL) -> void:
-	if hunt_art != null:
-		hunt_art.hide()
-		hunt_art.queue_free()
-		hunt_art = null
+## 첫 승리를 거둔 방의 그림자 자리들: 모두 새로 고른다
+static func _fresh_cells() -> Array:
+	var a := []
+	a.resize(SHADE_N)
+	a.fill(NO_CELL)
+	return a
+
+
+## 지금 방에 나와 있는 그림자들
+func shades() -> Array:
+	return hunt_arts.filter(func(s): return s != null)
+
+
+## c 칸에 보이는 그림자(없으면 null)
+func shade_at(c: Vector2i) -> HuntArt:
+	for s in shades():
+		if s.visible and s.cell == c:
+			return s
+	return null
+
+
+## 이긴 방이면 나타날 걸음(hunt_at)이 된 그림자들을 다시 둔다(방에 들어올 때 · 싸움이 끝났을 때). 마지막 칸에서,
+## 손오공에게 너무 가까우면(SHADE_FAR걸음 안) 다른 그림자와 떨어진 새 자리. from: 거리를 잴 칸(기본은 손오공 칸, 옆 방에서 들어올 땐 처음 디딜 칸)
+func _restore_hunt(from := NO_CELL) -> void:
+	for s in shades():
+		s.hide()
+		s.queue_free()
+	hunt_arts.clear()
+	hunt_arts.resize(SHADE_N)
 	if not hunt_cells.has(room_pos) or room_type.get(room_pos, "field") in ["rest", "boss"]:
 		return
-	if steps < int(hunt_at.get(room_pos, 0)):
-		return
-	var c: Vector2i = hunt_cells[room_pos]
-	if replace or c == NO_CELL or not _hunt_ground(c) or int(_hunt_distances(NO_CELL, from).get(c, 0)) < SHADE_FAR:
-		c = _shade_spot(from)
-		hunt_cells[room_pos] = c
+	var cells: Array = hunt_cells[room_pos]
+	var dist := _hunt_distances(NO_CELL, from)
+	for i in SHADE_N:
+		var c: Vector2i = cells[i]
+		if c != NO_CELL and (not _hunt_ground(c) or int(dist.get(c, 0)) < SHADE_FAR):
+			cells[i] = NO_CELL
+	for i in SHADE_N:
+		if steps >= int(hunt_at[room_pos][i]):
+			_spawn_shade(i, from)
+
+
+## i번째 그림자를 둔다: 마지막 칸이 없으면(NO_CELL) 새 자리(_shade_spot, 다른 그림자에게서 멀리).
+## 무리는 나타날 때 챕터의 지금 단계로 정하고, 그 무리가 그대로 싸운다
+func _spawn_shade(i: int, from := NO_CELL) -> void:
+	var cells: Array = hunt_cells[room_pos]
+	var c: Vector2i = cells[i]
+	if c == NO_CELL:
+		var others := []
+		for j in SHADE_N:
+			if j != i and cells[j] != NO_CELL:
+				others.append(cells[j])
+		c = _shade_spot(from, others)
+		cells[i] = c
 	if c == NO_CELL:
 		return
 	shade_rng.seed = cell_hash(c.x, c.y, room_seed + steps)
-	hunt_art = HuntArt.new()
-	hunt_art.room = self
-	hunt_art.cell = c
-	hunt_art.from = c
-	hunt_art.to = c
-	hunt_art.position = foot(c)
-	hunt_art.pack = Fight.new(self, cell_hash(c.x, c.y, room_seed + chapter_wins)).pick_foes(chapter_stage())
-	hunt_art.visible = enc_on
-	world.add_child(hunt_art)
+	var s := HuntArt.new()
+	s.room = self
+	s.slot = i
+	s.cell = c
+	s.from = c
+	s.to = c
+	s.position = foot(c)
+	s.pack = Fight.new(self, cell_hash(c.x, c.y, room_seed + chapter_wins)).pick_foes(chapter_stage())
+	s.visible = enc_on
+	hunt_arts[i] = s
+	world.add_child(s)
+
+
+## i번째 그림자가 물러났다(쫓아냈다 · 싸웠다): HUNT_WAIT걸음 뒤 다른 곳에 다시 나타난다. 그 그림(없으면 null)을 돌려준다
+func _shade_gone(i: int) -> HuntArt:
+	var s: HuntArt = hunt_arts[i] if i < hunt_arts.size() else null
+	if i < hunt_arts.size():
+		hunt_arts[i] = null
+	hunt_cells[room_pos][i] = NO_CELL
+	hunt_at[room_pos][i] = steps + HUNT_WAIT
+	return s
+
+
+## 싸움이 끝났다: 싸운 그림자는 물러나고, 숨겨 둔 다른 그림자는 다시 떠돈다(손오공에게 너무 가까우면 떨어진 새 자리)
+func _after_shade_fight() -> void:
+	if fight_shade >= 0 and hunt_cells.has(room_pos):
+		var s := _shade_gone(fight_shade)
+		if s != null:
+			s.queue_free()
+	fight_shade = -1
+	_restore_hunt()
 
 
 ## 손오공이 칸에 내려앉았다: 방 안이면 한 걸음 세고, 숨은 요괴 걸음이 되면 싸운다.
@@ -2486,15 +2558,22 @@ func _landed() -> void:
 	if not enc_on:
 		return
 	if hunt_cells.has(room_pos):
-		if hunt_art == null and steps >= int(hunt_at.get(room_pos, 0)):
-			_restore_hunt(true)
-			if hunt_art != null and not shade_told:
-				shade_told = true
-				bubbles.say("lead", [[["그림자가 떠돈다… 닿으면 싸운다. 바로 앞에서 Space로 찌르면 사라진다."], "", 6]])
-		elif hunt_art != null and hunt_art.visible and player_cell == hunt_art.cell:
-			start_fight()
+		for i in SHADE_N:
+			if i < hunt_arts.size() and hunt_arts[i] == null and steps >= int(hunt_at[room_pos][i]):
+				_spawn_shade(i)
+				if hunt_arts[i] != null and not shade_told:
+					shade_told = true
+					bubbles.say("lead", [[["그림자가 떠돈다… 닿으면 싸운다. 바로 앞에서 Space로 찌르면 사라진다."], "", 6]])
+		var s := shade_at(player_cell)
+		if s != null:
+			start_fight(s)
 	elif enc_next >= 0 and room_steps >= enc_next:
 		start_fight()
+
+
+## 그림자가 손오공을 본다: 손오공이 방 안 SHADE_SEE칸 안
+func shade_sees(s: HuntArt) -> bool:
+	return in_map(player_cell) and Vector2(s.cell).distance_to(Vector2(player_cell)) <= SHADE_SEE
 
 
 ## 그림자가 멈춰 있어야 할 때: 싸우는 중·창·살펴보기·전체 지도·방 넘어가기
@@ -2503,38 +2582,61 @@ func shade_paused() -> bool:
 
 
 ## 그림자의 다음 칸. 손오공이 방 안 SHADE_SEE칸 안이면 걸어서 가까워지는 칸(길 위도 간다),
-## 아니면 길 밖 빈 땅을 떠돈다(바로 전 칸으로 되돌아가지 않고, 가끔 멈춘다). 제자리면 멈춘다
+## 아니면 길 밖 빈 땅을 떠돈다(바로 전 칸으로 되돌아가지 않고, 가끔 멈춘다. 다른 그림자와 SHADE_KEEP칸 안이면 더 가까워지지 않는다).
+## 다른 그림자가 있는(들어가는) 칸으로는 가지 않는다. 제자리면 멈춘다
 func shade_next(s: HuntArt) -> Vector2i:
-	if in_map(player_cell) and Vector2(s.cell).distance_to(Vector2(player_cell)) <= SHADE_SEE:
+	if shade_sees(s):
 		var dist := _hunt_distances()
 		var best := s.cell
 		var bd: int = dist.get(s.cell, 1 << 20)
 		for d in D4:
 			var n: Vector2i = s.cell + d
-			if dist.has(n) and dist[n] < bd:
+			if dist.has(n) and dist[n] < bd and not _shade_taken(s, n):
 				best = n
 				bd = dist[n]
 		s.chasing = best != s.cell
 		if s.chasing:
 			return best
 	s.chasing = false
-	var opts: Array[Vector2i] = []
+	var opts := []
 	for d in D4:
 		var n: Vector2i = s.cell + d
-		if n != s.prev and n != player_cell and _hunt_ground(n):
+		if n != s.prev and n != player_cell and _hunt_ground(n) and not _shade_taken(s, n):
 			opts.append(n)
+	var apart := opts.filter(func(n): return _shade_apart(s, n))
+	if not apart.is_empty():
+		opts = apart
 	if opts.is_empty():
-		return s.prev if s.prev != NO_CELL and s.prev != player_cell and in_map(s.prev) and walkable(s.prev) else s.cell
+		return s.prev if s.prev != NO_CELL and s.prev != player_cell and in_map(s.prev) and walkable(s.prev) and not _shade_taken(s, s.prev) else s.cell
 	if shade_rng.randf() < 0.25:
 		return s.cell
 	return opts[shade_rng.randi() % opts.size()]
 
 
+## 다른 그림자가 n 칸에 있거나 들어가는 중이다
+func _shade_taken(s: HuntArt, n: Vector2i) -> bool:
+	for o in shades():
+		if o != s and (o.cell == n or o.to == n):
+			return true
+	return false
+
+
+## 떠도는 그림자가 n 칸으로 가도 다른 그림자들과 떨어져 있다(SHADE_KEEP칸 넘게, 아니면 지금보다 가까워지지 않는다)
+func _shade_apart(s: HuntArt, n: Vector2i) -> bool:
+	for o in shades():
+		if o == s:
+			continue
+		var d_new := Vector2(n).distance_to(Vector2(o.cell))
+		if d_new < SHADE_KEEP and d_new < Vector2(s.cell).distance_to(Vector2(o.cell)):
+			return false
+	return true
+
+
 ## 그림자가 새 칸에 들어섰다: 자리를 기억하고, 손오공 칸이면 싸운다
 func shade_moved(s: HuntArt) -> void:
-	hunt_cells[room_pos] = s.cell
+	hunt_cells[room_pos][s.slot] = s.cell
 	if s.cell == player_cell and in_map(player_cell) and not shade_paused():
-		start_fight()
+		start_fight(s)
 
 
 ## 찌르기 모션(FightView._pose + _lunge와 같다): 두 손으로 여의봉을 내민 자세(ROW_THRUST)로 d쪽으로 LUNGE픽셀
@@ -2557,27 +2659,32 @@ func _thrust(d: Vector2i) -> void:
 		_show_frame())
 
 
-## 손오공 바로 앞 칸에 그림자가 있다(그 칸으로 들어오는 중이어도)
-func shade_in_front() -> bool:
-	if hunt_art == null or not hunt_art.visible or fight_view != null:
-		return false
+## 손오공 바로 앞 칸의 그림자(그 칸으로 들어오는 중이어도, 없으면 null)
+func shade_front() -> HuntArt:
+	if fight_view != null:
+		return null
 	var front: Vector2i = player_cell + DIRS[facing]
-	return hunt_art.cell == front or (hunt_art.move < 1.0 and hunt_art.to == front)
+	for s in shades():
+		if s.visible and (s.cell == front or (s.move < 1.0 and s.to == front)):
+			return s
+	return null
+
+
+func shade_in_front() -> bool:
+	return shade_front() != null
 
 
 ## Space(앞에 열 것이 없을 때): 바라보는 쪽으로 찌른다(전투의 찌르기 자세, 여의봉이 앞 칸까지 늘어난다).
 ## 바로 앞의 그림자를 맞히면(전투에서 요괴가 찌르기에 맞는 타격감 그대로, _shade_hit) 그림자는 흩어져 사라지고 싸우지 않는다.
-## HUNT_WAIT걸음 뒤 다른 곳에 다시 나타난다
+## 그 그림자만 HUNT_WAIT걸음 뒤 다른 곳에 다시 나타난다(다른 그림자는 그대로 떠돈다)
 func swing() -> bool:
 	if swing_t > 0.0 or fight_view != null or starting_fight or not in_map(player_cell):
 		return false
 	swing_t = SWING_T
 	_thrust(DIRS[facing])
-	if shade_in_front():
-		var s := hunt_art
-		hunt_art = null
-		hunt_cells[room_pos] = NO_CELL
-		hunt_at[room_pos] = steps + HUNT_WAIT
+	var s := shade_front()
+	if s != null:
+		_shade_gone(s.slot)
 		s.vanish(StaffArt.OUT_T + FightView.WHITE_T)   # 여의봉 끝이 닿아 맞고(흰 실루엣), 곧 흩어진다
 		_shade_hit(s, DIRS[facing])
 		return true
@@ -2593,7 +2700,7 @@ func _shade_hit(s: HuntArt, d: Vector2i) -> void:
 	var fx := HitFx.new()
 	fx.room = self
 	fx.dir = Vector2(d)
-	fx.at = (s.position + Vector2(0, -1) - fx.dir * 8.0).round()
+	fx.at = (s.position + Vector2(0, HuntArt.MID_Y * K) - fx.dir * 8.0).round()
 	add_child(fx)
 	s.white = FightView.WHITE_T
 	await FightView.hit_stop(get_tree(), FightView.STOP_POKE)
@@ -2605,7 +2712,8 @@ static func yogi_mul(st: int, pct: int) -> float:
 
 
 ## 전투를 시작할 때 무리와 보상을 정한다. 이겨서 오른 단계는 다음 전투부터 적용한다.
-func start_fight() -> void:
+## shade: 닿은 떠도는 그림자(그 무리와 싸운다). 싸우는 동안 그림자들은 숨긴다
+func start_fight(shade: HuntArt = null) -> void:
 	if fight_view != null or starting_fight:
 		return
 	bubbles.clear()
@@ -2635,9 +2743,10 @@ func start_fight() -> void:
 	h.pas = m.pas.duplicate()
 	_use_charms(h)
 	h.face = DIRS[facing]
-	var kinds := hunt_art.pack if hunt_art != null and not elite else f.pick_foes(fight_stage)
-	if hunt_art != null:
-		hunt_art.hide()
+	var kinds := shade.pack if shade != null and not elite else f.pick_foes(fight_stage)
+	fight_shade = shade.slot if shade != null else -1
+	for s in shades():
+		s.hide()
 	var area := f.setup(h, kinds, Vector2i(MW, MH), elite)
 	# 이 무리의 장비(무리마다 35%쯤 하나, 정예는 꼭)는 요괴 하나가 지닌다(정예가 있으면 정예): 쓰러지면 그 칸에 떨어진다
 	var drop := Items.drop(loot_rng, mini(fight_stage, LAST_STAGE), elite)
@@ -2794,13 +2903,14 @@ func end_fight(how: String) -> void:
 			var msg := "온 산의 요기가 짙어졌다… %d단계" % stage if stage <= LAST_STAGE else "요기가 폭주한다! +%d" % (stage - LAST_STAGE)
 			says.append([[msg], "", 6])
 		if not hunt_cells.has(room_pos) and room_type.get(room_pos, "field") not in ["rest", "boss"]:
-			hunt_cells[room_pos] = NO_CELL   # 첫 승리: 이 방의 기습은 끝, 이제 떠도는 그림자
-		if hunt_cells.has(room_pos):
-			hunt_at[room_pos] = steps + HUNT_WAIT
-		_restore_hunt(true)
-	elif hunt_cells.has(room_pos):   # 선택 전투에서 도망쳐도 이 방은 계속 안전하다. 그림자는 HUNT_WAIT걸음 뒤 다시
-		hunt_at[room_pos] = steps + HUNT_WAIT
-		_restore_hunt(true)
+			hunt_cells[room_pos] = _fresh_cells()   # 첫 승리: 이 방의 기습은 끝, 이제 떠도는 그림자들(HUNT_WAIT걸음 뒤)
+			var at := []
+			for i in SHADE_N:
+				at.append(steps + HUNT_WAIT)
+			hunt_at[room_pos] = at
+		_after_shade_fight()
+	elif hunt_cells.has(room_pos):   # 선택 전투에서 도망쳐도 이 방은 계속 안전하다. 싸운 그림자는 HUNT_WAIT걸음 뒤 다시
+		_after_shade_fight()
 	elif room_type.get(room_pos, "field") not in ["rest", "boss"]:
 		enc_next = room_steps + ENC_QUIET
 	if empty_say:   # 싸우는 동안 빈 방으로 확정됐다
@@ -2941,7 +3051,7 @@ func go_room(x: int, hop := true) -> void:
 	facing = DIRS.find(D4[x])   # 가던 쪽을 보고 선다
 	_show_frame()
 	_enc_plan(e, door_at(e) + side)
-	_restore_hunt(false, door_at(e) + side)   # 그림자는 들어온 자리에서 떨어진 곳에
+	_restore_hunt(door_at(e) + side)   # 그림자는 들어온 자리에서 떨어진 곳에
 	if hop:
 		_start_hop(D4[x])
 
@@ -3177,8 +3287,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_yogi(posmod(yogi + (-1 if event.shift_pressed else 1), YOGI_MAX + 1))
 			KEY_E:
 				enc_on = not enc_on
-				if hunt_art != null:
-					hunt_art.visible = enc_on
+				for s in shades():
+					s.visible = enc_on
 				show_toast("숨은 요괴: " + ("나온다" if enc_on else "안 나온다(방 둘러보기)"))
 			KEY_B:
 				if in_map(player_cell) and hop_t < 0.0 and not full_map.visible:
@@ -3258,8 +3368,9 @@ func look_people() -> Array:
 	if fight_view != null:
 		return fight_view.fight.units.filter(func(u): return u.alive()).map(func(u): return u.cell)
 	var out := [player_cell]
-	if hunt_art != null and hunt_art.visible:   # 떠도는 그림자(어둠 속에서도 붉은 눈은 보인다)
-		out.append(hunt_art.cell)
+	for s in shades():   # 떠도는 그림자(어둠 속에서도 붉은 눈은 보인다)
+		if s.visible:
+			out.append(s.cell)
 	var seen := {}
 	for c in obj_cells:
 		var kind: String = obj_cells[c]
@@ -3314,8 +3425,9 @@ func look_info(c: Vector2i) -> Dictionary:
 		if not bs.is_empty():
 			out.lines.append("다음 전투: " + ", ".join(bs))
 		return out
-	if hunt_art != null and hunt_art.visible and c == hunt_art.cell:   # 어둠 속이어도 붉은 눈은 보인다
-		return {"title": "떠도는 그림자", "slot": 6, "sub": "선택 전투 · %d마리" % hunt_art.pack.size(),
+	var sh := shade_at(c)
+	if sh != null:   # 어둠 속이어도 붉은 눈은 보인다
+		return {"title": "떠도는 그림자", "slot": 6, "sub": "선택 전투 · %d마리" % sh.pack.size(),
 			"lines": ["닿으면 싸운다. 가까이 가면 다가온다", "바로 앞에 왔을 때 Space로 찌르면 사라진다", "(10걸음 뒤 다른 곳에 다시 나타난다)"]}
 	if fow_on and not fow_goal.is_empty() and fow_goal[_cell_fi(c)] > 0.5:
 		return {"title": "어둠", "lines": ["아직 밝히지 않은 곳이다"]}
@@ -4500,11 +4612,14 @@ class HudArt extends Control:
 			draw_rect(Rect2(o + Vector2(q), Vector2.ONE), color)
 
 
-## 떠도는 그림자(이긴 방의 선택 전투): 길 밖을 천천히 떠도는 검은 그림자와 붉은 눈. 몸은 땅 무늬를 가리고,
+## 떠도는 그림자(이긴 방의 선택 전투, 방마다 SHADE_N마리가 서로 떨어져): 길 밖을 천천히 떠도는 검은 그림자와 붉은 눈. 땅에 고인 그림자에서 옅은 두건 모양이
+## 손오공 키만큼 피어오르고, 눈은 손오공 눈동자와 같은 높이(같은 줄에 선 것이 보이게). 몸은 땅 무늬를 가리고,
 ## 눈(Eyes)은 어둠 막 위에 그려 아직 안 밝힌 어둠 속에서도 보인다. 떠돌 때는 눈이 작고 가끔 깜빡, 다가올 때는 크게 뜬 채.
+## 손오공이 SHADE_SEE칸 안에 들어오면 알아차려 머리 위에 '!'가 튀어나오고 곧바로(SHADE_CHASE_T) 다가온다.
 ## 칸에서 칸으로 SHADE_WANDER_T(다가올 땐 SHADE_CHASE_T)에 걸쳐 옮기고, 반을 넘으면 그 칸에 있는 것으로 친다(cell)
 class HuntArt extends Node2D:
 	var room: RoomDesign
+	var slot := 0                # 방의 몇 번째 그림자(hunt_arts · hunt_cells · hunt_at 자리)
 	var cell: Vector2i
 	var from: Vector2i
 	var to: Vector2i
@@ -4518,13 +4633,36 @@ class HuntArt extends Node2D:
 	var fade := -1.0             # 흩어지는 중(초, -1 = 아니다). VANISH_T 동안 옅어지며 몸이 줄고 요기 점이 흩어진다
 	var fade_wait := 0.0         # 흩어지기 전에 기다릴 초(여의봉 끝이 닿아 흰 실루엣이 지날 때까지)
 	var white := 0.0             # 맞은 흰 실루엣 남은 초(전투 FightView.WHITE_T와 같다, 멈칫 동안은 그대로)
+	var alert := false           # 손오공을 보고 있다
+	var lost := RoomDesign.SHADE_BANG_GAP   # 손오공을 놓친 지(초): 처음 알아차릴 때는 '!'
+	var bang := 0.0              # 머리 위 '!' 남은 초
 	const VANISH_T := 0.35
+	## 그림(도트, 그림자 자리 = 발 자리에서 1도트 위 기준). 손오공 그림은 발에서 17도트 위가 꼭대기, 눈동자는 7번째 줄(발에서 10도트 위)
+	const EYE_Y := -9            # 작은 눈 줄 = 손오공 눈동자 줄. 크게 뜬 눈은 한 줄 위까지(-10 ~ -9)
+	const MID_Y := -5            # 몸 가운데(찔렸을 때 맞는 자리)
+	const BODY := [[-13, 2], [-12, 4], [-11, 5], [-10, 5], [-9, 5], [-8, 5], [-7, 4], [-6, 4], [-5, 3], [-4, 3]]   # 두건(옅게) [줄, 반너비]
+	const POOL := [[-3, 4], [-2, 6], [-1, 7], [0, 7], [1, 6], [2, 4]]   # 땅에 고인 그림자
 
 	func _ready() -> void:
 		eyes = Eyes.new()
 		eyes.s = self
 		eyes.z_index = 6   # 어둠 막(5) 위
 		add_child(eyes)
+
+	## 알아차리기: 손오공이 보이게 된 순간 곧바로 다가오기 시작하고, 놓친 지 SHADE_BANG_GAP이 지났으면 '!'를 띄운다
+	func notice(sees: bool, delta: float) -> void:
+		bang = maxf(0.0, bang - delta)
+		if sees and not alert:
+			alert = true
+			chasing = true   # 옮기던 걸음도 빨라지고 눈을 크게 뜬다
+			rest = minf(rest, 0.0)
+			if lost >= RoomDesign.SHADE_BANG_GAP:
+				bang = RoomDesign.SHADE_BANG_T
+		elif not sees:
+			if alert:
+				lost = 0.0
+			alert = false
+			lost += delta
 
 	## 찔렸다: 그 자리에 멈춰 wait초 뒤부터 흩어져 사라진다(방은 이미 이 그림자를 놓았다)
 	func vanish(wait: float) -> void:
@@ -4547,6 +4685,7 @@ class HuntArt extends Node2D:
 			eyes.queue_redraw()
 			return
 		if not room.shade_paused():
+			notice(room.shade_sees(self), delta)
 			if move < 1.0:
 				move = minf(1.0, move + delta / (RoomDesign.SHADE_CHASE_T if chasing else RoomDesign.SHADE_WANDER_T))
 				if move >= 0.5 and cell != to:
@@ -4576,32 +4715,35 @@ class HuntArt extends Node2D:
 	func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * RoomDesign.K)
 		var g := clampf(fade / VANISH_T, 0.0, 1.0) if fade >= 0.0 and fade_wait <= 0.0 else 0.0   # 흩어진 정도
-		for r in [[-3, 4], [-2, 6], [-1, 7], [0, 7], [1, 6], [2, 4]]:
-			var w := roundi(r[1] * (1.0 - g))
-			draw_rect(Rect2(-w, r[0], w * 2 + 1, 1), RoomDesign.ix(4) if white > 0.0 else RoomDesign.ix(0, 0.93))
-		if g > 0.0:   # 흩어진다: 요기 점이 사방으로 튄다
+		for part in [[BODY, 0.6], [POOL, 0.93]]:
+			for r in part[0]:
+				var w := roundi(r[1] * (1.0 - g))
+				draw_rect(Rect2(-w, r[0], w * 2 + 1, 1), RoomDesign.ix(4) if white > 0.0 else RoomDesign.ix(0, part[1]))
+		if g > 0.0:   # 흩어진다: 요기 점이 몸 가운데에서 사방으로 튄다
 			for i in 8:
 				var a := TAU * i / 8.0 + 0.4
-				draw_rect(Rect2((Vector2.from_angle(a) * (3.0 + g * 9.0)).round(), Vector2.ONE), RoomDesign.ix(6, 1.0 - g))
+				draw_rect(Rect2((Vector2(0, MID_Y) + Vector2.from_angle(a) * (3.0 + g * 9.0)).round(), Vector2.ONE), RoomDesign.ix(6, 1.0 - g))
 			return
-		for i in 3:   # 위로 피어오르는 요기 한 점씩
+		for i in 3:   # 두건 위로 피어오르는 요기 한 점씩
 			var ph := fmod(age * 0.8 + i / 3.0, 1.0)
-			draw_rect(Rect2(-4 + i * 4, -4 - ph * 7, 1, 1), RoomDesign.ix(6, 0.6 * (1.0 - ph)))
+			draw_rect(Rect2(-3 + i * 3, -14 - ph * 6, 1, 1), RoomDesign.ix(6, 0.6 * (1.0 - ph)))
 
 	class Eyes extends Node2D:
 		var s: HuntArt
 
 		func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * RoomDesign.K)
-			if s.fade >= 0.0:   # 찔렸다: 놀라 크게 뜬 채 흩어진다
+			if s.fade >= 0.0 or s.chasing:   # 찔렸다(놀라 흩어진다) · 다가온다: 크게 뜬 채
 				for x in [-4, 2]:
-					draw_rect(Rect2(x, -2, 2, 2), RoomDesign.ix(6))
-			elif s.chasing:   # 다가온다: 크게 뜬 채
-				for x in [-4, 2]:
-					draw_rect(Rect2(x, -2, 2, 2), RoomDesign.ix(6))
+					draw_rect(Rect2(x, HuntArt.EYE_Y - 1, 2, 2), RoomDesign.ix(6))
 			elif fmod(s.age, 2.4) < 1.9:
 				for x in [-3, 2]:
-					draw_rect(Rect2(x, -1, 2, 1), RoomDesign.ix(6))
+					draw_rect(Rect2(x, HuntArt.EYE_Y, 2, 1), RoomDesign.ix(6))
+			if s.bang > 0.0 and s.fade < 0.0:   # 알아차린 '!': 전투 조우 '!'처럼 처음엔 크게(4배 → 3배) 튀어나왔다가 제 크기로, 두건 위에
+				var e := RoomDesign.SHADE_BANG_T - s.bang
+				var dot := 4.0 if e < 0.06 else (3.0 if e < 0.12 else 2.0)
+				draw_set_transform(Vector2.ZERO)
+				FightView.pix_pattern(self, Vector2(0, (HuntArt.BODY[0][0] - 2) * RoomDesign.K - 5 - (dot - 2.0) * 3.0), FightView.BANG, dot)
 
 
 ## 필드의 타격 효과(그림자를 찔렀을 때): 전투 타격과 같은 그림 — 타격 불꽃(FightView.draw_burst) · 불티 · 섬광 빛무리(더하기 빛) ·
