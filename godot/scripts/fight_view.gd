@@ -827,8 +827,13 @@ func _whiten(u: Fight.Unit) -> void:
 
 ## 멈칫: 시간 흐름을 0으로 두었다가(그림·트윈·화면 툭이 모두 그 자리에 선다) 진짜 시간으로 t초 뒤 되돌린다
 func _hit_stop(t: float) -> void:
+	await hit_stop(get_tree(), t)
+
+
+## 멈칫(전투 밖 필드에서도 쓴다): 시간 흐름을 0으로 두었다가 진짜 시간으로 t초 뒤 되돌린다
+static func hit_stop(tree: SceneTree, t: float) -> void:
 	Engine.time_scale = 0.0
-	await get_tree().create_timer(t, true, false, true).timeout
+	await tree.create_timer(t, true, false, true).timeout
 	Engine.time_scale = 1.0
 
 
@@ -1864,6 +1869,68 @@ static func draw_burst(ci: CanvasItem, p: Vector2, t: float, big: bool) -> void:
 		pix_pattern(ci, p, BURST_MID, 2.0)
 
 
+## 타격 효과를 전투 밖(필드에서 그림자를 찌를 때)에서도 같은 그림으로 쓰도록 모은 것: 불꽃 수명 · 불티 · 섬광
+static func burst_life(big: bool) -> float:
+	return 0.22 if big else 0.18
+
+
+## 불티: 친 쪽(dir)으로 부채꼴로 튀어 올랐다가 중력으로 떨어진다 {p, v(픽셀/초), t, life}
+static func new_embers(p: Vector2, dir: Vector2, big: bool) -> Array:
+	var out := []
+	for i in (8 if big else EMBERS):
+		var a := dir.angle() + randf_range(-1.1, 1.1)
+		var v := Vector2.from_angle(a) * randf_range(70.0, 150.0) * (1.25 if big else 1.0) + Vector2(0, -randf_range(40.0, 100.0))
+		out.append({"p": p, "v": v, "t": 0.0, "life": randf_range(0.3, 0.5) * (1.2 if big else 1.0)})
+	return out
+
+
+## 불티를 delta만큼 움직이고 다 산 것을 뺀 목록
+static func tick_embers(list: Array, delta: float) -> Array:
+	for e in list:
+		e.v.y += EMBER_G * delta
+		e.p += e.v * delta
+		e.t += delta
+	return list.filter(func(e): return e.t < e.life)
+
+
+## 불티: 처음엔 흰빛, 곧 금빛, 끝에는 깜빡이며 사라진다(도트 칸에 맞춰)
+static func draw_embers(ci: CanvasItem, list: Array) -> void:
+	for e in list:
+		var k: float = e.t / e.life
+		if k > 0.7 and int(e.t * 30.0) % 2 == 1:
+			continue
+		ci.draw_rect(Rect2((e.p / 2.0).floor() * 2.0, Vector2(2, 2)), RoomDesign.ix(4 if k < 0.3 else 7))
+
+
+static func flash_dur(big: bool) -> float:
+	return FLASH_T * (1.3 if big else 1.0)
+
+
+## 섬광 f = {p, t, big}이 어두운 방(요기)에 잠깐 켜는 빛 Vector4(x, y, 반경, 세기)
+static func flash_light(f: Dictionary) -> Vector4:
+	var k: float = 1.0 - f.t / flash_dur(f.big)
+	return Vector4(f.p.x, f.p.y, FLASH_LIGHT_R * (1.4 if f.big else 1.0) * (0.4 + 0.6 * k), k)
+
+
+## 섬광 빛무리(더하기 빛 그림 위에)
+static func draw_flash(ci: CanvasItem, tex: Texture2D, f: Dictionary) -> void:
+	var k: float = 1.0 - f.t / flash_dur(f.big)
+	var r: float = FLASH_R * (1.5 if f.big else 1.0)
+	glow(ci, tex, f.p, r * (0.8 + 0.2 * k), 0.5 * k * k, Shine.WARM)
+	glow(ci, tex, f.p, r * 0.35, 0.9 * k * k, Shine.HOT)
+
+
+## 불티마다 작은 빛무리(더하기 빛 그림 위에)
+static func draw_ember_glows(ci: CanvasItem, tex: Texture2D, list: Array) -> void:
+	for e in list:
+		glow(ci, tex, (e.p / 2.0).floor() * 2.0 + Vector2(1, 1), 7.0, 0.45 * (1.0 - e.t / e.life), Shine.WARM)
+
+
+static func glow(ci: CanvasItem, tex: Texture2D, p: Vector2, r: float, a: float, c: Color) -> void:
+	if a > 0.0:
+		ci.draw_texture_rect(tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(c.r, c.g, c.b, a))
+
+
 ## 체력 몫 색: 2/3 넘으면 3번(초록), 1/3 넘으면 7번(금빛 주황: 요기 어둠에도 바래지 않는다), 그 아래 6번(빨강)
 static func hp_slot(hp: int, mx: int) -> int:
 	if hp * 3 > mx * 2:
@@ -2495,10 +2562,9 @@ class Shine extends Node2D:
 		var lights := []
 		for f in flashes:
 			f.t += delta
-		flashes = flashes.filter(func(f): return f.t < _dur(f))
+		flashes = flashes.filter(func(f): return f.t < FightView.flash_dur(f.big))
 		for f in flashes:
-			var k: float = 1.0 - f.t / _dur(f)
-			lights.append(Vector4(f.p.x, f.p.y, FightView.FLASH_LIGHT_R * (1.4 if f.big else 1.0) * (0.4 + 0.6 * k), k))
+			lights.append(FightView.flash_light(f))
 		view.room.flash_lights = lights
 		var top = view.top
 		if top.staff_on and not was_on:   # 새로 뻗기 시작
@@ -2512,17 +2578,10 @@ class Shine extends Node2D:
 			trail_a = maxf(0.0, trail_a - delta / 0.25)
 		queue_redraw()
 
-	func _dur(f: Dictionary) -> float:
-		return FightView.FLASH_T * (1.3 if f.big else 1.0)
-
 	func _draw() -> void:
 		for f in flashes:
-			var k: float = 1.0 - f.t / _dur(f)
-			var r: float = FightView.FLASH_R * (1.5 if f.big else 1.0)
-			_blob(f.p, r * (0.8 + 0.2 * k), 0.5 * k * k, WARM)
-			_blob(f.p, r * 0.35, 0.9 * k * k, HOT)
-		for e in view.top.embers:
-			_blob((e.p / 2.0).floor() * 2.0 + Vector2(1, 1), 7.0, 0.45 * (1.0 - e.t / e.life), WARM)
+			FightView.draw_flash(self, tex, f)
+		FightView.draw_ember_glows(self, tex, view.top.embers)
 		for sl in view.top.slashes:   # 벤 빛 호를 따라 번지는 빛, 머리 쪽이 밝다
 			var dots: Array = FightView.Top.slash_dots(sl)
 			for i in range(0, dots.size(), 3):
@@ -2541,8 +2600,7 @@ class Shine extends Node2D:
 			_blob(a.lerp(b, float(i) / n), r, al, WARM)
 
 	func _blob(p: Vector2, r: float, a: float, c: Color) -> void:
-		if a > 0.0:
-			draw_texture_rect(tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(c.r, c.g, c.b, a))
+		FightView.glow(self, tex, p, r, a, c)
 
 
 class Top extends Node2D:
@@ -2580,10 +2638,7 @@ class Top extends Node2D:
 		dusts.append({"p": p, "t": 0.0, "big": big})
 
 	func spray(p: Vector2, dir: Vector2, big: bool) -> void:
-		for i in (8 if big else FightView.EMBERS):
-			var a := dir.angle() + randf_range(-1.1, 1.1)
-			var v := Vector2.from_angle(a) * randf_range(70.0, 150.0) * (1.25 if big else 1.0) + Vector2(0, -randf_range(40.0, 100.0))
-			embers.append({"p": p, "v": v, "t": 0.0, "life": randf_range(0.3, 0.5) * (1.2 if big else 1.0)})
+		embers.append_array(FightView.new_embers(p, dir, big))
 
 	## 벤 빛 호: c를 가운데로 보는 쪽(d) 앞을 한쪽 옆에서 다른 쪽 옆으로 쓴다(그림의 들기 → 벤 뒤 방향과 같게.
 	## 아래·위·왼은 각도가 줄어드는 쪽, 오른쪽은 왼쪽을 뒤집은 그림이라 늘어나는 쪽)
@@ -2692,12 +2747,8 @@ class Top extends Node2D:
 		hero_white = maxf(0.0, hero_white - delta)
 		for b in bursts:
 			b.t += delta
-		bursts = bursts.filter(func(b): return b.t < (0.22 if b.big else 0.18))
-		for e in embers:
-			e.v.y += FightView.EMBER_G * delta
-			e.p += e.v * delta
-			e.t += delta
-		embers = embers.filter(func(e): return e.t < e.life)
+		bursts = bursts.filter(func(b): return b.t < FightView.burst_life(b.big))
+		embers = FightView.tick_embers(embers, delta)
 		for d in dusts:
 			d.t += delta
 		dusts = dusts.filter(func(d): return d.t < FightView.DUST_T)
@@ -2783,11 +2834,7 @@ class Top extends Node2D:
 			if k > 0.7 and int(e.t * 30.0) % 2 == 1:
 				continue
 			draw_rect(Rect2((e.p / 2.0).floor() * 2.0, Vector2(2, 2)), RoomDesign.ix(4 if k < 0.4 else 2))
-		for e in embers:   # 처음엔 흰빛, 곧 금빛, 끝에는 깜빡이며 사라진다
-			var k: float = e.t / e.life
-			if k > 0.7 and int(e.t * 30.0) % 2 == 1:
-				continue
-			draw_rect(Rect2((e.p / 2.0).floor() * 2.0, Vector2(2, 2)), RoomDesign.ix(4 if k < 0.3 else 7))
+		FightView.draw_embers(self, embers)
 		for n in nums:   # 절반부터 옅어진다
 			var k: float = n.t / FightView.NUM_T
 			FightView.pix_text(self, num_at(n.p, k), n.s, n.slot, 2.0, clampf(2.0 - 2.0 * k, 0.0, 1.0))

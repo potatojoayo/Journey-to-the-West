@@ -1477,11 +1477,25 @@ func _encounters(room) -> void:
 		check("앞에 그림자가 오면 오른쪽 아래 버튼이 '치기' · Space로 찌르면 여의봉이 앞 칸까지 늘어나고, 그림자는 흩어져 사라진다(싸우지 않는다, 10걸음 뒤 다른 곳에)",
 			btn + [reach_cell, room.fight_view == null, room.hunt_art == null, s1.fade >= 0.0, room.hunt_at[room.room_pos] - room.steps, room.hunt_cells[room.room_pos], room.chapter_wins],
 			[true, "치기", true, s1.cell, true, true, true, room.HUNT_WAIT, room.NO_CELL, wins0])
-		var tv := 0.0
-		while tv < 0.6:
+		var fxs: Array = []
+		var tw1 := 0.0
+		while fxs.is_empty() and tw1 < 0.5:
 			await process_frame
-			tv += root.get_process_delta_time()
-		check("흩어진 그림자는 곧 지워지고 여의봉도 줄어들어 없어진다", [is_instance_valid(s1), room.world.get_children().any(func(n): return n is RoomDesign.StaffArt), room.pose_row], [false, false, -1])
+			tw1 += root.get_process_delta_time()
+			fxs = room.get_children().filter(func(n): return n is RoomDesign.HitFx)
+		var hit := [fxs.size()]
+		if not fxs.is_empty():
+			var fx = fxs[0]
+			hit.append_array([fx.at.distance_to(s1.position) <= 10.0, fx.embers.size(), s1.white > 0.0, room.position != Vector2.ZERO, fx.big])
+		check("여의봉 끝이 닿으면 전투에서 요괴가 찌르기에 맞는 것과 같다: 흰 실루엣 · 닿은 자리 타격 불꽃과 불티 · 화면 툭(쓰러뜨리지 않는 찌르기 세기)",
+			hit, [1, true, FightView.EMBERS, true, true, false])
+		var t_end := Time.get_ticks_msec() + 700   # 진짜 시간으로(멈칫 동안은 시간 흐름이 0)
+		while Time.get_ticks_msec() < t_end:
+			await process_frame
+		check("흩어진 그림자는 곧 지워지고 여의봉 · 타격 효과도 없어진다(화면 툭은 제자리, 섬광 빛 꺼짐, 멈칫 풀림)",
+			[is_instance_valid(s1), room.world.get_children().any(func(n): return n is RoomDesign.StaffArt), room.pose_row,
+				room.get_children().any(func(n): return n is RoomDesign.HitFx), room.position, room.flash_lights, Engine.time_scale],
+			[false, false, -1, false, Vector2.ZERO, [], 1.0])
 		room.swing_t = 0.0
 		var away: Vector2i = room.player_cell + room.DIRS[room.facing]
 		var whiff := [room.swing(), room.pose_row == room.ROW_THRUST, room.swing_t > 0.0, room.fight_view == null, room.swing(), room.hunt_art == null or room.hunt_art.cell != away]

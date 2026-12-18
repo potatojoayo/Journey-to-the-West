@@ -2566,7 +2566,8 @@ func shade_in_front() -> bool:
 
 
 ## Space(앞에 열 것이 없을 때): 바라보는 쪽으로 찌른다(전투의 찌르기 자세, 여의봉이 앞 칸까지 늘어난다).
-## 바로 앞의 그림자를 맞히면 그림자는 흩어져 사라지고 싸우지 않는다. HUNT_WAIT걸음 뒤 다른 곳에 다시 나타난다
+## 바로 앞의 그림자를 맞히면(전투에서 요괴가 찌르기에 맞는 타격감 그대로, _shade_hit) 그림자는 흩어져 사라지고 싸우지 않는다.
+## HUNT_WAIT걸음 뒤 다른 곳에 다시 나타난다
 func swing() -> bool:
 	if swing_t > 0.0 or fight_view != null or starting_fight or not in_map(player_cell):
 		return false
@@ -2577,9 +2578,25 @@ func swing() -> bool:
 		hunt_art = null
 		hunt_cells[room_pos] = NO_CELL
 		hunt_at[room_pos] = steps + HUNT_WAIT
-		s.vanish(StaffArt.OUT_T)   # 여의봉 끝이 닿는 순간부터 흩어진다
+		s.vanish(StaffArt.OUT_T + FightView.WHITE_T)   # 여의봉 끝이 닿아 맞고(흰 실루엣), 곧 흩어진다
+		_shade_hit(s, DIRS[facing])
 		return true
 	return false
+
+
+## 찌른 여의봉 끝이 그림자에 닿은 순간(StaffArt.OUT_T 뒤): 전투에서 요괴가 찌르기에 맞는 것과 같다(FightView._impact) —
+## 흰 실루엣(WHITE_T) · 닿은 자리(몸 가운데에서 8픽셀 앞) 타격 불꽃 · 불티 · 섬광 · 화면 툭 2픽셀 · 멈칫 STOP_POKE
+func _shade_hit(s: HuntArt, d: Vector2i) -> void:
+	await get_tree().create_timer(StaffArt.OUT_T).timeout
+	if not is_instance_valid(s) or fight_view != null:
+		return
+	var fx := HitFx.new()
+	fx.room = self
+	fx.dir = Vector2(d)
+	fx.at = (s.position + Vector2(0, -1) - fx.dir * 8.0).round()
+	add_child(fx)
+	s.white = FightView.WHITE_T
+	await FightView.hit_stop(get_tree(), FightView.STOP_POKE)
 
 
 ## 요기가 짙을수록 경험치·엽전도 많이: 단계마다 +pct%(1단계 ×1)
@@ -4499,7 +4516,8 @@ class HuntArt extends Node2D:
 	var age := 0.0
 	var eyes: Eyes
 	var fade := -1.0             # 흩어지는 중(초, -1 = 아니다). VANISH_T 동안 옅어지며 몸이 줄고 요기 점이 흩어진다
-	var fade_wait := 0.0         # 흩어지기 전에 기다릴 초(여의봉 끝이 닿을 때까지)
+	var fade_wait := 0.0         # 흩어지기 전에 기다릴 초(여의봉 끝이 닿아 흰 실루엣이 지날 때까지)
+	var white := 0.0             # 맞은 흰 실루엣 남은 초(전투 FightView.WHITE_T와 같다, 멈칫 동안은 그대로)
 	const VANISH_T := 0.35
 
 	func _ready() -> void:
@@ -4515,6 +4533,7 @@ class HuntArt extends Node2D:
 
 	func _process(delta: float) -> void:
 		age += delta
+		white = maxf(0.0, white - delta)
 		if fade >= 0.0:
 			if fade_wait > 0.0:
 				fade_wait -= delta
@@ -4559,7 +4578,7 @@ class HuntArt extends Node2D:
 		var g := clampf(fade / VANISH_T, 0.0, 1.0) if fade >= 0.0 and fade_wait <= 0.0 else 0.0   # 흩어진 정도
 		for r in [[-3, 4], [-2, 6], [-1, 7], [0, 7], [1, 6], [2, 4]]:
 			var w := roundi(r[1] * (1.0 - g))
-			draw_rect(Rect2(-w, r[0], w * 2 + 1, 1), RoomDesign.ix(0, 0.93))
+			draw_rect(Rect2(-w, r[0], w * 2 + 1, 1), RoomDesign.ix(4) if white > 0.0 else RoomDesign.ix(0, 0.93))
 		if g > 0.0:   # 흩어진다: 요기 점이 사방으로 튄다
 			for i in 8:
 				var a := TAU * i / 8.0 + 0.4
@@ -4583,6 +4602,73 @@ class HuntArt extends Node2D:
 			elif fmod(s.age, 2.4) < 1.9:
 				for x in [-3, 2]:
 					draw_rect(Rect2(x, -1, 2, 1), RoomDesign.ix(6))
+
+
+## 필드의 타격 효과(그림자를 찔렀을 때): 전투 타격과 같은 그림 — 타격 불꽃(FightView.draw_burst) · 불티 · 섬광 빛무리(더하기 빛) ·
+## 어두운 방(요기)이면 그 자리가 잠깐 빛(room.flash_lights) · 화면 툭(방 그림 전체를 dir 쪽으로 KICK_PX픽셀, KICK_T에 되돌아온다).
+## 다 끝나면 스스로 지워진다
+class HitFx extends Node2D:
+	const KICK_PX := 2.0          # 찌르기에 맞을 때(FightView._impact: 쓰러뜨리지 않는 찌르기)
+	var room: RoomDesign
+	var at := Vector2.ZERO
+	var dir := Vector2.DOWN
+	var big := false
+	var burst_t := 0.0
+	var embers: Array = []
+	var flash := {}
+	var kick_t := FightView.KICK_T
+	var glow: Glow
+
+	func _ready() -> void:
+		z_index = 5   # 전투의 위 표시(Top)와 같은 층
+		embers = FightView.new_embers(at, dir, big)
+		flash = {"p": at, "t": 0.0, "big": big}
+		glow = Glow.new()
+		glow.fx = self
+		add_child(glow)
+		_kick()
+
+	func _process(delta: float) -> void:
+		burst_t += delta
+		embers = FightView.tick_embers(embers, delta)
+		flash.t += delta
+		kick_t = maxf(0.0, kick_t - delta)
+		_kick()
+		var lit: bool = flash.t < FightView.flash_dur(big)
+		room.flash_lights = [FightView.flash_light(flash)] if lit else []
+		queue_redraw()
+		glow.queue_redraw()
+		if not lit and embers.is_empty() and burst_t >= FightView.burst_life(big) and kick_t <= 0.0:
+			queue_free()
+
+	func _kick() -> void:
+		room.position = (dir * KICK_PX * kick_t / FightView.KICK_T).round()
+
+	func _exit_tree() -> void:
+		if room.fight_view == null:
+			room.position = Vector2.ZERO
+			room.flash_lights = []
+
+	func _draw() -> void:
+		if burst_t < FightView.burst_life(big):
+			FightView.draw_burst(self, at, burst_t, big)
+		FightView.draw_embers(self, embers)
+
+	## 더하기 빛(전투 FightView.Shine과 같은 섞기, 팔레트를 거치지 않는다): 섬광 빛무리 · 불티 빛무리
+	class Glow extends Node2D:
+		var fx
+
+		func _init() -> void:
+			var m := CanvasItemMaterial.new()
+			m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			material = m   # 붙이기 전에 정해 두면 팔레트 셰이더를 물려받지 않는다
+			z_index = 1    # 부모(5) 위: 전투 Shine(6)과 같은 층
+			texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+		func _draw() -> void:
+			if fx.flash.t < FightView.flash_dur(fx.big):
+				FightView.draw_flash(self, fx.room.light_tex, fx.flash)
+			FightView.draw_ember_glows(self, fx.room.light_tex, fx.embers)
 
 
 ## 밖에서 찌를 때 늘어나는 여의봉: 찌르기 자세의 여의봉 끝 도트(FightView.STAFF_TIP)에서 바라보는 쪽으로 곧게 앞 칸까지
