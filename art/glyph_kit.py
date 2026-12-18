@@ -585,9 +585,9 @@ wk.save(os.path.join(DST, 'wukong_walk.png'))
 # ---------- 흑풍산 잡요괴(yokai_walk.png, 요괴마다 64×96을 가로로 이어 붙임) ----------
 # 원본: art/blackwind-walk-v1/sprites.json(손으로 찍은 16×16 글자 그림)과 그 폴더 render_sprites.py의 frames(걷기·숨·깜빡임 규칙).
 # 요괴 한 칸 배치는 손오공과 같다: 열 = 아래·위·왼·오른, 행 = 걷기 0~3 · 4 숨 내쉼 · 5 깜빡임 · 6·7 공격(sprites.json의 swing
-# 칼 휘두르기 들기 · 벤 뒤는 늑대 졸개, shoot 활 쏘기 당기기 · 쏜 뒤는 늑대 궁수. 없는 요괴는 서 있는 그림, 오른쪽은 왼쪽을 뒤집는다).
+# 칼 휘두르기 들기 · 벤 뒤는 늑대 졸개 · 늑대 요괴, shoot 활 쏘기 당기기 · 쏜 뒤는 늑대 궁수. 없는 요괴는 서 있는 그림, 오른쪽은 왼쪽을 뒤집는다).
 # 요괴 순서는 atlas_order
-# (늑대 졸개·늑대 궁수·독사·여우 술사·곰 문지기·바위 요괴·잿불 요괴), 요괴 n의 칸은 x = n × 64부터.
+# (늑대 졸개·늑대 궁수·독사·여우 술사·곰 문지기·바위 요괴·잿불 요괴·늑대 요괴), 요괴 n의 칸은 x = n × 64부터.
 # 글자는 sprites.json의 slots로 팔레트 번호에 맞추고, 몸 둘레에 0번 윤곽을 두른다(손오공처럼)
 import importlib.util
 _ys = importlib.util.spec_from_file_location(

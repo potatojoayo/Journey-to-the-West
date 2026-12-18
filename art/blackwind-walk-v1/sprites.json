@@ -50,7 +50,8 @@
   "fox-mystic",
   "bear-guard",
   "stone-imp",
-  "ember-imp"
+  "ember-imp",
+  "wolf-brute"
  ],
  "sprites": [
   {
@@ -1318,6 +1319,272 @@
       ]
      }
     }
+   }
+  },
+  {
+   "id": "wolf-brute",
+   "name": "늑대 요괴",
+   "down": [
+    ".c..t.......t...",
+    ".cc.td.....dt...",
+    ".cct.tdtttdt....",
+    ".cct.ttttttt....",
+    ".cct.tdrdrdt....",
+    ".cct.tcckcct....",
+    ".cct.cckkkcc....",
+    ".cct.cctttcc....",
+    ".cctggbcccbgg...",
+    "ggggdgbbtbbgd...",
+    ".dd.dbbdddbbd...",
+    ".dd..bbgggbb.d..",
+    ".....bbbbbbb....",
+    ".....ttd.dtt....",
+    ".....ttd.dtt....",
+    "....bbbb.bbbb..."
+   ],
+   "up": [
+    "....t.......t.c.",
+    "....td.....dtcc.",
+    ".....tdtttdt.tcc",
+    ".....ttttttt.tcc",
+    ".....ttttttt.tcc",
+    ".....tttdttt.tcc",
+    ".....cctttcc.tcc",
+    ".....ccctccc.tcc",
+    "....ggbbbbbggtcc",
+    "....dgbbbbbgdggg",
+    "....dbbbdbbbd.d.",
+    "...d.bbgggbb..d.",
+    ".....bbbbbbb....",
+    ".....ttd.dtt....",
+    ".....ttd.dtt....",
+    "....bbbb.bbbb..."
+   ],
+   "left": [
+    "......t.t....c..",
+    "......tdtd...cc.",
+    "......ttttt..tcc",
+    ".....tttttt..tcc",
+    "....tttrtdt..tcc",
+    ".kcccctttdt..tcc",
+    "..ckkcctttc..tcc",
+    "...cccctccc..tcc",
+    ".....cgbbbbg.tcc",
+    ".....dgbbbbgdggg",
+    ".....ddbbbbbd.d.",
+    "......bbgggbbd..",
+    "......bbbbbbb...",
+    "......ttd.ttd...",
+    "......ttd.ttd...",
+    ".....bbbb.bbbb.."
+   ],
+   "exhale": {
+    "down": [
+     [
+      4,
+      0,
+      12,
+      7
+     ],
+     [
+      0,
+      0,
+      3,
+      8
+     ]
+    ],
+    "up": [
+     [
+      4,
+      0,
+      12,
+      7
+     ],
+     [
+      13,
+      0,
+      15,
+      8
+     ]
+    ],
+    "left": [
+     [
+      1,
+      0,
+      11,
+      7
+     ],
+     [
+      13,
+      0,
+      15,
+      8
+     ]
+    ]
+   },
+   "exhale_clip": false,
+   "blink": {
+    "down": {
+     "7,4": "d",
+     "9,4": "d"
+    },
+    "left": {
+     "7,4": "t"
+    }
+   },
+   "walk": {
+    "legs": {
+     "down": {
+      "row": 13,
+      "left": [
+       5,
+       7
+      ],
+      "right": [
+       9,
+       11
+      ]
+     },
+     "up": {
+      "row": 13,
+      "left": [
+       5,
+       7
+      ],
+      "right": [
+       9,
+       11
+      ]
+     },
+     "left": {
+      "row": 13,
+      "left": [
+       6,
+       8
+      ],
+      "right": [
+       10,
+       12
+      ]
+     }
+    }
+   },
+   "swing": {
+    "note": "큰 칼 휘두르기 두 장(게임 그림 행 6 들기 · 7 벤 뒤). 늑대 졸개와 같은 동작",
+    "down": [
+     [
+      "cc..t.......t...",
+      "cct.td.....dt...",
+      "cct..tdtttdt....",
+      "cct..ttttttt....",
+      "cct..tdrdrdt....",
+      "cct..tcckcct....",
+      "gggg.cckkkcc....",
+      ".ddd.cctttcc....",
+      "..d.ggbcccbgg...",
+      "....dgbbtbbgd...",
+      "....dbbdddbbd...",
+      ".....bbgggbb.d..",
+      ".....bbbbbbb....",
+      ".....ttd.dtt....",
+      ".....ttd.dtt....",
+      "....bbbb.bbbb..."
+     ],
+     [
+      "....t.......t...",
+      "....td.....dt...",
+      ".....tdtttdt....",
+      ".....ttttttt....",
+      ".....tdrdrdt....",
+      ".....tcckcct....",
+      ".....cckkkcc....",
+      ".....cctttcc....",
+      "....ggbcccbgg...",
+      "....dgbbtbbgd...",
+      "....dbbdddbbdd..",
+      ".....bbgggbbggd.",
+      ".....bbbbbbbgcc.",
+      ".....ttd.dtt.tcc",
+      ".....ttd.dtt..tc",
+      "....bbbb.bbbb..t"
+     ]
+    ],
+    "up": [
+     [
+      "....t.......tcc.",
+      "....td.....dtcct",
+      ".....tdtttdt.tcc",
+      ".....ttttttt.tcc",
+      ".....ttttttt.tcc",
+      ".....tttdttt.tcc",
+      ".....cctttccgggg",
+      ".....ccctccc.dd.",
+      "....ggbbbbbgg.d.",
+      "....dgbbbbbgd...",
+      "....dbbbdbbbd...",
+      "...d.bbgggbb.d..",
+      ".....bbbbbbb....",
+      ".....ttd.dtt....",
+      ".....ttd.dtt....",
+      "....bbbb.bbbb..."
+     ],
+     [
+      "cc..t.......t...",
+      "tcc.td.....dt...",
+      ".tccgtdtttdt....",
+      "..tgdttttttt....",
+      "....dttttttt....",
+      ".....tttdttt....",
+      ".....cctttcc....",
+      ".....ccctccc....",
+      "....ggbbbbbgg...",
+      "....dgbbbbbgd...",
+      "....dbbbdbbbd...",
+      "....dbbgggbb.d..",
+      ".....bbbbbbb....",
+      ".....ttd.dtt....",
+      ".....ttd.dtt....",
+      "....bbbb.bbbb..."
+     ]
+    ],
+    "left": [
+     [
+      "......t.t....cc.",
+      "......tdtd...tcc",
+      "......ttttt..tcc",
+      ".....tttttt..tcc",
+      "....tttrtdt..tcc",
+      ".kcccctttdt..tcc",
+      "..ckkcctttc.gggg",
+      "...cccctccc..dd.",
+      ".....cgbbbbg..d.",
+      ".....dgbbbbgd...",
+      ".....ddbbbbbd...",
+      "......bbgggbbd..",
+      "......bbbbbbb...",
+      "......ttd.ttd...",
+      "......ttd.ttd...",
+      ".....bbbb.bbbb.."
+     ],
+     [
+      "......t.t.......",
+      "......tdtd......",
+      "......ttttt.....",
+      ".....tttttt.....",
+      "....tttrtdt.....",
+      ".kcccctttdt.....",
+      "..ckkcctttc.....",
+      "...cccctccc.....",
+      ".....cgbbbbg....",
+      ".....dgbbbbgd...",
+      "...ggddbbbbbd...",
+      ".tcgg.bbgggbbd..",
+      "tcc..g.bbbbbb...",
+      "cc....ttd.ttd...",
+      "......ttd.ttd...",
+      ".....bbbb.bbbb.."
+     ]
+    ]
    }
   }
  ],

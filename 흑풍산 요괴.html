@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>흑풍산 요괴 역할표</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#13201f,#e6f0ee);--mute:light-dark(#566664,#a3b5b2);--line:light-dark(#dde8e6,#2a3836);--panel:light-dark(#f4f9f8,#172022);--gold:#e0a21c;--jade:light-dark(#17806a,#3cc4a3);--red:light-dark(#c92f1b,#ff7a62);--blue:light-dark(#2463b8,#7ea9ff)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:30px;margin:0 0 6px;letter-spacing:-.5px}
+h2{font-size:22px;margin:52px 0 14px;padding-top:8px;border-top:2px solid var(--ink)}
+h3{font-size:19px;margin:0}
+.lead{color:var(--mute);margin:0 0 12px}
+.docs{margin:0 0 16px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px}
+.docs a{color:var(--blue)}.docs b{color:var(--ink)}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -16px;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;min-height:44px;display:flex;align-items:center;border-radius:6px}
+.nav a:hover,.nav a:focus-visible{background:var(--panel);outline:2px solid var(--gold);outline-offset:-2px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin:12px 0}
+.box ul{margin:0;padding-left:20px}.box li+li{margin-top:4px}
+.spr{width:48px;height:48px;image-rendering:pixelated;background:#0b0d0d;border-radius:6px;padding:4px;flex:none}
+.spr.s{width:36px;height:36px;padding:3px}
+td:not(.pic) .spr.s{vertical-align:middle;margin-right:6px}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+.tag.keep{color:var(--mute)}.tag.ok{color:var(--jade);border-color:var(--jade)}.tag.q{color:var(--red);border-color:var(--red)}.tag.new{color:var(--blue);border-color:var(--blue)}.tag.role{color:var(--jade);border-color:var(--jade)}
+table{border-collapse:collapse;width:100%}
+th,td{border-top:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left;font-size:15px}
+thead th{font-size:13px;color:var(--mute);font-weight:500;border-top:0}
+td.pic{width:52px;padding-right:0}td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+table.all td:nth-child(2),table.all td:nth-child(5),table.wide td b{white-space:nowrap}
+.foe{border:1px solid var(--line);border-left:5px solid var(--jade);border-radius:8px;padding:16px 18px;margin:16px 0}
+.foe.chg{border-left-color:var(--blue)}
+.foe header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
+.foe header .nums{margin-left:auto;font-size:14px;color:var(--mute)}
+dl.terms{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}
+dl.terms dt{font-weight:700;font-size:15px}dl.terms dd{margin:0;font-size:15px}
+dd.chk{color:var(--red)}
+.note{font-size:15px;color:var(--mute);margin:8px 0 0}
+ol.q li+li{margin-top:6px}
+footer{margin-top:56px;color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:640px){
+ h1{font-size:25px}
+ dl.terms{grid-template-columns:1fr;gap:2px}dl.terms dd{margin-bottom:8px}
+ table.wide,table.wide tbody,table.wide tr,table.wide td{display:block;width:auto}table.wide thead{display:none}
+ table.wide tr{border-top:1px solid var(--line);padding:6px 0}table.wide td{border:0;padding:3px 2px}
+ table.wide td[data-h]::before{content:attr(data-h) " · ";color:var(--mute);font-size:13px}
+ .foe header .nums{margin-left:0;flex-basis:100%}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>흑풍산 요괴 역할표</h1>
+<p class="lead">스킬을 완성하기 전에 흑풍산의 일반 요괴 여섯에게 역할과 특징을 하나씩 준다. 손오공의 스킬은 이 요괴들을 상대로 "언제 좋은가"가 갈려야 한다. 숫자는 지금 게임 값(fight.gd의 FOES) 그대로 두고 밸런스 단계에서 맞춘다. 초안 · 2026년 12월.</p>
+<p class="docs"><span><a href="공용%20규칙.html">공용 규칙</a></span><span><a href="손오공%20스킬.html">손오공 스킬</a></span><span><a href="손오공%20설계.html">손오공 설계</a></span><span><a href="사오정%20스킬.html">사오정 스킬</a></span><span><a href="사오정%20설계.html">사오정 설계</a></span><span><a href="서유기%20로그라이크%20기획.html">기획</a></span><span><b>흑풍산 요괴</b></span></p>
+<nav class="nav" aria-label="문서 안 이동">
+<a href="#rule">정하는 법</a><a href="#all">한눈에</a><a href="#foes">요괴별</a><a href="#skills">스킬별</a><a href="#boss">보스로</a><a href="#stage">요기 단계</a><a href="#ask">정할 것</a>
+</nav>
+
+<h2 id="rule">정하는 법</h2>
+<div class="box"><ul>
+<li><b>요괴 하나에 특징 하나.</b> 공용 규칙에 있는 상태·지형·규칙만 쓰고, 새 상태는 만들지 않는다.</li>
+<li><b>그림으로 보여야 한다.</b> 요괴 그림이 움직이거나, 이미 있는 불·바위·물 타일로 나타낸다.</li>
+<li><b>특징마다 푸는 손오공 스킬이 둘 이상.</b> 무리 구성에 따라 잘 듣는 스킬이 달라져야 레벨업에서 고를 맛이 난다.</li>
+<li><b>잣대 하나는 특징 없이.</b> 늑대 졸개는 다른 요괴의 세기를 재는 기준으로 둔다.</li>
+<li><b>일반 요괴의 특징은 보스의 맛보기.</b> 챕터 안에서 먼저 작게 겪어 보고 보스에서 크게 만난다.</li>
+<li>요괴는 지금처럼 예고 없이 자기 차례에 판단한다(기획 확정). 숫자는 모두 임시다.</li>
+</ul></div>
+
+<h2 id="all">한눈에</h2>
+<table class="wide all">
+<thead><tr><th></th><th>요괴</th><th>역할</th><th>특징</th><th>요기</th><th>체력·공격·이동·사거리</th><th>지금과 달라지는 것</th></tr></thead>
+<tbody>
+<tr><td class="pic"><img class="spr s" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA10lEQVR42o1TwRHEIAhcblKKzWAvsRjSixSjvXCPix7mNDlmfLDC7jIoMA/7F3/Niph5VjzFXyt2EWmYAbAzx8qBuQacSmDmfjx+JTARgaoOFymlgSCldOtgCFVtI/TGmciKgFS1Fzcih5Ev3hbr+lGbqa8ILOcMAKi1dnDfdwBAjNG8CwJgZt8NEhEawXEcHS+lQEQQYxzG2D49ZDln1Frh911KGd6Fd+QddNsnOwB0Fz6u6nfv3JjZQggGwEIIxsz29BeWzHdBd1totq/5dQtP49Ak7/EGMeZ3cs+SHmsAAAAASUVORK5CYII=" alt="늑대 졸개" width="16" height="16"></td><td data-h="요괴"><b>늑대 졸개</b></td><td data-h="역할">머릿수</td><td data-h="특징">없음(잣대)</td><td data-h="요기">1단계부터</td><td data-h="숫자" class="num">3 · 1 · 3 · 1</td><td data-h="달라지는 것"><span class="tag keep">그대로</span></td></tr>
+<tr><td class="pic"><img class="spr s" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA2UlEQVR42pVT4a2GMAg8zDeKDlN3KcPgLrCMu/D+SENta/IuMQY8jqNFoIdjjlUeWyaVUmbkVX4QAACISJAdgD/x0skvB0+n9s55M4O7g4gcAC0dMDNKKe1h5vbtPE+oaudky9bMLEZohSICM1uKbHlOM2vkWW6GHwBiZhcRMPNA/irOh0jM7I813PfdCLXWZv1LoOG6roFUa425hxvqBHLnjOge1xlibwFiZt/3Hf/BsAfHcXRuIg6oajii6Rl8QVVBRMibSHnP82xpYd63kGv64PWz0CQe8Af913GzOqKjvwAAAABJRU5ErkJggg==" alt="늑대 궁수" width="16" height="16"></td><td data-h="요괴"><b>늑대 궁수</b></td><td data-h="역할">뒤에서 쏜다</td><td data-h="특징">3칸 사격 · 붙으면 못 쏜다</td><td data-h="요기">1단계부터</td><td data-h="숫자" class="num">2 · 1 · 2 · 3</td><td data-h="달라지는 것"><span class="tag keep">그대로</span></td></tr>
+<tr><td class="pic"><img class="spr s" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAApUlEQVR42sWT3RHEIAiEl5uUIsXQns1QjPSSezkcxJ/k7fbFcchHllWBf4sOtfvNt7QDa60AAFUd1sxcGXYwQSilAADM7I5NaAVHUFU77DKzzg4OIriDsz67wht4ctBaG1ZmXu53p3CLCESkO3AwK2ZAEc5OVnIXv7yIMiwiU5i7EVR1zuAUntdiI1pd23BplvuY4ZUbxXEc8D8yc5/98S0cHA7MF78CXmUN4Z97AAAAAElFTkSuQmCC" alt="바위 요괴" width="16" height="16"></td><td data-h="요괴"><b>바위 요괴</b></td><td data-h="역할">움직이는 벽</td><td data-h="특징">무겁다(밀리지 않는다) · 방어 1</td><td data-h="요기">2단계부터</td><td data-h="숫자" class="num">5 · 2 · 2 · 1</td><td data-h="달라지는 것"><span class="tag new">무거움 · 방어 1</span></td></tr>
+<tr><td class="pic"><img class="spr s" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA3klEQVR42oWT0Y3EIAxEn9GVQoqBXpJiSC+kGNKL9+PiyLBwN1KEsexhPAH4hT4fbh0xzQdAVRVVBdBa66x4lSdYcN/3myyleFX67Kf4mSVjjDwn/ovgmww5565o3I8EIiKc5/mOYpKtsZTSjehNF0uklLiuC4Baa9cQYzQy8Z4cx9F7YCSmxpPaQaOh5oFYYUqJ1hqtNYA3Til1XtkaHJkMpy3hDQ9/FY5y/a81T2R2ZZ9b2cGrc4YyEqjNah4AbNvGvu9fzcsRfDOwbJ4p8A+HnDM+XtQvn65O4i98AESoepPCV9yTAAAAAElFTkSuQmCC" alt="여우 술사" width="16" height="16"></td><td data-h="요괴"><b>여우 술사</b></td><td data-h="역할">땅을 태운다</td><td data-h="특징">여우불: 2칸 사격, 맞은 칸이 불바닥</td><td data-h="요기">3단계부터</td><td data-h="숫자" class="num">2 · 1 · 4 · 1→2</td><td data-h="달라지는 것"><span class="tag new">근접 → 원거리 불</span></td></tr>
+<tr><td class="pic"><img class="spr s" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA6klEQVR42pVS7ZHFIAhcbl4pUgzpJRZjepFipBfuxx0OJnlfO+OIoAuyAIC31hyAA3ARCfsOl/hPGK21eauUgiDM69+/4JEPIgJVhYgAAJh5xsYYYGaoKgDQpYIz8uO781uCMQZaa8v+FUGtFaoKM4Oqotb6OUH0IB7FHv6nTXxG9AoXAvc/ibMaIa2IYN93EJFPJfyEUoq7u/fevffuIjLtiC+DRERgZjAziGhmj7+PMWYPwv+yiWa2SBkrx9Ok4gGAzCxKolzeXcaUhHITKV84jmNWEBlPk/h+lD8FnVXsvS+Obdtw54u3v+J6nGFpV4ZsAAAAAElFTkSuQmCC" alt="늑대 요괴" width="16" height="16"></td><td data-h="요괴"><b>늑대 요괴</b></td><td data-h="역할">등을 노린다</td><td data-h="특징">등 뒤에서 치면 +1</td><td data-h="요기">3단계부터</td><td data-h="숫자" class="num">4 · 3 · 4 · 1</td><td data-h="달라지는 것"><span class="tag new">요괴의 뒷치기 · 새 그림</span></td></tr>
+<tr><td class="pic"><img class="spr s" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA0ElEQVR42qVT2xHDIAwTuY5ihjHDMAzsgofBu7g/JMfz2l71E4gsG4wM/AnXvtbtbcNjins4B8BKKQCAEAKI6IlQ1UG94dxrdyzvPWqtg2DmbiwJ5qozaq1PdQC4PgXv1j0uAC6EsBAxRuScoapQVeScEWM8v0IpBX0iIloEKaX+im7bA2Z+jptSWioSEbz3EBED4K5Z/CuGBCLytbAVs+vkgxNurhVbjSQiuJ15Qmv2bPPB58bMRkTW/hsRGTPbFDf0wHXij3c/Tdtx6k5T+gaehF3WU/oBbgAAAABJRU5ErkJggg==" alt="곰 문지기" width="16" height="16"></td><td data-h="요괴"><b>곰 문지기</b></td><td data-h="역할">밀어붙인다</td><td data-h="특징">후려치기: 친 아군을 1칸 민다</td><td data-h="요기">4단계부터</td><td data-h="숫자" class="num">7 · 3 · 2 · 1</td><td data-h="달라지는 것"><span class="tag new">공격이 민다</span></td></tr>
+</tbody>
+</table>
+<p class="note">바뀌는 넷(바위 요괴 · 여우 술사 · 늑대 요괴 · 곰 문지기)의 특징과 늑대 요괴 새 그림을 게임에 넣었다. 요괴를 살펴보면 특징 두 줄이 보인다. 요괴는 불바닥에 서지 않고, 같은 걸음이면 불바닥을 피해 간다.</p>
+
+<h2 id="foes">요괴별</h2>
+
+<section class="foe">
+<header><img class="spr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA10lEQVR42o1TwRHEIAhcblKKzWAvsRjSixSjvXCPix7mNDlmfLDC7jIoMA/7F3/Niph5VjzFXyt2EWmYAbAzx8qBuQacSmDmfjx+JTARgaoOFymlgSCldOtgCFVtI/TGmciKgFS1Fzcih5Ev3hbr+lGbqa8ILOcMAKi1dnDfdwBAjNG8CwJgZt8NEhEawXEcHS+lQEQQYxzG2D49ZDln1Frh911KGd6Fd+QddNsnOwB0Fz6u6nfv3JjZQggGwEIIxsz29BeWzHdBd1totq/5dQtP49Ak7/EGMeZ3cs+SHmsAAAAASUVORK5CYII=" alt="늑대 졸개" width="16" height="16"><h3>늑대 졸개</h3><span class="tag role">머릿수</span><span class="tag keep">그대로</span><span class="nums">체력 3 · 공격 1 · 이동 3</span></header>
+<dl class="terms">
+<dt>특징</dt><dd>없다. 다른 요괴의 세기를 재는 잣대다.</dd>
+<dt>만드는 고민</dt><dd>여럿이 한꺼번에 붙어 온다. 하나씩 패면 그만큼 맞는다.</dd>
+<dt>푸는 스킬</dt><dd>휘두르기 · 발구르기 · 벼락 부르기(여럿을 한 번에), 패시브 기세 · 제천대성(여럿을 맞히면 회복).</dd>
+<dt>보스로</dt><dd>모든 보스 곁의 졸개.</dd>
+</dl>
+</section>
+
+<section class="foe">
+<header><img class="spr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA2UlEQVR42pVT4a2GMAg8zDeKDlN3KcPgLrCMu/D+SENta/IuMQY8jqNFoIdjjlUeWyaVUmbkVX4QAACISJAdgD/x0skvB0+n9s55M4O7g4gcAC0dMDNKKe1h5vbtPE+oaudky9bMLEZohSICM1uKbHlOM2vkWW6GHwBiZhcRMPNA/irOh0jM7I813PfdCLXWZv1LoOG6roFUa425hxvqBHLnjOge1xlibwFiZt/3Hf/BsAfHcXRuIg6oajii6Rl8QVVBRMibSHnP82xpYd63kGv64PWz0CQe8Af913GzOqKjvwAAAABJRU5ErkJggg==" alt="늑대 궁수" width="16" height="16"><h3>늑대 궁수</h3><span class="tag role">뒤에서 쏜다</span><span class="tag keep">그대로</span><span class="nums">체력 2 · 공격 1 · 이동 2 · 사거리 3</span></header>
+<dl class="terms">
+<dt>특징</dt><dd>3칸에서 쏜다. 아군이 둘레 8칸에 붙어 있으면 쏘지 못하고, 물러날 수 있으면 한 칸 물러나 쏜다(공용 규칙, 지금 게임 그대로).</dd>
+<dt>만드는 고민</dt><dd>뒷줄에서 쏘는 것을 언제 끊으러 가나. 앞줄을 두고 뒤로 가면 앞줄에 둘러싸인다.</dd>
+<dt>푸는 스킬</dt><dd>이리오너라(끌어와 붙이면 못 쏜다) · 여의봉 던지기(멀리서 기절) · 근두운 박치기(뒷줄까지 날아가 붙는다) · 늘어나라 여의봉!(줄 끝까지 날린다) · 몸 바꾸기.</dd>
+<dt>보스로</dt><dd>백의수사(3칸 사격)의 맛보기.</dd>
+</dl>
+</section>
+
+<section class="foe chg">
+<header><img class="spr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAApUlEQVR42sWT3RHEIAiEl5uUIsXQns1QjPSSezkcxJ/k7fbFcchHllWBf4sOtfvNt7QDa60AAFUd1sxcGXYwQSilAADM7I5NaAVHUFU77DKzzg4OIriDsz67wht4ctBaG1ZmXu53p3CLCESkO3AwK2ZAEc5OVnIXv7yIMiwiU5i7EVR1zuAUntdiI1pd23BplvuY4ZUbxXEc8D8yc5/98S0cHA7MF78CXmUN4Z97AAAAAElFTkSuQmCC" alt="바위 요괴" width="16" height="16"><h3>바위 요괴</h3><span class="tag role">움직이는 벽</span><span class="tag new">바뀜</span><span class="nums">체력 5 · 공격 2 · 이동 2</span></header>
+<dl class="terms">
+<dt>특징</dt><dd><b>무겁다</b>: 밀리거나 끌리지 않고, 끌어오거나 자리를 바꾸는 스킬로 고를 수 없다(공용 규칙의 '밀리지 않는 요괴'). <b>방어 1</b>: 직접 맞는 피해가 1 줄고(최소 1), 충돌 피해는 그대로 들어간다(기획서에 미정으로 있던 방어를 여기서 쓴다).</dd>
+<dt>만드는 고민</dt><dd>치기 어려운 벽이 싸움터를 걸어 다닌다. 직접 패면 손해고, 다른 요괴를 바위 요괴에 박으면 둘 다 충돌 피해와 기절을 받는다. 바위 요괴를 잡는 가장 좋은 방법은 다른 요괴를 던지는 것이다.</dd>
+<dt>푸는 스킬</dt><dd>찌르기 · 늘어나라 여의봉! · 휘두르기로 다른 요괴를 바위 요괴 쪽으로 밀어 박는다. 밀지 않고 거는 기절(발구르기 · 장대 내려꽂기 · 여의봉 던지기)은 그대로 듣는다. 패시브 힘껏 찌르기 · 노려 찌르기.</dd>
+<dt>안 듣는 것</dt><dd>이리오너라 · 몸 바꾸기 · 여의봉 넘기기(고를 수 없다), 바위 요괴 자체를 미는 것.</dd>
+<dt>보스로</dt><dd>흑풍대왕(밀리지 않는다)의 맛보기.</dd>
+</dl>
+</section>
+
+<section class="foe chg">
+<header><img class="spr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA3klEQVR42oWT0Y3EIAxEn9GVQoqBXpJiSC+kGNKL9+PiyLBwN1KEsexhPAH4hT4fbh0xzQdAVRVVBdBa66x4lSdYcN/3myyleFX67Kf4mSVjjDwn/ovgmww5565o3I8EIiKc5/mOYpKtsZTSjehNF0uklLiuC4Baa9cQYzQy8Z4cx9F7YCSmxpPaQaOh5oFYYUqJ1hqtNYA3Til1XtkaHJkMpy3hDQ9/FY5y/a81T2R2ZZ9b2cGrc4YyEqjNah4AbNvGvu9fzcsRfDOwbJ4p8A+HnDM+XtQvn65O4i98AESoepPCV9yTAAAAAElFTkSuQmCC" alt="여우 술사" width="16" height="16"><h3>여우 술사</h3><span class="tag role">땅을 태운다</span><span class="tag new">바뀜</span><span class="nums">체력 2 · 공격 1 · 이동 4 · 사거리 1 → 2</span></header>
+<dl class="terms">
+<dt>특징</dt><dd><b>여우불</b>: 2칸에서 쏜다. 맞은 아군은 화상 1, 그 칸은 불바닥(3턴)이 된다(공용 규칙의 불바닥 · 화상). 2칸은 곧은 줄만이다(대각선 칸은 둘레 8칸에 붙은 것이라 못 쏜다). 나무 · 바위 너머로는 못 쏜다. 붙으면 못 쏘고 상하좌우로 붙은 아군만 친다(공격 절반, 불은 없다). 이동 4라 금방 거리를 벌린다. 게임에 넣었다: 화살 대신 금빛 불덩이가 날아간다.</dd>
+<dt>만드는 고민</dt><dd>싸움터가 점점 불바닥으로 좁아진다. 맞은 칸을 떠나야 하고 설 곳이 준다. 오래 끌수록 손해다. 거꾸로 요괴를 불바닥으로 밀어 넣으면 요괴가 탄다(지나는 칸 규칙).</dd>
+<dt>푸는 스킬</dt><dd>패시브 팔괘로 단련(화상에 안 걸리고 불바닥을 걸어도 타지 않는다) · 털 분신(요괴는 분신을 먼저 노리니 불을 분신이 맞는다) · 이리오너라 · 근두운 박치기(붙이면 못 쏜다). 동료가 생기면 사오정의 물이 불을 끈다.</dd>
+<dt>보스로</dt><dd>금지장로(불길이 번진 보물고)의 맛보기.</dd>
+</dl>
+</section>
+
+<section class="foe chg">
+<header><img class="spr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA6klEQVR42pVS7ZHFIAhcbl4pUgzpJRZjepFipBfuxx0OJnlfO+OIoAuyAIC31hyAA3ARCfsOl/hPGK21eauUgiDM69+/4JEPIgJVhYgAAJh5xsYYYGaoKgDQpYIz8uO781uCMQZaa8v+FUGtFaoKM4Oqotb6OUH0IB7FHv6nTXxG9AoXAvc/ibMaIa2IYN93EJFPJfyEUoq7u/fevffuIjLtiC+DRERgZjAziGhmj7+PMWYPwv+yiWa2SBkrx9Ok4gGAzCxKolzeXcaUhHITKV84jmNWEBlPk/h+lD8FnVXsvS+Obdtw54u3v+J6nGFpV4ZsAAAAAElFTkSuQmCC" alt="늑대 요괴" width="16" height="16"><h3>늑대 요괴</h3><span class="tag role">등을 노린다</span><span class="tag new">바뀜</span><span class="nums">체력 4 · 공격 3 · 이동 4</span></header>
+<dl class="terms">
+<dt>특징</dt><dd><b>등을 노린다</b>: 아군의 등 뒤(바라보는 반대쪽, 대각선까지 90도)에서 직접 치면 +1. 공용 규칙의 뒷치기를 요괴도 쓰는 것이다. 다가갈 때 등 뒤 칸을 먼저 고르고, 이동 4라 돌아 들어온다. 게임에 넣었다: 등을 치면 머리 위에 붉은 '뒷치기!'가 뜬다.</dd>
+<dt>만드는 고민</dt><dd>손오공이 어느 쪽을 보고 차례를 마치느냐가 중요해진다. 벽을 등지면 등은 안전하지만, 곰 문지기가 손오공을 밀어내면 다시 등이 열린다.</dd>
+<dt>푸는 스킬</dt><dd>털 분신(등 뒤를 막는 벽이자 먼저 노리는 미끼) · 바위 둔갑(피해 없음, 친 요괴를 튕겨 낸다) · 발구르기(둘러싸였을 때) · 패시브 동두철액(붙어 치면 1칸 튕겨 낸다).</dd>
+<dt>보스로</dt><dd>능허자(빠른 늑대, 출혈)의 맛보기.</dd>
+<dt>그림</dt><dd>졸개와 따로 그렸다(게임에 넣음): 졸개보다 크고 짙은 털, 붉은 눈, 흰 갈기, 금빛 어깨 갑옷, 큰 칼. 칼 휘두르기도 졸개처럼 한다.</dd>
+<dt>확인할 점</dt><dd class="chk">손오공이 바라보는 쪽이 전투 화면에서 잘 보이는지.</dd>
+</dl>
+</section>
+
+<section class="foe chg">
+<header><img class="spr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA0ElEQVR42qVT2xHDIAwTuY5ihjHDMAzsgofBu7g/JMfz2l71E4gsG4wM/AnXvtbtbcNjins4B8BKKQCAEAKI6IlQ1UG94dxrdyzvPWqtg2DmbiwJ5qozaq1PdQC4PgXv1j0uAC6EsBAxRuScoapQVeScEWM8v0IpBX0iIloEKaX+im7bA2Z+jptSWioSEbz3EBED4K5Z/CuGBCLytbAVs+vkgxNurhVbjSQiuJ15Qmv2bPPB58bMRkTW/hsRGTPbFDf0wHXij3c/Tdtx6k5T+gaehF3WU/oBbgAAAABJRU5ErkJggg==" alt="곰 문지기" width="16" height="16"><h3>곰 문지기</h3><span class="tag role">밀어붙인다</span><span class="tag new">바뀜</span><span class="nums">체력 7 · 공격 3 · 이동 2</span></header>
+<dl class="terms">
+<dt>특징</dt><dd><b>후려치기</b>: 친 아군을 곰이 바라보는 쪽으로 1칸 민다. 깊은 물이면 빠지고, 지나는 칸이 불바닥이면 화상을 받는다(공용 규칙). 막히면 부딪혀 충돌 피해 1을 받지만, 손오공은 충돌에 기절하지 않는다(게임에 넣었다. 개편안 2의 금강불괴는 충돌 피해도 받지 않는다). 막은 것이 요괴면 그 요괴는 충돌 피해와 기절을 받으니, 곰은 되도록 다른 요괴 쪽으로는 밀지 않고 돌아서 민다. 먼저 밀고 피해를 준다(공용 규칙의 먼저 밀고 때리기). 동두철액은 밀린 뒤에도 곰을 튕겨 낸다.</dd>
+<dt>만드는 고민</dt><dd>곰은 손오공을 서 있던 자리에서 밀어낸다. 여우 술사의 불바닥으로, 깊은 물로(빠지면 다음 차례에 행동하지 못한다), 아래 변 낭떠러지로(체력 절반), 늑대 요괴가 등을 노릴 자리로. 낭떠러지를 등지고 곰 앞에 서면 가장 크게 다친다. 그래서 곰은 홀로보다 여우 · 늑대 요괴와 함께일 때 무섭다. 체력이 7이라 한 번에 못 잡는다.</dd>
+<dt>푸는 스킬</dt><dd>바위 둔갑(밀리지 않는다) · 여의봉 넘기기(너머로 던져 패대기) · 이리오너라(빈 땅으로 끌어낸다) · 몸 바꾸기(몰린 자리에서 빠진다) · 패시브 동두철액.</dd>
+<dt>보스로</dt><dd>흑풍대왕(검은 바람 2칸 밀기)의 맛보기. 흑풍대왕이 검은 곰이고, 곰 문지기는 그 동굴의 문지기다.</dd>
+<dt>낭떠러지</dt><dd>손오공이 아래 변 낭떠러지로 밀리면 떨어져 지금 체력의 절반(올림, 1은 남는다)을 잃고 밀리기 전 칸에 다시 선다. 후려치기는 그다음에 피해 3을 준다(체력 30이면 15를 잃고 3을 더 맞아 12). 곰은 이 자리를 가장 노린다. 털 분신은 요괴처럼 떨어져 쓰러진다.</dd>
+</dl>
+</section>
+
+<h2 id="skills">스킬별로 보면</h2>
+<p class="lead">스킬을 완성할 때 쓰는 표다. 스킬마다 잘 듣는 요괴가 하나 이상 있어야 한다.</p>
+<table class="wide">
+<thead><tr><th>손오공 스킬</th><th>잘 듣는 요괴</th><th>안 듣는 요괴</th></tr></thead>
+<tbody>
+<tr><td data-h="스킬"><b>찌르기</b>(기본 공격)</td><td data-h="잘 듣는">다른 요괴를 바위 요괴 쪽으로 밀어 박기</td><td data-h="안 듣는">바위 요괴 직접(방어 1, 안 밀린다)</td></tr>
+<tr><td data-h="스킬"><b>늘어나라 여의봉!</b></td><td data-h="잘 듣는">늑대 궁수(줄 끝까지 날린다), 다른 요괴를 바위 요괴에 박기</td><td data-h="안 듣는">바위 요괴가 맨 앞이면 밀지 못한다</td></tr>
+<tr><td data-h="스킬"><b>휘두르기</b></td><td data-h="잘 듣는">늑대 졸개 무리, 둘레 요괴를 바위 요괴에 박기</td><td data-h="안 듣는"></td></tr>
+<tr><td data-h="스킬"><b>털 분신</b></td><td data-h="잘 듣는">늑대 요괴(등을 막는다), 여우 술사(불을 대신 맞는다)</td><td data-h="안 듣는"></td></tr>
+<tr><td data-h="스킬"><b>장대 내려꽂기</b></td><td data-h="잘 듣는">바위 요괴(밀지 않고 기절), 줄 선 졸개</td><td data-h="안 듣는"></td></tr>
+<tr><td data-h="스킬"><b>발구르기</b></td><td data-h="잘 듣는">둘러싼 졸개 · 늑대 요괴, 바위 요괴</td><td data-h="안 듣는"></td></tr>
+<tr><td data-h="스킬"><b>여의봉 넘기기</b></td><td data-h="잘 듣는">곰 문지기(너머로 패대기), 붙은 늑대 요괴</td><td data-h="안 듣는">바위 요괴</td></tr>
+<tr><td data-h="스킬"><b>근두운 박치기</b></td><td data-h="잘 듣는">늑대 궁수 · 여우 술사(뒷줄까지 날아가 붙는다)</td><td data-h="안 듣는">바위 요괴(밀리지 않는다)</td></tr>
+<tr><td data-h="스킬"><b>이리오너라</b></td><td data-h="잘 듣는">늑대 궁수 · 여우 술사(붙이면 못 쏜다), 곰 문지기를 빈 땅으로</td><td data-h="안 듣는">바위 요괴</td></tr>
+<tr><td data-h="스킬"><b>여의봉 던지기</b></td><td data-h="잘 듣는">늑대 궁수, 바위 요괴(멀리서 기절)</td><td data-h="안 듣는"></td></tr>
+<tr><td data-h="스킬"><b>몸 바꾸기</b></td><td data-h="잘 듣는">늑대 궁수 · 여우 술사 자리로 들어가기, 곰에게 몰린 자리에서 빠지기</td><td data-h="안 듣는">바위 요괴</td></tr>
+<tr><td data-h="스킬"><b>바위 둔갑</b></td><td data-h="잘 듣는">곰 문지기(밀리지 않는다), 늑대 요괴(피해 없음, 튕겨 낸다)</td><td data-h="안 듣는"></td></tr>
+<tr><td data-h="스킬"><b>벼락 부르기</b></td><td data-h="잘 듣는">늑대 졸개 무리(젖은 요괴는 사오정과 함께)</td><td data-h="안 듣는"></td></tr>
+<tr><td data-h="스킬"><b>여의봉 바늘</b></td><td data-h="잘 듣는" colspan="2">출혈이 사오정 몫이라 바꾸기로 한 자리다. 새 스킬을 정할 때 이 표에서 비는 쪽을 본다.</td></tr>
+</tbody>
+</table>
+<p class="note">패시브: 팔괘로 단련은 여우 술사, 동두철액은 늑대 요괴 · 곰 문지기, 기세 · 제천대성은 졸개 무리, 힘껏 찌르기 · 노려 찌르기는 바위 요괴에 박기에 잘 듣는다. 바위 요괴 하나가 끌기 · 바꾸기 스킬 셋을 막는 것은 일부러다. 무리 구성에 따라 고를 스킬이 달라진다.</p>
+
+<h2 id="boss">보스로 이어진다</h2>
+<p class="lead">보스 기술은 스킬을 완성한 뒤 정한다. 여기서는 기획서에 있는 메모와, 어느 일반 요괴가 그 맛보기인지만 적는다.</p>
+<table class="wide">
+<thead><tr><th>보스</th><th>기획서 메모</th><th>맛보기가 되는 일반 요괴</th><th>곁 졸개 후보</th></tr></thead>
+<tbody>
+<tr><td data-h="보스"><b>능허자</b><br><small>중간보스 · 늑대</small></td><td data-h="메모">빠르다, 출혈</td><td data-h="맛보기">늑대 요괴(등을 노린다)</td><td data-h="졸개">늑대 졸개 · 늑대 요괴</td></tr>
+<tr><td data-h="보스"><b>백의수사</b><br><small>중간보스 · 흰 꽃뱀</small></td><td data-h="메모">3칸 사격, 독</td><td data-h="맛보기">늑대 궁수</td><td data-h="졸개"><img class="spr s" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAApklEQVR42rVTyQ0DMQgcRykFitn6KIZioBfns2thYixLUXhiGM2BgR+rbd76yWwF0K/rmhqqupxv1TIRTU13X4K8qmURGU0RARHhZtX/ygAAmqrC3cHMYOZyuQIYINnIVb2rFMwMzAwzi0n0EwkAAGYe8d30jw6pAxjUo4QHJHvRVseTE4hJZJCWo3P3SXeU9ADHVL4YZOcj2I5B+Qdy7TyofuHW+A8d3GDW/eCLyAAAAABJRU5ErkJggg==" alt="독사" width="16" height="16"> 독사(그려 둔 그림, 아직 안 쓴다)</td></tr>
+<tr><td data-h="보스"><b>금지장로</b><br><small>중간보스 · 관음원 주지</small></td><td data-h="메모">2칸 사격, 불길이 번진 보물고</td><td data-h="맛보기">여우 술사</td><td data-h="졸개"><img class="spr s" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAvElEQVR42pWT4Q2FIAyED+Io5zB1YBym7NL3BxrEir4mJiTed6UHAO9lq5/5DVbVpcm26tpg/LsDG0GSeNtFZGCqamOpqkUmYQb7vn9thjR3L6UsgeM4Is6DMxExklZKMZKXtYj0MWwewUhCRNxttSbpoebWFQBwnqcLa61hJl3TGMsR0AWj4VijNgNITXgLZmHiTH44jXD+6ATHe2CjuNZ6+SZDm++Bw6ragdsdIemB9hHSw7NNH552AoAfgQJ+DbmJl90AAAAASUVORK5CYII=" alt="잿불 요괴" width="16" height="16"> 잿불 요괴(그려 둔 그림, 아직 안 쓴다)</td></tr>
+<tr><td data-h="보스"><b>흑풍대왕</b><br><small>최종보스 · 검은 곰</small></td><td data-h="메모">검은 바람 2칸 밀기</td><td data-h="맛보기">곰 문지기(민다) · 바위 요괴(밀리지 않는다 · 방어)</td><td data-h="졸개">곰 문지기</td></tr>
+</tbody>
+</table>
+
+<h2 id="stage">요기 단계별 무리</h2>
+<p class="lead">지금 게임 구성(fight.gd의 LEVELS) 그대로다. 단계가 오를 때마다 특징 있는 요괴가 하나씩 섞여 새 고민이 하나씩 붙는다. 구성은 밸런스 단계에서 다시 본다.</p>
+<table class="wide">
+<thead><tr><th>요기</th><th>마릿수</th><th>섞이는 요괴</th><th>새로 붙는 고민</th></tr></thead>
+<tbody>
+<tr><td data-h="요기"><b>1단계</b></td><td data-h="마릿수">3</td><td data-h="요괴">늑대 졸개 · 늑대 궁수</td><td data-h="고민">머릿수, 뒷줄 사격</td></tr>
+<tr><td data-h="요기"><b>2단계</b></td><td data-h="마릿수">4</td><td data-h="요괴">+ 바위 요괴</td><td data-h="고민">밀리지 않는 벽</td></tr>
+<tr><td data-h="요기"><b>3단계</b></td><td data-h="마릿수">4</td><td data-h="요괴">+ 여우 술사 · 늑대 요괴</td><td data-h="고민">불바닥, 등</td></tr>
+<tr><td data-h="요기"><b>4단계</b></td><td data-h="마릿수">5</td><td data-h="요괴">+ 곰 문지기</td><td data-h="고민">손오공이 밀린다</td></tr>
+<tr><td data-h="요기"><b>5단계</b></td><td data-h="마릿수">6</td><td data-h="요괴">여우 술사 빠지고 곰 문지기 하나는 꼭</td><td data-h="고민">벽 · 등 · 밀림이 한꺼번에</td></tr>
+</tbody>
+</table>
+
+<h2 id="ask">정한 것 · 남은 것</h2>
+<ol class="q">
+<li><span class="tag ok">정함</span> <b>여우 술사</b>는 원거리 불 술사(여우불)로 바꾼다.</li>
+<li><span class="tag ok">정함</span> <b>요괴의 뒷치기</b>(늑대 요괴)를 넣는다. 손오공도 차례를 마칠 때 바라보는 쪽을 신경 쓴다.</li>
+<li><span class="tag ok">정함</span> <b>손오공은 특성으로 기절하지 않는다</b>(개편안 2의 금강불괴). 곰에게 밀려 부딪혀도 기절하지 않으니, 곰은 자리를 빼앗는 요괴가 된다. 게임에는 충돌에 기절하지 않는 것만 넣었고, 충돌 피해 1은 그대로 받는다.</li>
+<li><span class="tag ok">정함</span> <b>바위 요괴는 방어 1</b>(기획서의 미정 항목을 정했다).</li>
+<li><span class="tag ok">정함</span> <b>늑대 요괴 그림</b>을 졸개와 따로, 세 보이게 그렸다(게임에 넣음).</li>
+<li><span class="tag ok">정함</span> <b>손오공은 낭떠러지로 떨어져도 쓰러지지 않는다</b>. 지금 체력의 절반을 잃고 밀리기 전 칸에 다시 선다(게임에 넣음, 써 보는 중).</li>
+</ol>
+
+<footer>흑풍산 요괴 역할표. 숫자와 특징은 게임 그대로다(fight.gd의 FOES). 다음은 손오공 스킬을 이 표에 맞춰 완성하고, 그다음 아이템, 마지막에 밸런스.</footer>
+</div>
+</body>
+</html>

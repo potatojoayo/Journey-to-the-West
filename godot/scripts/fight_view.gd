@@ -79,8 +79,8 @@ const FLASH_R := 40.0           # 섬광 빛무리 반경(큰 타격 × 1.5)
 const FLASH_LIGHT_R := 80.0     # 어두운 방(요기)에서 잠깐 켜지는 빛 반경(큰 타격 × 1.4)
 const EMBERS := 5               # 불티 수(큰 타격 8)
 const EMBER_G := 420.0          # 불티 중력(픽셀/초²)
-## 칼 휘두르기(요괴 그림 행 6 들기 · 7 벤 뒤, 지금은 늑대 졸개 그림만): 들고 뒤로 살짝 젖혔다가 → 베며 앞으로, 벤 빛 호가 앞을 쓸고 지나간다
-const SWING_ART := [0]          # 휘두르기 그림이 있는 요괴 그림 번호(yokai_walk.png: 0 늑대 졸개)
+## 칼 휘두르기(요괴 그림 행 6 들기 · 7 벤 뒤, 지금은 늑대 졸개 · 늑대 요괴 그림만): 들고 뒤로 살짝 젖혔다가 → 베며 앞으로, 벤 빛 호가 앞을 쓸고 지나간다
+const SWING_ART := [0, 7]       # 휘두르기 그림이 있는 요괴 그림 번호(yokai_walk.png: 0 늑대 졸개 · 7 늑대 요괴)
 const ROW_WINDUP := 6
 const ROW_SLASH := 7
 const WINDUP_T := 0.16          # 칼을 들고 멈칫(예비 동작)
@@ -108,6 +108,8 @@ const SINK_PX := 7
 const SINK_T := 0.18
 const FALL_T := 0.45
 const FALL_DY := 48.0
+const RISE_T := 0.18            # 떨어진 손오공이 밀리기 전 칸에 위에서 내려서는 시간
+const RISE_DY := 40.0
 ## 발밑 젖음 표시: 청록 물방울(흰 빛 하나)과 남은 차례(청록). 물 밖에서만(물속은 물결 고리로 보인다)
 const WET_ICON := ["..2..", ".222.", "24222", "22222", ".222."]
 ## 발밑 추격 표시: 붉은 >>(빨라진다)와 추격 수(붉게) = 늘어난 이동
@@ -631,9 +633,18 @@ func _play(evs: Array) -> void:
 				top.splash(room.foot(ev.at) + Vector2(0, -UP))
 				word_layer.add(room.foot(ev.at) + Vector2(0, -12 - UP), "풍덩!", "", 4)
 				await _wait(0.3)
-			"fall":   # 낭떠러지로 떨어진다(뒤따르는 die는 그림이 이미 없어 건너뛴다)
+			"fall":   # 낭떠러지로 떨어진다(뒤따르는 die는 그림이 이미 없어 건너뛴다). 손오공은 밀리기 전 칸(rise)에 다시 내려선다
 				word_layer.add(room.foot(ev.at) + Vector2(0, -12 - UP), "추락!")
-				if arts.has(u.id):
+				if ev.has("rise"):
+					await _hero_fall(ev.rise)
+					for j in range(_at + 1, _evs.size()):   # 떨어져 잃은 체력은 다시 내려선 뒤에
+						var fe: Dictionary = _evs[j]
+						if String(fe.e) == "dmg" and int(fe.u) == u.id and fe.get("fall", false):
+							_apply_dmg(j)
+							_whiten(u)
+							await _wait(0.2)
+							break
+				elif arts.has(u.id):
 					var fa: FoeArt = arts[u.id]
 					arts.erase(u.id)
 					await fa.fall()
@@ -920,9 +931,9 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 		a.facing = DIRS.find(d)
 	if ev.kind == "shoot" and a.art in SHOOT_ART and d != Vector2i.ZERO:
 		await _shoot(a, d, ev)
-	elif ev.kind == "shoot":
+	elif ev.kind == "shoot":   # 쏘는 그림이 없는 요괴(여우 술사는 불덩이)
 		var t: Fight.Unit = fight.by_id(ev.t)
-		await top.arrow(a.position + Vector2(0, -16 - UP), room.foot(t.cell) + Vector2(0, -16 - UP))
+		await top.arrow(a.position + Vector2(0, -16 - UP), room.foot(t.cell) + Vector2(0, -16 - UP), String(ev.get("fx", "")) == "fire")
 		await _contact(ev)
 	elif a.art in SWING_ART and d != Vector2i.ZERO:
 		await _swing(a, d, ev)
@@ -988,7 +999,7 @@ func _next_dmg(uid: int, crash: bool) -> int:
 		var e: Dictionary = _evs[i]
 		if String(e.e) == "strike":
 			break
-		if not _done.has(i) and String(e.e) == "dmg" and int(e.u) == uid and bool(e.get("crash", false)) == crash:
+		if not _done.has(i) and String(e.e) == "dmg" and int(e.u) == uid and bool(e.get("crash", false)) == crash and not e.get("fall", false):
 			return i
 	return -1
 
@@ -1002,6 +1013,8 @@ func _apply_dmg(i: int) -> void:
 		return
 	if not ev.get("crash", false):
 		top.float_num(_head(u), str(ev.n), 6)
+	if ev.get("back", false):   # 뒷치기(+1)
+		word_layer.add(_head(u) + Vector2(0, -6), "뒷치기!", "", 6)
 	if arts.has(u.id):
 		arts[u.id].hp = maxi(0, arts[u.id].hp - int(ev.n))
 		arts[u.id].flash = 0.24
@@ -1093,6 +1106,25 @@ func _jump(u: Fight.Unit, ev: Dictionary) -> void:
 			arts[w.id].cell = mv[1]
 	if String(ev.e) == "leap":
 		top.dust(room.foot(ev.to), false)
+
+
+## 손오공이 낭떠러지로 떨어진다(요괴처럼 아래로 흐려지며) → 칸 c 위에서 내려와 쿵(먼지 · 화면 툭)
+func _hero_fall(c: Vector2i) -> void:
+	var s: Sprite2D = room.wk_sprite
+	var tw := create_tween().set_parallel()
+	tw.tween_property(s, "position:y", FALL_DY, FALL_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(room.player, "modulate:a", 0.0, FALL_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	await _wait(0.15)
+	room.place_player(c)
+	s.position.y = -RISE_DY
+	var tw2 := create_tween().set_parallel()
+	tw2.tween_property(s, "position:y", 0.0, RISE_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw2.tween_property(room.player, "modulate:a", 1.0, RISE_T * 0.5)
+	await tw2.finished
+	top.dust(room.foot(c), false)
+	_kick(Vector2.DOWN, 2.0)
+	await _wait(0.1)
 
 
 # ---------- 손오공 걷기 ----------
@@ -1655,7 +1687,7 @@ func _refresh() -> void:
 			st += " · 찢어진 상처 %d" % o.torn
 		if o.frail > 0:
 			st += " · 취약 %d(받는 피해 +25%%)" % o.frail
-		info.text = "%s  체력 %d/%d · 공격 %d · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
+		info.text = "%s  체력 %d/%d · 공격 %d%s · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, " · 방어 %d" % o.def if o.def > 0 else "", fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
 	elif o != null and o.is_clone() and not room.ui_blocking():
 		info.text = "털 분신  체력 %d/%d · 이동 %d · %d턴 남음%s" % [o.hp, o.max_hp, o.move, o.life, " · 움직였다" if o.acted else ""]
 	elif fight.fire.has(hover) and not room.ui_blocking():
@@ -2616,6 +2648,7 @@ class Top extends Node2D:
 	var arrow_p := Vector2.ZERO
 	var arrow_dir := Vector2.RIGHT   # 날아가는 쪽(화살촉 · 대 두 도트로 그린다)
 	var arrow_on := false
+	var arrow_fire := false          # 여우불: 화살 대신 불덩이(금빛 머리 · 붉은 꼬리)
 	var hero_stun := 0         # 화면의 손오공 기절(기절 사건을 보일 때 켜고, 다 보이면 규칙에 맞춘다: 맞기 전에 미리 뜨지 않게)
 	var hero_badge_a := 0.0
 	var hero_badge_n := 0
@@ -2722,8 +2755,9 @@ class Top extends Node2D:
 		staff_on = false
 		staff_back = false
 
-	func arrow(from: Vector2, to: Vector2) -> void:
+	func arrow(from: Vector2, to: Vector2, fire := false) -> void:
 		arrow_on = true
+		arrow_fire = fire
 		arrow_p = from
 		arrow_dir = (to - from).normalized() if to != from else Vector2.RIGHT
 		var tw := create_tween()
@@ -2816,7 +2850,16 @@ class Top extends Node2D:
 			draw_rect(Rect2(staff_from + u * (n + 1) * 2.0, Vector2(2, 2)), RoomDesign.ix(0))
 			for k in n + 1:
 				draw_rect(Rect2(staff_from + u * k * 2.0, Vector2(2, 2)), RoomDesign.ix(7 if k == n else 5))
-		if arrow_on:   # 화살촉과 대 두 도트(날아가는 쪽으로), 0번 윤곽
+		if arrow_on and arrow_fire:   # 여우불: 금빛 불덩이 머리(4×4)와 붉은 꼬리 두 도트, 0번 윤곽
+			var hp_: Vector2 = arrow_p.round()
+			var tail: Array = [(arrow_p - arrow_dir * 4.0).round(), (arrow_p - arrow_dir * 6.0).round()]
+			draw_rect(Rect2(hp_ - Vector2(3, 3), Vector2(6, 6)), RoomDesign.ix(0))
+			for q in tail:
+				draw_rect(Rect2(q - Vector2(2, 2), Vector2(4, 4)), RoomDesign.ix(0))
+			for q in tail:
+				draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), RoomDesign.ix(6))
+			draw_rect(Rect2(hp_ - Vector2(2, 2), Vector2(4, 4)), RoomDesign.ix(7))
+		elif arrow_on:   # 화살촉과 대 두 도트(날아가는 쪽으로), 0번 윤곽
 			var ap: Array = [arrow_p.round(), (arrow_p - arrow_dir * 2.0).round(), (arrow_p - arrow_dir * 4.0).round()]
 			for q in ap:
 				draw_rect(Rect2(q - Vector2(2, 2), Vector2(4, 4)), RoomDesign.ix(0))

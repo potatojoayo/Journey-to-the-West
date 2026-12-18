@@ -44,10 +44,10 @@ const NAMES := {"wukong": "손오공", "bajie": "저팔계", "wujing": "사오�
 const FOE_DESC := {
 	"grunt": ["다가와 붙으면 칼로 벤다."],
 	"archer": ["3칸 안에서 활을 쏜다(나무·바위가 화살을 막는다).", "아군이 둘레 8칸에 붙으면 못 쏘고, 붙은 아군만 친다(공격 절반)."],
-	"rock": ["느리지만 단단하다. 붙으면 친다."],
-	"fox": ["빠르게 다가와 붙으면 친다."],
-	"wolfkin": ["빠르게 다가와 세게 친다."],
-	"bearkin": ["느리지만 체력과 공격이 높다."],
+	"rock": ["무겁다: 밀리거나 끌리지 않는다. 끌어오기 · 자리 바꾸기 · 넘기기로 고를 수 없다.", "방어 1: 맞는 피해 -1(최소 1). 충돌 피해는 그대로 들어간다."],
+	"fox": ["여우불: 2칸 떨어진 줄에서 쏜다. 맞은 아군은 화상 1, 그 칸은 불바닥(3턴).", "아군이 둘레 8칸에 붙으면 못 쏘고, 붙은 아군만 친다(공격 절반)."],
+	"wolfkin": ["등을 노린다: 아군의 등 뒤(대각선 뒤까지)에서 치면 +1.", "빠르게 돌아 들어온다."],
+	"bearkin": ["후려치기: 친 아군을 1칸 민다. 막히면 부딪혀 충돌 피해(손오공은 기절하지 않는다).", "깊은 물엔 빠지고 불바닥엔 화상, 낭떠러지면 체력 절반."],
 }
 
 var room                     # RoomDesign
@@ -2191,7 +2191,7 @@ func _draw_foe() -> void:
 	bar(self, Rect2(x + 30, o.y + 46, 100, 5), float(u.hp) / u.max_hp, room.pcol(6), FightView.slot_col(room))
 	text(self, bold, Vector2(x + 138, o.y + 52), "%d/%d" % [u.hp, u.max_hp], 9, room.pcol(4))
 	var mv: int = foe_fight.move_of(u)
-	text(self, bold, Vector2(x, o.y + 72), "공격 %d · 이동 %d · %s" % [u.atk, mv, "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"], 10, room.pcol(4))
+	text(self, bold, Vector2(x, o.y + 72), "공격 %d%s · 이동 %d · %s" % [u.atk, " · 방어 %d" % u.def if u.def > 0 else "", mv, "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"], 10, room.pcol(4))
 	var y := o.y + 100
 	_rule(o.x + 6, o.x + w - 6, y - 8)
 	for l in FOE_DESC.get(u.kind, []):
