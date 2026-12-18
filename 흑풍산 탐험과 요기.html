@@ -120,7 +120,7 @@ output{color:var(--gold);font-weight:700}.notes{margin-top:11px}
 <h2>첫 승리로 얻는 건 돌아갈 자유</h2>
 <div class="rules">
  <section><h3>처음엔 기척만</h3><p>아직 이긴 적 없는 방에선 걷다가 숨은 무리와 마주친다. 전투 뒤 40걸음 동안은 옆방도 조용해서 싸움 없이 지나칠 수 있다. 도망치거나 그냥 지나친 방엔 여전히 무리가 숨어 있다.</p></section>
- <section><h3>이기면 숲에 붉은 눈이 뜬다</h3><p>그 방의 기습은 챕터가 끝날 때까지 멎는다. 길 밖에 보이는 눈빛을 직접 밟을 때만 다음 전투가 열린다. 옆을 스쳐도 괜찮다. 눈빛은 문이나 상자, 외길을 막지 않는다.</p></section>
+ <section><h3>이기면 그림자가 떠돈다</h3><p>그 방의 기습은 챕터가 끝날 때까지 멎는다. 10걸음 뒤 길 밖에 붉은 눈의 그림자가 떠돌고, 가까이 가면 천천히 다가온다. 닿으면 싸우고, 싸우기 싫으면 바로 앞에서 찔러 쫓아낸다. 손오공이 더 빨라 피해 갈 수도 있다.</p></section>
  <section><h3>더 싸울지는 내가 고른다</h3><p>잡으면 다른 빈자리에 새 무리가 나타난다. 몇 번이고 도전할 수 있다. 전투 사이에 자동 회복은 없고, 레벨이 오르면 현재 체력과 최대 체력이 각각 3 늘어난다. 정예 보상은 첫 승리 한 번뿐이다.</p></section>
 </div>
 <h2>네 번 이기면 온 산의 요기가 짙어진다</h2>
@@ -184,7 +184,7 @@ function fight() {
   const gain = expFor(startTier);
   state.wins++;
   state.xp += gain;
-  state.note = (ambush ? '첫 승리로 숲에 붉은 눈이 보인다. ' : '')+'피해 '+loss+' · 경험치 +'+gain+'.';
+  state.note = (ambush ? '첫 승리로 숲에 그림자가 떠돈다. ' : '')+'피해 '+loss+' · 경험치 +'+gain+'.';
   if(state.xp >= expGoal(state.lv)) {
     state.xp -= expGoal(state.lv);
     state.lv++;
@@ -250,7 +250,7 @@ function render() {
   if(hidden()) {
     choice('숲 안쪽까지 탐색','첫 기습 · 경험치 +'+expFor(t),fight);
     choice('기습에서 도망','체력 −'+Math.min(3,s.hp-1)+' · 요기 유지',flee);
-  } else choice('붉은 눈에 접근','선택 전투 · 경험치 +'+expFor(t),fight);
+  } else choice('그림자와 싸우기','선택 전투 · 경험치 +'+expFor(t),fight);
   if(s.pos==='fork') {
     choice(s.entered?'북쪽 숲 다시 가기':'북쪽 새 방 열기','요기 유지',()=>move('north'));
     choice('지나온 숲으로','재방문 · 기습 없음',()=>move('west'));

@@ -19,6 +19,7 @@ const ORDER := ["bag", "char", "look", "open"]   # 오른쪽부터
 const KEYS := {"bag": "I", "char": "C", "look": "Tab", "open": "Space"}
 const ART_W := {"bag": RoomDesign.HudArt.BAG_W, "char": RoomDesign.HudArt.CHAR_W, "look": ICON_W, "open": ICON_W}   # 그림 자리(도트, 뱃지 몫까지)
 const OPEN_TEXT := "열기"     # 열기 버튼: 그림 대신 키 위에 이 글
+const HIT_TEXT := "치기"      # 앞에 떠도는 그림자가 있으면(Space로 찔러 쫓아낸다)
 const POP := 1.35            # 새 아이템이 늘면 이만큼 커졌다가
 const POP_T := 0.3           # 이 시간에 제 크기로
 
@@ -26,6 +27,7 @@ var room                     # RoomDesign
 var kind := "bag"            # bag 주머니 버튼 · char 캐릭터 버튼 · look 살펴보기 버튼 · open 열기 버튼(그림 없이 글)
 var art                      # RoomDesign.HudArt(kind와 같은 그림)
 var hot := false             # 마우스가 올라 있다
+var text := OPEN_TEXT        # open 버튼의 글(열기 · 치기)
 var shown_n := 0             # 마지막으로 그린 새 아이템 수(늘었는지 보려고)
 var _tw: Tween
 var _shade: Control          # 그림의 그늘만(art.shade): 세 버튼 그림보다 아래에
@@ -157,8 +159,8 @@ func _draw() -> void:
 	var r := Rect2(_key_x(kind), size.y - KEY_H, key_w(kind), KEY_H)
 	if kind == "open":   # 그림 자리(키 위 가운데)에 '열기'
 		var f := get_theme_default_font()
-		var tw := f.get_string_size(OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		var cx := r.get_center().x
-		draw_string(f, Vector2(cx - tw / 2.0 + 1, r.position.y - KEY_GAP - 3 + 1), OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.8))
-		draw_string(f, Vector2(cx - tw / 2.0, r.position.y - KEY_GAP - 3), OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, room.pcol(4))
+		draw_string(f, Vector2(cx - tw / 2.0 + 1, r.position.y - KEY_GAP - 3 + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.8))
+		draw_string(f, Vector2(cx - tw / 2.0, r.position.y - KEY_GAP - 3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, room.pcol(4))
 	FightView.draw_key(self, r, room.pcol(4) if hot else FightView.key_col(room), KEYS[kind], get_theme_default_font(), 9, room.pcol(0), hot)
