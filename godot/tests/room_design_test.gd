@@ -13,7 +13,8 @@ func check(name: String, got, want) -> void:
 
 
 func _initialize() -> void:
-	create_timer(45.0).timeout.connect(func(): print("TIMEOUT"); quit(2))
+	# 선택 전투와 방 왕복까지 포함한 장면 전체 시험
+	create_timer(60.0).timeout.connect(func(): print("TIMEOUT"); quit(2))
 	_run()
 
 
@@ -851,7 +852,7 @@ func _run() -> void:
 		[at_door, chest_found, at70, say70, at76, say76, boss_known],
 		[false, true, false, [], [true, false, ""], [true, 1], true])
 	# HUD(칸 없이 그림만, 두 배 도트, 반투명 + 부드러운 그늘): 왼쪽 아래 파티(엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과, 손오공이 맨 아래),
-	# 작은 지도(맨 위) 아래 요기(지금 방 단계: 시작방에서 3방마다 한 단계, 넘으면 +N)
+	# 작은 지도 아래 챕터 요기와 승리 수
 	var ph = room.party_hud
 	var yh = room.yogi_hud
 	var vp: Vector2 = room.get_viewport().get_visible_rect().size
@@ -865,18 +866,7 @@ func _run() -> void:
 		[room.party.size(), room.party[0]["id"], room.party[0]["lv"], room.party[0]["hp"] == room.party[0]["max"], room.coins, ph.size_d.y,
 			p_top.x, vp.y - (p_top.y + ph.size_d.y * hk), rmp.y, y_top - rmp, is_equal_approx(ph.modulate.a, room.HUD_ALPHA), ph.dots.get(Vector2i(2, 0)), ph.dots.get(Vector2i(2, 11))],
 		[1, "wukong", 1, true, 0, 18, 6.0, 6.0, 6.0, Vector2(6, room.room_map.height() * hk + 10), true, 7, 5])
-	var segs := func(): return range(5).map(func(sk): return yh.dots.get(Vector2i(10 + sk * 10, 2)))
-	var st_here: int = room.room_stage(room.room_pos)
-	var seg_here: Array = segs.call()
-	var dist_keep = room.room_dist[room.room_pos]
-	room.room_dist[room.room_pos] = 16
-	room._refresh_hud()
-	var over_red: bool = yh.dots.get(Vector2i(66, 3)) == 6   # 5 다음 "+1"의 + 가운데
-	var seg_over: Array = segs.call()
-	room.room_dist[room.room_pos] = dist_keep
-	check("요기 단계: 시작방 1, 보스방(거리 13) 5, 칸은 단계만큼 1~2 초록·3 금빛·4~5 붉음, 폭주(거리 16)면 다섯 칸 모두 차고 붉은 +1",
-		[room.room_stage(Vector2i.ZERO), room.room_stage(room.boss_pos), seg_here == range(5).map(func(sk): return [3, 3, 7, 6, 6][sk] if sk < st_here else 1), seg_over, over_red],
-		[1, 5, true, [3, 3, 7, 6, 6], true])
+	_check_yogi(room, yh)
 	room.party = [keep_party[0].merged({"lv": 9, "hp": 31, "max": 42, "xp": 270, "buffs": {"geumgang": 1}}, true),
 		{"id": "bajie", "lv": 7, "hp": 38, "max": 45, "xp": 140, "buffs": {"cheolgap": 1}},
 		{"id": "wujing", "lv": 6, "hp": 7, "max": 30, "xp": 50, "buffs": {"bless": 3}},
@@ -961,6 +951,37 @@ func _run() -> void:
 	quit(1 if fails else 0)
 
 
+func _check_yogi(room, yh) -> void:
+	# 1승마다 두 도트씩 차고 네 칸 사이에 굵은 경계. 실제로 그린 도트로 확인한다.
+	var stages_ok := true
+	var fills_ok := true
+	var colors := {}
+	for wins in range(29):
+		room.chapter_wins = wins
+		yh.rebuild()
+		var stage := 1 + floori(wins / 4.0)
+		stages_ok = stages_ok and room.chapter_stage() == stage
+		if stage <= 5:
+			var ink: int = yh.dots[Vector2i(13 + (stage - 1) * 10, 6)]
+			colors[yh.YOGI_COLORS[ink - yh.YOGI_INK]] = true
+			for section in 5:
+				var x := 13 + 10 * section
+				for k in 4:
+					var fill := ink if section * 4 + k < wins else 1
+					for dx in 2:
+						fills_ok = fills_ok and yh.dots.get(Vector2i(x + k * 2 + dx, 3)) == fill
+				fills_ok = fills_ok and not yh.dots.has(Vector2i(x + 8, 3)) and not yh.dots.has(Vector2i(x + 9, 3))
+		else:
+			for k in 4:
+				fills_ok = fills_ok and yh.dots.get(Vector2i(17 + 11 * k, 3)) == (yh.YOGI_INK + 5 if k < wins % 4 else 1)
+	check("챕터 HUD 0~28승: 1승씩 채우고 4승 경계, 다섯 가지 색과 폭주 진행도", [stages_ok, fills_ok, colors.size()], [true, true, 5])
+	check("폭주 때 무리는 커져도 경험치와 엽전 배율은 5단계에서 멈춘다",
+		[Fight.new().pick_foes(6).size(), Fight.new().pick_foes(7).size(), room.yogi_mul(6, room.XP_YOGI), room.yogi_mul(7, room.COIN_YOGI)],
+		[7, 8, 2.0, 2.0])
+	room.chapter_wins = 0
+	room._refresh_hud()
+
+
 ## 던전 하나에서 기획과 어긋난 것들(없으면 빈 배열)
 func _dungeon_bad(r) -> Array:
 	var out := []
@@ -1034,10 +1055,10 @@ func _encounters(room) -> void:
 	room._enc_plan(ent, room.player_cell)
 	check("쉼터에는 없다 / 전투 뒤 40걸음은 조용하다", [rest_none, room.enc_next >= room.ENC_QUIET], [-1, true])
 	room.last_fight = -1000000
-	room.enc_gap = 12
-	room.room_steps = 3
-	room._enc_fire()
-	check("같은 방 다음 숨은 요괴는 60걸음보다 짧지 않다", [room.enc_next - 3 >= 60, room.enc_gap >= 60], [true, true])
+	room.room_type[room.room_pos] = "boss"
+	room._enc_plan(ent, room.player_cell)
+	check("보스방에서는 기습이 없다", room.enc_next, -1)
+	room.room_type[room.room_pos] = "start"
 	check("전투 칸: 나무·바위는 화살을 막고 물은 막지 않는다", [room.fight_shot(Vector2i(-1, 0)), room.fight_stand(Vector2i(-1, 0))], [true, false])
 
 	# 걸어서 나온다: 다음 걸음이 숨은 요괴 걸음
@@ -1061,7 +1082,7 @@ func _encounters(room) -> void:
 	for e in f.foes():
 		var dd := Fight.man(e.cell, h.cell)
 		far_ok = far_ok and dd >= 3 and room.fight_stand(e.cell) and room.fow_goal[_fi(room, e.cell)] == 0.0
-	check("요기 1단계 무리 셋, 손오공에게서 떨어져, 판은 밝혀진다, 이 방 숨은 요괴 1번", [f.foes().size(), far_ok, room.room_fights.get(room.room_pos, 0), h.hp, h.max_hp], [3, true, 1, 30, 30])
+	check("요기 1단계 무리 셋, 손오공에게서 떨어져, 판은 밝혀진다, 승리 전 승수는 그대로", [f.foes().size(), far_ok, room.chapter_wins, h.hp, h.max_hp], [3, true, 0, 30, 30])
 	var t := 0.0
 	while fv.busy and t < 5.0:
 		await process_frame
@@ -1332,20 +1353,38 @@ func _encounters(room) -> void:
 	check("레벨이 오르면 스킬 고르기 창부터(후보 셋, 다듬는 중이면 이리오너라 새로 · 늘어나라 여의봉! 강화 둘 · 말풍선은 고른 뒤) → Space로 첫 카드(새 액티브)를 배운다",
 		[lv_open, room.ui.mode, int(m.picks), m.acts.size()], [["lvup", 1, 3 if Skills.OFFER_ONLY.is_empty() else 2, 0], "", 0, 1])
 	check("전투가 끝나면 파티·엽전 HUD·주머니 버튼과 알림 글 자리가 돌아온다", [room.party_hud.visible, room.bag_btn.visible, room.toast.offset_bottom], [true, true, -14.0])
-	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 다음 숨은 요괴는 40걸음 뒤로",
-		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next >= room.room_steps + room.ENC_QUIET],
+	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 첫 승리로 기습 종료",
+		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next == -1 and room.chapter_wins == 1],
 		[true, 2, 0, 33, hp_before + 3, true, true])
 	var bl: Array = room.bubbles.lines_of("lead")
 	check("이기면 대표 캐릭터가 말풍선 하나에 줄마다: 엽전과 경험치를 얻었다 · 레벨이 올랐다",
-		[bl.size() >= 2, bl[0], bl[1].begins_with("레벨이 올랐다! Lv 2"), room.bubbles.talks.size(), room.bubbles.talks[0].queue.size()], [true, "엽전 %d닢과 경험치 30을 얻었다!" % (room.coins - c0), true, 1, 1])
+		[bl.size() >= 2, bl[0], bl[1].begins_with("레벨이 올랐다! Lv 2"), room.bubbles.talks.size(), room.bubbles.talks[0].queue.size(), bl.back().contains("붉은 눈")], [true, "엽전 %d닢과 경험치 30을 얻었다!" % (room.coins - c0), true, 1, 1, true])
 	check("말풍선 조사: 받침이면 과·을, 아니면 와·를(끝이 숫자면 읽는 소리로)",
 		[Bubbles.josa("엽전 6닢", "과", "와"), Bubbles.josa("경험치 30", "을", "를"), Bubbles.josa("경험치 24", "을", "를"), Bubbles.josa("경험치 68", "을", "를"),
 		Bubbles.josa("두건", "을", "를"), Bubbles.josa("약초", "을", "를"), RoomDesign.got_parts("날쌘 두건", 4)[1]],
 		["과", "을", "를", "을", "을", "를", "을 얻었다!"])
 
-	# 도망: 체력 -3 (시작 장면은 키 하나로 건너뛴다: 바로 손오공 차례, 요괴는 모두 제자리, 띠·물결은 걷히고 스킬 칸은 제자리)
-	room.start_fight()
+	# 승리한 방에서는 지나쳐도 안전하고 표시된 칸에 들어설 때만 싸운다.
+	var hunt: Vector2i = room.hunt_cells[room.room_pos]
+	check("선택 전투 자리 생성", hunt != room.NO_CELL, true)
+	if hunt == room.NO_CELL:
+		return
+	check("붉은 눈은 길·문·전리품 밖의 우회 가능한 칸에 나타난다", [
+		room.hunt_art != null, room._hunt_ground(hunt), room._hunt_distances(hunt).size() + 1 == room._hunt_distances().size(),
+		room.look_info(hunt).title, room.look_people().has(hunt)], [true, true, true, "붉은 눈의 요괴", true])
+	var side: Vector2i = room.D4.filter(func(d): return room.walkable(hunt - d))[0]
+	room.place_player(hunt - side)
+	room.room_steps = 500
+	room._landed()
+	check("요괴 옆을 지나쳐도 안전하다", [room.fight_view == null, room.chapter_wins], [true, 1])
+	var pack: Array = room.hunt_art.pack.duplicate()
+	room.tick(side, room.HOP_T + 0.001)
 	fv = room.fight_view
+	check("직접 밟으면 표시한 무리와 싸운다", [fv != null, room.hunt_art.visible, room.chapter_wins], [true, false, 1])
+	if fv == null:
+		return
+	check("보이는 요괴와 실제 무리가 일치한다", fv.fight.foes().map(func(u): return u.kind), pack)
+	# 도망: 체력 -3 (시작 장면은 키 하나로 건너뛴다)
 	var sk0 := [fv.intro_on, fv.ui_rise, fv.intro_fx.title.begins_with("요괴 %d마리" % fv.fight.foes().size())]
 	var hc0: Vector2i = fv.fight.hero().cell
 	t = 0.0
@@ -1387,21 +1426,30 @@ func _encounters(room) -> void:
 		t += root.get_process_delta_time()
 	check("도망: 체력 -3, 경험치 없음, 말풍선으로 알린다", [room.fight_view == null, m["hp"], m["xp"], room.bubbles.lines_of("lead")], [true, hp0 - 3, 0, ["도망치다 등을 맞았다… 체력 -3"]])
 
-	# 숨은 요괴가 세 번 나오면 그 방 요기 +1, 그 뒤로는 나올 때마다 +1
-	var ys := []
-	for nf in [0, 1, 2, 3, 4, 5]:
-		room.room_fights[room.room_pos] = nf
-		ys.append(room.room_stage(room.room_pos))
-	ys = ys.map(func(v): return v - ys[0])
-	check("숨은 요괴: 1·2번째는 그대로, 3번째에 요기 +1, 그 뒤로는 나올 때마다 +1", ys, [0, 0, 0, 1, 2, 3])
-	room.room_fights[room.room_pos] = 0
+	check("선택 전투에서 도망쳐도 기습이 돌아오지 않는다", [room.chapter_wins, room.enc_next, room.hunt_art.visible], [1, -1, true])
+	var saved: Vector2i = room.hunt_art.cell
+	var exit: int = room.doors[0]
+	room.place_player(room.door_at(exit))
+	room.go_room(exit, false)
+	check("새 방에서 승수는 유지, 지난 방의 요괴는 사라진다", [room.chapter_wins, room.hunt_art == null], [1, true])
+	room.place_player(room.door_at(room.OPP[exit]))
+	room.go_room(room.OPP[exit], false)
+	room.place_player(room.door_in(exit))
+	check("재방문해도 같은 칸에 붉은 눈이 남고 기습은 없다", [room.hunt_art.cell, room.enc_next, room.chapter_wins], [saved, -1, 1])
+	room.hunt_cells.clear()
+	room._restore_hunt()
+	room.chapter_wins = 3
+	room.start_fight()
+	room.end_fight("fled")
+	check("첫 승리 전에 도망치면 승수가 그대로이고 40걸음 뒤 기습이 남는다",
+		[room.chapter_wins, room.hunt_art == null, room.enc_next - room.room_steps], [3, true, room.ENC_QUIET])
 
 	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 +2 → 3단계 넷), 이기면 할 일 끝, 경험치 ×1.5
 	room.room_type[room.room_pos] = "elite"
 	room.room_todo[room.room_pos] = true
 	room.start_fight()
 	fv = room.fight_view
-	var el := [room.fight_elite, room.fight_stage, fv.fight.foes().size(), fv.fight.foes()[0].name.begins_with("정예"), room.room_met.has(room.room_pos), room.room_fights.get(room.room_pos, 0)]
+	var el := [room.fight_elite, room.fight_stage, fv.fight.foes().size(), fv.fight.foes()[0].name.begins_with("정예"), room.room_met.has(room.room_pos), room.chapter_wins]
 	t = 0.0
 	while fv.busy and t < 5.0:
 		await process_frame
@@ -1409,7 +1457,12 @@ func _encounters(room) -> void:
 	var xp0: int = m["xp"]
 	var lv0: int = m["lv"]
 	room.end_fight("won")
-	check("정예 무리: 요기 +2, 넷, 이름에 정예, 지도에 드러남, 이 방 요기는 안 올린다 / 이기면 할 일 끝, 경험치 ×1.5", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1], [true, 3, 4, true, true, 0, false, 68])
+	check("정예도 1승. 4번째 승리 보상은 전투 시작 기준, 다음 무리부터 전역 2단계", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1, room.chapter_wins, room.chapter_stage(), room.yogi, room.hunt_art.pack.size()], [true, 3, 4, true, true, 3, false, 68, 4, 2, 1, 4])
+	room.start_fight()
+	check("정예 처치 후에는 일반 무리만", [room.fight_stage, room.fight_elite], [2, false])
+	var prev_cell: Vector2i = room.hunt_cells[room.room_pos]
+	room.end_fight("won")
+	check("선택 전투를 이겨도 다음 무리가 보이고 기습은 없다", [room.chapter_wins, room.hunt_art.visible, room.hunt_art.cell != prev_cell, room.enc_next], [5, true, true, -1])
 	room.room_type[room.room_pos] = "start"
 
 	# 쓰러지면: 새 던전, 파티 처음부터
@@ -1418,6 +1471,7 @@ func _encounters(room) -> void:
 	room.end_fight("lost")
 	await process_frame
 	check("쓰러지면 새 던전·파티 처음부터(Lv 1, 체력 30, 엽전 0)", [room.fight_view == null, room.world_seed != ws, room.party[0]["lv"], room.party[0]["hp"], room.coins, room.room_pos], [true, true, 1, 30, 0, Vector2i.ZERO])
+	check("새 던전은 승수·요기·선택 전투 초기화", [room.chapter_wins, room.chapter_stage(), room.yogi, room.hunt_cells.is_empty(), room.hunt_art == null], [0, 1, 0, true, true])
 	room.enc_on = false
 
 
@@ -2211,6 +2265,8 @@ func _pull_view(room) -> void:
 	var f: Fight = fv.fight
 	var h: Fight.Unit = f.hero()
 	var e: Fight.Unit = f.foes()[0]
+	e.max_hp = 20   # 1단계 요괴는 박치기 2에 쓰러질 수 있다. 살아남아야 취약이 남는다
+	e.hp = 20
 	var placed := false
 	for d in Fight.D4:   # 요괴 하나를 손오공에게서 3칸 떨어진 곧은 줄에 옮겨 둔다(사이는 빈 땅)
 		var c3: Vector2i = h.cell + d * 3

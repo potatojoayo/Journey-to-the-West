@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>흑풍산 · 한 무리 더 잡고 갈까?</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1618;--panel:#132427;--line:#31494a;--ink:#f1f1dd;--dim:#afc2ba;--jade:#8ce2b6;--gold:#ffcf76;--red:#ff947d;--violet:#c3b1ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.65 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1040px;padding:30px 24px 54px;margin:auto}
+p,h1,h2,h3,figure,dl,dd{margin:0}h1,h2,h3{letter-spacing:-.04em;line-height:1.35}
+h1{font-size:clamp(29px,4.6vw,43px);margin:22px 0 7px}h2{font-size:23px;border-top:2px solid var(--jade);padding-top:14px;margin:36px 0 17px}h3{font-size:17px}
+a{color:var(--dim);text-underline-offset:4px}a:hover,b{color:var(--jade)}
+.bar,header,.stats div,.actions button,.status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{color:var(--gold);font-size:14px;font-weight:650}
+.sub,small,.bar,.notes{color:var(--dim)}small,.bar,.notes{font-size:14px}
+.demo{margin-top:25px;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.bar{padding:11px 18px;border-bottom:1px solid var(--line)}.bar strong{font-size:15px;color:var(--ink)}
+button,input{font:inherit;accent-color:var(--jade);cursor:pointer}
+button{border:1px solid #496365;border-radius:5px;background:#203638;color:var(--ink);padding:6px 12px;font-weight:650}
+button:disabled{opacity:.5;cursor:default}
+button:enabled:hover{background:#2a4545;border-color:var(--jade)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.tools{display:flex;gap:8px}.tools button{font-size:13px;padding:5px 10px}
+.split{display:grid;grid-template-columns:1.08fr 1fr}
+.field{background:#091415;display:flex;flex-direction:column;justify-content:space-between;padding:18px 22px}
+.status b{color:var(--violet)}.status span{color:var(--dim);font-size:14px}
+.forecast{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--gold);margin-top:5px}
+.forecast meter{width:68px;height:14px;flex:none;appearance:none;background:none;border:0}
+.forecast meter::-webkit-meter-bar{border:none;background:#2d4141;border-radius:0;height:8px}
+.forecast meter::-webkit-meter-optimum-value{background:var(--violet)}
+.forecast meter::-moz-meter-bar{background:var(--violet)}
+.map{width:100%;aspect-ratio:1.74;margin:8px auto;position:relative;max-width:480px}
+.map svg{position:absolute;width:100%;height:100%;inset:0;shape-rendering:crispEdges}
+.room{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:22%;max-width:88px;aspect-ratio:1.25;display:grid;place-items:center;background:#102728;border:2px solid #3a7168;color:var(--dim)}
+.room.current{border-color:var(--gold);box-shadow:0 0 0 3px #443921;background:#293122;color:var(--gold)}
+.room.unknown{border-color:#557377;border-style:dashed;background:#102021}
+.room.boss{border-color:#ad5844;background:#311d19;color:var(--red)}
+.room span{position:absolute;top:calc(100% + 7px);white-space:nowrap;font-weight:650;font-size:clamp(12px,2vw,14px);background:#091415;padding-inline:3px}
+.glyph{font:700 25px/1 monospace;font-style:normal}.sprite{width:clamp(32px,5vw,48px);aspect-ratio:1;background:url("art/blackwind-front-v3/wukong-reference.png") left top/400% 700%;image-rendering:pixelated}
+.eye{position:absolute;top:7px;right:6px;width:5px;height:4px;background:#ff765a;box-shadow:-9px 0 #ff765a,0 0 8px #d95527}
+.gate{width:56%;height:55%;background:linear-gradient(90deg,transparent 42%,#311d19 42% 58%,transparent 58%),#ae5744;border:4px solid #f39765;border-bottom:0;position:relative}
+.gate:before{content:"";position:absolute;top:-8px;left:-25%;width:150%;height:4px;background:#f39765}
+figcaption{border-left:3px solid var(--gold);padding-left:12px;min-height:3.3em;font-size:15px}
+.play{padding:20px 22px;border-left:1px solid var(--line)}
+.stats{display:grid;gap:10px;font-size:14px;font-variant-numeric:tabular-nums}
+.stats div{display:grid;grid-template-columns:60px 1fr minmax(76px,auto)}
+.stats dt{font-weight:700}.stats dd:last-child{text-align:right}
+.rail{height:9px;background:#091415}.rail i{display:block;height:100%;background:var(--c);width:0}
+.stats .next{font-size:14px;color:var(--dim);grid-template-columns:1fr;text-align:right}
+.actions{margin:15px 0 0;display:grid;gap:8px}.actions button{padding:11px 13px;text-align:left;font-size:15px;width:100%}
+.actions button:first-child{color:var(--gold);border-color:#95733a;background:#312d20}
+.actions button:first-child:hover{border-color:var(--gold)}.actions button:last-child{color:var(--red)}
+.actions small{font-size:13px;font-weight:500}
+.damage{display:flex;gap:10px 16px;align-items:center;font-size:14px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--line)}
+.damage label{min-width:119px}.damage input{width:128px;flex:1;max-width:190px}
+output{color:var(--gold);font-weight:700}.notes{margin-top:11px}
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.rules h3{color:var(--gold);margin-bottom:7px}.rules p,.text{font-size:15px;color:#d2ded5}
+.stages{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:16px 0 10px}
+.stages div{border:1px solid var(--line);background:var(--panel);padding:12px 4px;text-align:center;font-size:15px}
+.stages b{color:var(--violet)}.stages span,.stages small{display:block}
+.stages .selected{border-color:var(--violet);background:#28253c}
+.stages .overflow{grid-column:1/-1;font-size:14px;padding:9px;color:var(--dim)}
+.end{padding:16px;color:var(--gold);background:#0d1c1d;border:1px solid var(--line);border-radius:5px}
+.end p{font-size:15px;margin-top:7px;color:var(--ink)}
+@media(max-width:760px){
+ main{padding:20px 15px 38px}.split,.rules{grid-template-columns:1fr}.rules{gap:18px}.bar,.play,.field,.damage{padding:13px 14px}
+ .bar strong{font-size:14px}.bar{gap:8px}.play{border-left:0;border-top:1px solid var(--line)}
+ .room span{font-size:12px}.map{max-width:374px;margin:11px auto 14px}.sprite{width:32px}
+ .stages{gap:3px}.stages div{font-size:13px}.stages small{font-size:12px}.stages small em{display:none}
+ .damage small{flex-basis:100%}.eye{width:4px;height:3px;top:4px;right:4px;box-shadow:-7px 0 #ff765a}
+}
+@media(max-width:370px){.bar strong{width:100%}.room span{font-size:11px}.actions small{font-size:12px}.stages small{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><span>흑풍산　/　탐험과 선택 전투</span><a href="./서유기 로그라이크 기획.html#hunt">선택 전투 기획 보기 ↗</a></header>
+<h1>한 무리 더 잡고 갈까?</h1>
+<p class="sub">흑풍동 앞 갈림길에서 이겨 이번 챕터 15승을 채웠다. 한 번만 더 이기면 레벨이 오른다. 그다음부터는 흑풍산의 모든 무리가 강해진다.</p>
+<section class="demo" aria-label="보스전 직전의 선택 예시">
+ <div class="bar"><strong>흑풍동 앞 갈림길 · 가상 상황</strong><div class="tools"><button id="undo" disabled>한 수 뒤로</button><button id="reset">처음부터</button></div></div>
+ <div class="split">
+  <figure class="field">
+   <div>
+    <div class="status"><b id="pressure"></b><span id="reward"></span></div>
+    <div class="forecast"><meter id="progress" min="0" max="4" aria-label="다음 요기 단계까지 쌓은 승리"></meter><span id="forecast"></span></div>
+   </div>
+   <div class="map" aria-hidden="true">
+    <svg viewBox="0 0 140 80">
+     <defs>
+      <g id="bamboo"><path d="M4 1v5m0 1v5m0 1v5m0 1v6" stroke="#27736b"/><path d="M3 2H1v2H0m5 3h2v2h1M3 11H1v2H0m5 5h2v2" fill="none" stroke="#7caa50"/></g>
+      <g id="grove"><use href="#bamboo" x="5" y="8"/><use href="#bamboo" x="13" y="2"/><use href="#bamboo" x="25" y="6"/><use href="#bamboo" x="34" y="0"/></g>
+     </defs>
+     <g opacity=".57"><use href="#grove" x="4" y="2"/><use href="#grove" x="94" y="1"/></g>
+     <path d="M0 57H70V15" fill="none" stroke="#3d8678" stroke-width="2" stroke-dasharray="3 2"/>
+     <path d="M70 57H123" fill="none" stroke="#a85640" stroke-width="2" stroke-dasharray="3 2"/>
+    </svg>
+    <div class="room" style="--x:15%;--y:71%" data-room="west"></div>
+    <div class="room" style="--x:50%;--y:71%" data-room="fork"></div>
+    <div class="room" style="--x:50%;--y:19%" data-room="north"></div>
+    <div class="room boss" style="--x:85%;--y:71%"><i class="gate"></i><span>흑풍동</span></div>
+   </div>
+   <figcaption id="log" role="status"></figcaption>
+  </figure>
+  <div class="play">
+   <dl class="stats">
+    <div><dt>체력</dt><dd class="rail"><i id="hpBar" style="--c:var(--red)"></i></dd><dd id="hp"></dd></div>
+    <div><dt id="level"></dt><dd class="rail"><i id="xpBar" style="--c:var(--jade)"></i></dd><dd id="xp"></dd></div>
+    <div class="next"><dd id="next"></dd></div>
+   </dl>
+   <div class="actions" id="actions"></div>
+  </div>
+ </div>
+ <div class="damage"><label for="loss">한 전투 예상 피해　<output id="lossNum" for="loss">4</output></label><input type="range" min="0" max="12" value="4" id="loss"><small>예시 계산에만 쓴다. 실제 전투에서는 맞은 만큼만 체력이 줄어든다.</small></div>
+</section>
+<p class="notes">북쪽 새 방에 다녀온 뒤 갈림길에서 한 번 더 싸워 보자. 지나온 숲의 무리도 함께 강해진다. 전투 피해는 슬라이더로 정하고, 장비 드롭과 보스전 결과는 생략했다.</p>
+<h2>첫 승리로 얻는 건 돌아갈 자유</h2>
+<div class="rules">
+ <section><h3>처음엔 기척만</h3><p>아직 이긴 적 없는 방에선 걷다가 숨은 무리와 마주친다. 전투 뒤 40걸음 동안은 옆방도 조용해서 싸움 없이 지나칠 수 있다. 도망치거나 그냥 지나친 방엔 여전히 무리가 숨어 있다.</p></section>
+ <section><h3>이기면 숲에 붉은 눈이 뜬다</h3><p>그 방의 기습은 챕터가 끝날 때까지 멎는다. 길 밖에 보이는 눈빛을 직접 밟을 때만 다음 전투가 열린다. 옆을 스쳐도 괜찮다. 눈빛은 문이나 상자, 외길을 막지 않는다.</p></section>
+ <section><h3>더 싸울지는 내가 고른다</h3><p>잡으면 다른 빈자리에 새 무리가 나타난다. 몇 번이고 도전할 수 있다. 전투 사이에 자동 회복은 없고, 레벨이 오르면 현재 체력과 최대 체력이 각각 3 늘어난다. 정예 보상은 첫 승리 한 번뿐이다.</p></section>
+</div>
+<h2>네 번 이기면 온 산의 요기가 짙어진다</h2>
+<p class="text">챕터마다 0승, 요기 1단계에서 시작한다. <b>어느 방에서든 전투 한 번을 이기면 1승.</b> 첫 기습, 선택 전투, 정예, 사건 전투, 중간보스 모두 똑같이 센다. 한꺼번에 잡은 마릿수와 걸음 수, 새 방 방문, 재방문은 요기에 영향을 주지 않는다. 도망치면 체력만 3 잃는다.</p>
+<div class="stages" id="stages" aria-label="챕터 누적 승리에 따른 요기와 다음 일반 무리 보상"></div>
+<p class="notes">시험 수치 · 일반 무리 경험치는 기본 30에 단계당 25%를 더하고 반올림한다. 적과 전리품은 전투 시작 시 정한다. 16번째 승리까지는 4단계 보상인 경험치 53을 받고, 다음 전투부터 5단계 보상인 60을 받는다.</p>
+<h2>곁길은 자유롭게, 사냥은 한 번 더 고민하게</h2>
+<p class="text">보물이나 상점을 찾으러 가는 동안 싸우지 않으면 요기는 그대로다. 같은 방에서 계속 사냥하면 온 산의 무리가 강해진다. <b>최종보스의 강함은 고정한다.</b> 보스만 남았을 때는 체력을 얼마나 아끼면서 스킬과 장비를 얻을 수 있느냐가 관건이다.</p>
+<p class="notes">이전 M6 자동 플레이에서 최단 경로는 9전, 옆방까지 돌면 21전, 전부 돌면 28전이었다. 이 기록을 참고해 4승 간격으로 시작한다. 새 규칙으로는 첫 기습만 겪어도 요기가 너무 빨리 오르는지, 추가 사냥을 피하는 편이 항상 유리해지는지 확인한다.</p>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const names = {west:'지나온 숲', fork:'갈림길', north:'북쪽 숲'};
+const winsPerTier = 4;
+const packs = [3,4,4,5,6];
+const cap = packs.length;
+const tierAt = wins => 1 + Math.floor(wins / winsPerTier);
+const tierName = t => t <= cap ? t+'단계' : '폭주 +'+(t-cap);
+const packSize = t => t <= cap ? packs[t-1] : packs[cap-1] + t-cap;
+const expFor = stage => Math.round(30 * (1 + (Math.min(stage,cap)-1) * 0.25));
+const expGoal = lv => 100 + (lv-1) * 25;
+const initial = {
+  pos:'fork', entered:false, won:false, hp:19, max:36, xp:150, lv:5, wins:15, end:'',
+  note:'북쪽 숲을 둘러보기만 하면 요기는 그대로다. 지금 한 무리를 잡으면 스킬 하나를 더 들고 보스에게 갈 수 있다.'
+};
+let state = {...initial};
+const previous = [];
+const tier = () => tierAt(state.wins);
+const hidden = () => state.pos==='north' && !state.won;
+el('progress').max = winsPerTier;
+packs.forEach((size,i)=>{
+  const row = document.createElement('div');
+  const range = (i*winsPerTier)+'~'+((i+1)*winsPerTier-1);
+  row.innerHTML = '<b>'+(i+1)+'단계</b><span>'+range+'승</span><small>'+size+'마리</small><small>경험치 '+expFor(i+1)+'</small>';
+  el('stages').append(row);
+});
+const overflow = document.createElement('div');
+overflow.className = 'overflow';
+overflow.innerHTML = '<b>'+cap*winsPerTier+'승부터 폭주</b>　'+winsPerTier+'승마다 일반 무리에 한 마리씩 더 합류한다. 보상은 '+cap+'단계로 유지한다.';
+el('stages').append(overflow);
+function move(pos) {
+  state.pos = pos;
+  if (pos==='north' && !state.entered) {
+    state.entered = true;
+    state.note = '새 방에 들어왔다. 입구에서는 요기가 그대로다. 안쪽에 숨어 있는 무리와 싸우거나 갈림길로 돌아갈 수 있다.';
+  } else if(hidden()) {
+    state.note = '아직 이 방에서 이긴 적이 없어 안쪽을 살피면 기습당할 수 있다. 돌아가도 요기는 그대로다.';
+  } else {
+    state.note = '첫 승리를 거둔 방이라 기습은 없다. 이곳의 무리도 지금 산에 퍼진 요기 '+tierName(tier())+'를 따른다.';
+  }
+}
+function fight() {
+  const ambush = hidden(), loss = Number(el('loss').value), startTier = tier();
+  state.hp = Math.max(0,state.hp-loss);
+  if(!state.hp) {
+    state.end = '쓰러졌다';
+    state.note = '보스에게 닿기 전에 체력이 바닥났다. 한 수 뒤로 돌려 남은 체력으로 다른 선택을 해 보자.';
+    return;
+  }
+  if(ambush) state.won = true;
+  const gain = expFor(startTier);
+  state.wins++;
+  state.xp += gain;
+  state.note = (ambush ? '첫 승리로 숲에 붉은 눈이 보인다. ' : '')+'피해 '+loss+' · 경험치 +'+gain+'.';
+  if(state.xp >= expGoal(state.lv)) {
+    state.xp -= expGoal(state.lv);
+    state.lv++;
+    state.max += 3;
+    state.hp += 3;
+    state.note += ' 레벨업으로 체력 +3, 스킬 선택 +1.';
+  }
+  if(tier()!==startTier) state.note += ' 다음 전투부터 흑풍산 전체에 요기 '+tierName(tier())+' 적용.';
+  else state.note += ' 다음 무리는 피해 가도 된다.';
+}
+function flee() {
+  const cost = Math.min(3,state.hp-1);
+  state.hp -= cost;
+  state.note = '도망쳐 체력 '+cost+'을 잃었다. 보상과 승수는 얻지 못했다. 이 방에는 여전히 기습이 남아 있다.';
+}
+function enterBoss() {
+  state.end = '흑풍대왕과 맞선다';
+  state.note = '요기 '+tierName(tier())+'. 흑풍대왕의 전투력은 어느 길을 거쳐도 같다.';
+}
+function choice(title, detail, action) {
+  const button = document.createElement('button');
+  button.innerHTML = '<span>'+title+'</span><small>'+detail+'</small>';
+  button.onclick = () => { previous.push({...state}); action(); render(); };
+  el('actions').append(button);
+}
+function render() {
+  const s = state, t = tier();
+  el('undo').disabled = !previous.length;
+  el('loss').disabled = !!s.end;
+  el('pressure').textContent = '요기 '+tierName(t)+' · 챕터 '+s.wins+'승';
+  el('reward').textContent = '일반 무리 '+packSize(t)+'마리 · 경험치 '+expFor(t);
+  el('progress').value = s.wins % winsPerTier;
+  el('forecast').textContent = (winsPerTier-s.wins%winsPerTier)+'승 후 '+tierName(t+1)+' · 무리당 '+packSize(t+1)+'마리';
+  el('log').textContent = s.note;
+  el('hpBar').style.width = (100*s.hp/s.max)+'%';
+  el('xpBar').style.width = (100*s.xp/expGoal(s.lv))+'%';
+  el('hp').textContent = s.hp+' / '+s.max;
+  el('xp').textContent = s.xp+' / '+expGoal(s.lv);
+  el('level').textContent = 'Lv. '+s.lv;
+  el('next').textContent = '레벨업까지 경험치 '+(expGoal(s.lv)-s.xp)+' · 추가 승리 '+(s.wins-initial.wins)+'회';
+  [...el('stages').children].forEach((item,i)=>item.classList.toggle('selected',i===Math.min(cap,t-1)));
+  document.querySelectorAll('[data-room]').forEach(node=>{
+    const id = node.dataset.room, here = s.pos===id;
+    const unknown = id==='north' && !s.entered, safe = id!=='north'||s.won;
+    node.classList.toggle('current',here);
+    node.classList.toggle('unknown',unknown);
+    node.innerHTML = (here ? '<i class="sprite"></i>' : '<i class="glyph">'+(unknown?'?':safe?'✓':'…')+'</i>')+
+      (safe?'<i class="eye"></i>':'')+'<span>'+(unknown?'새 방':names[id])+'</span>';
+  });
+  el('actions').replaceChildren();
+  if(s.end) {
+    const result = document.createElement('div');
+    result.className = 'end';
+    result.innerHTML = '<h3>'+s.end+'</h3><p>처음보다 체력 '+(s.hp>=initial.hp?'+':'')+(s.hp-initial.hp)+
+      ' · 레벨 +'+(s.lv-initial.lv)+' · 스킬 선택 +'+(s.lv-initial.lv)+'</p>';
+    el('actions').append(result);
+    const again = document.createElement('button');
+    again.textContent = '갈림길에서 다시 비교하기';
+    again.onclick = reset;
+    el('actions').append(again);
+    return;
+  }
+  if(hidden()) {
+    choice('숲 안쪽까지 탐색','첫 기습 · 경험치 +'+expFor(t),fight);
+    choice('기습에서 도망','체력 −'+Math.min(3,s.hp-1)+' · 요기 유지',flee);
+  } else choice('붉은 눈에 접근','선택 전투 · 경험치 +'+expFor(t),fight);
+  if(s.pos==='fork') {
+    choice(s.entered?'북쪽 숲 다시 가기':'북쪽 새 방 열기','요기 유지',()=>move('north'));
+    choice('지나온 숲으로','재방문 · 기습 없음',()=>move('west'));
+    choice('바로 보스에게','흑풍대왕 · 난이도 고정',enterBoss);
+  } else choice('갈림길로 돌아가기','요기 유지 · 기습 없음',()=>move('fork'));
+}
+function reset() {
+  previous.length = 0;
+  state = {...initial};
+  render();
+}
+el('reset').onclick = reset;
+el('undo').onclick = () => { if(previous.length) {state=previous.pop(); render();} };
+el('loss').oninput = () => {el('lossNum').value=el('loss').value;};
+render();
+</script>
+</body>
+</html>

@@ -220,7 +220,8 @@ const FULL_MAP_FILL := Vector2(0.9, 0.85)   # 전체 지도 판이 덮는 화면
 const MAP_SCROLL := 6.0         # 전체 지도를 방향키로 미는 빠르기(방/초)
 const HUD_MARGIN := 6           # HUD·작은 지도와 화면 가장자리 사이(픽셀)
 const HUD_ALPHA := 0.8          # HUD(파티·요기) 불투명도: 칸 없이 그림만 반투명하게, 둘레에 부드러운 그늘
-const YOGI_DIST := 3            # 방의 요기: 시작방에서 몇 방마다 한 단계(1단계부터, 보스방 거리 13 = 5단계, 넘으면 폭주)
+const WINS_PER_STAGE := 4       # 챕터 전체에서 전투 네 번을 이기면 다음 무리부터 한 단계 상승
+const LAST_STAGE := YOGI_MAX + 1  # 5단계까지 보상과 숲 색이 바뀐다. 이후 폭주 단계는 무리 크기만 키운다
 const CHAR_HP := {wukong = 30, bajie = 28, wujing = 30, sanzang = 20}   # 처음 최대 체력(M6 프로토타입)
 const XP_FIRST := 30            # 첫 레벨업(Lv 1 → 2) 경험치. 그다음은 XP_LEVEL + XP_GROW × (Lv - 1)
 const XP_LEVEL := 100
@@ -240,7 +241,7 @@ var loot_rng := RandomNumberGenerator.new()   # 장비·작은 함 굴리기
 var ui: PartyUI                 # 화면 가운데 창(주머니·캐릭터 창 · 장비 고르기 · 상인 · 요괴 정보)
 var look: LookMode              # 살펴보기(Tab) 중이면 커서
 var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과
-var yogi_hud: Control           # 작은 지도 아래 요기 HUD(HudArt): 지금 방의 요기 단계
+var yogi_hud: Control           # 작은 지도 아래 챕터 승수와 요기 단계
 var fight_gains: Array = []     # 이 전투에서 주운 장비(전투가 끝나면 얻은 장비 상자로 한 번에)
 var gain_says: Array = []       # 전투 끝 말풍선 줄(얻은 장비 상자를 닫으면 띄운다)
 var empty_say := false          # 전투 중(판을 밝힐 때 포함)에 빈 방으로 확정됐다: 전투가 끝나면 말풍선으로
@@ -447,6 +448,9 @@ func cycle_palette() -> void:
 # ---------- 다시 짓기 ----------
 ## 같은 자리에서 다른 방(seed)으로 다시 짓는다
 func regenerate(seed_: int) -> void:
+	hunt_art = null  # 이전 방 그림은 아래에서 world와 함께 지운다
+	if hunt_cells.has(room_pos) and room_seeds.get(room_pos) != seed_:
+		hunt_cells[room_pos] = NO_CELL  # R로 지형을 바꾸면 새 길 밖에서 다시 고른다
 	room_seed = seed_
 	room_seeds[room_pos] = seed_
 	for c in get_children():
@@ -481,6 +485,7 @@ func regenerate(seed_: int) -> void:
 	_place_room_object()
 	_place_boxes()
 	_index_floor()
+	_restore_hunt()
 	_apply_palette()
 	set_zoom(zoom_i)
 	_enc_plan(doors[1] if doors.size() > 1 else doors[0], player_cell)
@@ -1523,6 +1528,8 @@ func _check_found() -> void:
 	if not floor_fi.is_empty() and lit >= floor_fi.size() * FOUND_EMPTY:
 		icon_known[room_pos] = true
 		room_map.queue_redraw()
+		if hunt_cells.has(room_pos):
+			return  # 이미 보이는 요괴가 있으니 빈 방 대사는 생략한다
 		if fight_view != null or starting_fight:
 			empty_say = true
 		elif bubbles != null:
@@ -2097,7 +2104,7 @@ func _open_box(c: Vector2i) -> void:
 	var k := Items.small_box(loot_rng)
 	var got := {}   # 얻은 것 상자(떨어진 장비를 주웠을 때와 같은 창)에 띄울 것: {coin: 닢} 또는 {cons: 소모품}
 	if k == "coin":
-		var n := roundi(loot_rng.randi_range(3, 6) * yogi_mul(room_stage(room_pos), COIN_YOGI))
+		var n := roundi(loot_rng.randi_range(3, 6) * yogi_mul(chapter_stage(), COIN_YOGI))
 		coins += n
 		got = {"coin": n}
 	else:
@@ -2258,11 +2265,9 @@ static func new_member(id: String) -> Dictionary:
 	return m
 
 
-## 방 p의 요기 단계: 시작방에서 YOGI_DIST 방마다 한 단계(1부터). 5를 넘으면 폭주(HUD에 +N).
-## 그 방에서 숨은 요괴가 YOGI_ENC_N번 나오면 +1, 그 뒤로는 나올 때마다 +1(1·2번째 0 · 3번째 +1 · 4번째 +2 …)
-func room_stage(p: Vector2i) -> int:
-	var n: int = room_fights.get(p, 0)
-	return 1 + floori(float(room_dist.get(p, 0)) / YOGI_DIST) + maxi(0, n - YOGI_ENC_N + 1)
+## 현재 챕터의 모든 방이 공유한다. 0~3승은 1단계, 16~19승은 5단계, 20승부터 폭주.
+func chapter_stage() -> int:
+	return 1 + floori(float(chapter_wins) / WINS_PER_STAGE)
 
 
 func new_dungeon(seed_: int) -> void:
@@ -2275,7 +2280,11 @@ func new_dungeon(seed_: int) -> void:
 	visited.clear()
 	visited[room_pos] = true
 	room_met.clear()
-	room_fights.clear()
+	chapter_wins = 0
+	yogi = 0
+	hunt_cells.clear()
+	steps = 0
+	last_fight = -1000000
 	icon_known.clear()
 	empty_say = false
 	shops.clear()
@@ -2293,15 +2302,12 @@ func new_dungeon(seed_: int) -> void:
 # ---------- 숨은 요괴(전투) ----------
 ## 기획(공용 규칙 · M6 프로토타입 encPlan): 방에 들어선 뒤 걸음 수로 나온다. 쉼터·보스방에는 없다(시작방에는 있다).
 ## 첫 번째는 다음 문에 닿기 전에 꼭: 들어온 자리에서 다른 문까지 가장 짧은 걸음(문을 나서는 걸음 빼고) hi 안에서
-## max(ENC_MIN, hi/2, 조용한 걸음) ~ hi걸음째. 막다른 방은 ENC_DEAD걸음 안에서. 그다음은 앞 간격 + ENC_MORE(±2)걸음, ENC_LATER보다 짧지 않게.
-## 전투 뒤 ENC_QUIET걸음은 나오지 않는다(방을 옮겨도 이어서 센다). 다시 들어간 방은 처음부터 센다. 걸음은 방 안 칸에 내려앉을 때만 센다
+## max(ENC_MIN, hi/2, 조용한 걸음) ~ hi걸음째. 막다른 방은 ENC_DEAD걸음 안에서.
+## 전투 뒤 ENC_QUIET걸음은 기습하지 않는다(다른 방에도 이어짐). 이긴 방에서는 보이는 요괴만 밟아 싸운다.
 const ENC_MIN := 5
-const ENC_MORE := 10
 const ENC_DEAD := 16
 const ENC_QUIET := 40
-const ENC_LATER := 60
-const YOGI_ENC_N := 3     # 한 방에서 숨은 요괴가 이만큼 나오면 그 방 요기 +1단계, 그 뒤로는 나올 때마다 +1(나갔다 와도 그대로)
-const ELITE_UP := 2       # 정예 무리: 그 방 요기 +2단계짜리 무리(정예 방의 첫 숨은 요괴. 이기면 할 일 끝)
+const ELITE_UP := 2       # 정예는 처음 이길 때까지 챕터 요기 +2단계짜리 무리
 const FLEE_HP := 3        # 도망: 체력 -3(1 아래로는 안 내려간다), 경험치 없음
 const XP_RANDOM := 30     # 무리 처치 경험치(정예 ×1.5)
 const XP_YOGI := 25       # 요기 단계마다 경험치 +25%
@@ -2314,9 +2320,10 @@ var enc_on := true        # E로 끄고 켠다(방 둘러보기)
 var steps := 0            # 던전에서 걸은 걸음
 var room_steps := 0       # 이 방에 들어선 뒤 걸음
 var enc_next := -1        # 이 방에서 다음 숨은 요괴가 나올 걸음(-1 없음)
-var enc_gap := 0          # 앞 숨은 요괴와의 간격
 var last_fight := -1000000   # 마지막 전투가 끝난 걸음
-var room_fights := {}     # 방 자리 → 숨은 요괴가 나온 수
+var chapter_wins := 0
+var hunt_cells := {}      # 첫 승리를 거둔 방 → 다음 무리가 기다리는 칸. 자리가 없어도 기습은 끝난다
+var hunt_art: HuntArt
 var fight_view: FightView # 싸우는 중이면 전투 화면
 var fight_elite := false
 var fight_stage := 1
@@ -2325,9 +2332,8 @@ var fight_stage := 1
 ## 방에 들어섰다(ent: 들어온 문, from: 처음 디딜 방 안 칸): 이 방 첫 숨은 요괴 걸음을 정한다
 func _enc_plan(ent: int, from: Vector2i) -> void:
 	room_steps = 0
-	enc_gap = 0
 	enc_next = -1
-	if room_type.get(room_pos, "field") in ["rest", "boss"]:
+	if hunt_cells.has(room_pos) or room_type.get(room_pos, "field") in ["rest", "boss"]:
 		return
 	var dmin := _exit_dist(ent, from)
 	var hi := maxi(2, (ENC_DEAD + 1 if dmin < 0 else dmin) - 1)
@@ -2336,7 +2342,6 @@ func _enc_plan(ent: int, from: Vector2i) -> void:
 		enc_next = quiet + enc_rng.randi_range(2, 8)
 	else:
 		enc_next = enc_rng.randi_range(mini(hi, maxi(maxi(ENC_MIN, roundi(hi * 0.5)), quiet)), hi)
-	enc_gap = enc_next
 
 
 ## from(방 안, 이 칸을 디디는 것이 첫걸음)에서 들어온 문이 아닌 문 어귀(방 가장자리 다섯 칸)까지 걸음 수. 없으면 -1(막다른 방)
@@ -2366,18 +2371,76 @@ func _exit_dist(ent: int, from: Vector2i) -> int:
 	return -1
 
 
-## 숨은 요괴가 나왔다: 같은 방 다음 것은 앞 간격보다 ENC_MORE걸음쯤(±2) 길게, ENC_QUIET·ENC_LATER보다 짧지 않게
-func _enc_fire() -> void:
-	enc_gap = maxi(maxi(ENC_QUIET, ENC_LATER), enc_gap + ENC_MORE + enc_rng.randi_range(-2, 2))
-	enc_next = room_steps + enc_gap
+## 길 밖의 빈 땅. 문 어귀와 상자·사람 바로 앞, 전리품 위에는 서지 않는다.
+func _hunt_ground(c: Vector2i) -> bool:
+	if not _obj_ground(c) or not walkable(c) or loot_here().has(c):
+		return false
+	for d in doors:
+		if c.distance_squared_to(door_in(d)) < 4:
+			return false
+	for d in D4:
+		if obj_cells.has(c + d) or box_sprites.has(c + d):
+			return false
+	return true
 
 
-## 마지막 전투 뒤 ENC_QUIET걸음이 아직 안 지났으면 다음 숨은 요괴를 그 뒤로 미룬다
-func _enc_quiet_now() -> void:
-	var q := last_fight + ENC_QUIET - steps
-	if q <= 0 or enc_next < 0:
+## 전투가 끝난 손오공의 자리에서 실제로 걸어갈 수 있는 칸들. 문 밖 숲길은 우회로로 치지 않는다.
+func _hunt_distances(block := NO_CELL) -> Dictionary:
+	var dist := {player_cell: 0}
+	var queue: Array[Vector2i] = [player_cell]
+	var i := 0
+	while i < queue.size():
+		var c := queue[i]
+		i += 1
+		for d in D4:
+			var n: Vector2i = c + d
+			if n != block and not dist.has(n) and in_map(n) and walkable(n):
+				dist[n] = dist[c] + 1
+				queue.append(n)
+	return dist
+
+
+## 손오공에게서 세 걸음쯤 떨어진 곳을 우선한다. 이 칸을 빼도 다른 모든 칸으로 갈 수 있어야 한다.
+func _hunt_spot(old: Vector2i) -> Vector2i:
+	var dist := _hunt_distances()
+	var candidates: Array[Vector2i] = []
+	var scores := {}
+	for c in dist:
+		if dist[c] < 2 or not _hunt_ground(c):
+			continue
+		candidates.append(c)
+		var dark_cell := fow_on and not fow_goal.is_empty() and fow_goal[_cell_fi(c)] > 0.5
+		var near_door := doors.any(func(d): return c.distance_squared_to(door_in(d)) < 16)
+		scores[c] = absi(dist[c] - 3) + (8 if dark_cell else 0) + (12 if c == old else 0) + (4 if near_door else 0)
+	candidates.sort_custom(func(a, b): return scores[a] < scores[b])
+	for c in candidates:
+		if _hunt_distances(c).size() == dist.size() - 1:
+			return c
+	return NO_CELL
+
+
+## 재방문하면 같은 칸을 쓴다. 무리는 챕터의 현재 단계로 정하고, 보이는 요괴가 실제로 합류한다.
+func _restore_hunt(replace := false) -> void:
+	if hunt_art != null:
+		hunt_art.hide()
+		hunt_art.queue_free()
+		hunt_art = null
+	if not hunt_cells.has(room_pos) or room_type.get(room_pos, "field") in ["rest", "boss"]:
 		return
-	enc_next = maxi(enc_next, room_steps + q)
+	var c: Vector2i = hunt_cells[room_pos]
+	if replace or c == player_cell or not _hunt_ground(c):
+		c = _hunt_spot(c)
+		hunt_cells[room_pos] = c
+	if c == NO_CELL:
+		return
+	if not fow_goal.is_empty() and fow_goal[_cell_fi(c)] > 0.5:
+		reveal_rect(Rect2i(c, Vector2i.ONE))
+	hunt_art = HuntArt.new()
+	hunt_art.cell = c
+	hunt_art.position = foot(c)
+	hunt_art.pack = Fight.new(self, cell_hash(c.x, c.y, room_seed + chapter_wins)).pick_foes(chapter_stage())
+	hunt_art.visible = enc_on
+	world.add_child(hunt_art)
 
 
 ## 손오공이 칸에 내려앉았다: 방 안이면 한 걸음 세고, 숨은 요괴 걸음이 되면 싸운다
@@ -2391,29 +2454,32 @@ func _landed() -> void:
 			take_loot(loot_here()[player_cell], player_cell)
 		else:
 			bubbles.say("lead", [[["주머니가 가득 찼다… 장비는 그 자리에 둔다"], "", 6]])
-	if enc_on and enc_next >= 0 and room_steps >= enc_next:
+	if not enc_on:
+		return
+	if hunt_cells.has(room_pos):
+		if hunt_art != null and hunt_art.visible and player_cell == hunt_art.cell:
+			start_fight()
+	elif enc_next >= 0 and room_steps >= enc_next:
 		start_fight()
 
 
 ## 요기가 짙을수록 경험치·엽전도 많이: 단계마다 +pct%(1단계 ×1)
 static func yogi_mul(st: int, pct: int) -> float:
-	return 1.0 + pct / 100.0 * (maxi(1, st) - 1)
+	return 1.0 + pct / 100.0 * (clampi(st, 1, LAST_STAGE) - 1)
 
 
-## 숨은 요괴와 싸운다(그 자리에서). 정예 방에서 아직 정예를 못 잡았으면 정예 무리(요기 +ELITE_UP, 이 방 요기는 안 올린다)
+## 전투를 시작할 때 무리와 보상을 정한다. 이겨서 오른 단계는 다음 전투부터 적용한다.
 func start_fight() -> void:
-	if fight_view != null:
+	if fight_view != null or starting_fight:
 		return
 	bubbles.clear()
 	fight_gains = []
 	var elite: bool = room_type.get(room_pos, "field") == "elite" and room_todo.has(room_pos)
-	_enc_fire()
+	enc_next = -1
 	fight_elite = elite
-	fight_stage = room_stage(room_pos) + (ELITE_UP if elite else 0)
+	fight_stage = chapter_stage() + (ELITE_UP if elite else 0)
 	if elite:
 		room_met[room_pos] = true
-	else:
-		room_fights[room_pos] = room_fights.get(room_pos, 0) + 1
 	held.clear()
 	queued = Vector2i.ZERO
 	if full_map.visible:
@@ -2433,9 +2499,12 @@ func start_fight() -> void:
 	h.pas = m.pas.duplicate()
 	_use_charms(h)
 	h.face = DIRS[facing]
-	var area := f.setup(h, f.pick_foes(fight_stage), Vector2i(MW, MH), elite)
+	var kinds := hunt_art.pack if hunt_art != null and not elite else f.pick_foes(fight_stage)
+	if hunt_art != null:
+		hunt_art.hide()
+	var area := f.setup(h, kinds, Vector2i(MW, MH), elite)
 	# 이 무리의 장비(무리마다 35%쯤 하나, 정예는 꼭)는 요괴 하나가 지닌다(정예가 있으면 정예): 쓰러지면 그 칸에 떨어진다
-	var drop := Items.drop(loot_rng, fight_stage, elite)
+	var drop := Items.drop(loot_rng, mini(fight_stage, LAST_STAGE), elite)
 	if not drop.is_empty():
 		var fs: Array = f.foes()
 		var el: Array = fs.filter(func(u): return u.elite)
@@ -2570,7 +2639,6 @@ func end_fight(how: String) -> void:
 	fight_view.queue_free()
 	fight_view = null
 	last_fight = steps
-	_enc_quiet_now()
 	if how == "lost":
 		fight_gains = []
 		party = [new_member("wukong")]
@@ -2578,16 +2646,29 @@ func end_fight(how: String) -> void:
 		bag.clear()
 		new_items = 0
 		items.clear()
-		steps = 0
-		last_fight = -1000000
 		new_dungeon(randi() % 100000)
 		_refresh_hud()
 		show_toast("손오공이 쓰러졌다… 새 던전에서 다시 시작한다")
 		return
-	if not fight_elite and room_stage(room_pos) > fight_stage:
-		says.append([["이 방의 요기가 짙어졌다…"], "", 6])
+	if how == "won":
+		chapter_wins += 1
+		if chapter_wins % WINS_PER_STAGE == 0:
+			var stage := chapter_stage()
+			set_yogi(stage - 1)
+			var msg := "온 산의 요기가 짙어졌다… %d단계" % stage if stage <= LAST_STAGE else "요기가 폭주한다! +%d" % (stage - LAST_STAGE)
+			says.append([[msg], "", 6])
+		if not hunt_cells.has(room_pos) and room_type.get(room_pos, "field") not in ["rest", "boss"]:
+			hunt_cells[room_pos] = NO_CELL
+		_restore_hunt(true)
+		if chapter_wins == 1 and hunt_art != null and hunt_art.visible:
+			says.append([["붉은 눈이 보인다! 그 칸에 가면 싸운다."], "", 6])
+	elif hunt_cells.has(room_pos):
+		_restore_hunt()  # 선택 전투에서 도망쳐도 이 방은 계속 안전하다
+	elif room_type.get(room_pos, "field") not in ["rest", "boss"]:
+		enc_next = room_steps + ENC_QUIET
 	if empty_say:   # 싸우는 동안 빈 방으로 확정됐다
-		says.append(empty_line())
+		if hunt_art == null:
+			says.append(empty_line())
 		empty_say = false
 	_refresh_hud()
 	if not fight_gains.is_empty() and not ui.is_open():   # 전투에서 주운 장비는 상자로 한 번에, 말풍선은 상자를 닫은 뒤
@@ -2958,6 +3039,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_yogi(posmod(yogi + (-1 if event.shift_pressed else 1), YOGI_MAX + 1))
 			KEY_E:
 				enc_on = not enc_on
+				if hunt_art != null:
+					hunt_art.visible = enc_on
 				show_toast("숨은 요괴: " + ("나온다" if enc_on else "안 나온다(방 둘러보기)"))
 			KEY_B:
 				if in_map(player_cell) and hop_t < 0.0 and not full_map.visible:
@@ -3037,6 +3120,8 @@ func look_people() -> Array:
 	if fight_view != null:
 		return fight_view.fight.units.filter(func(u): return u.alive()).map(func(u): return u.cell)
 	var out := [player_cell]
+	if hunt_art != null and hunt_art.visible and (not fow_on or fow_goal[_cell_fi(hunt_art.cell)] <= 0.5):
+		out.append(hunt_art.cell)
 	var seen := {}
 	for c in obj_cells:
 		var kind: String = obj_cells[c]
@@ -3093,6 +3178,9 @@ func look_info(c: Vector2i) -> Dictionary:
 		return out
 	if fow_on and not fow_goal.is_empty() and fow_goal[_cell_fi(c)] > 0.5:
 		return {"title": "어둠", "lines": ["아직 밝히지 않은 곳이다"]}
+	if hunt_art != null and hunt_art.visible and c == hunt_art.cell:
+		return {"title": "붉은 눈의 요괴", "slot": 6, "sub": "선택 전투 · %d마리" % hunt_art.pack.size(),
+			"lines": ["이 칸에 들어가면 싸운다", "옆으로 지나가면 안전하다"]}
 	if loot_here().has(c):
 		var it: Dictionary = loot_here()[c]
 		return {"title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
@@ -3977,7 +4065,7 @@ class Ripples extends Node2D:
 ##  - party(왼쪽 아래): 맨 위 엽전(지도의 상인 기호 + 금빛 숫자), 그 아래 캐릭터마다 한 줄 — 얼굴 7×7, Lv, 체력 막대(붉은 6번, 잃은 만큼 1번)와
 ##    그 밑 경험치 한 줄(금빛 7번), 체력 숫자(30% 아래면 붉게), 걸린 효과(부적: 누런 종이에 표시 색 / 연꽃: 절 축복·업보)와 남은 전투 수.
 ##    손오공(party[0])이 맨 아래, 동료는 위로 한 줄씩 쌓인다
-##  - yogi(작은 지도 아래): 붉은 눈의 기운 기호, 다섯 칸(1~2 초록·3 금빛·4~5 붉음, 빈 칸 1번), 단계 숫자, 폭주면 붉은 +N
+##  - yogi(작은 지도 아래): 붉은 눈, 단계, 1승씩 차는 네 칸 × 다섯 묶음, 누적 승수. 폭주면 +N과 다음 폭주까지의 네 칸
 ## 숫자·Lv는 3×5 도트 글자(글꼴 없이). 밝은 땅 위에서도 읽히게 그림 둘레에 1도트 검은 테두리와,
 ## 그림을 GROW도트 부풀려 흐린(상자 흐림 세 번) 부드러운 검은 그늘을 깐다(가장자리 없이 사라져 칸처럼 보이지 않는다). 전체는 HUD_ALPHA로 반투명
 class HudArt extends Control:
@@ -3988,7 +4076,11 @@ class HudArt extends Control:
 	const SHADE_ALPHA := 0.75
 	const ROW := 10               # 파티 줄 간격(도트)
 	const BAR_W := 30
-	const SEG := [3, 3, 7, 6, 6]   # 요기 다섯 칸 색
+	# 숲·달밤·굴 팔레트에서도 단계 색은 일정하게 유지한다. 8번부터 HUD 전용 색.
+	const YOGI_COLORS := [Color("9bd34f"), Color("56dace"), Color("f4ce55"), Color("ff9146"), Color("ff534b"), Color("f57bd6")]
+	const YOGI_INK := 8
+	const TRACK_X := 13
+	const GROUP_W := RoomDesign.WINS_PER_STAGE * 2 + 2
 	const FONT := {
 		"0": ["111", "1.1", "1.1", "1.1", "111"], "1": [".1.", "11.", ".1.", ".1.", "111"], "2": ["111", "..1", "111", "1..", "111"],
 		"3": ["111", "..1", ".11", "..1", "111"], "4": ["1.1", "1.1", "111", "..1", "..1"], "5": ["111", "1..", "111", "..1", "111"],
@@ -4087,13 +4179,31 @@ class HudArt extends Control:
 			y += ROW
 
 	func _build_yogi() -> void:
-		var st: int = room.room_stage(room.room_pos)
+		var st: int = room.chapter_stage()
+		var wins: int = room.chapter_wins
+		var ink := YOGI_INK + mini(st - 1, RoomDesign.LAST_STAGE)
+		var count := str(wins)
+		var count_x := 71 - count.length() * 4
 		_pattern(0, 0, WISP)
-		for k in 5:
-			_bar(10 + k * 10, 2, 8, 3, 1.0, SEG[k] if k < st else 1)
-		var x := _text(61, 1, str(mini(st, 5)), SEG[mini(st, 5) - 1])
-		if st > 5:
-			_text(x + 1, 1, "+%d" % (st - 5), 6)
+		if st <= RoomDesign.LAST_STAGE:
+			_text(8, 1, str(st), ink)
+			for group in RoomDesign.LAST_STAGE:
+				var left := TRACK_X + group * GROUP_W
+				for k in RoomDesign.WINS_PER_STAGE:
+					var x := left + k * 2
+					var fill := ink if group * RoomDesign.WINS_PER_STAGE + k < wins else 1
+					# 작은 눈금은 윗줄에만, 단계 경계는 위아래로 두 도트 띄운다.
+					_bar(x, 1, 2, 4, 1.0, fill)
+					if k > 0:
+						_put(x, 1, 0)
+				if group == st - 1:
+					_bar(left, 6, GROUP_W - 2, 1, 1.0, ink)
+		else:
+			var x := _text(8, 1, "+%d" % (st - RoomDesign.LAST_STAGE), ink) + 1
+			var pitch := floori(float(count_x - 1 - x) / RoomDesign.WINS_PER_STAGE)
+			for k in RoomDesign.WINS_PER_STAGE:
+				_bar(x + k * pitch, 1, pitch - 2, 4, 1.0, ink if k < wins % RoomDesign.WINS_PER_STAGE else 1)
+		_text(count_x, 1, count, 4)
 
 	## 오른쪽 아래 버튼 그림(kind: look · char · bag)을 hud_icons.png에서 읽어 _pattern 줄 글자로. 칸 크기는 그림 높이(9)
 	static func icon_rows(k: String) -> Array:
@@ -4247,7 +4357,42 @@ class HudArt extends Control:
 		for q in edge:
 			draw_rect(Rect2(o + Vector2(q), Vector2.ONE), black)
 		for q in dots:
-			draw_rect(Rect2(o + Vector2(q), Vector2.ONE), room.pcol(dots[q]))
+			var slot: int = dots[q]
+			var color: Color = room.pcol(slot) if slot < YOGI_INK else YOGI_COLORS[slot - YOGI_INK]
+			draw_rect(Rect2(o + Vector2(q), Vector2.ONE), color)
+
+
+## 선택 전투 한 무리. 전투와 같은 앞모습·숨쉬기에 붉은 눈 표식을 붙인다. 먼저 움직이거나 길을 막지 않는다.
+class HuntArt extends Node2D:
+	var cell: Vector2i
+	var pack: Array
+	var sheet: Texture2D
+	var age := 0.0
+	var row := 0
+
+	func _ready() -> void:
+		sheet = load(FightView.FoeArt.TEX)
+		var shadow := FootShadow.new()
+		shadow.position.y = -RoomDesign.STAND_UP * RoomDesign.K
+		shadow.show_behind_parent = true
+		add_child(shadow)
+
+	func _process(delta: float) -> void:
+		age += delta
+		var next := RoomDesign.ROW_BREATH if int(age / RoomDesign.BREATH) % 2 else 0
+		if next != row:
+			row = next
+			queue_redraw()
+
+	func _draw() -> void:
+		var art: int = Fight.FOES[pack[0]].art
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * RoomDesign.K)
+		draw_texture_rect_region(sheet, Rect2(-8, -15 - RoomDesign.STAND_UP, 16, 16), Rect2(art * 64, row * 16, 16, 16))
+		var y := -23 + int(row != 0)
+		draw_rect(Rect2(-4, y, 8, 4), RoomDesign.ix(0))
+		draw_rect(Rect2(-1, y + 4, 2, 1), RoomDesign.ix(0))
+		for x in [-3, 1]:
+			draw_rect(Rect2(x, y + 1, 2, 2), RoomDesign.ix(6))
 
 
 ## 땅에 떨어진 장비(세계 그림, 칸 발 자리 바로 뒤): 아이템 아이콘(PartyUI.ICON 7×7, 도트 하나 = K픽셀)을 희귀도 테두리
