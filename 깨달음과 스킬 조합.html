@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>깨달음과 스킬 조합 · 서유기 로그라이크</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1618;--panel:#132326;--well:#0e1d1f;--edge:#30484a;--ink:#f2f1df;--dim:#b0c5bf;--jade:#92d7b0;--gold:#ffd186;--iron:#ffb584;--stone:#9be3b8;--pill:#8bd0ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{width:min(1024px,92%);margin:auto;padding:26px 0 48px}
+h1,h2,h3,p,ul,figure,dl,dd{margin:0}
+h1,h2,h3{line-height:1.28;letter-spacing:-.035em}
+h1{font-size:clamp(30px,4.4vw,46px);margin:9px 0 12px}
+h2{font-size:clamp(23px,3vw,30px);margin:4px 0 10px}
+h3{font-size:19px;margin-bottom:7px}
+a{color:var(--jade);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:var(--gold)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer;padding:7px 14px;border:1px solid var(--edge);border-radius:6px;background:var(--well)}
+button:hover{border-color:var(--jade)}
+button:disabled{opacity:.38;cursor:default}
+small,.note,footer{font-size:14px;color:var(--dim)}
+small{display:block;font-weight:450}
+.note{margin-top:11px}
+b,strong,th,dt{font-weight:700}
+em{font-style:normal;color:var(--gold);font-weight:700}
+header,nav,footer,.row,.brand,.slot,.stack,.cost,.step,.topline,.tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+header,footer,.row,.topline{justify-content:space-between}
+header{padding:0 0 16px;border-bottom:1px solid var(--edge);font-size:14px}
+.brand{color:var(--gold);font-weight:700;gap:10px}
+.wukong{width:34px;height:34px;background-image:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABwCAYAAACuE3ZzAAAC3UlEQVR4nO3dv2vbQBQH8CfjsV1EIeDBUwod0jSzC8nSqQ5BdAilg/8G0yFDaaaUDqEUT83eoZQMRZS6U5YW4rFQ6BBCJg+GQvGSTF0unKxzzpfT6SydZGS+HzCRTnf3TqcfTjLcIwKIXA12GEnCbovptm2Z2quxksryjsGGJw/gTuurZwoW9AbT+iZp7eVYuvhJfdjGn0dNbHx4d34r8JPde9HHNCiVqY44JmLJRBmfiKQ+irgL6mqBfML/H76flNHLmwo9c4dye62U9qY+To7/UaETML68YCf7Hdo8+DhTSUzEz/1OVMe/u+olXaG0QfI658Nx4nERS8QrWi3pQGPlkXbbxOYZtaljG8/5HeDHVzakDhv9/T0t59v8akSD760aO+R18r5E5dhZ2ud6B4TdFnvd2CY6OqbRp89RWePFc6LGNoVdYuIE1cGIsml7DdHeNCB+EdYO304mUOrnzejbrVjk+hEYX17MXDl+4tHJx8S7Qb3K8oDU94dKjaEes7l7THeZk0dg2Pa0nft7r1JnnfcxbD/Wtm/2J4/Q4bMH+v4N8ZtUjLqu8OlWO/r5/Ud/Zj+8z5jNFflFN+OfeRz6p1aDEvFkcmw1vvMJEJr90yjI2labpQWVj4ln+E90xwym+/Pi7UXbIl6Aib+L+xvrjH+S9tOktU/7W0CuP29sAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcGPe9QQXxSui0yzrCS5KzXWHWdcTXJS66w5drCdYJs9lZ7bre/H1BPe+nC3fIxA4Wk+wkhMQxlffdrmtpXoHhNJyennXE6z8t8BmjvUEl+JbwM+xnmBlJyBwvJ5gJe+AoID1BCvLz7CeIAAs1hXyC+wgvwCH/AK7yC9AyC9AyC/AkF/gKDm/ABmUkV/ApVqW/AL8JNX/+4v9MvILqPFLzy8QaBIciAGWkV+gsAQLAvILxJBfIIb8ArS8rgFRk4iAjw4xGwAAAABJRU5ErkJggg==');background-size:400% 700%;background-position:0 0;image-rendering:pixelated}
+nav{gap:7px 19px}
+nav a,footer a{text-decoration:none}
+nav a{color:var(--dim)}
+section,[id]{scroll-margin-top:20px}
+.page+.page{margin-top:52px;border-top:1px solid var(--edge);padding-top:34px}
+section+section{margin-top:36px}
+.hero{display:grid;grid-template-columns:1fr minmax(310px,36%);align-items:center;gap:26px;margin:34px 0 24px}
+.eyebrow{font-size:13px;font-weight:750;letter-spacing:.06em;color:var(--jade)}
+.lead{font-size:17px;color:var(--dim)}
+.lead strong{color:var(--ink)}
+.example,.panel,.demo,.callout{background:var(--panel);border:1px solid var(--edge);border-radius:10px}
+.example{padding:15px;display:grid;gap:10px;background:linear-gradient(120deg,#1e3433,var(--panel))}
+.cost{justify-content:center;gap:10px;line-height:1.45}
+.cost span{font-size:13px;text-align:center;color:var(--dim)}
+.cost i{color:var(--dim);font-style:normal}
+.cost .ico,.oglyph{display:block;width:36px;height:36px;margin:0 auto 5px}
+.oglyph{color:var(--gold);font:700 29px/36px Georgia,serif}
+.result{border-top:1px solid var(--edge);padding-top:8px;display:flex;gap:14px;justify-content:center;align-items:baseline}
+.result strong{color:var(--iron);font-size:18px}
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.panel{padding:16px 18px}
+.panel p{color:var(--dim);font-size:15px}
+.panel h3{font-size:17px;color:var(--gold)}
+.ico{display:inline-block;vertical-align:middle;width:31px;height:31px;flex:none;shape-rendering:crispEdges}
+.slot{flex-wrap:nowrap;gap:10px}
+.catalog{display:grid;grid-template-columns:3fr 4fr;gap:16px;margin-top:16px}
+.catalog h3{padding-bottom:9px;border-bottom:1px solid var(--edge);font-size:16px;color:var(--jade)}
+.catalog h3 span{font-size:14px;font-weight:450;color:var(--dim);margin-left:9px}
+.catalog .panel{padding:14px 18px}
+.catalog dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 16px}
+.catalog dt{min-height:44px;display:flex;align-items:center;gap:10px}
+.catalog dd{font-size:15px}
+.catalog dt small{display:inline}
+.catalog .main-mats dd,.catalog .main-mats dt{min-height:61px;align-content:center}
+.iron{color:var(--iron)}.stone{color:var(--stone)}.pill{color:var(--pill)}
+.callout{margin-top:16px;padding:14px 18px;border-left:3px solid var(--jade);font-size:15px}
+.callout b{color:var(--jade)}
+table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;border:1px solid var(--edge);border-radius:9px;overflow:hidden;background:var(--panel);margin-top:14px;font-size:15px}
+td,th{padding:11px 16px;text-align:left;vertical-align:middle}
+th{background:var(--well)}
+thead th{font-size:14px;color:var(--dim)}
+tbody tr>*{border-top:1px solid var(--edge)}
+tbody tr:hover td{background:#1b3032}
+.matrix tr>*+*{border-left:1px solid var(--edge)}
+.matrix a,.passives a{color:inherit;text-decoration:none}
+.matrix a:hover,.passives a:hover{color:var(--gold);text-decoration:underline}
+.matrix td a{font-size:16px;font-weight:700}
+.matrix th:first-child{width:17%}
+.matrix thead th{font-size:16px}
+.matrix small{font-size:13px;margin-top:2px}
+.matrix thead .slot{gap:12px}
+.passives th:first-child{width:21%}
+.passives thead th:nth-child(2){width:22%}
+.passives td:nth-child(2){color:var(--dim)}
+.passives td,.passives th{padding-top:9px;padding-bottom:9px}
+.passives .legend th,.passives .legend td:nth-child(2){color:var(--gold)}
+.tag{display:inline-block;padding:2px 7px;font-size:12px;color:var(--gold);border:1px solid #725536;border-radius:5px;vertical-align:middle;text-align:center;margin-left:6px;white-space:nowrap}
+.upgrades th:first-child{width:14%}
+.upgrades th:nth-child(2){width:32%}
+.upgrades td:last-child{font-size:14px;color:var(--dim)}
+.upgrades tfoot>* >*{border-top:1px solid var(--edge);background:var(--well);color:var(--gold);font-weight:700}
+.upgrades b{font-weight:650}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.step{font-weight:700;gap:7px;font-size:16px;margin-bottom:6px}
+.demo{padding:20px;margin-top:16px}
+.demo .topline{margin-bottom:15px}
+.demo .topline strong{font-size:17px}
+.tools{gap:6px;font-size:14px}
+.tools button:first-child{color:var(--jade)}
+.stock{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.pile{border-radius:6px;overflow:hidden;background:var(--well);border:1px solid var(--edge);padding:10px 3px 3px}
+.pile .slot{justify-content:center;font-size:14px;gap:5px;font-weight:650}
+.pile .ico{width:26px;height:26px}
+.counter{display:flex;justify-content:space-evenly;align-items:center;font-variant-numeric:tabular-nums;margin-top:4px}
+.counter button{width:32px;height:34px;font-size:18px;line-height:1;border:none;padding:0;background:transparent;color:var(--jade)}
+.counter button:hover:enabled{background:var(--edge)}
+.counter output{font-weight:700}
+.answer{margin-top:18px}
+.answer strong{color:var(--gold)}
+.answer p{margin-bottom:9px}
+.answer dl{display:grid;grid-template-columns:102px 1fr;gap:8px 4px;font-size:15px}
+.answer dt{color:var(--dim);padding-top:3px}
+.answer dd{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:2px 9px;border-radius:4px;background:#1b3934;color:#b7efcb}
+button.chip{padding:5px 10px;border-color:#396955}
+button.chip:hover{border-color:var(--jade)}
+.chip.short{color:var(--dim);background:transparent;border:1px solid var(--edge);font-size:14px}
+.chip span{color:var(--gold);padding-left:6px}
+#missing{margin-top:14px;border-top:1px solid var(--edge);padding-top:10px;font-size:14px}
+summary{cursor:pointer;color:var(--dim)}
+#missing div{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.yogi{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:16px 0 10px}
+.yogi div{border-top:5px solid var(--tone);color:var(--tone);padding:9px 11px;background:var(--panel);font-size:15px;font-weight:700;line-height:1.6}
+.yogi div:last-child{background:linear-gradient(120deg,var(--panel),#33252b)}
+.yogi div small{color:var(--dim)}
+.sources th:first-child{width:24%}
+.sources td,.sources th{padding:10px 16px}
+.lairs{margin-top:14px}
+.lairs h3{color:var(--ink)}
+.lairs small{margin-bottom:3px}
+.lairs strong{color:var(--gold);display:block;font-size:17px}
+.lairs .panel{border-top:3px solid var(--jade)}
+.lairs .panel:first-child{border-color:var(--iron)}
+.lairs .panel:nth-child(2){border-color:var(--pill)}
+.lairs .panel:last-child{border-color:var(--gold)}
+.check{padding-left:20px;color:var(--dim);font-size:15px}
+.check li{margin:8px 0}
+.check strong{color:var(--ink)}
+.check li::marker{color:var(--jade)}
+footer{border-top:1px solid var(--edge);padding-top:20px;margin-top:36px}
+footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
+.print-only{display:none}
+@media(max-width:850px){
+ .catalog{grid-template-columns:1fr 1fr;gap:12px}.catalog dl{gap:8px 12px}.panel,.catalog .panel{padding:14px}
+ .hero{gap:18px;grid-template-columns:1fr 300px}.stock{grid-template-columns:repeat(12,1fr)}
+ .pile{grid-column:span 3}.pile:nth-child(-n+3){grid-column:span 4}
+ td,th{padding:10px}.matrix .slot{gap:5px}.matrix th:first-child{width:19%}
+ .passives th:first-child{width:22%}.passives thead th:nth-child(2){width:25%}
+}
+@media(max-width:700px){
+ main{width:92%;padding-top:15px}.hero,.catalog,.two,.rules{grid-template-columns:1fr}.hero{margin:24px 0 14px;gap:14px}
+ header{gap:12px}nav{font-size:13px;gap:7px 15px}
+ .example{padding:11px}.cost{gap:15px}.rules{gap:8px}.rules .panel{padding:12px 15px}
+ .panel h3{margin-bottom:4px}.page+.page{margin-top:32px;padding-top:26px}section+section{margin-top:26px}
+ .catalog dl{grid-template-columns:108px 1fr}.catalog .main-mats dd,.catalog .main-mats dt{min-height:50px}
+ .catalog .main-mats dd{align-content:center}.catalog h3{margin-bottom:8px}.note{font-size:13px}
+ .lead{font-size:16px}.matrix th,.matrix td{padding:9px 5px;text-align:center;font-size:13px}
+ .matrix thead th,.matrix td a{font-size:14px}.matrix small{font-size:12px}.matrix td small{display:none}
+ .matrix .slot,.matrix thead .slot{flex-direction:column;gap:2px}.matrix th:first-child{width:21%}
+ .matrix .ico{width:26px;height:26px}.matrix a{display:block;line-height:1.55}
+ .passives,.passives tbody,.passives tr,.passives td,.passives th{display:block;width:100%}
+ .passives thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
+ .passives tbody tr{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:13px 14px;border-top:1px solid var(--edge)}
+ .passives tbody tr:first-child{border-top:0}
+ .passives tbody tr>*{width:auto!important;padding:0;border:0;background:none}
+ .passives tbody th{font-size:16px}.passives td:nth-child(2){font-size:14px;text-align:right;align-self:center}
+ .passives td:last-child{grid-column:1/-1;color:var(--dim);font-size:14px}
+ .upgrades th,.upgrades td,.sources th,.sources td{font-size:14px;padding:9px 8px}
+ .upgrades th:first-child{width:16%}.upgrades th:nth-child(2){width:37%}.upgrades td:last-child,.upgrades th:last-child{display:none}
+ .demo{padding:13px}.demo .topline{gap:10px}.stock{gap:6px}
+ .answer dl{grid-template-columns:1fr}.tools button{padding:7px 10px}.chip{font-size:14px}
+ .yogi div{font-size:14px;padding:7px 2px;text-align:center}.yogi div small{font-size:12px}.yogi{gap:4px}
+ .callout{padding:13px 14px}.sources th:first-child{width:26%}
+}
+@media(max-width:460px){
+ .pile{padding:8px 0 0}.pile .slot{flex-direction:column;gap:2px;font-size:13px}
+ .counter button{width:calc(50% - 7px);height:36px}.counter output{font-size:14px}
+}
+@media(max-width:375px){.matrix thead th,.matrix td a{font-size:13px}.catalog dl{grid-template-columns:91px 1fr}.catalog dt{gap:5px}.matrix small{font-size:11px}.yogi div small{font-size:11px}}
+@page{size:A4;margin:14mm 14mm 13mm}
+@media print{
+ :root{color-scheme:light;--ink:#172527;--bg:white;--panel:white;--well:#f2f6f5;--dim:#334b4b;--edge:#bbccca;--jade:#1d6750;--gold:#915515;--iron:#9a4d18;--stone:#1e7150;--pill:#15648b}
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{font-size:10pt;line-height:1.5}
+ main{width:100%;padding:0}nav,.demo,footer>a{display:none}.print-only{display:block}
+ h1{font-size:26pt}h2{font-size:16pt;margin:3px 0 6px}h3,.panel h3,.catalog h3{font-size:12pt}
+ .hero{margin:18px 0 14px;gap:20px;grid-template-columns:1fr 230px}.example,.yogi div:last-child{background:var(--well)}
+ .eyebrow,small,.note,.matrix small,.upgrades td:last-child,.lead,.callout,.panel p,.catalog dd,.step,.check,footer{font-size:9.5pt}
+ .panel,.catalog .panel,.callout{padding:10px 12px}
+ .page+.page{break-before:page;margin:0;padding:0;border:0}
+ .rules,.two,.catalog{gap:9px}.catalog{grid-template-columns:1fr 1.2fr}.catalog .main-mats dd,.catalog .main-mats dt{min-height:51px}
+ .catalog dl{gap:5px 8px}.catalog dt{min-height:40px}.callout{margin-top:10px}.ico{width:24px;height:24px}
+ .matrix th,.matrix td,.matrix thead th,.matrix td a,td,th,thead th{font-size:9.5pt;padding:6px 7px}
+ .matrix .slot,.matrix thead .slot{gap:6px}.matrix td a{padding:0}.matrix small{font-size:8.5pt}
+ .passives th,.passives td{font-size:9pt;padding:5px 7px}.passives thead th:nth-child(2){width:21%}
+ .sources th,.sources td{padding:6px 10px}
+ .lairs strong{font-size:11pt}.lairs h3{font-size:10.5pt}.lairs small{font-size:9pt}
+ section+section{margin-top:22px}.note,table{margin-top:9px}.tag{font-size:8pt}
+ #upgrade,#try,#field{line-height:1.4}
+ #try,#field{margin-top:14px}
+ .upgrades td,.upgrades th{padding:4px 7px}
+ .yogi{margin:9px 0}.yogi div{color:var(--ink);padding:4px 8px}
+ #field .note,#field .callout{margin-top:7px}
+ .check li{margin:6px 0}.two{margin:10px 0}tr,.panel,.callout{break-inside:avoid}
+ a{color:inherit;text-decoration:none}footer{margin-top:24px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="iron" viewBox="0 0 16 16">
+ <path fill="#72515a" d="M1 10h1V8h1V6h2V5h3V4h5v1h1v2h1v5h-3v1H9v1H3v-1H1z"/>
+ <path fill="#ffb47c" d="M3 8h2V6h3V5h5v2h-2v1H8v1H3z"/>
+ <path fill="#ffe2aa" d="M4 7h1V6h3V5h4v1H9v1H6v1H4z"/>
+ <path fill="#d08058" d="M2 10h6v3H3v-1H2z"/>
+ <path fill="#ab6451" d="M9 9h3V8h2v3h-2v1H9z"/>
+ <path fill="#fff2be" d="M3 2h1v1h1v1H4v1H3V4H2V3h1z"/>
+</symbol>
+<symbol id="stone" viewBox="0 0 16 16">
+ <path fill="#2f8276" d="M3 6h1V4h2V2h2V1h3v2h1v2h1v2h1v5h-2v2H9v1H5v-2H3z"/>
+ <path fill="#76cf9f" d="M4 6h1V4h2V2h3v4H8v3H7v4H5v-2H4z"/>
+ <path fill="#d4f4bd" d="M5 6h1V4h2V2h2v1H9v2H7v2H5z"/>
+ <path fill="#9ee7c6" d="M11 5h1v2h1v4h-2v2H9v-3h1V7h1zM1 9h1v2H1zM13 2h2v1h-2z"/>
+</symbol>
+<symbol id="pill" viewBox="0 0 16 16">
+ <path fill="#396982" d="M5 5h6v1h2v2h1v5h-2v1H4v-1H2V8h1V6h2z"/>
+ <path fill="#80bbd4" d="M4 6h8v2h1v3h-2v2H5v-1H3V8h1z"/>
+ <path fill="#c8f2ef" d="M4 7h3v1H5v3H4zM5 3h6v2H5z"/>
+ <path fill="#b57035" d="M6 1h4v2H6zM6 8h4v4H6z"/>
+ <path fill="#ffcd61" d="M5 1h5v1H5zM5 5h6v1H5zM7 7h2v1h1v2H9v1H7v-1H6V8h1z"/>
+ <path fill="#ffefb1" d="M7 8h1v1H7z"/>
+</symbol>
+<symbol id="seal" viewBox="0 0 16 16">
+ <path fill="#bd7947" d="M5 2h7v13H4v-2H3V4h2z"/>
+ <path fill="#ffe494" d="M4 1h7v13H4z"/>
+ <path fill="#db5b39" d="M5 3h5v1H5zM6 5h2v1h2v1H9v2H8v1h2v2H9v-1H7v2H6v-3H5V9h2V8h1V7H6z"/>
+</symbol>
+<symbol id="feather" viewBox="0 0 16 16">
+ <path fill="#619dbd" d="M4 9h1V7h1V5h2V3h2V2h4v5h-1v2h-2v1H8v1H5v1H4z"/>
+ <path fill="#b4ebfa" d="M4 8h1V6h1V4h2V3h2V2h2V1h3v2h-2v2h-2v1H9v2H7v1H4z"/>
+ <path fill="#e2f8fa" d="M1 14h2v-2h2v-2h2V8h2V6h2V4h1v2h-1v1h-1v1H9v1H8v1H7v1H6v1H5v1H4v1H3v1H1z"/>
+</symbol>
+<symbol id="leaf" viewBox="0 0 16 16">
+ <path fill="#4f9664" d="M2 9V6h2V4h2V3h3V2h6v5h-1v3h-2v2H9v1H5v-1H3v-2H2z"/>
+ <path fill="#9ccc58" d="M2 9V6h2V4h2V3h3V2h5v1h-2v2h-2v1H8v1H6v2zM10 8h4v1h-2v1h-2zM7 10h2v2H6v-1h1z"/>
+ <path fill="#dbed8c" d="M1 14h2v-2h2v-2h2V8h2V7h2V5h2V4h1v2h-2v2h-2v1H8v1H7v1H6v1H5v1H4v1H3v1H1z"/>
+ <path fill="#132326" d="M12 7h3v1h-3zM5 3h1v3H5zM9 11h1v2H9z"/>
+</symbol>
+<symbol id="fang" viewBox="0 0 16 16">
+ <path fill="#8563a7" d="M4 2h7v1h2v5h-1v2h-2v2H8v1H6v1H2v-1h2v-2h1V9h1V7H5V5H4z"/>
+ <path fill="#d3b3ed" d="M4 2h6v1h2v4h-1v2H9v2H7v1H5v-1h1V9h1V6H5V5H4z"/>
+ <path fill="#fff0e0" d="M5 2h4v1H6v1H5zM7 6h2v3H8v1H7v1H6V9h1zM4 12h2v1H4z"/>
+ <path fill="#ab86cc" d="M4 4h4v1h4v1H7V5H4zM13 11h1v1h1v2h-3v-2h1z"/>
+</symbol>
+</defs>
+</svg>
+<main id="top">
+<header>
+ <div class="brand"><span class="wukong" aria-hidden="true"></span>서유기 로그라이크　/　성장 기획안</div>
+ <nav aria-label="문서 차례"><a href="#materials">공통 재료</a><a href="#active">액티브</a><a href="#passive">패시브</a><a href="#upgrade">강화</a><a href="#try">조합 예시</a><a href="#field">탐험</a><a href="#supply">재료 수급</a><a href="#boss">중간보스</a></nav>
+</header>
+<div class="page">
+ <section aria-labelledby="title">
+  <div class="hero">
+   <div>
+    <div class="eyebrow">공통 성장 규칙　·　손오공 조합표 초안</div>
+    <h1 id="title">깨달음과 스킬 조합</h1>
+    <p class="lead">레벨이 오르면 <em>깨달음 1</em>을 얻는다. 주재료는 요괴에게서, 부재료는 필드에서 모은다. <strong>무엇을 언제 배울지는 플레이어가 정한다.</strong></p>
+   </div>
+   <figure class="example" aria-label="오공의 첫 습득 예시">
+    <div class="cost">
+     <span><b class="oglyph" aria-hidden="true">悟</b>깨달음 1</span><i>＋</i>
+     <span><svg class="ico" aria-hidden="true"><use href="#iron"/></svg>현철 1</span><i>＋</i>
+     <span><svg class="ico" aria-hidden="true"><use href="#seal"/></svg>부적 1</span>
+    </div>
+    <figcaption class="result"><small>여의봉술 습득</small><strong>이리오너라</strong></figcaption>
+   </figure>
+  </div>
+  <div class="rules">
+   <article class="panel"><h3>깨달음은 모아 둔다</h3><p>레벨업 때 깨달음을 자동으로 받는다. 원하는 재료가 나올 때까지 아껴 뒀다가 새 기술을 배우거나 이미 배운 기술을 강화할 수 있다.</p></article>
+   <article class="panel"><h3>조합표는 처음부터 공개한다</h3><p>재료는 자동으로 주워 전용 주머니에 넣는다. 소지품 칸을 쓰지 않는다. 수련창에서 지금 배울 수 있는 기술과 재료가 하나 모자란 기술을 보여 준다.</p></article>
+   <article class="panel"><h3>습득과 강화에 깨달음 1씩</h3><p>수련창에서 액티브나 패시브를 배우거나 액티브를 한 단계 강화할 때마다 깨달음 1과 해당 재료를 쓴다. 전투 중 발동에는 비용이 들지 않는다.</p></article>
+  </div>
+  <p class="note"><b>선택의 기준</b>　무작위로 뽑은 후보 중 일부를 고르는 보상은 없앤다. 스킬별 A/B 강화와 5레벨마다 고르는 능력치는 유지한다. 쉼터에서도 회복과 강화 중 하나를 고를 수 있다.</p>
+  <p class="note"><b>4챕터에 걸친 성장</b>　오공의 패시브 12종을 모두 익히려면 깨달음 12가 든다. 액티브 4개를 배워 각각 3강까지 올리는 데 드는 16을 합하면 총 28이다. 후반에도 패시브 습득과 액티브 강화 사이에서 고민할 여지가 남는지 살핀다.</p>
+  <p class="note">‘깨달음’은 수련점에 붙인 이름이다. 오공(悟空)·오능(悟能)·오정(悟淨)의 법명에 공통으로 들어가는 깨달을 오(悟)에서 따왔다.</p>
+ </section>
+ <section id="materials">
+  <div class="eyebrow">01　/　공통 재료</div>
+  <h2>주재료로 계통을, 부재료로 쓰임을 정한다</h2>
+  <p>모든 동료가 같은 일곱 가지 재료를 쓴다. 같은 조합으로도 동료마다 다른 기술을 익힌다. 아래 계통과 기술은 손오공 기준이고, 채집 장소는 흑풍산의 예시다.</p>
+  <div class="catalog">
+   <article class="panel main-mats">
+    <h3>주재료 3종 <span>첫 인카운터 · 중간보스</span></h3>
+    <dl>
+     <dt class="iron"><svg class="ico" aria-hidden="true"><use href="#iron"/></svg>현철</dt><dd>무기와 무예 · 여의봉술<small>이리오너라, 휘두르기 등</small></dd>
+     <dt class="stone"><svg class="ico" aria-hidden="true"><use href="#stone"/></svg>선석</dt><dd>변화와 영력 · 칠십이변<small>바위 둔갑, 털 분신 등</small></dd>
+     <dt class="pill"><svg class="ico" aria-hidden="true"><use href="#pill"/></svg>금단</dt><dd>도술과 신통력 · 신통술<small>정신법, 회오리바람 등</small></dd>
+    </dl>
+   </article>
+   <article class="panel">
+    <h3>부재료 4종 <span>필드 채집</span></h3>
+    <dl>
+     <dt><svg class="ico" aria-hidden="true"><use href="#seal"/></svg>부적</dt><dd>제압 · 봉인<small>관음원 터, 산신각</small></dd>
+     <dt><svg class="ico" aria-hidden="true"><use href="#feather"/></svg>깃털</dt><dd>이동 · 민첩<small>새 둥지, 숲길</small></dd>
+     <dt><svg class="ico" aria-hidden="true"><use href="#leaf"/></svg>파초잎</dt><dd>다수 · 범위<small>수풀과 파초 군락에서 채집</small></dd>
+     <dt><svg class="ico" aria-hidden="true"><use href="#fang"/></svg>독니</dt><dd>공격 · 살상<small>뱀굴 입구, 짐승의 사체</small></dd>
+    </dl>
+   </article>
+  </div>
+  <div class="callout"><b>챕터가 바뀌어도 같은 재료를 모은다.</b> 부재료는 지역 풍경에 맞춰 채집 장소를 바꾼다. 오공의 터럭, 오행산 돌조각, 대붕의 깃털처럼 주인이나 장소가 뚜렷한 물건은 고유 장비나 보스 보물 후보로 남겨 둔다.</div>
+  <p class="note">원작에서 가져온 소재　<a href="https://zh.wikisource.org/wiki/西遊記/第001回">1회 선석</a> · <a href="https://zh.wikisource.org/wiki/西遊記/第005回">5회 태상노군의 금단</a> · <a href="https://zh.wikisource.org/wiki/西遊記/第007回">7회 오행산 봉인</a> · <a href="https://zh.wikisource.org/wiki/西遊記/第059回">59회 파초선</a>. 일곱 재료의 분류와 용도는 게임에 맞춰 정했다.</p>
+ </section>
+</div>
+<div class="page">
+ <section id="active">
+  <div class="eyebrow">02　/　손오공 · 액티브 12종</div>
+  <h2>깨달음 1 + 주재료 1개 + 부재료 1개</h2>
+  <p>오공은 <b>찌르기</b>와 <b>늘어나라 여의봉!</b>을 갖고 시작한다. 이 둘과 별도로 액티브를 최대 4개 장착한다. 열과 행이 만나는 칸이 습득할 기술이다.</p>
+  <table class="matrix" aria-label="손오공 액티브 조합표">
+   <thead><tr>
+    <th scope="col">부재료<small>↓</small></th>
+    <th scope="col" class="iron"><span class="slot"><svg class="ico" aria-hidden="true"><use href="#iron"/></svg><span>현철<small>여의봉술</small></span></span></th>
+    <th scope="col" class="stone"><span class="slot"><svg class="ico" aria-hidden="true"><use href="#stone"/></svg><span>선석<small>칠십이변</small></span></span></th>
+    <th scope="col" class="pill"><span class="slot"><svg class="ico" aria-hidden="true"><use href="#pill"/></svg><span>금단<small>신통술</small></span></span></th>
+   </tr></thead>
+   <tbody>
+    <tr data-sub="seal">
+     <th scope="row"><span class="slot"><svg class="ico" aria-hidden="true"><use href="#seal"/></svg>부적</span></th>
+     <td><a href="손오공 스킬 개편안 2.html#pull">이리오너라</a><small>당겨서 박치기</small></td>
+     <td><a href="손오공 스킬 개편안 2.html#rock">바위 둔갑</a><small>공격을 받아쳐 밀기</small></td>
+     <td><a href="손오공 스킬 개편안 2.html#bind">정신법</a><small>오공을 보며 기절</small></td>
+    </tr>
+    <tr data-sub="feather">
+     <th scope="row"><span class="slot"><svg class="ico" aria-hidden="true"><use href="#feather"/></svg>깃털</span></th>
+     <td><a href="손오공 스킬 개편안 2.html#vault">여의봉 넘기기</a><small>붙은 적을 들어 던지기</small></td>
+     <td><a href="손오공 스킬 개편안 2.html#swap">몸 바꾸기</a><small>적이나 분신과 자리 교환</small></td>
+     <td><a href="손오공 스킬 개편안 2.html#ride">근두운</a><small>뛰어들어 주변 공격</small></td>
+    </tr>
+    <tr data-sub="leaf">
+     <th scope="row"><span class="slot"><svg class="ico" aria-hidden="true"><use href="#leaf"/></svg>파초잎</span></th>
+     <td><a href="손오공 스킬 개편안 2.html#swing">휘두르기</a><small>둘러싼 적 밀어내기</small></td>
+     <td><a href="손오공 스킬 개편안 2.html#hair">털 분신</a><small>분신으로 시선 돌리기</small></td>
+     <td><a href="손오공 스킬 개편안 2.html#wind">회오리바람</a><small>흩어진 적을 한곳으로</small></td>
+    </tr>
+    <tr data-sub="fang">
+     <th scope="row"><span class="slot"><svg class="ico" aria-hidden="true"><use href="#fang"/></svg>독니</span></th>
+     <td><a href="손오공 스킬 개편안 2.html#flurry">난타</a><small>몰아쳐서 벽에 박기</small></td>
+     <td><a href="손오공 스킬 개편안 2.html#fly">날벌레 둔갑</a><small>등 뒤로 날아가 기습</small></td>
+     <td><a href="손오공 스킬 개편안 2.html#bolt">벼락 부르기</a><small>지정한 범위에 낙뢰</small></td>
+    </tr>
+   </tbody>
+  </table>
+  <p class="note">스킬 이름을 누르면 <a href="손오공 스킬 개편안 2.html">개편안 2</a>의 상세 설명이 열린다. 조준과 자동 발동은 <a href="손오공 조작 간소화안.html">조작 간소화안</a>을 우선한다.</p>
+ </section>
+ <section id="passive">
+  <div class="eyebrow">03　/　손오공 · 일반 패시브 11종과 전설 1종</div>
+  <h2>모든 패시브는 습득할 때 깨달음 1을 쓴다</h2>
+  <p><em>일반</em>은 깨달음 1과 주재료 2개 또는 부재료 2개를 쓴다. 같은 재료 두 개를 쓰는 조합도 있다. <em>전설 제천대성</em>은 깨달음 1과 현철·선석·금단 각 1개를 쓴다. 패시브는 한 번만 배우며 액티브 칸을 쓰지 않는다.</p>
+  <table class="passives" aria-label="손오공 패시브 조합과 자동 발동 효과">
+   <thead><tr><th scope="col">패시브</th><th scope="col">깨달음 1 + 재료</th><th scope="col">자동으로 일어나는 효과</th></tr></thead>
+   <tbody>
+    <tr data-cost="seal fang"><th scope="row"><a href="손오공 조작 간소화안.html#poke">힘껏 찌르기</a></th><td>부적 + 독니</td><td>기본 찌르기로 2칸 민다. 도중에 부딪히면 그 자리에서 멎는다.</td></tr>
+    <tr data-cost="seal feather"><th scope="row"><a href="손오공 조작 간소화안.html#passives">노려 찌르기</a></th><td>부적 + 깃털</td><td>직선 충돌이 없고 뒤 대각선 한쪽에만 적이나 내 분신이 있으면 그쪽으로 민다.</td></tr>
+    <tr data-cost="seal leaf"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-tangle">뒤엉키기</a></th><td>부적 + 파초잎</td><td>오공이 요괴 둘을 서로 부딪히게 하면 둘 다 2턴 약화한다.</td></tr>
+    <tr data-cost="iron iron"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-iron">동두철액</a></th><td>현철 × 2</td><td>상하좌우로 붙어 오공을 직접 때린 적을 공격이 끝난 뒤 1칸 밀어낸다.</td></tr>
+    <tr data-cost="stone stone"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-hair">털 한 가닥</a></th><td>선석 × 2</td><td>전투를 시작할 때 오공 옆 빈칸에 털 분신 하나가 선다.</td></tr>
+    <tr data-cost="stone pill"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-eyes">화안금정</a></th><td>선석 + 금단</td><td>약화·취약에 걸렸거나 내 분신에 붙은 적은 옆을 직접 쳐도 뒷치기가 된다.</td></tr>
+    <tr data-cost="iron pill"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-return">돌아오는 여의봉</a></th><td>현철 + 금단</td><td>다른 공격으로 뒷치기에 성공하면 ‘늘어나라 여의봉!’의 쿨타임이 1턴 준다. 라운드당 한 번.</td></tr>
+    <tr data-cost="feather fang"><th scope="row"><a href="손오공 조작 간소화안.html#passives">치고 빠지기</a></th><td>깃털 + 독니</td><td>적을 쓰러뜨리면 다음 자기 차례의 이동력이 2 늘어난다.</td></tr>
+    <tr data-cost="fang fang"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-wound">상처를 노린다</a></th><td>독니 × 2</td><td>이미 출혈이나 독에 걸린 적에게 첫 직접·충돌 피해 +1. 한 행동에 적마다 한 번.</td></tr>
+    <tr data-cost="pill pill"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-furnace">팔괘로 단련</a></th><td>금단 × 2</td><td>오공은 화상에 면역이다. 불바닥에 서 있는 적을 밀면 그 적에게 화상 +2.</td></tr>
+    <tr data-cost="leaf leaf"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-momentum">기세</a></th><td>파초잎 × 2</td><td>한 행동으로 서로 다른 적 둘을 맞히면 체력을 기술+1, 셋 이상이면 기술+2만큼 회복한다.</td></tr>
+    <tr data-cost="iron stone pill" class="legend"><th scope="row"><a href="손오공 조작 간소화안.html#passives">제천대성</a><span class="tag">전설</span></th><td>현철 + 선석 + 금단</td><td>한 행동으로 셋 이상을 맞히거나 이미 기절한 적을 뒷치기하면 남은 적이 있을 때 한 번 더 행동한다. 전투당 한 번.</td></tr>
+   </tbody>
+  </table>
+  <p class="note">‘기세’의 회복량은 능력치 ‘기술’을 기준으로 한다. 제천대성은 기본 공격과 고유 기술을 제외하고 액티브 두 종류를 먼저 익히는 조건으로 시험한다.</p>
+ </section>
+</div>
+<div class="page">
+ <section id="upgrade">
+  <div class="eyebrow">04　/　액티브 강화</div>
+  <h2>강화할 때마다 주재료를 1개, 2개, 3개 쓴다</h2>
+  <p>강화 한 단계마다 <em>깨달음 1</em>이 든다. 처음 배울 때 쓴 주재료만 다시 필요하다. 각 단계에서 A와 B 중 하나를 고른다. 비용은 같고, 한 번 고른 강화는 바꿀 수 없다.</p>
+  <table class="upgrades" aria-label="이리오너라의 단계별 비용과 강화 선택지">
+   <thead><tr><th scope="col">단계</th><th scope="col">이번에 쓸 자원</th><th scope="col">이리오너라</th><th scope="col">누적 주재료</th></tr></thead>
+   <tbody>
+    <tr><th scope="row">습득</th><td>깨달음 1 + 현철 1 + 부적 1</td><td>앞의 적을 당겨 박치기한다.</td><td>현철 1개</td></tr>
+    <tr><th scope="row">1강</th><td>깨달음 1 + <b class="iron">현철 1</b></td><td>몰아오기 / 넋 빼기</td><td>현철 2개</td></tr>
+    <tr><th scope="row">2강</th><td>깨달음 1 + <b class="iron">현철 2</b></td><td>빼앗은 기운 / 박살 내기</td><td>현철 4개</td></tr>
+    <tr><th scope="row">3강</th><td>깨달음 1 + <b class="iron">현철 3</b></td><td>허수아비 / 단숨에</td><td>현철 7개</td></tr>
+   </tbody>
+   <tfoot><tr><th scope="row">합계</th><td colspan="2">습득부터 3강까지 깨달음 4 + 주재료 7개 + 부재료 1개</td><td>강화에만 6개</td></tr></tfoot>
+  </table>
+  <div class="two">
+   <article class="panel"><h3>현철을 어디에 쓸까?</h3><p>‘이리오너라’를 배운 뒤 현철 1개와 파초잎 1장, 깨달음 1이 남았다. 궁수를 끌어와 취약하게 만들려면 1강 ‘넋 빼기’를, 포위에 대비하려면 ‘휘두르기’를 배운다.</p></article>
+   <article class="panel"><h3>다른 계통의 재료도 쓸모가 있다</h3><p>여의봉으로 두 요괴를 부딪히면 ‘뒤엉키기’가 둘을 약화한다. 선석과 금단으로 ‘화안금정’을 익혀 두면 다음 차례에는 옆을 쳐도 뒷치기가 된다.</p></article>
+  </div>
+  <p class="note">액티브 4개를 모두 2강까지 키우면 주재료 16개가 든다. 여의봉술에 집중하면 현철 16개, 여의봉술과 칠십이변에 두 칸씩 쓰면 현철 8개와 선석 8개가 필요하다.</p>
+ </section>
+ <section id="try">
+  <div class="eyebrow">05　/　조합 예시</div>
+  <h2>파초잎 한 장을 지금 쓸까?</h2>
+  <p>깨달음이 1 남았다. 파초잎을 지금 쓰면 ‘휘두르기’로 포위를 풀거나 ‘뒤엉키기’로 두 요괴를 약화할 수 있다. 한 장만 더 구하면 여러 적을 때릴 때마다 체력을 채우는 ‘기세’도 열린다.</p>
+  <div class="demo" hidden id="calculator">
+   <div class="topline">
+    <strong>예시 주머니　<em>깨달음 <span id="insight">1</span></em></strong>
+    <div class="tools"><button type="button" id="gather">파초잎 한 장 채집</button><button type="button" id="reset">처음으로</button></div>
+   </div>
+   <div class="stock" id="stock"></div>
+   <div class="answer" aria-live="polite" aria-atomic="true">
+    <p id="count"></p>
+    <dl id="options"><dt>액티브</dt><dd id="availableA"></dd><dt>일반 패시브</dt><dd id="availableP"></dd></dl>
+    <small id="legend" hidden></small>
+   </div>
+   <details id="missing"><summary id="missingCount"></summary><div id="needs"></div></details>
+   <small class="note">＋와 −로 재료를 조절하고 기술 이름을 눌러 배워 보자. 액티브와 패시브 모두 깨달음 1과 재료를 쓴다. ‘처음으로’를 누르면 예시 주머니가 복원된다.</small>
+  </div>
+  <div class="print-only callout"><b>예시 주머니</b>　깨달음 1, 현철·부적·파초잎·독니 각 1개.<br>액티브는 이리오너라·휘두르기·난타, 패시브는 힘껏 찌르기·뒤엉키기가 열린다. 파초잎 한 장을 더 얻으면 기세가 추가된다. 후보가 여섯이어도 지금 배울 수 있는 기술은 하나다.</div>
+  <noscript><p class="callout">깨달음 1과 현철·부적·파초잎·독니가 하나씩 있으면 이리오너라, 휘두르기, 난타, 힘껏 찌르기, 뒤엉키기 중 하나를 배울 수 있다. 파초잎 한 장을 더 얻으면 기세도 열린다.</p></noscript>
+ </section>
+ <section id="field">
+  <div class="eyebrow">06　/　탐험과 선택 전투</div>
+  <h2>새 방을 찾을까, 그림자와 한 번 더 싸울까?</h2>
+  <p>방에서 첫 승리를 거두면 그 방의 기습이 멎고 붉은 눈의 그림자가 떠돈다. <strong>재료가 부족하면 새 방을 탐험하고, 레벨업이 가깝다면 그림자를 사냥한다.</strong> 전투 사이에 체력이 저절로 차지 않으므로 자신의 실력과 남은 체력을 바탕으로 얼마나 더 욕심낼지 결정한다.</p>
+  <div class="yogi" aria-label="챕터 전체 누적 승리 수에 따른 요기 단계">
+   <div style="--tone:#9cd681">요기 1<small>0~3승</small></div>
+   <div style="--tone:#c7d879">요기 2<small>4~7승</small></div>
+   <div style="--tone:#ffcf79">요기 3<small>8~11승</small></div>
+   <div style="--tone:#f5a272">요기 4<small>12~15승</small></div>
+   <div style="--tone:#fd8880">요기 5<small>16~19승</small></div>
+  </div>
+  <p class="note"><a href="흑풍산 탐험과 요기.html">탐험과 요기 규칙</a>　챕터의 모든 방이 요기를 공유한다. 그림자와 중간보스를 포함해 전투에서 이길 때마다 1칸 오른다. 이동·재방문·도주는 세지 않는다. 다음 전투부터 새 단계가 적용되며 20승부터는 요기가 폭주한다. 챕터 보스의 강함은 그대로다.</p>
+  <div class="callout"><b>15승째, 보스 앞 갈림길</b><br>파초잎 두 장을 모았지만 ‘기세’를 배울 깨달음이 없다. 레벨업까지 경험치가 10 남았다. 눈앞의 그림자를 잡으면 레벨이 오르지만 온 산의 요기도 5단계가 된다. 늑대굴에 선단을 남겨 뒀다면 돌아가서 깨달음 1을 얻을 수도 있다.</div>
+  <p class="note"><b>흑풍산 지도 200개로 추정한 수급량</b>　일반·정예 기습에 모두 이긴다고 가정하면 보스 직행 시 평균 7.4개, 직행 경로에서 방마다 10걸음씩 더 탐색하면 10.4개, 곁가지까지 전부 탐험하면 18.0개의 주재료를 얻는다. 시작 지급분과 중간보스 보상은 뺀 수치다.</p>
+ </section>
+</div>
+<div class="page">
+ <section id="supply">
+  <div class="eyebrow">07　/　재료 수급</div>
+  <h2>주재료는 요괴에게서, 부재료는 필드에서</h2>
+  <p>한 방에서 주재료를 주는 기습은 한 번뿐이다. 일반과 정예 모두 첫 승리 때 <em>현철·선석·금단 중 무작위 1개</em>를 반드시 얻는다. 요괴가 여러 마리여도 한 무리당 1개다.</p>
+  <table class="sources" aria-label="재료와 깨달음의 획득 경로">
+   <thead><tr><th scope="col">획득 경로</th><th scope="col">보상과 조건</th></tr></thead>
+   <tbody>
+    <tr><th scope="row">일반 첫 승리</th><td><b>주재료 1개</b>를 무작위로 얻는다. 경험치와 엽전을 받고 장비가 떨어질 수 있다.</td></tr>
+    <tr><th scope="row">정예 첫 승리</th><td><b>주재료 1개</b>를 무작위로 얻는다. 일반보다 경험치와 엽전이 많고 장비가 반드시 떨어진다.</td></tr>
+    <tr><th scope="row">그림자 전투</th><td><b>재료 없음.</b> 경험치와 엽전을 받고 장비가 떨어질 수 있다. 정예를 잡은 방에서도 같다.</td></tr>
+    <tr><th scope="row">필드 채집</th><td><b>부재료 1개.</b> 발견한 부적·깃털·파초잎·독니를 줍는다. 한 번 채집한 자리에는 다시 생기지 않는다.</td></tr>
+    <tr><th scope="row">중간보스 처치</th><td><a href="#boss">주재료 3종을 각 1개씩</a> 얻는다. 굴이 있는 방의 첫 인카운터 보상과 별도로 받는다.</td></tr>
+    <tr><th scope="row">레벨업</th><td><b>깨달음 1.</b> 그림자 사냥으로 레벨이 올라도 똑같이 받는다.</td></tr>
+   </tbody>
+  </table>
+  <p class="note">도주하면 보상을 받지 않으며 첫 승리 기회는 남는다. 상인의 재료 판매·교환과 일반 상자의 조합 재료 지급은 이번 수급안에서 제외한다.</p>
+  <p class="note"><b>시작 지급 시험안</b>　첫 기술을 바로 배울 수 있도록 깨달음 1과 서로 조합되는 주재료 1개, 부재료 1개를 준다. 나중에 써도 된다.</p>
+ </section>
+ <section id="boss">
+  <div class="eyebrow">08　/　흑풍산 중간보스</div>
+  <h2>공통 처치 보상과 굴별 고유 보상</h2>
+  <p><strong>처치 즉시</strong>　<span class="iron">현철 1개</span> + <span class="stone">선석 1개</span> + <span class="pill">금단 1개</span>와 경험치, 엽전, 장비 1개를 받는다. 별도의 무작위 특별 보상은 없다.</p>
+  <p class="note"><b>굴에서 한 번</b>　처치 후 굴 안의 물건을 사용하면 아래 보상을 받는다. 지금 쓰거나 나중에 돌아와 쓸 수 있다. 사용하기 전까지 지도에 할 일이 남은 방으로 표시한다.</p>
+  <div class="rules lairs">
+   <article class="panel"><h3>능허자 · 늑대굴</h3><small>선단 화로</small><strong>깨달음 1</strong><p>화로에 남은 선단을 먹는다. 얻은 깨달음은 아껴 둘 수 있다.</p></article>
+   <article class="panel"><h3>백의수사 · 뱀굴</h3><small>샘물 우물</small><strong>최대 체력의 30% 회복</strong><p>샘물을 마셔 체력을 채운다. 여유가 있다면 다음 전투 뒤에 들러도 된다.</p></article>
+   <article class="panel"><h3>금지장로 · 관음원 지하 보물고</h3><small>가사 궤짝</small><strong>희귀 장비 1개</strong><p>궤짝을 열어 처치 보상으로 받은 장비와 별개로 한 점을 더 얻는다.</p></article>
+  </div>
+  <div class="callout"><b>세 굴을 모두 공략하면</b>　현철·선석·금단을 3개씩, 총 9개 얻는다. 현철 3개에 깨달음 2를 쓰면 갓 배운 여의봉술 하나를 2강까지 올릴 수 있다. 이미 2강이라면 현철 3개와 깨달음 1로 3강에 도달한다.</div>
+  <p class="note"><b>보류</b>　물건마다 두 가지 사용법을 두는 안은 이번에 적용하지 않는다. 각 물건은 위의 효과 하나만 갖는다.</p>
+ </section>
+ <section id="open">
+  <h3>다음 플레이 테스트에서 확인할 것</h3>
+  <ul class="check">
+   <li><strong>재료 편중</strong>　한 챕터에서 주력 액티브 하나를 3강까지 키우는 것을 목표로 한다. 중간보스 처치 수에 따라 주재료 부족으로 성장이 막히는 빈도와 첫 3강 시점을 비교한다.</li>
+   <li><strong>선택 전투의 부담</strong>　깨달음을 얻기 위해 그림자 사냥을 반복하게 되는지, 중간보스 셋을 모두 잡아야만 보스전에 도전할 만한지 살핀다.</li>
+   <li><strong>추가로 정할 규칙</strong>　고유 기술의 강화 비용, 액티브 교체 시 투자한 자원의 처리, 동료 간 깨달음·재료 공유 범위, 사오정의 조합표는 열어 둔다.</li>
+  </ul>
+ </section>
+ <footer>
+  <div><a href="공용 규칙.html#grow">기존 성장 규칙 ↗</a><a href="손오공 스킬 개편안 2.html">오공 스킬 ↗</a><a href="손오공 조작 간소화안.html">조작 간소화 ↗</a><a href="흑풍산 탐험과 요기.html">선택 전투 ↗</a></div>
+  <a href="#top">처음으로 ↑</a>
+ </footer>
+</div>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const materials = {iron:'현철',stone:'선석',pill:'금단',seal:'부적',feather:'깃털',leaf:'파초잎',fang:'독니'};
+const primary = ['iron','stone','pill'];
+const initial = {iron:1,stone:0,pill:0,seal:1,feather:0,leaf:1,fang:1};
+const stock = {...initial};
+let learned = null;
+const recipes = [];
+// 조합표 한 곳에서 이름과 수량을 읽는다.
+for (const row of document.querySelectorAll('.matrix [data-sub]')) {
+ row.querySelectorAll('a').forEach((link,i) => {
+  recipes.push({name:link.textContent, cost:[primary[i],row.dataset.sub], group:'availableA'});
+ });
+}
+for (const row of document.querySelectorAll('.passives [data-cost]')) {
+ recipes.push({name:row.querySelector('a').textContent, cost:row.dataset.cost.split(' '), group:row.classList.contains('legend')?'legend':'availableP'});
+}
+function missing(cost) {
+ const left = {...stock};
+ return cost.filter(key => --left[key] < 0);
+}
+function chip(recipe, need) {
+ const el = document.createElement(need ? 'span' : 'button');
+ el.className = 'chip';
+ el.textContent = recipe.name;
+ if(need){
+  el.classList.add('short');
+  const sub = document.createElement('span');
+  sub.textContent = materials[need]+' 1 부족';
+  el.append(sub);
+ }else{
+  el.type='button';
+  el.onclick=()=>{
+   if(learned || missing(recipe.cost).length) return;
+   learned=recipe;
+   for(const key of recipe.cost) stock[key]--;
+   render();
+  };
+ }
+ return el;
+}
+function render(){
+ for(const [key,n] of Object.entries(stock)){
+  byId(key+'-qty').value = n;
+  byId(key+'-minus').disabled = n===0;
+  byId(key+'-plus').disabled = n>=2;
+ }
+ byId('gather').disabled = stock.leaf>=2;
+ for(const id of ['availableA','availableP','needs']) byId(id).replaceChildren();
+ byId('insight').textContent=learned ? '0' : '1';
+ byId('options').hidden=!!learned;
+ if(learned){
+  byId('legend').hidden=true;
+  byId('missing').hidden=true;
+  byId('count').textContent=learned.name+' 습득 · 깨달음 1 + '+learned.cost.map(key=>materials[key]).join(' + ')+' 사용. 다른 기술을 배우려면 깨달음이 더 필요하다.';
+  return;
+ }
+ let total=0, short=0;
+ for(const recipe of recipes){
+  const {cost,group}=recipe;
+  const need=missing(cost);
+  if(group==='legend'){
+   byId('legend').hidden=need.length>0;
+   byId('legend').textContent='제천대성은 재료가 모두 있어도 액티브 두 종류를 먼저 배워야 한다.';
+  }else if(need.length===0){
+   byId(group).append(chip(recipe));
+   total++;
+  }else if(need.length===1){
+   byId('needs').append(chip(recipe,need[0]));
+   short++;
+  }
+ }
+ for(const id of ['availableA','availableP']) if(!byId(id).childElementCount) byId(id).textContent='없음';
+ byId('count').textContent=total?'지금 배울 수 있는 기술 ':'지금 배울 수 있는 기술이 없다.';
+ if(total){
+  const value=document.createElement('strong');
+  value.textContent=total===1?'1개':total+'개 중 하나';
+  byId('count').append(value);
+ }
+ byId('missing').hidden=short===0;
+ byId('missingCount').textContent='재료 하나만 더 있으면 열리는 기술 '+short+'개';
+}
+for(const [key,label] of Object.entries(materials)){
+ const pile=document.createElement('div');
+ pile.className='pile';
+ pile.innerHTML='<div class="slot"><svg aria-hidden="true" class="ico"><use href="#'+key+'"/></svg>'+label+'</div>'+
+ '<div class="counter"><button type="button" id="'+key+'-minus" aria-label="'+label+' 하나 빼기">−</button>'+
+ '<output id="'+key+'-qty" aria-label="'+label+' 보유 수량"></output>'+
+ '<button type="button" id="'+key+'-plus" aria-label="'+label+' 하나 더하기">＋</button></div>';
+ byId('stock').append(pile);
+ byId(key+'-minus').onclick=()=>{stock[key]--;render()};
+ byId(key+'-plus').onclick=()=>{stock[key]++;render()};
+}
+byId('gather').onclick=()=>{stock.leaf++;render()};
+byId('reset').onclick=()=>{learned=null;Object.assign(stock,initial);render()};
+render();
+byId('calculator').hidden=false;
+</script>
+</body>
+</html>
