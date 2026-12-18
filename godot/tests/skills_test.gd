@@ -243,7 +243,12 @@ func _actives() -> void:
 	f = _fight(Vector2i(1, 4), [["grunt", Vector2i(3, 4)], ["rock", Vector2i(5, 4)]], {"pull": "BA"}, [], 9)
 	f.hero().hp = 20
 	f.use(f.hero(), "pull", Vector2i(5, 4))
-	check("2A 빼앗은 기운: 박치기를 맞히면 체력 1, 막혀서 박치기가 없으면 그대로", [hp_drain, f.hero().hp], [21, 20])
+	check("2A 빼앗은 기운: 박치기를 맞히면 체력을 기술(1)만큼, 막혀서 박치기가 없으면 그대로", [hp_drain, f.hero().hp], [21, 20])
+	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "AA"}, [], 9)
+	f.hero().hp = 20
+	f.hero().tech = 3
+	f.use(f.hero(), "pull", Vector2i(5, 4))
+	check("2A 빼앗은 기운: 기술 3이면 체력 3", f.hero().hp, 23)
 	f = _fight(Vector2i(1, 4), [["rock", Vector2i(5, 4)]], {"pull": "BAB"}, [], 9)
 	f.use(f.hero(), "pull", Vector2i(5, 4))
 	var quick := [f.hero().acted, f.cd_left(f.hero(), "pull") > 0]
@@ -324,7 +329,12 @@ func _passives() -> void:
 	f = _fight(Vector2i(5, 4), [["rock", Vector2i(6, 4)], ["rock", Vector2i(4, 4)]], {"swing": ""}, ["momentum"], 9)
 	f.hero().hp = 20
 	f.use(f.hero(), "swing", Vector2i(5, 4))
-	check("기세: 둘 맞히면 체력 +2", f.hero().hp, 22)
+	check("기세: 기술 1에 둘 맞히면 체력 기술+1 = 2", f.hero().hp, 22)
+	f = _fight(Vector2i(5, 4), [["rock", Vector2i(6, 4)], ["rock", Vector2i(4, 4)]], {"swing": ""}, ["momentum"], 9)
+	f.hero().hp = 20
+	f.hero().tech = 2
+	f.use(f.hero(), "swing", Vector2i(5, 4))
+	check("기세: 기술 2에 둘 맞히면 체력 기술+1 = 3", f.hero().hp, 23)
 	f = _fight(Vector2i(2, 4), [["rock", Vector2i(3, 4)], ["rock", Vector2i(7, 4)]], {}, ["slump"], 9)
 	f.units[1].stun = 1
 	f.poke(f.hero(), f.units[1])
@@ -370,13 +380,19 @@ func _levelup() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var o := Skills.offers(m, rng)
-	check("후보는 다듬는 중인 스킬(OFFER_ONLY: 이리오너라)과 그 강화만", [Skills.OFFER_ONLY, o], [["pull"], [{"t": "new", "id": "pull"}]])
+	check("후보는 다듬는 중인 스킬(OFFER_ONLY: 이리오너라 · 늘어나라 여의봉!)과 그 강화만: 이리오너라 새로 · 늘어나라 여의봉! 강화",
+		[Skills.OFFER_ONLY, o], [["pull", "stretch"], [{"t": "new", "id": "pull"}, {"t": "up", "id": "stretch"}]])
 	var mp := RoomDesign.new_member("wukong")
 	Skills.learn(mp, {"t": "new", "id": "pull"})
-	var o2 := Skills.offers(mp, rng)
+	var o2 := Skills.offers(mp, rng).map(func(x): return "%s:%s" % [x.t, x.id])
+	o2.sort()
 	for lv in 3:
 		Skills.learn(mp, {"t": "up", "id": "pull"}, "A")
-	check("이리오너라를 배우면 그 강화만, 다 배우면 후보 없음", [o2, Skills.offers(mp, rng)], [[{"t": "up", "id": "pull"}], []])
+	var o3 := Skills.offers(mp, rng)
+	for lv in 3:
+		Skills.learn(mp, {"t": "up", "id": "stretch"}, "B")
+	check("이리오너라를 배우면 두 스킬의 강화, 이리오너라를 다 올리면 늘어나라 여의봉! 강화만, 둘 다 다 올리면 후보 없음",
+		[o2, o3, mp.sk.stretch, Skills.offers(mp, rng)], [["up:pull", "up:stretch"], [{"t": "up", "id": "stretch"}], "BBB", []])
 	check("제천대성은 휘두르기·발구르기가 있어야", Skills._pas_pool(m).any(func(x): return x.id == "sage"), false)
 	Skills.learn(m, {"t": "new", "id": "swing"})
 	check("휘두르기를 배우면 제천대성 후보", Skills._pas_pool(m).any(func(x): return x.id == "sage"), true)

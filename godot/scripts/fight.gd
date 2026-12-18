@@ -607,8 +607,8 @@ func _end(a: Act) -> void:
 		_act_done(u)
 		return
 	_after_hit(u, a.before)
-	if hits >= 2 and u.has_pas("momentum"):   # 기세: 맞힌 요괴 하나당 체력 1(기술-1 더)
-		_heal(u, hits + _tech_of(u) - 1)
+	if hits >= 2 and u.has_pas("momentum"):   # 기세: 둘이면 체력 기술+1, 하나 더 맞힐 때마다 +1
+		_heal(u, _tech_of(u) + hits - 1)
 	if a.id == "pull" and u.up("pull", 3) == "B":   # 단숨에: 이동처럼 써서 행동이 남는다(걸음도 그대로)
 		events.append({"e": "quick", "u": u.id})
 		_check_end()
@@ -633,7 +633,7 @@ func stretch_line(from: Vector2i, d: Vector2i, n := STRETCH_LEN) -> Array:
 	return out
 
 
-## 손오공의 늘리기 사거리: 바탕 4, 늘어나라! +2, 굵은 봉 -1
+## 손오공의 늘어나라 여의봉! 사거리: 바탕 4, 늘어나라! +2, 굵은 봉 -1
 func stretch_len(u: Unit) -> int:
 	match u.up(Skills.SIG, 1):
 		"A":
@@ -661,7 +661,7 @@ func _first_foe(cells: Array, clone := false) -> Unit:
 	return null
 
 
-## 늘리기가 맞힐 것들: 가운데 줄 + 굵은 봉이면 양옆 줄(손오공 대각선 앞 칸부터 같은 쪽으로)의 첫 요괴(털 분신이 앞에 있으면 분신이 막는다)
+## 늘어나라 여의봉!이 맞힐 것들: 가운데 줄 + 굵은 봉이면 양옆 줄(손오공 대각선 앞 칸부터 같은 쪽으로)의 첫 요괴(털 분신이 앞에 있으면 분신이 막는다)
 func stretch_hits(u: Unit, d: Vector2i) -> Array:
 	var out := []
 	var n := stretch_len(u)
@@ -723,7 +723,7 @@ func _owner_up(o: Unit, id: String, lv: int) -> String:
 	return w.up(id, lv) if w != null else ""
 
 
-## 여의봉 늘리기: d쪽 일직선(4칸, 늘어나라! 6 · 굵은 봉 3)에서 처음 맞은 요괴에 2 피해, 봉 끝(사거리+1칸)까지 민다.
+## 늘어나라 여의봉!: d쪽 일직선(4칸, 늘어나라! 6 · 굵은 봉 3)에서 처음 맞은 요괴에 2 피해, 봉 끝(사거리+1칸)까지 민다.
 ## 굵은 봉이면 양옆 줄의 첫 요괴도. 내장파열(부딪힌 요괴 출혈 +2) · 정수리 깨기(기절한 요괴 +4) · 혼절시키기
 func stretch(u: Unit, d: Vector2i) -> bool:
 	if not stretch_ready(u) or not D4.has(d):
@@ -1365,8 +1365,8 @@ func _do_pull(a: Act, e: Unit) -> void:
 	_stun(front, a.stun_n)
 	if u.up("pull", 1) == "B":
 		a.frail[front.id] = FRAIL_T
-	if u.up("pull", 2) == "A":
-		_heal(u, 1)
+	if u.up("pull", 2) == "A":   # 빼앗은 기운: 체력을 기술만큼
+		_heal(u, _tech_of(u))
 
 
 ## t를 to까지 곧게 끌어 옮긴다(몰아오기의 뒤따르는 요괴: 부딪히지 않는다). 지나는 칸의 불바닥
@@ -1650,15 +1650,18 @@ func _after_hit(u: Unit, before: Dictionary) -> void:
 		if not u.killed and u.f("kill_cd") > 0 and u.cool > 0:
 			u.cool = maxi(0, u.cool - u.f("kill_cd"))
 		u.killed = true
-		_heal(u, kills * u.f("kill"))
+		if u.f("kill") > 0:   # 쓰러뜨린 수를 세어 한 번에: 하나면 체력 기술, 하나 더마다 +1
+			_heal(u, _tech_of(u) + kills * u.f("kill") - 1)
 	if not stuns.is_empty():
 		if not u.stunned_one and u.f("deep") > 0:
 			stuns[0].stun += u.f("deep")
 		u.stunned_one = true
-		if stuns.size() >= 2:
-			_heal(u, u.f("two_stun"))
+		if stuns.size() >= 2 and u.f("two_stun") > 0:   # 체력 기술+1(줄의 2가 기술+1)
+			_heal(u, _tech_of(u) + u.f("two_stun") - 1)
 
 
+## 체력 n 회복(최대 체력까지). 전투 중 스킬·패시브·장비 회복은 n을 기술로 적어 넘긴다(체력 1이면 기술, 2면 기술+1).
+## 한 행동 뒤 수를 세어 한 번에 채우는 회복(기세·쓰러뜨리면)은 합계에 기술을 한 번만 넣는다(공용 규칙)
 func _heal(u: Unit, n: int) -> void:
 	var g := mini(n, u.max_hp - u.hp)
 	if g <= 0 or not u.alive():

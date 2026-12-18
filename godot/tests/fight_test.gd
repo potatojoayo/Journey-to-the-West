@@ -326,7 +326,15 @@ func _gear_tests() -> void:
 	g2.hp = 1
 	h.cell = Vector2i(4, 3)
 	f.poke(h, g2)
-	check("장비: 쓰러뜨리면 체력 +1, 첫 처치만 쿨타임 -1", k1 + [h.hp, h.cool], [false, 11, 1, 1, 1, 12, 2])
+	check("장비: 쓰러뜨리면 체력 기술(1), 첫 처치만 쿨타임 -1", k1 + [h.hp, h.cool], [false, 11, 1, 1, 1, 12, 2])
+	f = _fight(b, Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.LEFT]])
+	h = f.hero()
+	h.hp = 10
+	h.tech = 3
+	h.fx = {"kill": 1}
+	f.units[1].hp = 1
+	f.poke(h, f.units[1])
+	check("장비: 기술 3이면 쓰러뜨려 체력 3", h.hp, 13)
 	# 늘어나라 여의봉!: 첫 스킬 피해 +2(first_dmg) · 쿨타임 -1(stretch_cd, 2 아래로는 안 감) · 첫 스킬 쿨타임 1 짧게(first_cd) · 체력 절반 이하 +1(lowhp)
 	f = _fight(b, Vector2i(1, 3), [["grunt", Vector2i(3, 3), Vector2i.LEFT]])
 	_tough(f)
@@ -360,7 +368,15 @@ func _gear_tests() -> void:
 	var gb: Fight.Unit = f.units[2]
 	f.poke(h, ga)
 	var bump_ev: Array = f.events.filter(func(ev): return ev.e == "bump")
-	check("장비: 처음 기절시킨 요괴 기절 +1턴 · 둘 기절이면 체력 +2 · 충돌 피해 2(부딪힘! 2)", [ga.stun, gb.stun, h.hp, gb.hp, ga.hp, bump_ev[0].n], [2, 1, 22, 18, 16, 2])
+	check("장비: 처음 기절시킨 요괴 기절 +1턴 · 둘 기절이면 체력 기술+1 · 충돌 피해 2(부딪힘! 2)", [ga.stun, gb.stun, h.hp, gb.hp, ga.hp, bump_ev[0].n], [2, 1, 22, 18, 16, 2])
+	f = _fight(b, Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.LEFT], ["grunt", Vector2i(5, 3), Vector2i.LEFT]])
+	_tough(f)
+	h = f.hero()
+	h.hp = 20
+	h.tech = 2
+	h.fx = {"two_stun": 2}
+	f.poke(h, f.units[1])
+	check("장비: 기술 2면 둘 기절시켜 체력 기술+1 = 3", h.hp, 23)
 	# 충돌 피해 = 민 쪽의 기술. 아군은 장비 bump를 더한다. 요괴가 민 것은 1
 	f = _fight(b, Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.LEFT], ["grunt", Vector2i(5, 3), Vector2i.LEFT]])
 	_tough(f)

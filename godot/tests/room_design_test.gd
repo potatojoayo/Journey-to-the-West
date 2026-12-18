@@ -1329,8 +1329,8 @@ func _encounters(room) -> void:
 	room.end_fight("won")
 	var lv_open := [room.ui.mode, int(m.picks), m.offers.size(), room.bubbles.lines_of("lead").size()]
 	_key(room, KEY_SPACE)   # 첫 카드(새 액티브)를 배운다
-	check("레벨이 오르면 스킬 고르기 창부터(후보 셋, 다듬는 중이면 그 스킬 하나 · 말풍선은 고른 뒤) → Space로 첫 카드(새 액티브)를 배운다",
-		[lv_open, room.ui.mode, int(m.picks), m.acts.size()], [["lvup", 1, 3 if Skills.OFFER_ONLY.is_empty() else 1, 0], "", 0, 1])
+	check("레벨이 오르면 스킬 고르기 창부터(후보 셋, 다듬는 중이면 이리오너라 새로 · 늘어나라 여의봉! 강화 둘 · 말풍선은 고른 뒤) → Space로 첫 카드(새 액티브)를 배운다",
+		[lv_open, room.ui.mode, int(m.picks), m.acts.size()], [["lvup", 1, 3 if Skills.OFFER_ONLY.is_empty() else 2, 0], "", 0, 1])
 	check("전투가 끝나면 파티·엽전 HUD·주머니 버튼과 알림 글 자리가 돌아온다", [room.party_hud.visible, room.bag_btn.visible, room.toast.offset_bottom], [true, true, -14.0])
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 다음 숨은 요괴는 40걸음 뒤로",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next >= room.room_steps + room.ENC_QUIET],
