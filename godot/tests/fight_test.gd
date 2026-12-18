@@ -46,6 +46,7 @@ func _foe(kind: String, at: Vector2i) -> Fight.Unit:
 	if kind == "dummy":
 		u.heavy = false
 		u.def = 0
+		u.ability = ""
 	return u
 
 
@@ -292,9 +293,122 @@ func _run() -> void:
 	_loot_tests()
 	_gear_tests()
 	_feat_tests()
+	_ability_tests()
 
 
 ## 요괴 특징(흑풍산 요괴.html): 바위 요괴 무겁다 · 방어 1, 늑대 요괴 등을 노린다, 곰 문지기 후려치기, 여우 술사 여우불. 요괴는 불바닥을 피한다
+## 요괴 기술(흑풍산 요괴.html의 요괴 기술): 첫 차례에는 안 쓰고, 쓰면 두 차례 쉰다. 구르기 · 여우 구슬 · 덮치기 · 땅 구르기
+func _ability_tests() -> void:
+	# 쉼: 처음엔 1(첫 차례에 못 쓴다) → 자기 차례 끝에 0(준비)
+	var f := _fight(Board.new(), Vector2i(8, 3), [["rock", Vector2i(1, 3)]])
+	var r: Fight.Unit = f.units[1]
+	var was := [r.ab_cd, f.ability_ready(r)]
+	f.hero().acted = true
+	f.end_player_turn()
+	check("요괴 기술: 첫 차례엔 못 쓰고 그 차례 끝에 준비된다", was + [r.ab_cd, f.ability_ready(r), _evs(f).has("roll")], [1, false, 0, true, false])
+
+	# 구르기: 곧은 줄로 굴러가 막은 아군을 친다(공격 2). 쓰고 나면 두 차례 쉰다
+	f = _fight(Board.new(), Vector2i(6, 3), [["rock", Vector2i(1, 3)]])
+	r = f.units[1]
+	r.ab_cd = 0
+	var th: Dictionary = f.threat(r)
+	check("구르기: 준비되면 곧은 줄 3~6칸도 칠 수 있는 칸으로 보인다", [th.has(Vector2i(4, 3)), th.has(Vector2i(7, 3)), th.has(Vector2i(8, 3))], [true, true, false])
+	var h := f.hero()
+	h.acted = true
+	f.end_player_turn()
+	check("구르기: 굴러가 손오공 앞에 멈추고 친다, 쉼 2", [r.cell, h.hp, _evs(f).filter(func(e): return e in ["roll", "strike", "dmg"]), r.ab_cd], [Vector2i(5, 3), 28, ["roll", "strike", "dmg"], 2])
+	for i in 2:
+		h.acted = true
+		f.end_player_turn()
+	check("구르기: 두 차례 쉰 뒤 다시 준비", [r.ab_cd, f.ability_ready(r)], [0, true])
+	f = _fight(Board.new(), Vector2i(4, 3), [["rock", Vector2i(1, 3)]])
+	r = f.units[1]
+	r.ab_cd = 0
+	f.hero().acted = true
+	f.end_player_turn()
+	check("구르기: 걸어가서 칠 수 있으면 아껴 둔다", [r.cell, f.hero().hp, _evs(f).has("roll"), r.ab_cd], [Vector2i(3, 3), 28, false, 0])
+	f = _fight(Board.new(), Vector2i(6, 3), [["rock", Vector2i(1, 3)], ["grunt", Vector2i(3, 3)]])
+	r = f.units[1]
+	r.ab_cd = 0
+	f.hero().acted = true
+	f.end_player_turn()
+	check("구르기: 2칸 넘게 굴러갈 수 없으면 안 쓴다", [_evs(f).has("roll"), r.ab_cd], [false, 0])
+
+	# 여우 구슬: 걸어가서 2칸 안의 가장 다친 요괴를 2 회복(자기는 못 고친다)
+	f = _fight(Board.new(), Vector2i(9, 6), [["fox", Vector2i(1, 0)], ["grunt", Vector2i(2, 3)]])
+	var fx: Fight.Unit = f.units[1]
+	var g: Fight.Unit = f.units[2]
+	fx.ab_cd = 0
+	g.hp = 1
+	f.hero().acted = true
+	f.end_player_turn()
+	check("여우 구슬: 다친 졸개를 2 회복, 쉼 2", [g.hp, _evs(f).filter(func(e): return e in ["orb", "heal"]), fx.ab_cd, Fight.man(fx.cell, Vector2i(2, 3)) <= 2], [3, ["orb", "heal"], 2, true])
+	f = _fight(Board.new(), Vector2i(9, 6), [["fox", Vector2i(1, 0)], ["grunt", Vector2i(2, 3)]])
+	fx = f.units[1]
+	fx.ab_cd = 0
+	fx.hp = 1
+	f.hero().acted = true
+	f.end_player_turn()
+	check("여우 구슬: 자기 자신은 못 고친다(다친 요괴가 없으면 안 쓴다)", [fx.hp, _evs(f).has("orb"), fx.ab_cd], [1, false, 0])
+
+	# 덮치기: 걸어가서 붙은 아군을 뛰어넘어 너머 칸에 내려서며 친다(마주 보고 있었으면 등)
+	f = _fight(Board.new(), Vector2i(3, 3), [["wolfkin", Vector2i(0, 3)]])
+	h = f.hero()
+	h.face = Vector2i.LEFT
+	var w: Fight.Unit = f.units[1]
+	w.ab_cd = 0
+	h.acted = true
+	f.end_player_turn()
+	var dm: Array = f.events.filter(func(e): return e.e == "dmg")
+	check("덮치기: 앞에서 뛰어넘어 등 뒤에 내려서서 친다(뒷치기 4)", [w.cell, h.hp, _evs(f).has("pounce"), dm.size() == 1 and dm[0].back, w.ab_cd], [Vector2i(4, 3), 26, true, true, 2])
+	f = _fight(Board.new(10, 7, [Vector2i(4, 3)]), Vector2i(3, 3), [["wolfkin", Vector2i(0, 3)]])
+	h = f.hero()
+	h.face = Vector2i.LEFT
+	w = f.units[1]
+	w.ab_cd = 0
+	h.acted = true
+	f.end_player_turn()
+	check("덮치기: 너머 칸이 막혀 등을 칠 수 없으면 아껴 두고 그냥 친다", [_evs(f).has("pounce"), h.hp, w.ab_cd], [false, 27, 0])
+
+	# 땅 구르기: 둘레 8칸의 아군을 모두 1칸 밀어낸다(대각선으로도). 밀기 규칙 그대로
+	var db := Board.new(10, 7, [Vector2i(4, 3), Vector2i(3, 4)])
+	db.drop = {Vector2i(5, 5): true}
+	f = _fight(db, Vector2i(4, 4), [["bearkin", Vector2i(3, 3)]])
+	h = f.hero()
+	var b: Fight.Unit = f.units[1]
+	b.ab_cd = 0
+	h.acted = true
+	f.end_player_turn()
+	check("땅 구르기: 대각선의 손오공을 낭떠러지로 밀어낸다(체력 절반, 제자리)",
+		[h.cell, h.hp, _evs(f).filter(func(e): return e in ["stomp", "slide", "fall", "dmg"]), b.cell, b.ab_cd], [Vector2i(4, 4), 15, ["stomp", "slide", "fall", "dmg"], Vector2i(3, 3), 2])
+	db = Board.new(10, 7, [Vector2i(4, 3), Vector2i(3, 4)])
+	f = _fight(db, Vector2i(4, 4), [["bearkin", Vector2i(3, 3)]])
+	h = f.hero()
+	b = f.units[1]
+	b.ab_cd = 0
+	h.acted = true
+	f.end_player_turn()
+	check("땅 구르기: 빈 땅으로 한 칸 밀기만이면 아껴 둔다", [_evs(f).has("stomp"), h.cell, b.ab_cd], [false, Vector2i(4, 4), 0])
+	db = Board.new(10, 7, [Vector2i(4, 3), Vector2i(3, 4), Vector2i(2, 3), Vector2i(3, 2), Vector2i(1, 1)])
+	db.drop = {Vector2i(5, 5): true}
+	f = _fight(db, Vector2i(4, 4), [["bearkin", Vector2i(3, 3)]])
+	h = f.hero()
+	b = f.units[1]
+	b.ab_cd = 0
+	var cl := f.spawn_clone(h, Vector2i(2, 2))
+	h.acted = true
+	f.end_player_turn()
+	check("땅 구르기: 둘레를 한꺼번에 민다(손오공은 낭떠러지, 털 분신은 벽에 부딪혀 충돌 1)",
+		[_evs(f).has("stomp"), h.cell, h.hp, cl.cell, cl.max_hp - cl.hp, _evs(f).has("bump")], [true, Vector2i(4, 4), 15, Vector2i(2, 2), 1, true])
+
+	# 무리에 여우 술사는 하나만
+	f = Fight.new(Board.new(), 7)
+	var foxes := 0
+	for i in 300:
+		foxes = maxi(foxes, f.pick_foes(3 + i % 2).count("fox"))
+	check("무리에 여우 술사는 하나만", foxes, 1)
+
+
 func _feat_tests() -> void:
 	# 바위 요괴: 찌르기에 밀리지 않고(부딪힘도 없다) 피해 2-1. 다른 요괴를 박으면 충돌 피해는 그대로 1 · 기절
 	var f := _fight(Board.new(), Vector2i(2, 3), [["rock", Vector2i(3, 3)]])

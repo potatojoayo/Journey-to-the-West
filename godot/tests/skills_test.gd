@@ -51,6 +51,7 @@ func _foe(kind: String, at: Vector2i) -> Fight.Unit:
 	if kind == "dummy":
 		u.heavy = false
 		u.def = 0
+		u.ability = ""
 	return u
 
 

@@ -117,6 +117,10 @@ const CHASE_ICON := ["6.6..", ".6.6.", "..6.6", ".6.6.", "6.6.."]
 const BLEED_ICON := ["..6..", ".666.", "66666", "66766", ".666."]   # 출혈: 붉은 핏방울
 const BURN_ICON := ["..7..", ".7.7.", ".767.", "76667", ".666."]    # 화상: 불꽃
 const TORN_ICON := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]    # 찢어진 상처
+const READY_ICON := ["..7..", ".777.", "77477", ".777.", "..7.."]   # 기술 준비: 금빛 마름모(가운데 흰 점). 다음 자기 차례에 기술을 쓸 수 있다
+const ROLL_T := 0.07            # 구르기: 한 칸 굴러가는 시간
+const POUNCE_T := 0.24          # 덮치기: 뛰어넘는 시간
+const POUNCE_LIFT := 14.0       # 덮치기: 가장 높이 뜬 도트
 const FRAIL_ICON := ["..5..", ".55..", "..55.", ".55..", "..5.."]   # 취약: 금 간 자국
 const ROCK_ICON := [".555.", "55555", "55455", "55555", ".555."]    # 바위 둔갑
 const CHASE_HOPS := 2           # 추격이 붙을 때 제자리 콩콩 수
@@ -601,6 +605,8 @@ func _play(evs: Array) -> void:
 		_at = i
 		var ev: Dictionary = evs[i]
 		var u: Fight.Unit = fight.by_id(int(ev.get("u", -1)))
+		if String(ev.e) in ["roll", "orb", "pounce", "stomp"] and arts.has(u.id):
+			arts[u.id].ab_on = false   # 기술을 쓰는 순간 발밑 준비 표시가 사라진다
 		if top.staff_on and String(ev.e) != "slide":
 			top.staff_in()   # 닿고 밀어낸 데까지 늘어났으면 서지 않고 곧바로 줄어든다(부딪힘·쓰러짐과 함께)
 		match String(ev.e):
@@ -610,6 +616,23 @@ func _play(evs: Array) -> void:
 				await _strike(u, ev)
 			"slide":
 				await _slide(u, ev.from, ev.to)
+			"roll":   # 구르기: '구르기!' · 곧은 줄로 흔들리며 굴러가 멈추면 먼지 · 화면 툭(뒤따르는 strike가 친다)
+				word_layer.add(_head(u) + Vector2(0, -6), "구르기!", "", 7)
+				await _roll(u, ev)
+			"orb":   # 여우 구슬: 금빛 구슬이 다친 요괴에게 날아간다(뒤따르는 heal이 초록 숫자)
+				word_layer.add(_head(u) + Vector2(0, -6), "여우 구슬!", "", 7)
+				var oa: FoeArt = arts.get(u.id)
+				var ot: Fight.Unit = fight.by_id(int(ev.t))
+				if oa != null and ot != null:
+					if ot.cell != u.cell:
+						oa.facing = DIRS.find(Fight.away(u.cell, ot.cell)) if DIRS.has(Fight.away(u.cell, ot.cell)) else oa.facing
+					await top.arrow(oa.position + Vector2(0, -16 - UP), room.foot(ot.cell) + Vector2(0, -16 - UP), false, true)
+			"pounce":   # 덮치기: '덮치기!' · 아군을 뛰어넘어 너머 칸에 내려선다(뒤따르는 strike가 친다)
+				word_layer.add(_head(u) + Vector2(0, -6), "덮치기!", "", 6)
+				await _pounce(u, ev)
+			"stomp":   # 땅 구르기: 몸을 들었다 내리쳐 먼지 · 화면 쿵. 밀려나는 것은 뒤따르는 slide · bump · fall
+				word_layer.add(_head(u) + Vector2(0, -6), "땅 구르기!", "", 7)
+				await _stomp(u)
 			"bump":
 				top.sparks.append({"p": _mid(ev.at, ev.u), "t": 0.35})
 				word_layer.add(_mid(ev.at, ev.u), "부딪힘!", str(ev.n) if ev.has("n") else "")   # 충돌 피해도 이 글에(따로 숫자를 띄우지 않는다)
@@ -797,6 +820,7 @@ func _sync() -> void:
 		a.stun = 2 if u.stun > 0 else (1 if u.hold > 0 else 0)
 		a.wet = u.wet
 		a.chase = u.chase
+		a.ab_on = fight.ability_ready(u)
 		a.deep = fight.deep_at(u.cell)
 		a.cell = u.cell
 		a.position = room.foot(u.cell)
@@ -1077,6 +1101,57 @@ func _slide(u: Fight.Unit, from: Vector2i, to: Vector2i) -> void:
 
 func _wait(t: float) -> void:
 	await get_tree().create_timer(t).timeout
+
+
+## 구르기: 곧게 굴러간다(칸마다 ROLL_T, 굴러가는 동안 흔들림) → 멈추면 먼지 · 화면 툭
+func _roll(u: Fight.Unit, ev: Dictionary) -> void:
+	var a: FoeArt = arts.get(u.id)
+	if a == null:
+		return
+	var d: Vector2i = ev.dir
+	a.facing = DIRS.find(d) if DIRS.has(d) else a.facing
+	var n := Fight.man(ev.from, ev.to)
+	a.wobble = ROLL_T * n + 0.05
+	var tw := create_tween()
+	tw.tween_property(a, "position", room.foot(ev.to), ROLL_T * n).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	a.cell = ev.to
+	a.wobble = 0.0
+	top.dust(room.foot(ev.to), false)
+	_kick(Vector2(d), 2.0)
+	await _wait(0.05)
+
+
+## 덮치기: 너머 칸으로 높이 뛰어(POUNCE_LIFT 도트) 내려선다 → 먼지
+func _pounce(u: Fight.Unit, ev: Dictionary) -> void:
+	var a: FoeArt = arts.get(u.id)
+	if a == null:
+		return
+	var d: Vector2i = Fight.away(ev.from, ev.to)
+	a.facing = DIRS.find(d) if DIRS.has(d) else a.facing
+	var tw := create_tween().set_parallel()
+	tw.tween_property(a, "position", room.foot(ev.to), POUNCE_T)
+	tw.tween_method(func(t: float): a.lift = POUNCE_LIFT * 4.0 * t * (1.0 - t), 0.0, 1.0, POUNCE_T)
+	await tw.finished
+	a.lift = 0.0
+	a.cell = ev.to
+	top.dust(room.foot(ev.to), false)
+	await _wait(0.05)
+
+
+## 땅 구르기: 몸을 들었다(6도트) 내리친다 → 큰 먼지 · 화면 쿵
+func _stomp(u: Fight.Unit) -> void:
+	var a: FoeArt = arts.get(u.id)
+	if a == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(a, "lift", 6.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(a, "lift", 0.0, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	top.dust(a.position, true)
+	_kick(Vector2.DOWN, 4.0)
+	await _hit_stop(0.05)
+	await _wait(0.1)
 
 
 ## 곧게 옮긴다(뛰어내리기 · 근두운 · 던지기 · 자리 바꾸기. 모션은 나중에): u는 from → to, 자리 바꾸기면 ev.o는 거꾸로
@@ -1687,7 +1762,8 @@ func _refresh() -> void:
 			st += " · 찢어진 상처 %d" % o.torn
 		if o.frail > 0:
 			st += " · 취약 %d(받는 피해 +25%%)" % o.frail
-		info.text = "%s  체력 %d/%d · 공격 %d%s · 이동 %d%s%s" % [o.name, o.hp, o.max_hp, o.atk, " · 방어 %d" % o.def if o.def > 0 else "", fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "", st]
+		info.text = "%s  체력 %d/%d · 공격 %d%s · 이동 %d%s%s%s" % [o.name, o.hp, o.max_hp, o.atk, " · 방어 %d" % o.def if o.def > 0 else "", fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "",
+			" · %s 준비" % PartyUI.ABILITY_NAME.get(o.ability, "") if fight.ability_ready(o) else "", st]
 	elif o != null and o.is_clone() and not room.ui_blocking():
 		info.text = "털 분신  체력 %d/%d · 이동 %d · %d턴 남음%s" % [o.hp, o.max_hp, o.move, o.life, " · 움직였다" if o.acted else ""]
 	elif fight.fire.has(hover) and not room.ui_blocking():
@@ -2649,6 +2725,7 @@ class Top extends Node2D:
 	var arrow_dir := Vector2.RIGHT   # 날아가는 쪽(화살촉 · 대 두 도트로 그린다)
 	var arrow_on := false
 	var arrow_fire := false          # 여우불: 화살 대신 불덩이(금빛 머리 · 붉은 꼬리)
+	var arrow_orb := false           # 여우 구슬: 화살 대신 금빛 구슬(흰 빛, 옅은 꼬리)
 	var hero_stun := 0         # 화면의 손오공 기절(기절 사건을 보일 때 켜고, 다 보이면 규칙에 맞춘다: 맞기 전에 미리 뜨지 않게)
 	var hero_badge_a := 0.0
 	var hero_badge_n := 0
@@ -2755,9 +2832,10 @@ class Top extends Node2D:
 		staff_on = false
 		staff_back = false
 
-	func arrow(from: Vector2, to: Vector2, fire := false) -> void:
+	func arrow(from: Vector2, to: Vector2, fire := false, orb := false) -> void:
 		arrow_on = true
 		arrow_fire = fire
+		arrow_orb = orb
 		arrow_p = from
 		arrow_dir = (to - from).normalized() if to != from else Vector2.RIGHT
 		var tw := create_tween()
@@ -2850,7 +2928,19 @@ class Top extends Node2D:
 			draw_rect(Rect2(staff_from + u * (n + 1) * 2.0, Vector2(2, 2)), RoomDesign.ix(0))
 			for k in n + 1:
 				draw_rect(Rect2(staff_from + u * k * 2.0, Vector2(2, 2)), RoomDesign.ix(7 if k == n else 5))
-		if arrow_on and arrow_fire:   # 여우불: 금빛 불덩이 머리(4×4)와 붉은 꼬리 두 도트, 0번 윤곽
+		if arrow_on and arrow_orb:   # 여우 구슬: 금빛 구슬(6×6, 귀퉁이 깎음)과 흰 빛 한 점, 꼬리 두 도트, 0번 윤곽
+			var op: Vector2 = arrow_p.round()
+			var otail: Array = [(arrow_p - arrow_dir * 5.0).round(), (arrow_p - arrow_dir * 8.0).round()]
+			for q in otail:
+				draw_rect(Rect2(q - Vector2(2, 2), Vector2(4, 4)), RoomDesign.ix(0))
+			draw_rect(Rect2(op - Vector2(3, 4), Vector2(6, 8)), RoomDesign.ix(0))
+			draw_rect(Rect2(op - Vector2(4, 3), Vector2(8, 6)), RoomDesign.ix(0))
+			for q in otail:
+				draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), RoomDesign.ix(7))
+			draw_rect(Rect2(op - Vector2(2, 3), Vector2(4, 6)), RoomDesign.ix(7))
+			draw_rect(Rect2(op - Vector2(3, 2), Vector2(6, 4)), RoomDesign.ix(7))
+			draw_rect(Rect2(op - Vector2(1, 2), Vector2(2, 2)), RoomDesign.ix(4))
+		elif arrow_on and arrow_fire:   # 여우불: 금빛 불덩이 머리(4×4)와 붉은 꼬리 두 도트, 0번 윤곽
 			var hp_: Vector2 = arrow_p.round()
 			var tail: Array = [(arrow_p - arrow_dir * 4.0).round(), (arrow_p - arrow_dir * 6.0).round()]
 			draw_rect(Rect2(hp_ - Vector2(3, 3), Vector2(6, 6)), RoomDesign.ix(0))
@@ -3007,6 +3097,8 @@ class FoeArt extends Node2D:
 	var chase := 0             # 추격(이동 +chase)
 	var chase_a := 0.0
 	var chase_n := 0
+	var ab_on := false         # 다음 자기 차례에 기술을 쓸 수 있다(발밑 금빛 마름모)
+	var ab_a := 0.0
 	var deep := false          # 깊은 물에 있다
 	var bleed := 0             # 출혈 · 화상 · 찢어진 상처(발밑 표시)
 	var burn := 0
@@ -3095,7 +3187,7 @@ class FoeArt extends Node2D:
 	## 발밑 표시: 기절 ★, 젖음 물방울, 추격 >>
 	func badges() -> Array:
 		var on := 0.0 if gone or drop > 0.5 else 1.0
-		return [[FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a], [FightView.chase_badge_rows(chase_n), chase_a],
+		return [[FightView.READY_ICON, ab_a], [FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a], [FightView.chase_badge_rows(chase_n), chase_a],
 			[FightView.icon_badge_rows(FightView.BLEED_ICON, bleed, "6"), on], [FightView.icon_badge_rows(FightView.BURN_ICON, burn, "7"), on],
 			[FightView.icon_badge_rows(FightView.TORN_ICON, torn, "6"), on], [FightView.icon_badge_rows(FightView.FRAIL_ICON, frail, "5"), on]]
 
@@ -3123,6 +3215,7 @@ class FoeArt extends Node2D:
 		if c_on:
 			chase_n = chase
 		chase_a = move_toward(chase_a, 1.0 if c_on else 0.0, delta / FightView.BADGE_T)
+		ab_a = move_toward(ab_a, 1.0 if ab_on and not gone and drop <= 0.5 else 0.0, delta / FightView.BADGE_T)
 		sink = move_toward(sink, 1.0 if deep and not gone else 0.0, delta / FightView.SINK_T)
 		_frame()
 		queue_redraw()

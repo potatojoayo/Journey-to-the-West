@@ -24,6 +24,11 @@ extends RefCounted
 ## - 요괴 특징(흑풍산 요괴.html): 무겁다(바위 요괴 heavy: 밀리거나 끌리지 않고 끌어오기·자리 바꾸기·넘기기로 고를 수 없다) ·
 ##   방어(def: 요괴는 맞는 피해 -def, 충돌·화상·출혈은 그대로, 최소 1) · 등을 노린다(늑대 요괴 feat back: 아군의 등 뒤에서 치면 +1) ·
 ##   후려치기(곰 문지기 feat bash: 친 아군을 곰이 바라보는 쪽으로 먼저 1칸 민다) · 여우불(여우 술사 feat fire: 2칸에서 쏘아 화상 1, 그 칸 불바닥)
+## - 요괴 기술(FOES의 ability, 흑풍산 요괴.html의 요괴 기술): 구르기(바위 요괴 roll: 곧은 줄로 최대 ROLL_MAX칸 굴러가 막은 아군을 친다) ·
+##   여우 구슬(여우 술사 orb: 걸어간 뒤 2칸 안의 가장 다친 요괴를 2 회복, 자기는 못 고친다) · 덮치기(늑대 요괴 pounce: 걸어간 뒤 붙은 아군을 뛰어넘어
+##   그 너머 칸에 내려서며 친다) · 땅 구르기(곰 문지기 stomp: 걸어간 뒤 둘레 8칸 아군을 모두 1칸 밀어낸다). 무엇을 어디에 쓸지는 예고하지 않고
+##   쓸 수 있는지만 보인다(ab_cd 0). 싸움 첫 차례에는 쓰지 않고(AB_START), 쓰면 자기 차례 두 번을 쉰다(AB_CD). 기술을 쓴 차례에는 평소 공격을 하지 않는다.
+##   기술 값이 평소 수보다 크고 AB_MIN 이상일 때만 쓴다. 무리에 여우 술사는 하나만
 ## - 손오공은 충돌에 기절하지 않는다(충돌 피해는 받는다). 아래 변 낭떠러지로 밀리면 떨어져 지금 체력의 절반을 잃고 밀리기 전 칸에 다시 선다(털 분신은 요괴처럼 쓰러진다)
 ## - 추격(상태, 발밑에 붉은 >> 와 숫자): 제 차례에 아무도 못 친 요괴는 추격 +1, 추격 n이면 이동 +n. 턴마다 쌓일 수 있는 데까지만(chase_cap:
 ##   첫 턴 0 · 둘째 턴부터 1 · 넷째 턴부터 2, CHASE_AT).
@@ -59,16 +64,23 @@ const FIRE_BURN := 2       # 불바닥에 들어오면 화상
 const POST_T := 2          # 꽂힌 여의봉 남은 턴
 const PULL_LEN := 5        # 이리오너라 사거리(2칸부터)
 const FRAIL_T := 2         # 넋 빼기 취약 턴
+const AB_START := 1        # 요괴 기술: 싸움 첫 차례에는 쓰지 않는다(ab_cd 시작값, 자기 차례 끝마다 1 준다)
+const AB_CD := 3           # 쓰면 자기 차례 두 번을 쉰다(쓴 차례 끝에 2, 두 차례 뒤 0)
+const AB_MIN := 1.0        # 이보다 값이 작은 기술은 쓰지 않는다
+const ROLL_MAX := 5        # 구르기: 굴러가는 칸(2칸 이상 굴러갈 때만)
+const ORB_HEAL := 2        # 여우 구슬 회복
+const ORB_RANGE := 2
 
 ## 잡요괴(M6 프로토타입 ENEMIES, 역할은 흑풍산 요괴.html). art = 요괴 그림 칸(yokai_walk.png의 atlas_order: 0 늑대 졸개 · 1 늑대 궁수 · 2 독사 ·
 ## 3 여우 술사 · 4 곰 문지기 · 5 바위 요괴 · 6 잿불 요괴 · 7 늑대 요괴). heavy 무겁다 · def 방어 · feat 특징(back 등을 노린다 · bash 후려치기 · fire 여우불)
+## ability 기술(roll 구르기 · orb 여우 구슬 · pounce 덮치기 · stomp 땅 구르기)
 const FOES := {
 	"grunt": {"name": "늑대 졸개", "hp": 3, "atk": 1, "move": 3, "range": 1, "art": 0},
 	"archer": {"name": "늑대 궁수", "hp": 2, "atk": 1, "move": 2, "range": 3, "art": 1},
-	"rock": {"name": "바위 요괴", "hp": 5, "atk": 2, "move": 2, "range": 1, "art": 5, "heavy": true, "def": 1},
-	"fox": {"name": "여우 술사", "hp": 2, "atk": 1, "move": 4, "range": 2, "art": 3, "feat": "fire"},
-	"wolfkin": {"name": "늑대 요괴", "hp": 4, "atk": 3, "move": 4, "range": 1, "art": 7, "feat": "back"},
-	"bearkin": {"name": "곰 문지기", "hp": 7, "atk": 3, "move": 2, "range": 1, "art": 4, "feat": "bash"},
+	"rock": {"name": "바위 요괴", "hp": 5, "atk": 2, "move": 2, "range": 1, "art": 5, "heavy": true, "def": 1, "ability": "roll"},
+	"fox": {"name": "여우 술사", "hp": 2, "atk": 1, "move": 4, "range": 2, "art": 3, "feat": "fire", "ability": "orb"},
+	"wolfkin": {"name": "늑대 요괴", "hp": 4, "atk": 3, "move": 4, "range": 1, "art": 7, "feat": "back", "ability": "pounce"},
+	"bearkin": {"name": "곰 문지기", "hp": 7, "atk": 3, "move": 2, "range": 1, "art": 4, "feat": "bash", "ability": "stomp"},
 }
 ## 요기 단계별 무리(1~5단계). 5단계를 넘으면(폭주) 단계마다 한 마리 더
 const LEVELS := [
@@ -108,6 +120,8 @@ class Unit:
 	var def := 0              # 방어: 아군은 요괴가 직접 친 피해 -def(est_dmg), 요괴는 맞는 피해 -def(충돌·화상·출혈은 그대로). 최소 1
 	var heavy := false        # 요괴: 무겁다(밀리거나 끌리지 않는다. 끌어오기·자리 바꾸기·넘기기로 고를 수 없다)
 	var feat := ""           # 요괴 특징: back 등을 노린다 · bash 후려치기 · fire 여우불(FOES)
+	var ability := ""        # 요괴 기술: roll 구르기 · orb 여우 구슬 · pounce 덮치기 · stomp 땅 구르기(FOES)
+	var ab_cd := 0            # 요괴 기술: 0이면 다음 자기 차례에 쓸 수 있다(자기 차례 끝마다 1 준다)
 	var tech := 1             # 기술: 이 유닛이 밀어 부딪히게 한 충돌 피해(요괴는 1)
 	var fx := {}              # 아군: 장비·부적 효과(Items.fx 이름 → 크기)
 	var used_skill := false   # 이 전투에서 스킬(늘어나라 여의봉!)을 썼다
@@ -140,7 +154,7 @@ class Unit:
 
 	func copy() -> Unit:
 		var u := Unit.new()
-		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "heavy", "feat", "tech", "used_skill", "killed", "stunned_one", "lasted",
+		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "heavy", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
 				"bleed", "burn", "torn", "frail", "rock", "life", "owner", "extra", "swapped", "sage"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
@@ -222,6 +236,8 @@ static func make_foe(kind: String, cell: Vector2i, elite := false) -> Unit:
 	u.heavy = bool(d.get("heavy", false))
 	u.def = int(d.get("def", 0))
 	u.feat = String(d.get("feat", ""))
+	u.ability = String(d.get("ability", ""))
+	u.ab_cd = AB_START
 	u.cell = cell
 	u.elite = elite
 	return u
@@ -237,6 +253,13 @@ func pick_foes(st: int) -> Array:
 		out.append(pool[rng.randi_range(0, pool.size() - 1)])
 	for k in int(L.get("strong", 0)):
 		out[k] = "bearkin"
+	var others: Array = pool.filter(func(t): return t != "fox")
+	var fox := false
+	for i in out.size():   # 여우 술사는 무리에 하나만(둘이면 번갈아 매 턴 회복한다)
+		if out[i] == "fox":
+			if fox:
+				out[i] = others[rng.randi_range(0, others.size() - 1)]
+			fox = true
 	if not out.any(func(t): return int(FOES[t].range) == 1):
 		out[out.size() - 1] = "grunt"
 	return out
@@ -2117,6 +2140,7 @@ func end_player_turn() -> void:
 			events.append({"e": "skip", "u": e.id})
 			_wet_tick(e)
 			_frail_tick(e)
+			_ab_tick(e)
 			continue
 		if e.hold > 0:
 			e.hold = 0
@@ -2129,22 +2153,28 @@ func end_player_turn() -> void:
 				e.cell = to
 			_wet_tick(e)
 			_frail_tick(e)
+			_ab_tick(e)
 			continue
 		var plan := plan_of(e)
-		var path: Array = plan.path
-		if not path.is_empty():
-			e.face = away(path[path.size() - 2] if path.size() > 1 else e.cell, path[path.size() - 1])
-			events.append({"e": "move", "u": e.id, "path": [e.cell] + path})
-			e.cell = path[path.size() - 1]
-			for c in path:
-				_enter(e, c, true)
-		var tg: Unit = plan.target
-		var struck: bool = e.alive() and tg != null and tg.alive() and can_hit(e, e.cell, tg.cell)
-		var adj: bool = struck and man(e.cell, tg.cell) == 1   # 친 순간 붙어 있었나(후려치기에 밀리기 전)
-		if struck:
-			_strike_foe(e, tg)
+		var ab := ability_plan(e)
+		if not ab.is_empty() and float(ab.v) <= _plan_val(e, plan):
+			ab = {}
+		var tg: Unit = null
+		var struck := false
+		var adj := false
+		if not ab.is_empty():
+			tg = _use_ability(e, ab)
+			struck = tg != null
+			adj = struck and man(e.cell, tg.cell) == 1
+		else:
+			_walk_path(e, plan.path)
+			tg = plan.target
+			struck = e.alive() and tg != null and tg.alive() and can_hit(e, e.cell, tg.cell)
+			adj = struck and man(e.cell, tg.cell) == 1   # 친 순간 붙어 있었나(후려치기에 밀리기 전)
+			if struck:
+				_strike_foe(e, tg)
 		if e.alive():
-			_set_chase(e, 0 if struck else maxi(e.chase, mini(chase_cap(), e.chase + 1)))
+			_set_chase(e, 0 if struck or not ab.is_empty() else maxi(e.chase, mini(chase_cap(), e.chase + 1)))
 		if struck and not tg.is_clone() and tg.ally:   # 바위 둔갑(멀리서 쏜 것도) · 동두철액(붙어서 친 것만)
 			if tg.rock:
 				_bounce(e, tg, true)
@@ -2153,6 +2183,7 @@ func end_player_turn() -> void:
 		_follow_clouds()
 		_wet_tick(e)
 		_frail_tick(e)
+		_ab_tick(e)
 		_check_end()
 		if phase != "foe":
 			return
@@ -2162,6 +2193,212 @@ func end_player_turn() -> void:
 	if phase != "foe":
 		return
 	_new_round()
+
+
+## 요괴 e가 path를 걷는다(마지막 칸을 보고 선다. 지나는 칸마다 불바닥·장비)
+func _walk_path(e: Unit, path: Array) -> void:
+	if path.is_empty():
+		return
+	e.face = away(path[path.size() - 2] if path.size() > 1 else e.cell, path[path.size() - 1])
+	events.append({"e": "move", "u": e.id, "path": [e.cell] + path})
+	e.cell = path[path.size() - 1]
+	for c in path:
+		_enter(e, c, true)
+
+
+## 요괴 기술: 자기 차례 끝마다 남은 쉼이 1 준다
+func _ab_tick(e: Unit) -> void:
+	if e.ab_cd > 0:
+		e.ab_cd -= 1
+
+
+## 다음 자기 차례에 기술을 쓸 수 있다(발밑 표시 · 살펴보기)
+func ability_ready(e: Unit) -> bool:
+	return e != null and not e.ally and e.alive() and e.ability != "" and e.ab_cd == 0
+
+
+## 평소 수(plan_of)의 값: 칠 수 있으면 _attack_val - 위험, 아니면 0
+func _plan_val(e: Unit, plan: Dictionary) -> float:
+	var tg: Unit = plan.target
+	if tg == null:
+		return 0.0
+	var path: Array = plan.path
+	var at: Vector2i = path[path.size() - 1] if not path.is_empty() else e.cell
+	if not can_hit(e, at, tg.cell):
+		return 0.0
+	return _attack_val(e, at, tg) - _tile_risk(e, at)
+
+
+## 요괴 e가 이번 차례에 쓸 기술: {v: 값, …}. 쓸 수 없거나 AB_MIN보다 작으면 {}
+func ability_plan(e: Unit) -> Dictionary:
+	if not ability_ready(e) or allies().is_empty():
+		return {}
+	var best := {}
+	match e.ability:
+		"roll":
+			best = _roll_plan(e)
+		"orb", "pounce", "stomp":
+			var m := bfs(e, e.cell, move_of(e))
+			for k in m:
+				var o := unit_at(k)
+				if o != null and o != e:
+					continue
+				var base: float = -_tile_risk(e, k) - float(m[k].d) * 0.05
+				var c: Dictionary
+				match e.ability:
+					"orb":
+						c = _orb_at(e, k)
+					"pounce":
+						c = _pounce_at(e, k)
+					"stomp":
+						c = _stomp_at(e, k)
+				if c.is_empty():
+					continue
+				c.v = float(c.v) + base
+				c.path = _path_of(m, k)
+				if best.is_empty() or c.v > best.v:
+					best = c
+	if best.is_empty() or float(best.v) < AB_MIN:
+		return {}
+	return best
+
+
+## 구르기: 지금 칸에서 상하좌우로 막힐 때까지(최대 ROLL_MAX칸, 깊은 물·낭떠러지 앞에서 선다). 2칸 이상 굴러가 아군에게 막히면 그 아군을 친다.
+## 불바닥은 지나지 않는다
+func _roll_plan(e: Unit) -> Dictionary:
+	var best := {}
+	for d in D4:
+		var c := e.cell
+		var n := 0
+		var hot := false
+		while n < ROLL_MAX:
+			var nx: Vector2i = c + d
+			if unit_at(nx) != null or not stand_ok(nx) or deep_at(nx) or drop_at(nx):
+				break
+			c = nx
+			n += 1
+			hot = hot or fire.has(c)
+		var b := unit_at(c + d)
+		if n < 2 or hot or b == null or not b.ally or not b.alive():
+			continue
+		var v := _attack_val(e, c, b) - _tile_risk(e, c)
+		if best.is_empty() or v > best.v:
+			best = {"v": v, "dir": d, "to": c, "t": b}
+	return best
+
+
+## 여우 구슬: k에서 ORB_RANGE칸 안의 가장 많이 다친 요괴(자기 빼고). 값 = 회복량 × 2
+func _orb_at(e: Unit, k: Vector2i) -> Dictionary:
+	var best := {}
+	for o in foes():
+		if o == e or man(k, o.cell) > ORB_RANGE:
+			continue
+		var g := mini(ORB_HEAL, o.max_hp - o.hp)
+		if g <= 0:
+			continue
+		var v: float = 2.0 * g + 0.01 * (o.max_hp - o.hp)
+		if best.is_empty() or v > best.v:
+			best = {"v": v, "t": o}
+	return best
+
+
+## 덮치기: k에 상하좌우로 붙은 아군을 뛰어넘어 그 너머 빈 칸에 내려서서 친다(너머 칸이 설 수 없거나 불바닥이면 못 쓴다)
+func _pounce_at(e: Unit, k: Vector2i) -> Dictionary:
+	var best := {}
+	for a in allies():
+		if man(k, a.cell) != 1:
+			continue
+		var to: Vector2i = a.cell + (a.cell - k)
+		var o := unit_at(to)
+		if (o != null and o != e) or not stand_ok(to) or deep_at(to) or drop_at(to) or fire.has(to):
+			continue
+		var v := _attack_val(e, to, a) - _tile_risk(e, to)
+		if best.is_empty() or v > best.v:
+			best = {"v": v, "t": a, "to": to}
+	return best
+
+
+## 땅 구르기: k 둘레 8칸의 아군을 모두 k에서 1칸 밀어낸다. 값 = 밀린 아군마다 _shove_val
+func _stomp_at(e: Unit, k: Vector2i) -> Dictionary:
+	var hit := []
+	var v := 0.0
+	for a in allies():
+		if cheb(k, a.cell) != 1:
+			continue
+		hit.append(a)
+		v += _shove_val(e, a, a.cell - k)
+	if hit.is_empty():
+		return {}
+	return {"v": v}
+
+
+## 아군 a를 d쪽으로 1칸 밀 값: 낭떠러지 = 손오공은 잃을 체력(털 분신은 쓰러짐) · 깊은 물 3 · 막히면 충돌(분신이면 쓰러짐, 요괴에게 막히면 -3) ·
+## 불바닥 2 · 빈 땅 0.5. 바위 둔갑이면 0
+func _shove_val(e: Unit, a: Unit, d: Vector2i) -> float:
+	if a.rock:
+		return 0.0
+	var nx: Vector2i = a.cell + d
+	var kill := 27.0 if a.is_clone() and a.hp <= bump_of(e) else 0.0
+	var b := unit_at(nx)
+	if b != null and b != e:
+		return -3.0 if not b.ally else maxf(kill, 1.0)
+	if drop_at(nx):
+		return 27.0 if a.is_clone() else float(fall_loss(a.hp))
+	if deep_at(nx):
+		return 3.0
+	if not stand_ok(nx):
+		return maxf(kill, 1.0)
+	if fire.has(nx) and a.wet == 0 and not a.has_pas("furnace"):
+		return 2.0
+	return 0.5
+
+
+## 기술을 쓴다(ab: ability_plan). 쓰고 나면 AB_CD. 친 아군을 돌려준다(없으면 null)
+func _use_ability(e: Unit, ab: Dictionary) -> Unit:
+	e.ab_cd = AB_CD
+	var t: Unit = ab.get("t")
+	match e.ability:
+		"roll":
+			var f := e.cell
+			var d: Vector2i = ab.dir
+			e.face = d
+			e.cell = ab.to
+			events.append({"e": "roll", "u": e.id, "from": f, "to": e.cell, "dir": d})
+			var c := f
+			while c != e.cell:
+				c += d
+				_enter(e, c, false)
+			if e.alive() and t.alive():
+				_strike_foe(e, t)
+				return t
+		"orb":
+			_walk_path(e, ab.path)
+			if e.alive() and t.alive():
+				var f := away(e.cell, t.cell)
+				if f != Vector2i.ZERO:
+					e.face = f
+				events.append({"e": "orb", "u": e.id, "t": t.id})
+				_heal(t, ORB_HEAL)
+			return null
+		"pounce":
+			_walk_path(e, ab.path)
+			if e.alive() and t.alive():
+				var f := e.cell
+				e.cell = ab.to
+				e.face = away(e.cell, t.cell)
+				events.append({"e": "pounce", "u": e.id, "from": f, "to": e.cell})
+				_enter(e, e.cell, false)
+				if e.alive():
+					_strike_foe(e, t)
+					return t
+		"stomp":
+			_walk_path(e, ab.path)
+			if e.alive():
+				events.append({"e": "stomp", "u": e.id, "at": e.cell})
+				for a in allies():
+					if cheb(e.cell, a.cell) == 1:
+						_push(a, a.cell - e.cell, 1, e)
+	return null
 
 
 ## 요괴 차례 끝: 먹구름마다 벼락(벼락 부르기). 머무는 구름은 다음 요괴 차례 끝에 한 번 더
@@ -2280,6 +2517,17 @@ func threat(e: Unit) -> Dictionary:
 					continue
 				if dd == 1 or (not pin and los(k, c)):
 					out[c] = true
+	if e.ability == "roll" and e.ab_cd == 0:   # 구르기: 곧은 줄로 2칸 넘게 굴러가 닿는 칸(아군은 비켜설 수 있으니 길에서 뺀다)
+		for d in D4:
+			var c := e.cell
+			for n in ROLL_MAX + 1:
+				var nx: Vector2i = c + d
+				var o := unit_at(nx)
+				if not stand_ok(nx) or deep_at(nx) or drop_at(nx) or (o != null and not o.ally):
+					break
+				if n >= 2:
+					out[nx] = true
+				c = nx
 	return out
 
 

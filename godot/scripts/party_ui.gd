@@ -41,6 +41,14 @@ const ICON := {
 }
 const CHARM_MARK := {"geumgang": 6, "cheolgap": 2, "chukji": 3}
 const NAMES := {"wukong": "손오공", "bajie": "저팔계", "wujing": "사오정", "sanzang": "삼장법사"}
+## 요괴 기술(Fight의 ability): 이름과 살펴보기 창 설명
+const ABILITY_NAME := {"roll": "구르기", "orb": "여우 구슬", "pounce": "덮치기", "stomp": "땅 구르기"}
+const ABILITY_DESC := {
+	"roll": "곧은 줄로 최대 5칸 굴러가 막은 아군을 친다(2칸 넘게 굴러갈 때).",
+	"orb": "2칸 안에서 가장 다친 요괴를 체력 2 회복한다(자기는 못 고친다).",
+	"pounce": "붙은 아군을 뛰어넘어 그 너머 칸에 내려서며 친다.",
+	"stomp": "둘레 8칸의 아군을 모두 1칸 밀어낸다(피해는 없다).",
+}
 const FOE_DESC := {
 	"grunt": ["다가와 붙으면 칼로 벤다."],
 	"archer": ["3칸 안에서 활을 쏜다(나무·바위가 화살을 막는다).", "아군이 둘레 8칸에 붙으면 못 쏘고, 붙은 아군만 친다(공격 절반)."],
@@ -2175,7 +2183,7 @@ func _draw_foe() -> void:
 	var bold := bold_font(font)
 	var u = foe
 	var w := 380.0
-	var h := 230.0
+	var h := 230.0 + (40.0 if u.ability != "" else 0.0)
 	var o := ((_vs() - Vector2(w, h)) / 2.0).round()
 	var dim: Color = room.pcol(4).darkened(0.4)
 	_box(Rect2(o, Vector2(w, h)))
@@ -2196,6 +2204,13 @@ func _draw_foe() -> void:
 	_rule(o.x + 6, o.x + w - 6, y - 8)
 	for l in FOE_DESC.get(u.kind, []):
 		for wl in wrap_text(font, l, 10, w - 28):
+			text(self, font, Vector2(o.x + 14, y + 6), wl, 10, room.pcol(4))
+			y += 15
+	if u.ability != "":   # 기술: 이름 · 쓸 수 있는 때(금빛), 설명
+		var cd: String = "다음 차례에 쓸 수 있다" if foe_fight.ability_ready(u) else "%d차례 쉰 뒤에 쓸 수 있다" % u.ab_cd
+		text(self, bold, Vector2(o.x + 14, y + 8), "기술 %s · %s" % [ABILITY_NAME.get(u.ability, ""), cd], 10, room.pcol(7))
+		y += 15
+		for wl in wrap_text(font, String(ABILITY_DESC.get(u.ability, "")), 10, w - 28):
 			text(self, font, Vector2(o.x + 14, y + 6), wl, 10, room.pcol(4))
 			y += 15
 	var st := []
