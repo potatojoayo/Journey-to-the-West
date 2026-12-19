@@ -1764,14 +1764,14 @@ func _gather_train(room) -> void:
 	tabs.append(room.ui.mode)
 	check("Tab은 다음 창으로(기술 → 주머니 → 캐릭터 → 기술), Esc로 닫는다", tabs, ["bag", "char", "train", ""])
 	room.mats = {}
-	# 세 창은 화면 전체(왼쪽 책갈피 자리 오른쪽을 두 칸으로) · 새로 열면 오른쪽에서 스윽 · 셋 사이를 오가면 미끄러지지 않는다 · 책갈피를 누르면 그 창 · 닫으면 오른쪽으로 빠진다
+	# 세 창은 화면 전체(왼쪽 책갈피 자리 오른쪽을 두 칸으로) · 새로 열면 왼쪽 칸은 왼쪽에서, 오른쪽 칸은 오른쪽에서 · 셋 사이를 오가면 미끄러지지 않는다 · 책갈피를 누르면 그 창 · 닫으면 양쪽으로 빠진다
 	await create_timer(PartyUI.SLIDE_T + 0.1).timeout
 	var ui: PartyUI = room.ui
 	var vs: Vector2 = ui._vs()
 	_key(room, KEY_K)
-	var sl := [ui.full(), ui.slide_x > vs.x * 0.5, room.room_map.visible, room.yogi_hud.visible]
+	var sl := [ui.full(), ui.slide > 0.5, ui._origin().x < 0.0, ui._right_rect(ui._origin()).position.x > vs.x * 0.75, room.room_map.visible, room.yogi_hud.visible]
 	await create_timer(PartyUI.SLIDE_T + 0.1).timeout
-	sl += [ui.slide_x, ui._origin(), [ui.PW, ui.PH, ui.HALF], ui.LIST_VIEW > PartyUI.BOX_H - 44 or vs.y < PartyUI.BOX_H + PartyUI.TOP + 44]
+	sl += [ui.slide, ui._origin(), ui._right_rect(ui._origin()).position.x, [ui.PW, ui.PH, ui.HALF], ui.LIST_VIEW > PartyUI.BOX_H - 44 or vs.y < PartyUI.BOX_H + PartyUI.TOP + 44]
 	var click := func(at: Vector2) -> void:
 		var mb := InputEventMouseButton.new()
 		mb.button_index = MOUSE_BUTTON_LEFT
@@ -1781,22 +1781,22 @@ func _gather_train(room) -> void:
 	var t_rs := [ui._tab_rect(0), ui._tab_rect(1, true), ui._tab_rect(2)]
 	sl += [t_rs[1].size.x > t_rs[0].size.x, t_rs[1].end.x == ui._origin().x and t_rs[0].end.x == ui._origin().x, t_rs[0].end.y < t_rs[1].position.y]
 	click.call(t_rs[2].get_center())
-	sl += [ui.mode, ui.slide_x]
+	sl += [ui.mode, ui.slide]
 	click.call(Vector2(ui._origin().x + 40, 200))   # 쪽 안을 눌러도 창은 그대로
 	sl.append(ui.mode)
 	_key(room, KEY_C)
-	sl += [ui.mode, ui.slide_x]
+	sl += [ui.mode, ui.slide]
 	_key(room, KEY_ESCAPE)
 	sl += [ui.mode, room.party_hud.visible, room.room_map.visible, ui._out_mode, ui.visible, ui.mouse_filter == Control.MOUSE_FILTER_IGNORE]
 	await create_timer(PartyUI.SLIDE_T + 0.1).timeout
-	sl += [ui._out_mode, ui.visible, ui.slide_x]
+	sl += [ui._out_mode, ui.visible, ui.slide]
 	room.ui.open_shop([])
 	sl += [ui.full(), ui.PW, ui._origin().x > 0.0]
 	_key(room, KEY_ESCAPE)
-	check("세 창은 화면 전체(왼쪽 책갈피 %d 오른쪽, 두 칸) · 열면 오른쪽 끝에서 들어와 제자리 · 지금 창 책갈피가 더 길고 셋 다 쪽 왼쪽 끝에 붙어 위에서부터 · 주머니 책갈피를 누르면 주머니(미끄러지지 않는다) · 쪽 안을 눌러도 그대로 · C로 바꿔도 그대로 · 열려 있는 동안 작은 지도 · 요기는 숨는다 · 닫으면 바로 방으로(HUD · 작은 지도) 돌아오고 창은 오른쪽으로 빠진 뒤 사라진다 · 상인 창은 가운데 상자 그대로" % PartyUI.TAB_W,
-		sl, [true, true, false, false, 0.0, Vector2(PartyUI.TAB_W, PartyUI.TOP), [int(vs.x) - PartyUI.TAB_W, int(vs.y) - PartyUI.TOP, int((vs.x - PartyUI.TAB_W) / 2.0)], true,
+	check("세 창은 화면 전체(왼쪽 책갈피 %d 오른쪽, 두 칸) · 열면 왼쪽 칸은 왼쪽 밖, 오른쪽 칸은 오른쪽 밖에서 들어와 제자리 · 지금 창 책갈피가 더 길고 셋 다 쪽 왼쪽 끝에 붙어 위에서부터 · 주머니 책갈피를 누르면 주머니(미끄러지지 않는다) · 쪽 안을 눌러도 그대로 · C로 바꿔도 그대로 · 열려 있는 동안 작은 지도 · 요기는 숨는다 · 닫으면 바로 방으로(HUD · 작은 지도) 돌아오고 창은 양쪽으로 빠진 뒤 사라진다 · 상인 창은 가운데 상자 그대로" % PartyUI.TAB_W,
+		sl, [true, true, true, true, false, false, 0.0, Vector2(PartyUI.TAB_W, PartyUI.TOP), float(PartyUI.TAB_W + int((vs.x - PartyUI.TAB_W) / 2.0)), [int(vs.x) - PartyUI.TAB_W, int(vs.y) - PartyUI.TOP, int((vs.x - PartyUI.TAB_W) / 2.0)], true,
 		true, true, true, "bag", 0.0, "bag", "char", 0.0,
-		"", true, true, "char", true, true, "", false, vs.x, false, PartyUI.BOX_W, true])
+		"", true, true, "char", true, true, "", false, 1.0, false, PartyUI.BOX_W, true])
 
 
 func _key(room, k: Key) -> void:

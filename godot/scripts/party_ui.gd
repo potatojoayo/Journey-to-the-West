@@ -17,8 +17,9 @@ extends Control
 ##   오른쪽은 고른 칸의 종류 · 이름 · 드는 것(깨달음 1 + 재료, 모자란 것은 붉게) · 설명. 배운 기술은 강화 가지(디아블로 4처럼:
 ##   기본에서 위로 1 · 2 · 3강, 강마다 A · B, 고른 쪽 금빛 · 안 고른 쪽 지운 채). Space로 배운다(Skills.train). 강화는 Space로 가지에 들어가
 ##   ←→ A · B, Space로 올린다. 새 액티브인데 칸 넷이 다 찼으면 뺄 액티브를 고른다(그 강화도 사라진다)
-## - 세 창(캐릭터 · 기술 · 주머니)은 Moonring처럼 화면 전체를 덮는 반투명 쪽(PANE_A, 뒤의 방이 비친다): 세로 줄 하나로 두 칸. 새로 열면 오른쪽에서 스윽 들어오고
-##   (SLIDE_T), 닫으면 오른쪽으로 빠진다(그동안 그 창을 그대로 그리고 키는 이미 방으로). 셋 사이를 오갈 때는 미끄러지지 않는다.
+## - 세 창(캐릭터 · 기술 · 주머니)은 Moonring처럼 화면 전체를 덮는 반투명 쪽(PANE_A, 뒤의 방이 비친다): 세로 줄 하나로 두 칸. 새로 열면 Moonring처럼 왼쪽 칸(책갈피와 함께)은
+##   왼쪽에서, 오른쪽 칸은 오른쪽에서 스윽 들어와 가운데서 만나고(SLIDE_T), 닫으면 양쪽으로 갈라져 빠진다(그동안 그 창을 그대로 그리고 키는 이미 방으로).
+##   셋 사이를 오갈 때는 미끄러지지 않는다.
 ##   셋은 쪽 왼쪽 끝에 책갈피로 붙어 있다(위에서 캐릭터 · 기술 · 주머니, 오른쪽 아래 버튼과 같은 그림 + 이름). 지금 창 책갈피는 길게 쪽에 이어지고
 ##   다른 것은 짧고 어둡다. 누르거나 C·K·I 키로 오간다. Tab은 다음 창으로(아래 키 칸에 'Tab 다음 창'). 전투 중에는 볼 수만 있다
 ## - pick 장비 고르기(붉은 궤짝 셋 중 하나): Space·Enter 가져가기(주머니에, 끼는 것은 주머니 창에서) · Esc 두고 가기
@@ -42,8 +43,8 @@ const TAB_Y := 14            # 첫 책갈피 위 끝
 const TAB_H := 54            # 책갈피 하나 높이(그림 9도트 × 3 + 이름)
 const PANE_A := 0.8          # 세 창 쪽 바탕 불투명도(뒤의 방이 비친다)
 const STRIP_A := 0.3         # 책갈피 자리 바탕 불투명도
-const SLIDE_T := 0.22        # 세 창이 오른쪽에서 들어오는(나가는) 시간
-var slide_x := 0.0           # 세 창이 오른쪽으로 비껴 있는 만큼(0이면 제자리)
+const SLIDE_T := 0.22        # 세 창의 두 칸이 양쪽에서 들어오는(나가는) 시간
+var slide := 0.0             # 세 창의 두 칸이 비껴 있는 정도(0 제자리 · 1 왼쪽 칸은 왼쪽 밖, 오른쪽 칸은 오른쪽 밖)
 var _out_mode := ""          # 닫히며 빠지는 중인 창(그동안 그대로 그린다)
 var _slide_tw: Tween
 const TAB_GAP := 6.0              # 책갈피 사이
@@ -131,9 +132,9 @@ func is_open() -> bool:
 
 
 func _show(m: String) -> void:
-	var from_x := -1.0   # 세 창을 새로 열면 화면 오른쪽 끝에서(빠지던 중이면 그 자리에서) 제자리로
+	var from := -1.0   # 세 창을 새로 열면 두 칸이 화면 양쪽 밖에서(빠지던 중이면 그 자리에서) 제자리로
 	if m in TABS and not full():
-		from_x = slide_x if _out_mode != "" else _vs().x
+		from = slide if _out_mode != "" else 1.0
 	mode = m
 	if m != "":
 		_out_mode = ""
@@ -144,23 +145,23 @@ func _show(m: String) -> void:
 	pick_who = false
 	visible = m != ""
 	mouse_filter = Control.MOUSE_FILTER_STOP if visible else Control.MOUSE_FILTER_IGNORE
-	if from_x >= 0.0:
-		_slide(from_x, 0.0)
+	if from >= 0.0:
+		_slide(from, 0.0)
 	queue_redraw()
 	if room.is_inside_tree():
 		room._refresh_ui()   # 창이 뜨면 파티 HUD·살펴보기 정보 칸이 숨는다
 
 
-## 세 창(캐릭터 · 기술 · 주머니)인가: 화면 전체 · 오른쪽에서 들어온다
+## 세 창(캐릭터 · 기술 · 주머니)인가: 화면 전체 · 두 칸이 양쪽에서 들어온다
 func full() -> bool:
 	return mode in TABS
 
 
-## slide_x를 a에서 b로(SLIDE_T). closing이면 다 빠진 뒤 그리기를 멈춘다
+## slide를 a에서 b로(SLIDE_T). closing이면 다 빠진 뒤 그리기를 멈춘다
 func _slide(a: float, b: float, closing := false) -> void:
 	if _slide_tw != null:
 		_slide_tw.kill()
-	slide_x = a
+	slide = a
 	if not is_inside_tree():
 		_slide_at(b)
 		if closing:
@@ -172,9 +173,24 @@ func _slide(a: float, b: float, closing := false) -> void:
 		_slide_tw.tween_callback(_slide_out_done)
 
 
-func _slide_at(x: float) -> void:
-	slide_x = x
+func _slide_at(f: float) -> void:
+	slide = f
 	queue_redraw()
+
+
+## 왼쪽 칸(책갈피까지)이 왼쪽으로 비껴 있는 만큼(0 또는 음수). slide 1이면 화면 왼쪽 밖
+func _left_dx() -> float:
+	return 0.0 if not full() else -roundf(slide * (TAB_W + HALF + 1))
+
+
+## 오른쪽 칸이 왼쪽 칸보다 더 오른쪽으로 벌어진 만큼(_origin은 왼쪽 칸을 따른다). slide 1이면 오른쪽 칸은 화면 오른쪽 밖
+func _rshift() -> float:
+	return 0.0 if not full() else roundf(slide * (_vs().x - TAB_W - HALF)) - _left_dx()
+
+
+## 두 칸 창의 오른쪽 칸 자리(세 창이 들어오고 나가는 동안은 오른쪽 칸만 따로 움직인다)
+func _right_rect(o: Vector2) -> Rect2:
+	return Rect2(o + Vector2(PW - HALF + _rshift(), 0), Vector2(HALF, PH))
 
 
 func _slide_out_done() -> void:
@@ -192,10 +208,10 @@ func close() -> void:
 			return
 	var out := mode if full() else ""
 	_show("")
-	if out != "":   # 세 창은 오른쪽으로 스윽 빠진다(그동안 그 창을 그대로 그린다. 키·마우스는 이미 방으로)
+	if out != "":   # 세 창은 두 칸이 양쪽으로 갈라져 빠진다(그동안 그 창을 그대로 그린다. 키·마우스는 이미 방으로)
 		_out_mode = out
 		visible = true
-		_slide(slide_x, _vs().x, true)
+		_slide(slide, 1.0, true)
 	room.ui_closed()
 
 
@@ -1214,7 +1230,7 @@ func _vs() -> Vector2:
 func _origin() -> Vector2:
 	_layout()
 	if full():
-		return Vector2(roundf(slide_x) + TAB_W, TOP)
+		return Vector2(TAB_W + _left_dx(), TOP)
 	return ((_vs() - Vector2(PW, PH)) / 2.0).round() + Vector2(0, 4)
 
 
@@ -1222,15 +1238,20 @@ const SPLIT_DASH := 4.0      # 가운데 점선: 4픽셀 긋고 4픽셀 띄운�
 
 
 ## 창 하나(PW×PH)를 두 칸으로: 바깥 테두리 하나 + 가운데 세로 점선(어두운 회색, 위아래 8픽셀 띄움).
-## 세 창은 화면 전체: 왼쪽 책갈피 자리(옅게) · 반투명 쪽(PANE_A) · 두 칸 사이 세로 줄 · 쪽 왼쪽 끝 줄(지금 창 책갈피 자리는 비워 이어지게)
+## 세 창은 화면 전체: 왼쪽 책갈피 자리(옅게) · 반투명 쪽(PANE_A) 두 칸(들어오고 나가는 동안은 따로, 칸마다 맞닿는 쪽에 세로 줄 · 제자리면 한 줄로 겹친다) ·
+## 쪽 왼쪽 끝 줄(지금 창 책갈피 자리는 비워 이어지게)
 func _one_box() -> void:
 	var o := _origin()
 	if full():
 		var vs := _vs()
 		var edge: Color = FightView.line_col(room)
+		var rx := o.x + HALF + _rshift()
 		draw_rect(Rect2(o.x - TAB_W, 0, TAB_W, vs.y), Color(room.pcol(0), STRIP_A))
-		draw_rect(Rect2(o.x, 0, PW, vs.y), Color(room.pcol(0), PANE_A))
-		draw_rect(Rect2(o.x + HALF, 0, 1, vs.y), edge)
+		draw_rect(Rect2(o.x, 0, HALF, vs.y), Color(room.pcol(0), PANE_A))
+		draw_rect(Rect2(rx, 0, PW - HALF, vs.y), Color(room.pcol(0), PANE_A))
+		if rx > o.x + HALF:   # 벌어져 있으면 왼쪽 칸 오른쪽 끝 줄도
+			draw_rect(Rect2(o.x + HALF - 1, 0, 1, vs.y), edge)
+		draw_rect(Rect2(rx, 0, 1, vs.y), edge)
 		var r := _tab_rect(TABS.find(mode), true)
 		draw_rect(Rect2(o.x, 0, 1, r.position.y), edge)
 		draw_rect(Rect2(o.x, r.end.y, 1, vs.y - r.end.y), edge)
@@ -1343,7 +1364,7 @@ func _draw_char() -> void:
 	var o := _origin()
 	var m: Dictionary = room.party[mi]
 	var L := Rect2(o, Vector2(HALF, PH))
-	var R := Rect2(o + Vector2(PW - HALF, 0), Vector2(HALF, PH))
+	var R := _right_rect(o)
 	_one_box()
 	var dim: Color = room.pcol(4).darkened(0.4)
 	var lx := L.position.x + 12
@@ -1708,7 +1729,7 @@ func _draw_bag() -> void:
 	var bold := bold_font(font)
 	var o := _origin()
 	var L := Rect2(o, Vector2(HALF, PH))
-	var R := Rect2(o + Vector2(PW - HALF, 0), Vector2(HALF, PH))
+	var R := _right_rect(o)
 	var dim: Color = room.pcol(4).darkened(0.4)
 	var m: Dictionary = room.party[mi]
 	_one_box()
@@ -2195,7 +2216,7 @@ func _draw_train() -> void:
 	var font := get_theme_default_font()
 	var bold := bold_font(font)
 	var o := _origin()
-	var R := Rect2(o + Vector2(PW - HALF, 0), Vector2(HALF, PH))
+	var R := _right_rect(o)
 	var dim: Color = room.pcol(4).darkened(0.4)
 	var m: Dictionary = room.party[mi]
 	_one_box()
@@ -2470,7 +2491,7 @@ func _draw_shop() -> void:
 	var bold := bold_font(font)
 	var o := _origin()
 	var L := Rect2(o, Vector2(HALF, PH))
-	var R := Rect2(o + Vector2(PW - HALF, 0), Vector2(HALF, PH))
+	var R := _right_rect(o)
 	var dim: Color = room.pcol(4).darkened(0.4)
 	text(self, bold, Vector2(_vs().x / 2, o.y - 8), "떠돌이 상인", 12, room.pcol(7), 1)
 	_one_box()
