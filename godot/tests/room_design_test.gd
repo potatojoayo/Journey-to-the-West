@@ -1977,24 +1977,53 @@ func _inventory(room) -> void:
 	room._refresh_hud()
 	check("캐릭터 버튼: 주머니 버튼 왼쪽, 같은 아래 끝, 뱃지 없음, 알림 글은 그 왼쪽까지 · 누르면 캐릭터 창(새 아이템 수는 그대로, 버튼은 숨는다) · C로 열고 C로 닫는다 · Tab은 다음 창(주머니 → 캐릭터 → 기술, 살펴보기로 가지 않는다)",
 		[c_now, c_open, c_key], [[true, "char", false, true, true, true], ["char", 2, false], ["char", "", "char", "train", true, ""]])
-	# 살펴보기 버튼: 캐릭터 버튼 왼쪽(칸 모서리, 밑에 Tab 키), 세 그림 가운데 사이가 같다, 그림·그늘은 키 아래(z) · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아오면 다시
+	# 기술 버튼: 캐릭터와 주머니 사이(펼친 비급, 밑에 K 키) · 지금 배울 수 있는 수만큼 금빛 뱃지(검은 숫자) · 누르면 기술창
+	var tb: HudButton = room.train_btn
+	var m0: Dictionary = room.party[0]
+	var keep_t := [m0.get("wis", 0), room.mats.duplicate(), m0.sk.duplicate(), m0.acts.duplicate(), m0.pas.duplicate()]
+	m0.wis = 0
+	room.mats = {}
+	room._refresh_hud()
+	var golds := func() -> int: return tb.art.dots.values().filter(func(i): return i == 7).size()
+	var tbr: Rect2 = tb.get_global_rect()
+	var t_now := [tb.visible, tb.kind, HudButton.KEYS["train"], golds.call(), tbr.position.x > cb.get_global_rect().end.x, tbr.end.x < bb.get_global_rect().position.x, absf(tbr.end.y - bbr.end.y) < 1.0]
+	m0.wis = 1
+	m0.sk = {"stretch": ""}
+	m0.acts = []
+	m0.pas = []
+	room.mats = {"iron": 1, "seal": 1}
+	room._refresh_hud()
+	t_now += [HudButton.badge_n(room, "train"), golds.call() > 0, tb.art.dots.values().has(0)]
+	tb._gui_input(click)
+	var t_open := [room.ui.mode, tb.visible]
+	_key(room, KEY_ESCAPE)
+	t_open.append(tb.visible)
+	m0.wis = keep_t[0]
+	room.mats = keep_t[1]
+	m0.sk = keep_t[2]
+	m0.acts = keep_t[3]
+	m0.pas = keep_t[4]
+	room._refresh_hud()
+	check("기술 버튼: 캐릭터 버튼과 주머니 버튼 사이(K 키), 같은 아래 끝, 배울 것이 없으면 뱃지 없음 · 있으면 그 수(여의봉 강화 · 이리오너라 = 2)만큼 금빛 뱃지에 검은 숫자 · 누르면 기술창(버튼은 숨는다)",
+		[t_now, t_open], [[true, "train", "K", 0, true, true, true, 2, true, true], ["train", false, true]])
+	# 살펴보기 버튼: 캐릭터 버튼 왼쪽(칸 모서리, 밑에 Tab 키), 네 그림 가운데 사이가 같다, 그림·그늘은 키 아래(z) · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아오면 다시
 	var lb: HudButton = room.look_btn
 	var lbr: Rect2 = lb.get_global_rect()
 	var mid := func(b: HudButton) -> float: return b.get_global_rect().position.x + HudButton.icon_x(b.kind) + HudButton.ICON_W * room.MAP_SCALE / 2.0
 	var l_now := [lb.visible, lb.kind, lbr.end.x < cb.get_global_rect().position.x, absf(lbr.end.y - bbr.end.y) < 1.0,
-		absf((mid.call(bb) - mid.call(cb)) - (mid.call(cb) - mid.call(lb))) < 0.5, room.toast.offset_right <= lb.offset_left - room.HUD_MARGIN,
-		[bb.art.z_index, cb.art.z_index, lb.art.z_index].all(func(z): return z < 0), lb.art.solid.end.y > room.HudArt.BAG_H,
-		[bb, cb, lb].all(func(b): return not b.art.draw_shade and b._shade.z_index < b.art.z_index)]
+		absf((mid.call(bb) - mid.call(tb)) - (mid.call(cb) - mid.call(lb))) < 0.5 and absf((mid.call(tb) - mid.call(cb)) - (mid.call(cb) - mid.call(lb))) < 0.5, room.toast.offset_right <= lb.offset_left - room.HUD_MARGIN,
+		[bb.art.z_index, tb.art.z_index, cb.art.z_index, lb.art.z_index].all(func(z): return z < 0), lb.art.solid.end.y > room.HudArt.BAG_H,
+		[bb, tb, cb, lb].all(func(b): return not b.art.draw_shade and b._shade.z_index < b.art.z_index)]
 	lb._gui_input(click)
 	var l_open := [room.look != null, lb.visible, bb.visible]
 	_key(room, KEY_TAB)
 	var l_back := [room.look == null, lb.visible]
-	var icon_ok := ["look", "char", "bag"].map(func(k):
+	var icon_ok := ["look", "char", "train", "bag"].map(func(k):
 		var rows: Array = room.HudArt.icon_rows(k)
 		return rows.size() == 9 and rows.all(func(r): return (r as String).length() == 9) and "".join(rows).replace(".", "").length() > 0)
-	check("오른쪽 아래 버튼 그림은 art/glyph/hud_icons.png에서 읽는다(9×9 칸 셋, 주머니 끈은 크림 4)",
-		[icon_ok, "".join(room.HudArt.icon_rows("bag")).contains("4")], [[true, true, true], true])
-	check("살펴보기 버튼: 캐릭터 버튼 왼쪽, 같은 아래 끝, 세 그림이 고르게, 알림 글은 그 왼쪽까지, 키 밑에도 그늘, 그늘 < 그림 < 키 순서로 그린다 · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아온다",
+	check("오른쪽 아래 버튼 그림은 art/glyph/hud_icons.png에서 읽는다(9×9 칸 넷: 칸 모서리 · 사람 · 펼친 비급 · 주머니, 주머니 끈은 크림 4)",
+		[icon_ok, "".join(room.HudArt.icon_rows("bag")).contains("4"), room.HudArt.icon_rows("train") != room.HudArt.icon_rows("bag")], [[true, true, true, true], true, true])
+	check("살펴보기 버튼: 캐릭터 버튼 왼쪽, 같은 아래 끝, 네 그림이 고르게, 알림 글은 그 왼쪽까지, 키 밑에도 그늘, 그늘 < 그림 < 키 순서로 그린다 · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아온다",
 		[l_now, l_open, l_back], [[true, "look", true, true, true, true, true, true, true], [true, false, false], [true, true]])
 
 	# 고비 레벨 능력치 점: Lv 5·10…마다 하나 · 캐릭터 버튼·캐릭터 탭 뱃지 · C로 열면 커서가 능력치 줄 · Space 두 번이면 +1

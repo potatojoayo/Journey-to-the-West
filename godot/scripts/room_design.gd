@@ -256,6 +256,7 @@ var gain_says: Array = []       # 전투 끝 말풍선 줄(얻은 장비 상자�
 var empty_say := false          # 전투 중(판을 밝힐 때 포함)에 빈 방으로 확정됐다: 전투가 끝나면 말풍선으로
 var starting_fight := false     # 전투를 여는 중(판을 밝히는 동안, fight_view가 생기기 전)
 var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: 주머니 + 새 아이템 뱃지, 그 밑에 I 키. 누르면 주머니 창
+var train_btn: HudButton        # 그 왼쪽 기술 버튼: 펼친 비급 + 지금 배울 수 있는 수(금빛 뱃지), 그 밑에 K 키. 누르면 기술창
 var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: 사람, 그 밑에 C 키. 누르면 캐릭터 창
 var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 칸 모서리, 그 밑에 Tab 키. 누르면 살펴보기
 var open_btn: HudButton         # 그 왼쪽 열기 버튼: '열기', 그 밑에 Space 키. 앞에 안 연 궤짝·작은 함이 있을 때만 보인다
@@ -3751,6 +3752,10 @@ func _build_hud() -> void:
 	bag_btn = HudButton.new()
 	bag_btn.room = self
 	layer.add_child(bag_btn)
+	train_btn = HudButton.new()
+	train_btn.room = self
+	train_btn.kind = "train"
+	layer.add_child(train_btn)
 	char_btn = HudButton.new()
 	char_btn.room = self
 	char_btn.kind = "char"
@@ -3786,9 +3791,11 @@ func _refresh_hud() -> void:
 		var fighting := fight_view != null
 		party_hud.visible = not fighting and not full_map.visible and not (ui != null and ui.is_open())
 		bag_btn.refresh()
+		train_btn.refresh()
 		char_btn.refresh()
 		look_btn.refresh()
 		bag_btn.visible = party_hud.visible and look == null   # 살펴보기 정보 칸·키가 그 자리에 뜬다
+		train_btn.visible = bag_btn.visible
 		char_btn.visible = bag_btn.visible
 		look_btn.visible = bag_btn.visible
 		open_btn.refresh()
@@ -4541,11 +4548,11 @@ class HudArt extends Control:
 	const WISP := ["...2...", "..22.2.", ".2222..", "2262622", "2222222", ".22222.", "..2.2.."]   # 요기: 붉은 눈의 기운
 	const TALISMAN := ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."]            # 부적(m = 표시 색)
 	const LOTUS := ["..m..", ".mmm.", "m.m.m", "mmmmm", ".mmm."]                                   # 절 축복·업보
-	# 오른쪽 아래 버튼 그림: art/glyph/hud_icons.png(Aseprite로 고친다). 9×9 칸 셋을 가로로, 왼쪽부터 화면 순서(살펴보기 칸 모서리 · 캐릭터 사람 · 주머니).
+	# 오른쪽 아래 버튼 그림: art/glyph/hud_icons.png(Aseprite로 고친다). 9×9 칸 넷을 가로로, 왼쪽부터 화면 순서(살펴보기 칸 모서리 · 캐릭터 사람 · 기술 펼친 비급 · 주머니).
 	# 다른 그림처럼 회색 8단 = 팔레트 번호(0 검정 · 36 짙은 그늘 · 73 그늘 · 109 빛 쪽 · 146 크림 · 182 흙 · 219 붉음 · 255 금빛), 투명 = 빈칸
 	# (둘레의 검은 테두리와 그늘은 저절로). 크림(4) 윗선과 그늘 색(2) 아랫선으로 형태를 잡고, 장면 팔레트를 따라 색이 바뀐다
 	const ICONS_PNG := "res://art/glyph/hud_icons.png"
-	const ICON_ORDER := ["look", "char", "bag"]
+	const ICON_ORDER := ["look", "char", "train", "bag"]
 	static var _icons := {}       # kind → 줄 글자들(_pattern 꼴: . 빈칸 · 숫자 팔레트 번호 · e 검정). 처음 쓸 때 PNG에서 읽는다
 	const CHAR_W := 15            # 캐릭터 버튼 그림 자리(도트): 사람 9 + 머리 오른쪽 밖 뱃지(8부터 한 자리 7)
 	const BAG_Y := 3              # 주머니 그림 위로 뱃지가 올라올 자리(도트)
@@ -4648,7 +4655,7 @@ class HudArt extends Control:
 				_bar(x + k * pitch, 1, pitch - 2, 4, 1.0, ink if k < wins % RoomDesign.WINS_PER_STAGE else 1)
 		_text(count_x, 1, count, 4)
 
-	## 오른쪽 아래 버튼 그림(kind: look · char · bag)을 hud_icons.png에서 읽어 _pattern 줄 글자로. 칸 크기는 그림 높이(9)
+	## 오른쪽 아래 버튼 그림(kind: look · char · train · bag)을 hud_icons.png에서 읽어 _pattern 줄 글자로. 칸 크기는 그림 높이(9)
 	static func icon_rows(k: String) -> Array:
 		if _icons.is_empty():
 			var img: Image = (load(ICONS_PNG) as Texture2D).get_image()
@@ -4672,8 +4679,9 @@ class HudArt extends Control:
 		_pattern(0, BAG_Y, icon_rows("bag"))
 		_badge(room.new_items, 8)   # 주머니 오른쪽 위 밖에(주머니를 덜 가린다)
 
-	## 그림 오른쪽 위 붉은 둥근 칸(왼쪽 끝 x0 도트)에 크림 숫자 n(0이면 없음). 뱃지가 덮은 그림 둘레는 검은 도트로 끊는다
-	func _badge(n: int, x0 := 6) -> void:
+	## 그림 오른쪽 위 붉은 둥근 칸(왼쪽 끝 x0 도트)에 크림 숫자 n(0이면 없음). 뱃지가 덮은 그림 둘레는 검은 도트로 끊는다.
+	## fill · ink: 칸과 숫자 팔레트 번호(기술 버튼은 금빛 칸에 검은 숫자)
+	func _badge(n: int, x0 := 6, fill := 6, ink := 4) -> void:
 		if n <= 0:
 			return
 		var before := dots.duplicate()
@@ -4683,8 +4691,8 @@ class HudArt extends Control:
 			for y in 7:
 				if (x == 0 or x == w - 1) and (y == 0 or y == 6):
 					continue
-				_put(x0 + x, y, 6)
-		_text(x0 + 2, 1, t, 4)
+				_put(x0 + x, y, fill)
+		_text(x0 + 2, 1, t, ink)
 		var fresh := {}
 		for p in dots:
 			if not before.has(p) or before[p] != dots[p]:
@@ -4710,6 +4718,9 @@ class HudArt extends Control:
 				_badge(room.stat_pts(), 8)   # 남은 능력치 점: 머리를 가리지 않게 머리 오른쪽 밖에
 			"look":
 				_pattern(0, BAG_Y, icon_rows("look"))
+			"train":
+				_pattern(0, BAG_Y, icon_rows("train"))
+				_badge(HudButton.badge_n(room, "train"), 8, 7, 0)   # 지금 배울 수 있는 것: 금빛 칸에 검은 숫자(기술 탭 뱃지와 같다)
 			_:
 				_build_yogi()
 		size_d = solid.end if solid.has_area() else Vector2i.ZERO
@@ -4724,7 +4735,7 @@ class HudArt extends Control:
 		_build_shade()
 		var k: int = RoomDesign.MAP_SCALE
 		var m: int = RoomDesign.HUD_MARGIN
-		if kind in ["bag", "char", "look"]:     # 부모(주머니·캐릭터·살펴보기 버튼) 안 at 자리
+		if kind in ["bag", "train", "char", "look"]:     # 부모(주머니·기술·캐릭터·살펴보기 버튼) 안 at 자리
 			anchor_left = 0.0
 			anchor_right = 0.0
 			anchor_top = 0.0
