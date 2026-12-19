@@ -1348,12 +1348,13 @@ func _encounters(room) -> void:
 	var m: Dictionary = room.party[0]
 	var hp_before: int = h.hp
 	var c0: int = room.coins
+	var first_mat: Dictionary = f.last_drop.duplicate()
 	room.end_fight("won")
 	var mat_n := 0
 	for k in Skills.MAINS:
 		mat_n += int(room.mats.get(k, 0))
-	check("레벨이 오르면 깨달음 +1(고르는 창은 뜨지 않고 말풍선이 바로) · 첫 승리로 주재료 하나",
-		[room.ui.mode, int(m.wis), mat_n, room.bubbles.lines_of("lead").size() > 0], ["", 2, 1, true])
+	check("레벨이 오르면 깨달음 +1(고르는 창은 뜨지 않고 말풍선이 바로) · 첫 승리 주재료는 마지막 요괴가 떨어뜨릴 것(끝날 때 그냥 받지 않는다)",
+		[room.ui.mode, int(m.wis), first_mat.has("mat") and Skills.MAINS.has(first_mat.get("mat", "")), mat_n, room.bubbles.lines_of("lead").size() > 0], ["", 2, true, 0, true])
 	check("전투가 끝나면 파티·엽전 HUD·주머니 버튼과 알림 글 자리가 돌아온다", [room.party_hud.visible, room.bag_btn.visible, room.toast.offset_bottom], [true, true, -14.0])
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 첫 승리로 기습 종료",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next == -1 and room.chapter_wins == 1],
@@ -1737,6 +1738,10 @@ func _gather_train(room) -> void:
 		gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 9) == g10, gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 14) == g10,
 		gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 20) == g10 * 2, PartyUI.caps_width(room.ui, [["A", "강화 고르기"]]) > PartyUI._cap_w(gf, "A")],
 		[true, 10, true, true, true, true, true, true])
+	# 떠오르는 글(부딪힘! 따위)은 피해 숫자와 같은 크기 · 꼴: 숫자 · + · /는 3×5 도트 숫자, 글은 갈무리9 한 배(높이 10), 떠오르는 시간 · 높이도 같다
+	check("떠오르는 글: '부딪힘! 3'은 글 + 도트 숫자 · '출혈 +2'의 +2도 도트 · 한 배 글꼴(10) · 시간 · 높이는 피해 숫자와 같다",
+		[FightView.Words.runs("부딪힘! 3"), FightView.Words.runs("출혈 +2"), FightView.WORD_SIZE, FightView.WORD_T == FightView.NUM_T, FightView.WORD_RISE == FightView.NUM_RISE],
+		[[["부딪힘! ", false], ["3", true]], [["출혈 ", false], ["+2", true]], 10, true, true])
 	# 격자 이동: ↓↓↓ 독니 줄 · ↓ 패시브 첫 줄(가장 가까운 칸) · ↑ 다시 독니 줄 · 맨 위에서 ↑ 그대로 · 맨 왼쪽에서 ← 책갈피 · → 돌아온다
 	var nav := []
 	for k in [KEY_S, KEY_S, KEY_S, KEY_S]:
@@ -1937,6 +1942,21 @@ func _inventory(room) -> void:
 	room._landed()
 	check("떨어진 장비(필드): 주머니가 가득 차면 밟아도 그 자리에 남는다",
 		[here.has(lc2), room.bag.size(), room.bubbles.lines_of("lead").back().contains("가득")], [true, Items.BAG_N, true])
+	# 떨어진 재료(첫 승리 주재료): 금빛 테두리 재료 기호 · 살펴보기 · 주머니가 가득해도 밟으면 재료 주머니에 · 기호 붙은 '얻었다!' 말풍선(상자는 안 뜬다)
+	here.erase(lc2)
+	here[lc2] = {"mat": "stone"}
+	room._sync_loot()
+	room.player_cell = lc
+	var mli: Dictionary = room.look_info(lc2)
+	room.player_cell = lc2
+	var m_drawn: bool = room.loot_nodes.has(lc2)
+	var stone0 := int(room.mats.get("stone", 0))
+	room.bubbles.clear()
+	room._landed()
+	var m_icon: String = room.bubbles.talks[0].queue[0].rows[0][1] if not room.bubbles.talks.is_empty() else ""
+	check("떨어진 재료: 그림 · 살펴보기(이름 · 떨어진 재료) · 주머니가 가득해도 밟으면 재료 주머니에 · '재료 기호 + 이름을 얻었다!' 말풍선, 상자는 없다",
+		[m_drawn, mli.title, mli.sub, here.has(lc2), int(room.mats.get("stone", 0)) - stone0, room.bag.size(), room.ui.mode, room.bubbles.lines_of("lead")[0], m_icon, room.loot_nodes.has(lc2)],
+		[true, Skills.MAT_NAME.stone, "떨어진 재료 · 주재료", false, 1, Items.BAG_N, "", Skills.MAT_NAME.stone + Bubbles.josa(Skills.MAT_NAME.stone, "을", "를") + " 얻었다!", "mat:stone", false])
 	room.player_cell = lc
 	here.clear()
 	room._sync_loot()

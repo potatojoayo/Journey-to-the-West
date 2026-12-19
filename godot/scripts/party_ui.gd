@@ -1110,7 +1110,7 @@ static func ring_of(k: String, up := 1) -> Dictionary:
 	if _rings.has(key):
 		return _rings[key]
 	var fill := {}
-	var rows: Array = ICON[k]
+	var rows: Array = icon_rows(k)
 	for j in rows.size():
 		for i in (rows[j] as String).length():
 			if rows[j][i] != ".":
@@ -1138,7 +1138,8 @@ static func ring_of(k: String, up := 1) -> Dictionary:
 ## 아이템 아이콘(k: 장비 칸 w·h·b 또는 소모품 이름. 부적은 부적 그림에 그 부적 빛깔 표시). 말풍선도 쓴다.
 ## rar(장비 희귀도 m·r)를 주면 둘레에 희귀도 테두리. ring_s: 테두리 도트 크기(1이면 한 픽셀씩 얇게 — 줄이 빽빽한 목록 · s면 그림 도트만큼 굵게)
 static func item_icon(ci: CanvasItem, at: Vector2, k: String, s: float, rm, dim := false, rar := "", ring_s := 1.0) -> void:
-	if ICON.has(k):
+	var rows := icon_rows(k)
+	if not rows.is_empty():
 		if rar != "":
 			var up := maxi(1, roundi(s / ring_s))
 			var rc: Color = rm.pcol(rar_slot(rar))
@@ -1148,7 +1149,7 @@ static func item_icon(ci: CanvasItem, at: Vector2, k: String, s: float, rm, dim 
 				if dim:
 					c = c.darkened(0.65)
 				ci.draw_rect(Rect2(at + Vector2(p) * (s / up), Vector2(s / up, s / up)), c)
-		icon(ci, at, ICON[k], s, rm, 7, dim)
+		icon(ci, at, rows, s, rm, 7, dim)
 	else:   # 부적
 		icon(ci, at + Vector2(s, 0), ICON.charm, s, rm, CHARM_MARK.get(k, 7), dim)
 
@@ -2052,6 +2053,13 @@ static var _mat_icons := {}
 
 
 ## 재료 · 깨달음("wis") 기호 줄(icon 꼴: 글자 = 팔레트 번호, '.' 빈 도트). 없는 것이면 빈 배열
+## 아이템 칸 그림(ICON) 또는 'mat:재료' 그림(mat_icons.png). 없으면 빈 배열(부적)
+static func icon_rows(k: String) -> Array:
+	if k.begins_with("mat:"):
+		return mat_rows(k.substr(4))
+	return ICON.get(k, [])
+
+
 static func mat_rows(k: String) -> Array:
 	if _mat_icons.is_empty():
 		var img: Image = (load(MAT_ICONS_PNG) as Texture2D).get_image()

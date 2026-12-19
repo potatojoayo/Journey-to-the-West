@@ -185,11 +185,12 @@ var rng := RandomNumberGenerator.new()
 var next_id := 0
 # 떨어진 장비: 요괴 하나가 장비를 지니고 있다가(loot_of) 쓰러지면 그 칸(설 수 없으면 가장 가까운 빈 땅)에 떨어뜨린다(ground, 'loot' 일).
 # 아군이 그 칸을 밟거나 지나가면 줍는다(picked, 'pick' 일. 주머니 남은 칸 bag_free만큼). ground는 방이 넘겨준 그 방의 땅 장비와 같은 것이라
-# 전투가 끝나도 안 주운 장비는 그 방에 남는다
+# 전투가 끝나도 안 주운 장비는 그 방에 남는다. 그 방 첫 승리의 주재료({mat: id})도 마지막으로 쓰러진 요괴가 똑같이 떨어뜨린다(last_drop)
 var ground := {}              # 칸 → 아이템
 var loot_of := {}             # 요괴 id → 쓰러지면 떨어뜨릴 아이템
 var bag_free := 999           # 주울 수 있는 남은 주머니 칸
 var picked: Array = []        # 이 전투에서 주운 것 [{it, at}] (화면이 차례로 보인다)
+var last_drop := {}           # 마지막으로 쓰러지는 요괴가 떨어뜨릴 것(그 방 첫 승리의 주재료 {mat: id}). 재료는 주머니 칸을 쓰지 않는다
 # 바닥과 판 위의 것(손오공 스킬이 만든다). 라운드가 끝날 때(요괴 차례 뒤) 남은 턴이 1씩 준다
 var fire := {}                # 불바닥: 칸 → {t: 남은 턴, tech: 깐 유닛의 기술}. 들어올 때마다 화상 +FIRE_BURN(+기술-1)
 var posts := {}               # 꽂힌 여의봉: 칸 → 남은 턴. 바위처럼 이동·화살을 막고 부딪힌다
@@ -2064,12 +2065,19 @@ func _swim_to(e: Unit) -> Vector2i:
 	return best
 
 
-## 장비를 지닌 요괴가 쓰러졌다: 그 칸에 떨어뜨린다
+## 요괴가 쓰러졌다: 지닌 장비를 그 칸에 떨어뜨린다. 마지막 요괴였으면 last_drop(첫 승리 재료)도 그 곁에
 func _drop_loot(t: Unit) -> void:
-	if not loot_of.has(t.id):
-		return
-	var it: Dictionary = loot_of[t.id]
-	loot_of.erase(t.id)
+	if loot_of.has(t.id):
+		var it: Dictionary = loot_of[t.id]
+		loot_of.erase(t.id)
+		_drop_at(t, it)
+	if not t.ally and not last_drop.is_empty() and foes().is_empty():
+		var md := last_drop
+		last_drop = {}
+		_drop_at(t, md)
+
+
+func _drop_at(t: Unit, it: Dictionary) -> void:
 	var at := loot_cell(t.cell)
 	ground[at] = it
 	events.append({"e": "loot", "u": t.id, "at": at})
@@ -2098,13 +2106,15 @@ func loot_cell(c: Vector2i) -> Vector2i:
 	return c
 
 
-## 아군이 cells를 밟았다: 떨어진 장비가 있으면 줍는다(주머니 남은 칸만큼)
+## 아군이 cells를 밟았다: 떨어진 장비가 있으면 줍는다(주머니 남은 칸만큼. 재료는 재료 주머니라 늘 줍는다)
 func _pick_at(u: Unit, cells: Array) -> void:
 	for c in cells:
-		if ground.has(c) and bag_free > 0:
+		var mat: bool = ground.has(c) and ground[c].has("mat")
+		if ground.has(c) and (mat or bag_free > 0):
 			var it: Dictionary = ground[c]
 			ground.erase(c)
-			bag_free -= 1
+			if not mat:
+				bag_free -= 1
 			picked.append({"it": it, "at": c})
 			events.append({"e": "pick", "u": u.id, "at": c})
 
@@ -2837,6 +2847,7 @@ func clone() -> Fight:
 		f.units.append(u.copy())
 	f.ground = ground.duplicate()   # 미리 보기가 방의 땅 장비를 건드리지 않게
 	f.loot_of = loot_of.duplicate()
+	f.last_drop = last_drop.duplicate()
 	f.bag_free = bag_free
 	f.picked = picked.duplicate()
 	f.fire = fire.duplicate(true)

@@ -737,3 +737,27 @@ func _loot_tests() -> void:
 	f.poke(f.hero(), g)
 	check("떨어진 장비: 낭떠러지로 떨어지면 가장 가까운 설 수 있는 빈 땅에", [g.alive(), f.ground.keys()], [false, [Vector2i(4, 3)]])
 
+	# 첫 승리 재료(last_drop): 마지막으로 쓰러진 요괴만 떨어뜨린다. 장비도 지녔으면 둘 다(재료는 곁 칸). 재료는 주머니가 가득해도 줍는다
+	f = _fight(Board.new(), Vector2i(2, 3), [["grunt", Vector2i(3, 3)], ["grunt", Vector2i(3, 5)]])
+	f.last_drop = {"mat": "iron"}
+	var g1: Fight.Unit = f.units[1]
+	var g2: Fight.Unit = f.units[2]
+	g1.hp = 1
+	f.poke(f.hero(), g1)
+	var first := [g1.alive(), f.ground.size(), f.last_drop]
+	f.hero().acted = false
+	g2.hp = 1
+	f.loot_of[g2.id] = it
+	f.hero().face = Vector2i(0, 1)
+	f.hero().cell = Vector2i(3, 4)
+	f.poke(f.hero(), g2)
+	var mat_at: Array = f.ground.keys().filter(func(c): return f.ground[c].has("mat"))
+	check("첫 승리 재료: 먼저 쓰러진 요괴는 안 떨어뜨리고, 마지막 요괴가 장비와 재료를 둘 다(다른 칸에) · 'loot' 일 둘",
+		[first, g2.alive(), f.ground.size(), mat_at.size(), f.ground[mat_at[0]] if mat_at.size() > 0 else {}, f.last_drop, f.events.filter(func(e): return e.e == "loot").size()],
+		[[false, 0, {"mat": "iron"}], false, 2, 1, {"mat": "iron"}, {}, 2])
+	f.bag_free = 0
+	f.hero().acted = false
+	var mc: Vector2i = mat_at[0] if mat_at.size() > 0 else Vector2i.ZERO
+	f._pick_at(f.hero(), [mc])
+	check("첫 승리 재료: 주머니가 가득(남은 칸 0)이어도 줍고, 주머니 칸은 그대로", [f.ground.has(mc), f.picked.size(), f.picked[0].it if f.picked.size() > 0 else {}, f.bag_free], [false, 1, {"mat": "iron"}, 0])
+

@@ -65,10 +65,12 @@ const INTRO_HOLD := 0.55        # 이름 띠를 읽는 시간
 const INTRO_DROP_T := 0.14      # 요괴 하나가 떨어지는 시간
 const INTRO_DROP_PX := 72.0     # 그만큼 위에서 떨어진다
 const DUST_T := 0.4             # 착지 먼지가 퍼지는 시간
-## 부딪히면 그 자리(둘 사이·벽 앞, 몸 가운데 높이)에서 '부딪힘!'이 곧게 떠오르며 사라진다(알림 글과 같은 글꼴, 장면 팔레트 금빛 7번 · 0번 테두리)
-const WORD_T := 0.7            # 떠 있는 시간(멈칫 동안은 그대로 선다)
-const WORD_RISE := 24.0        # 떠오르는 높이(픽셀)
-const WORD_SIZE := 13
+## 부딪히면 그 자리(둘 사이·벽 앞, 몸 가운데 높이)에서 '부딪힘!'이 곧게 떠오르며 사라진다(Words: 피해 숫자와 같은 꼴, 장면 팔레트 금빛 7번 · 0번 테두리)
+const WORD_T := 0.6            # 떠 있는 시간(피해 숫자 NUM_T와 같다. 멈칫 동안은 그대로 선다)
+const WORD_RISE := 16.0        # 떠오르는 높이(픽셀, 피해 숫자 NUM_RISE와 같다)
+const WORD_SIZE := 10          # 갈무리9 한 배: 한글 높이가 피해 숫자(3×5 도트 × 2 = 10픽셀)와 같다
+const WORD_DOT_LIFT := 0.0     # 글 속 도트 숫자(3×5 × 2)를 바탕선에서 이만큼 올려 글과 같은 높이에
+const WORD_EDGE := 2.0         # 글 테두리 두께(픽셀, 8방향으로 밀어 찍는다)
 ## 떠오르는 글·피해 숫자가 겹치지 않게: 새로 띄울 것이 이미 떠 있는 것(지금 자리)과 겹치면 겹치지 않을 때까지 한 줄씩 위에서 시작한다
 const POP_STEP := 12.0          # 한 줄(픽셀)
 const POP_TRIES := 6
@@ -2585,17 +2587,23 @@ class Marks extends Node2D:
 ## 더하기 빛(HD-2D식, 석등 빛무리와 같은 그림·섞기): 팔레트를 거치지 않는 참색이라 검은 땅에도 번진다
 ## 닿은 자리 섬광(멈칫 동안 가장 밝게 서 있다가 사그라든다) · 어두운 방이면 그 자리가 잠깐 빛(room.flash_lights) ·
 ## 불티마다 작은 빛무리 · 늘어난 여의봉을 따라 금빛, 줄어들 때 빛 꼬리가 잠깐 남는다
-## 떠오르는 글('부딪힘!'): 팔레트 셰이더를 거치지 않고(글꼴 가장자리가 다른 번호 색으로 번지지 않게) 장면 팔레트의 실제 색으로,
-## 요기 어둠과 상관없이 또렷하게. 곧게 떠오르다 잦아들고(ease out), 뒤 절반에 사라진다
+## 떠오르는 글('부딪힘!'): 피해 숫자와 같은 크기 · 꼴. 글은 갈무리9 한 배(WORD_SIZE 10, 한글 높이 10픽셀), 숫자 · + · /는 피해 숫자와 같은
+## 3×5 도트 숫자(도트 2픽셀 = 10픽셀, 글과 같은 높이), 둘 다 2픽셀 네모난 검은 테두리(8방향, WORD_EDGE). 떠오르는 높이 · 시간도 피해 숫자와 같다.
+## 팔레트 셰이더를 거치지 않고(글꼴 가장자리가 다른 번호 색으로 번지지 않게) 장면 팔레트의 실제 색으로, 요기 어둠과 상관없이 또렷하게.
+## 곧게 떠오르다 잦아들고(ease out), 뒤 절반에 사라진다
 class Words extends Node2D:
+	const DOT := 2.0                 # 도트 하나(픽셀): 피해 숫자(pix_text)와 같다
+	const DOT_CH := "0123456789+/"   # 피해 숫자 도트 글자(HudArt.FONT)로 그리는 글자
+	const OUTLINE := [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1)]
 	var view
-	var words: Array = []   # {p, s, t}
+	var words: Array = []   # {p, s, n, t, slot}
 	var font: Font
 
 	func _init() -> void:
 		material = CanvasItemMaterial.new()   # 붙이기 전에 정해 두면 팔레트 셰이더를 물려받지 않는다
 		z_index = 7
-		font = UiFont.bold(ThemeDB.fallback_font)   # 게임 글꼴(픽셀이라 굵히지 않아도 또렷하다)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 글꼴 도트 그대로
+		font = UiFont.bold(ThemeDB.fallback_font)
 
 	## n: 글 뒤에 한 칸 띄워 붙이는 피해 숫자(글과 같은 빛깔). slot = 팔레트 번호(금빛 7, 물은 4). 떠 있는 숫자·글과 겹치면 위로 비켜 시작한다
 	func add(p: Vector2, s: String, n := "", slot := 7) -> void:
@@ -2604,16 +2612,39 @@ class Words extends Node2D:
 		p = FightView.clear_spot(p, func(q: Vector2) -> Rect2: return word_rect(q, full, 0.0), taken)
 		words.append({"p": p, "s": s, "n": n, "t": 0.0, "slot": slot})
 
-	## 글의 바탕선 왼쪽 자리(k = 지난 몫): 곧게 떠오르다 잦아든다(ease out)
+	## 글을 덩이로 나눈다: [글, 도트 숫자인가]. 숫자 · + · /는 도트 숫자, 나머지(빈칸 포함)는 글꼴
+	static func runs(full: String) -> Array:
+		var out := []
+		for ch in full:
+			var d := DOT_CH.contains(ch)
+			if out.is_empty() or out[-1][1] != d:
+				out.append([ch, d])
+			else:
+				out[-1][0] += ch
+		return out
+
+	## 덩이 하나의 폭(도트 숫자는 글자마다 4도트, 끝 한 도트 틈은 뺀다)
+	func run_w(r: Array) -> float:
+		if r[1]:
+			return ((r[0] as String).length() * 4 - 1) * DOT
+		return font.get_string_size(r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE).x
+
+	## 글 전체 폭(도트 숫자 뒤에 글이 이어지면 한 도트 띄운다)
+	func full_w(full: String) -> float:
+		var rs := runs(full)
+		var w := 0.0
+		for i in rs.size():
+			w += run_w(rs[i]) + (DOT if rs[i][1] and i < rs.size() - 1 else 0.0)
+		return w
+
+	## 글의 바탕선 왼쪽 자리(k = 지난 몫): 피해 숫자처럼 곧게 떠오르다 잦아든다(ease out)
 	func word_at(p: Vector2, full: String, k: float) -> Vector2:
-		var tw := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE).x
-		return (p + Vector2(-tw / 2.0, -2.0 - FightView.WORD_RISE * (1.0 - pow(1.0 - k, 2.0)))).round()
+		return (p + Vector2(-full_w(full) / 2.0, -2.0 - FightView.WORD_RISE * (1.0 - pow(1.0 - minf(k, 1.0), 2.0)))).round()
 
 	func word_rect(p: Vector2, full: String, k: float) -> Rect2:
 		var at := word_at(p, full, k)
-		var tw := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE).x
 		var asc := font.get_ascent(FightView.WORD_SIZE)
-		return Rect2(at.x - 2.0, at.y - asc - 2.0, tw + 4.0, asc + font.get_descent(FightView.WORD_SIZE) + 4.0)
+		return Rect2(at.x - 2.0, at.y - asc - 2.0, full_w(full) + 4.0, asc + font.get_descent(FightView.WORD_SIZE) + 4.0)
 
 	func pop_rects() -> Array:
 		return words.map(func(w): return word_rect(w.p, _full(w), w.t / FightView.WORD_T))
@@ -2627,6 +2658,20 @@ class Words extends Node2D:
 		words = words.filter(func(w): return w.t < FightView.WORD_T)
 		queue_redraw()
 
+	## 도트 숫자 덩이의 도트들(칸 → true). 왼쪽 위 = (0, 0)
+	static func dot_cells(t: String) -> Dictionary:
+		var cells := {}
+		var x := 0
+		for ch in t:
+			var g: Array = RoomDesign.HudArt.FONT.get(ch, [])
+			for j in g.size():
+				for k in (g[j] as String).length():
+					if g[j][k] == "1":
+						cells[Vector2i(x + k, j)] = true
+			x += 4
+		return cells
+
+	## 테두리를 먼저 모두, 그 위에 글을 모두(옆 덩이 테두리가 글을 덮지 않게). 도트 숫자는 글 가운데 높이(바탕선에서 DOT_LIFT 위)
 	func _draw() -> void:
 		for w in words:
 			var k: float = w.t / FightView.WORD_T
@@ -2635,10 +2680,36 @@ class Words extends Node2D:
 			var at := word_at(w.p, full, k)
 			var ink: Color = view.room.pcol(0)
 			ink.a = a
-			draw_string_outline(font, at, full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, 4, ink)
 			var gold: Color = view.room.pcol(int(w.get("slot", 7)))
 			gold.a = a
-			draw_string(font, at, full, HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, gold)
+			var rs := runs(full)
+			for pass_i in 2:
+				var x := at.x
+				for i in rs.size():
+					var r: Array = rs[i]
+					if r[1]:
+						var o := Vector2(x, at.y - FightView.WORD_DOT_LIFT - 5 * DOT)
+						var cells := dot_cells(r[0])
+						if pass_i == 0:
+							var edge := {}
+							for q in cells:
+								for oy in range(-1, 2):
+									for ox in range(-1, 2):
+										var e: Vector2i = q + Vector2i(ox, oy)
+										if not cells.has(e):
+											edge[e] = true
+							for e in edge:
+								draw_rect(Rect2(o + Vector2(e) * DOT, Vector2(DOT, DOT)), ink)
+						else:
+							for q in cells:
+								draw_rect(Rect2(o + Vector2(q) * DOT, Vector2(DOT, DOT)), gold)
+					elif pass_i == 0:
+						for e in range(1, int(FightView.WORD_EDGE) + 1):
+							for d in OUTLINE:
+								draw_string(font, Vector2(x, at.y) + d * e, r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, ink)
+					else:
+						draw_string(font, Vector2(x, at.y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, FightView.WORD_SIZE, gold)
+					x += run_w(r) + (DOT if r[1] and i < rs.size() - 1 else 0.0)
 
 
 class Shine extends Node2D:

@@ -237,7 +237,7 @@ var mats := {}                  # 재료 주머니(파티 공용, 소지품 칸�
 var bag: Array = []             # 장비 주머니(파티 공용, Items.BAG_N칸)
 var items := {}                 # 소모품 → 개수(모두 Items.ITEM_N개까지, 필드에서만 쓴다)
 var new_items := 0              # 주머니 창을 마지막으로 연 뒤 새로 얻은 장비·소모품 수(주머니 버튼 뱃지). 주머니 창을 열면 0
-var ground_loot := {}           # 땅에 떨어진 장비: 방 자리 → {칸: 아이템}. 전투에서 요괴가 떨어뜨리고, 밟으면 줍는다(안 주우면 그 방에 남는다)
+var ground_loot := {}           # 땅에 떨어진 장비: 방 자리 → {칸: 아이템 또는 재료 {mat: id}}. 전투에서 요괴가 떨어뜨리고, 밟으면 줍는다(안 주우면 그 방에 남는다)
 var loot_nodes := {}            # 지금 방의 떨어진 장비 그림: 칸 → LootArt
 var shops := {}                 # 상인방 자리 → 남은 물건(처음 말을 걸 때 정한다)
 var box_open := {}              # 연 작은 함: Vector3i(방 x, 방 y, 칸 번호)
@@ -2739,8 +2739,8 @@ func _landed() -> void:
 		return
 	steps += 1
 	room_steps += 1
-	if loot_here().has(player_cell):   # 떨어진 장비를 밟으면 줍는다(주머니가 가득 차면 그 자리에 둔다)
-		if bag.size() < Items.BAG_N:
+	if loot_here().has(player_cell):   # 떨어진 장비를 밟으면 줍는다(주머니가 가득 차면 그 자리에 둔다. 재료는 늘)
+		if bag.size() < Items.BAG_N or loot_here()[player_cell].has("mat"):
 			take_loot(loot_here()[player_cell], player_cell)
 		else:
 			bubbles.say("lead", [[["주머니가 가득 찼다… 장비는 그 자리에 둔다"], "", 6]])
@@ -2944,6 +2944,8 @@ func start_fight(shade: HuntArt = null) -> void:
 		var el: Array = fs.filter(func(u): return u.elite)
 		var carrier: Fight.Unit = el[0] if not el.is_empty() else fs[loot_rng.randi_range(0, fs.size() - 1)]
 		f.loot_of[carrier.id] = drop
+	if first_win_here():   # 그 방 첫 승리: 마지막으로 쓰러지는 요괴가 주재료 하나(무작위)를 떨어뜨린다
+		f.last_drop = {"mat": Skills.MAINS[loot_rng.randi_range(0, Skills.MAINS.size() - 1)]}
 	f.ground = loot_here()
 	f.bag_free = Items.BAG_N - bag.size()
 	starting_fight = true
@@ -3020,10 +3022,26 @@ func loot_fall(from: Vector2i, at: Vector2i) -> void:
 		loot_nodes[at].fall_from(foot(from) - Vector2(0, 1))
 
 
+## 이 방에서 이기면 첫 승리(주재료를 떨어뜨린다): 아직 기습이 끝나지 않은 일반 · 정예 방(쉼터 · 두목 방은 아니다)
+func first_win_here() -> bool:
+	return not hunt_cells.has(room_pos) and room_type.get(room_pos, "field") not in ["rest", "boss"]
+
+
 ## 떨어진 장비를 주웠다: 주머니에(새 아이템 +1), 땅에서는 치운다. 필드에서는 얻은 장비 상자(ui gain)를 띄우고,
-## 전투 중에는 대표 캐릭터 머리 위에 '이름을 얻었다!'만(fight_gains에 모았다가 전투가 끝나면 한 번에 상자로)
+## 전투 중에는 대표 캐릭터 머리 위에 '이름을 얻었다!'만(fight_gains에 모았다가 전투가 끝나면 한 번에 상자로).
+## 재료({mat: id})는 재료 주머니에: 어디서든 '재료 기호 + 이름을 얻었다!' 말풍선(배울 수 있게 되면 기술창 알림도)
 func take_loot(it: Dictionary, at: Vector2i) -> void:
 	loot_here().erase(at)
+	if it.has("mat"):
+		var mk: String = it.mat
+		mats[mk] = int(mats.get(mk, 0)) + 1
+		_sync_loot()
+		var says := [[got_parts(Skills.MAT_NAME[mk], 7), "mat:" + mk, 7]]
+		if Skills.ready_count(party[0], mats) > 0:
+			says.append(learn_hint())
+		bubbles.say("lead", says)
+		_refresh_hud()
+		return
 	bag.append(it)
 	new_items += 1
 	_sync_loot()
@@ -3094,12 +3112,7 @@ func end_fight(how: String) -> void:
 			set_yogi(stage - 1)
 			var msg := "온 산의 요기가 짙어졌다… %d단계" % stage if stage <= LAST_STAGE else "요기가 폭주한다! +%d" % (stage - LAST_STAGE)
 			says.append([[msg], "", 6])
-		if not hunt_cells.has(room_pos) and room_type.get(room_pos, "field") not in ["rest", "boss"]:
-			var mk: String = Skills.MAINS[loot_rng.randi_range(0, Skills.MAINS.size() - 1)]   # 첫 승리(일반·정예): 주재료 하나(무작위)
-			mats[mk] = int(mats.get(mk, 0)) + 1
-			var mn: String = Skills.MAT_NAME[mk]
-			says.append([[[mn, 7], Bubbles.josa(mn, "을", "를") + " 얻었다!"], "", 7])
-			grew = true
+		if first_win_here():   # 첫 승리(일반·정예): 주재료는 마지막 요괴가 떨어뜨렸다(밟으면 줍는다)
 			hunt_cells[room_pos] = _fresh_cells()   # 첫 승리: 이 방의 기습은 끝, 이제 떠도는 그림자들(HUNT_WAIT걸음 뒤)
 			var at := []
 			for i in SHADE_N:
@@ -3624,6 +3637,10 @@ func look_info(c: Vector2i) -> Dictionary:
 			"lines": ["닿으면 싸운다. 가까이 가면 다가온다", "바로 앞에 왔을 때 Space로 찌르면 사라진다", "(10걸음 뒤 다른 곳에 다시 나타난다)"]}
 	if fow_on and not fow_goal.is_empty() and fow_goal[_cell_fi(c)] > 0.5:
 		return {"title": "어둠", "lines": ["아직 밝히지 않은 곳이다"]}
+	if loot_here().has(c) and loot_here()[c].has("mat"):
+		var mk: String = loot_here()[c].mat
+		return {"title": Skills.MAT_NAME[mk], "sub": "떨어진 재료 · 주재료", "slot": 7,
+			"lines": ["기술창(K)에서 깨달음과 함께 기술을 배우고 강화한다", "밟으면 줍는다"]}
 	if loot_here().has(c):
 		var it: Dictionary = loot_here()[c]
 		return {"title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
@@ -5077,7 +5094,7 @@ class StaffArt extends Node2D:
 
 
 ## 땅에 떨어진 장비(세계 그림, 칸 발 자리 바로 뒤): 아이템 아이콘(PartyUI.ICON 7×7, 도트 하나 = K픽셀)을 희귀도 테두리
-## (PartyUI.ring_of: 검은 띠 + 희귀 금빛 7 · 일반 크림 4)로 감싸 땅에서 띄워 그리고 밑에 그늘.
+## (PartyUI.ring_of: 검은 띠 + 희귀 금빛 7 · 일반 크림 4)로 감싸 땅에서 띄워 그리고 밑에 그늘. 재료({mat: id})는 재료 기호에 금빛 테두리.
 ## 천천히 한 도트 오르내리고(BOB_T), 가끔 테두리 바깥 오른쪽 위에 십자 반짝(희귀도 색).
 ## 떨어질 때(fall_from)는 쓰러진 자리에서 포물선(ARC)으로 날아와 FALL_T에 내려앉고 한 번 통 튄다
 class LootArt extends Node2D:
@@ -5122,10 +5139,13 @@ class LootArt extends Node2D:
 			hop = roundf(sin(age / 0.2 * PI) * 2.0) * k
 		var bob := k if (not flying and fmod(age, BOB_T) < BOB_T / 2.0) else 0.0
 		var o := Vector2(-3 * k - k / 2.0, -10 * k - bob - hop).round()   # 테두리 아래 끝이 그늘 위에 오게 한 도트 더 띄운다
-		var sk := String(it.get("s", "b"))
-		var rows: Array = PartyUI.ICON.get(sk, PartyUI.ICON.b)
-		var ring := PartyUI.ring_of(sk if PartyUI.ICON.has(sk) else "b")   # 희귀도 테두리(검은 띠 + 희귀 금빛 · 일반 크림)
-		var rs := PartyUI.rar_slot(String(it.get("rar", "m")))
+		var sk := "mat:" + String(it.mat) if it.has("mat") else String(it.get("s", "b"))
+		if PartyUI.icon_rows(sk).is_empty():
+			sk = "b"
+		var rows: Array = PartyUI.icon_rows(sk)
+		var ring := PartyUI.ring_of(sk)   # 희귀도 테두리(검은 띠 + 희귀 금빛 · 일반 크림). 재료는 금빛
+		var gold: bool = it.has("mat") or it.get("rar", "m") == "r"
+		var rs := 7 if gold else PartyUI.rar_slot(String(it.get("rar", "m")))
 		for p in ring:
 			draw_rect(Rect2(o + Vector2(p) * k, Vector2(k, k)), RoomDesign.ix(rs) if ring[p] < 0 else RoomDesign.ix(0, 0.85))
 		for j in rows.size():
@@ -5134,10 +5154,8 @@ class LootArt extends Node2D:
 				if row[i] != ".":
 					draw_rect(Rect2(o + Vector2(i, j) * k, Vector2(k, k)), RoomDesign.ix(int(row[i])))
 		if not flying and fmod(age, GLINT_T) < GLINT_ON:   # 반짝
-			var g := RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4)
+			var gs := 7 if gold else 4
 			var c := o + Vector2(9, -3) * k   # 테두리 바깥 오른쪽 위
-			draw_rect(Rect2(c, Vector2(k, k)), g)
-			draw_rect(Rect2(c + Vector2(-k, 0), Vector2(k, k)), RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4, 0.6))
-			draw_rect(Rect2(c + Vector2(k, 0), Vector2(k, k)), RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4, 0.6))
-			draw_rect(Rect2(c + Vector2(0, -k), Vector2(k, k)), RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4, 0.6))
-			draw_rect(Rect2(c + Vector2(0, k), Vector2(k, k)), RoomDesign.ix(7 if it.get("rar", "m") == "r" else 4, 0.6))
+			draw_rect(Rect2(c, Vector2(k, k)), RoomDesign.ix(gs))
+			for d in [Vector2(-k, 0), Vector2(k, 0), Vector2(0, -k), Vector2(0, k)]:
+				draw_rect(Rect2(c + d, Vector2(k, k)), RoomDesign.ix(gs, 0.6))
