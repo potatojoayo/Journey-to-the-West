@@ -12,7 +12,7 @@ extends Control
 ##   장비 칸에 커서를 두면 오른쪽 아래에 '바꿀 장비'(주머니에서 그 칸에 낄 수 있는 것 + 낀 게 있으면 '빼기'). Space로 그 목록에 들어가(swap)
 ##   ↑↓로 고르고 Space 끼기(원래 것은 주머니로)·빼기, Esc·←로 장비 칸에 돌아온다. Q/E 동료 바꾸기. I로 주머니 창
 ## - train 기술창(K): 왼쪽은 조합표 격자(디아블로 2 스킬 탭처럼). 맨 위 고유 기술 한 줄, 그 아래 액티브 열두 칸
-##   (칸 = 주재료 현철 · 선석 · 금단, 줄 = 부재료 부적 · 깃털 · 파초잎 · 독니, 머리에 가진 수), 아래 패시브 열두 칸(3줄 × 4).
+##   (칸 = 주재료 현철 · 선석 · 금단, 줄 = 부재료 부적 · 깃털 · 파초잎 · 독니, 머리에 재료 기호(mat_icons.png)와 가진 수), 아래 패시브 열두 칸(3줄 × 4).
 ##   칸마다 기호 · 이름 · 강화 점, 지금 배울 수 있으면 금빛 테두리, 게임에 없는 칸은 점선 '준비 중'. 방향키는 그쪽 가장 가까운 칸으로.
 ##   오른쪽은 고른 칸의 종류 · 이름 · 드는 것(깨달음 1 + 재료, 모자란 것은 붉게) · 설명. 배운 기술은 강화 가지(디아블로 4처럼:
 ##   기본에서 위로 1 · 2 · 3강, 강마다 A · B, 고른 쪽 금빛 · 안 고른 쪽 지운 채). Space로 배운다(Skills.train). 강화는 Space로 가지에 들어가
@@ -2029,7 +2029,7 @@ func _draw_pick() -> void:
 
 
 # ---------- 기술창 ----------
-const TR_HEAD := 52.0        # 왼쪽 줄 머리(부재료 이름과 가진 수) 폭
+const TR_HEAD := 66.0        # 왼쪽 줄 머리(부재료 기호 · 이름과 가진 수) 폭
 const TR_SIG_Y := 28.0       # 고유 기술 줄 위 끝(창 위에서)
 const TR_GRID_Y := 80.0      # 조합표 첫 줄 위 끝(그 위 8픽셀에 주재료 머리)
 const TR_CELL_H := 40.0      # 조합표 칸 높이(기호 위 · 이름 아래)
@@ -2037,6 +2037,39 @@ const TR_GAP := 4.0
 const TR_PAS_Y := 282.0      # 패시브 첫 줄 위 끝
 const TR_PAS_H := 22.0
 const TR_OFF_Y := 366.0      # 조합표 밖에서 전에 배운 액티브 줄(있을 때만)
+
+
+## 재료 기호(7×7 도트): art/glyph/mat_icons.png(Aseprite로 고친다). 주재료 셋 · 부재료 넷 차례(Skills.MAINS + SUBS)로 가로로 7칸씩:
+## 현철 쇳덩이 · 선석 옥 · 금단 알약 · 부적 · 깃털 · 파초잎 · 독니(끝에 독 한 방울). 회색 8단 = 팔레트 번호, 투명 = 빈 도트
+const MAT_ICONS_PNG := "res://art/glyph/mat_icons.png"
+const MAT_ICON_W := 18.0     # 재료 머리: 기호(7도트 × 2) + 틈 4
+static var _mat_icons := {}
+
+
+## 재료 기호 줄(icon 꼴: 글자 = 팔레트 번호, '.' 빈 도트). 없는 재료면 빈 배열
+static func mat_rows(k: String) -> Array:
+	if _mat_icons.is_empty():
+		var img: Image = (load(MAT_ICONS_PNG) as Texture2D).get_image()
+		if img.is_compressed():
+			img.decompress()
+		var n := img.get_height()
+		var order: Array = Skills.MAINS + Skills.SUBS
+		for i in order.size():
+			var rows := []
+			for y in n:
+				var r := ""
+				for x in n:
+					var c := img.get_pixel(i * n + x, y)
+					r += "." if c.a < 0.5 else str(int(round(c.r * 7.0)))
+				rows.append(r)
+			_mat_icons[order[i]] = rows
+	return _mat_icons.get(k, [])
+
+
+## 기술창 재료 머리 하나: 기호(두 배, 글 줄 가운데 높이) + '현철 2'(at = 기호 왼쪽 · 글 밑줄). 없으면(0) 기호도 글도 흐리게
+func _mat_head(mat: String, n: int, at: Vector2, f: Font, dim: Color) -> void:
+	icon(self, at + Vector2(0, -11), mat_rows(mat), 2, room, 7, n == 0)
+	text(self, f, at + Vector2(MAT_ICON_W, 0), "%s %d" % [Skills.MAT_NAME[mat], n], 10, room.pcol(4) if n > 0 else dim)
 
 
 ## 기술창(K · 왼쪽 책갈피): 깨달음과 재료로 배우고 강화한다. 처음 고른 칸은 지금 배울 수 있는 첫 칸(없으면 고유 기술)
@@ -2230,14 +2263,17 @@ func _draw_train() -> void:
 	text(self, font, Vector2(lx, o.y + TR_SIG_Y + 16), "고유", 10, dim)
 	var x0 := lx + TR_HEAD
 	var cw := (HALF - 24 - TR_HEAD - TR_GAP * 2) / 3.0
-	for k in Skills.MAINS.size():   # 칸 머리: 주재료와 가진 수
+	for k in Skills.MAINS.size():   # 칸 머리: 주재료 기호 · 이름과 가진 수(가운데)
 		var mat: String = Skills.MAINS[k]
 		var n := int(room.mats.get(mat, 0))
-		text(self, bold if n > 0 else font, Vector2(x0 + k * (cw + TR_GAP) + cw / 2, o.y + TR_GRID_Y - 8), "%s %d" % [Skills.MAT_NAME[mat], n], 10, room.pcol(4) if n > 0 else dim, 1)
-	for j in Skills.SUBS.size():   # 줄 머리: 부재료와 가진 수
+		var f := bold if n > 0 else font
+		var label := "%s %d" % [Skills.MAT_NAME[mat], n]
+		var tw := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		_mat_head(mat, n, Vector2(roundf(x0 + k * (cw + TR_GAP) + cw / 2 - (MAT_ICON_W + tw) / 2), o.y + TR_GRID_Y - 8), f, dim)
+	for j in Skills.SUBS.size():   # 줄 머리: 부재료 기호 · 이름과 가진 수
 		var mat: String = Skills.SUBS[j]
 		var n := int(room.mats.get(mat, 0))
-		text(self, bold if n > 0 else font, Vector2(lx, o.y + TR_GRID_Y + j * (TR_CELL_H + TR_GAP) + TR_CELL_H / 2 + 4), "%s %d" % [Skills.MAT_NAME[mat], n], 10, room.pcol(4) if n > 0 else dim)
+		_mat_head(mat, n, Vector2(lx, o.y + TR_GRID_Y + j * (TR_CELL_H + TR_GAP) + TR_CELL_H / 2 + 4), bold if n > 0 else font, dim)
 	_rule(o.x + 6, o.x + HALF - 6, o.y + TR_PAS_Y - 26)
 	text(self, bold, Vector2(lx, o.y + TR_PAS_Y - 8), "패시브", 11, FightView.head_col(room))
 	text(self, font, Vector2(rx, o.y + TR_PAS_Y - 8), "익힌 것 %d" % m.pas.size(), 9, dim, 2)

@@ -1720,6 +1720,15 @@ func _gather_train(room) -> void:
 		[opened, below_sig, at_pull, learned, why],
 		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
 		[["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
+	# 재료 기호: mat_icons.png에서 일곱(주재료 셋 · 부재료 넷), 7×7, 모두 다르고 비어 있지 않다
+	var mat_ok := []
+	var mat_seen := {}
+	for mk in Skills.MAINS + Skills.SUBS:
+		var rows: Array = PartyUI.mat_rows(mk)
+		var dots := "".join(rows).replace(".", "")
+		mat_ok.append(rows.size() == 7 and rows.all(func(r): return (r as String).length() == 7) and dots.length() >= 8 and not mat_seen.has(str(rows)))
+		mat_seen[str(rows)] = true
+	check("재료 기호 일곱: 7×7 · 도트 8개 이상 · 서로 다르다 · 없는 재료는 빈 배열", [mat_ok, PartyUI.mat_rows("nope")], [[true, true, true, true, true, true, true], []])
 	# 격자 이동: ↓↓↓ 독니 줄 · ↓ 패시브 첫 줄(가장 가까운 칸) · ↑ 다시 독니 줄 · 맨 위에서 ↑ 그대로 · 맨 왼쪽에서 ← 책갈피 · → 돌아온다
 	var nav := []
 	for k in [KEY_S, KEY_S, KEY_S, KEY_S]:
