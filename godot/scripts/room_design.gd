@@ -299,6 +299,10 @@ static func ix(i: int, a := 1.0) -> Color:
 	return Color(v, v, v, a)
 
 
+func _init() -> void:
+	UiFont.apply()   # 게임 글꼴(갈무리9 픽셀 10px)을 테마 기본 글꼴로: 창 · HUD를 만들기 전에
+
+
 func _ready() -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = load(GL + "palette.gdshader")

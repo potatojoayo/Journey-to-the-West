@@ -127,9 +127,7 @@ class Bubble extends Control:
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bold := FontVariation.new()
-		bold.base_font = get_theme_default_font()
-		bold.variation_embolden = 0.6
+		var bold := UiFont.bold(get_theme_default_font())   # 굵게는 색으로(픽셀 글꼴, UiFont)
 		for r in rows:
 			var s := Strip.new()
 			s.room = room
@@ -161,7 +159,7 @@ class Bubble extends Control:
 class Strip extends Control:
 	var room
 	var row: Array = []
-	var bold: FontVariation
+	var bold: Font
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE

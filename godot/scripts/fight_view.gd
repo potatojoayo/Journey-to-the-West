@@ -2196,14 +2196,12 @@ class IntroFX extends Control:
 	var elite := false
 	var title := ""
 	var sub := ""
-	var bold: FontVariation
+	var bold: Font
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
-		bold = FontVariation.new()
-		bold.base_font = get_theme_default_font()
-		bold.variation_embolden = 0.8
+		bold = UiFont.bold(get_theme_default_font())
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
@@ -2246,15 +2244,13 @@ class SkillBar extends Control:
 	const TIP_GAP := 10     # 칸 줄과 설명 칸 사이
 	var view
 	var hot := -1           # 마우스를 올린 칸
-	var bold: FontVariation
+	var bold: Font
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		anchor_top = 1.0
 		anchor_bottom = 1.0
-		bold = FontVariation.new()
-		bold.base_font = get_theme_default_font()
-		bold.variation_embolden = 0.6
+		bold = UiFont.bold(get_theme_default_font())
 		mouse_exited.connect(func(): hot = -1; queue_redraw())
 		mouse_entered.connect(func(): view._set_hover(FightView.NO))
 		layout()
@@ -2594,14 +2590,12 @@ class Marks extends Node2D:
 class Words extends Node2D:
 	var view
 	var words: Array = []   # {p, s, t}
-	var font: FontVariation
+	var font: Font
 
 	func _init() -> void:
 		material = CanvasItemMaterial.new()   # 붙이기 전에 정해 두면 팔레트 셰이더를 물려받지 않는다
 		z_index = 7
-		font = FontVariation.new()   # 굵게(작은 글씨도 획이 금빛으로 또렷하게)
-		font.base_font = ThemeDB.fallback_font
-		font.variation_embolden = 1.0
+		font = UiFont.bold(ThemeDB.fallback_font)   # 게임 글꼴(픽셀이라 굵히지 않아도 또렷하다)
 
 	## n: 글 뒤에 한 칸 띄워 붙이는 피해 숫자(글과 같은 빛깔). slot = 팔레트 번호(금빛 7, 물은 4). 떠 있는 숫자·글과 겹치면 위로 비켜 시작한다
 	func add(p: Vector2, s: String, n := "", slot := 7) -> void:

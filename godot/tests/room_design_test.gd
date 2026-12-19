@@ -1720,15 +1720,23 @@ func _gather_train(room) -> void:
 		[opened, below_sig, at_pull, learned, why],
 		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
 		[["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
-	# 재료 기호: mat_icons.png에서 일곱(주재료 셋 · 부재료 넷), 7×7, 모두 다르고 비어 있지 않다
+	# 재료 · 깨달음 기호: mat_icons.png에서 여덟(주재료 셋 · 부재료 넷 · 깨달음), 7×7, 모두 다르고 비어 있지 않다
 	var mat_ok := []
 	var mat_seen := {}
-	for mk in Skills.MAINS + Skills.SUBS:
+	for mk in Skills.MAINS + Skills.SUBS + ["wis"]:
 		var rows: Array = PartyUI.mat_rows(mk)
 		var dots := "".join(rows).replace(".", "")
 		mat_ok.append(rows.size() == 7 and rows.all(func(r): return (r as String).length() == 7) and dots.length() >= 8 and not mat_seen.has(str(rows)))
 		mat_seen[str(rows)] = true
-	check("재료 기호 일곱: 7×7 · 도트 8개 이상 · 서로 다르다 · 없는 재료는 빈 배열", [mat_ok, PartyUI.mat_rows("nope")], [[true, true, true, true, true, true, true], []])
+	check("재료 · 깨달음 기호 여덟: 7×7 · 도트 8개 이상 · 서로 다르다 · 없는 것은 빈 배열 · 차례는 주재료 · 부재료 · 깨달음", [mat_ok, PartyUI.mat_rows("nope"), PartyUI.MAT_ICON_ORDER == Skills.MAINS + Skills.SUBS + ["wis"]], [[true, true, true, true, true, true, true, true], [], true])
+	# 게임 글꼴: 갈무리9 픽셀 10px가 테마 기본 글꼴 · 굵게는 같은 글꼴 · 14 이하는 모두 10px, 20은 두 배 · 키 자리는 아래 글이 넓으면 글만큼
+	var gf: Font = room.ui.get_theme_default_font()
+	var g10 := gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+	check("게임 글꼴(갈무리9): 테마 기본 · 10px 픽셀(안티에일리어싱 끔) · 굵게 없음 · 9·14는 10px, 20은 두 배 · 키 자리는 글 폭만큼",
+		[gf == UiFont.font, UiFont.font.fixed_size, UiFont.font.antialiasing == TextServer.FONT_ANTIALIASING_NONE, PartyUI.bold_font(gf) == gf,
+		gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 9) == g10, gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 14) == g10,
+		gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 20) == g10 * 2, PartyUI.caps_width(room.ui, [["A", "강화 고르기"]]) > PartyUI._cap_w(gf, "A")],
+		[true, 10, true, true, true, true, true, true])
 	# 격자 이동: ↓↓↓ 독니 줄 · ↓ 패시브 첫 줄(가장 가까운 칸) · ↑ 다시 독니 줄 · 맨 위에서 ↑ 그대로 · 맨 왼쪽에서 ← 책갈피 · → 돌아온다
 	var nav := []
 	for k in [KEY_S, KEY_S, KEY_S, KEY_S]:

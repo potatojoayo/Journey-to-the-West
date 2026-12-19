@@ -12,7 +12,7 @@ extends Control
 ##   장비 칸에 커서를 두면 오른쪽 아래에 '바꿀 장비'(주머니에서 그 칸에 낄 수 있는 것 + 낀 게 있으면 '빼기'). Space로 그 목록에 들어가(swap)
 ##   ↑↓로 고르고 Space 끼기(원래 것은 주머니로)·빼기, Esc·←로 장비 칸에 돌아온다. Q/E 동료 바꾸기. I로 주머니 창
 ## - train 기술창(K): 왼쪽은 조합표 격자(디아블로 2 스킬 탭처럼). 맨 위 고유 기술 한 줄, 그 아래 액티브 열두 칸
-##   (칸 = 주재료 현철 · 선석 · 금단, 줄 = 부재료 부적 · 깃털 · 파초잎 · 독니, 머리에 재료 기호(mat_icons.png)와 가진 수), 아래 패시브 열두 칸(3줄 × 4).
+##   (칸 = 주재료 현철 · 선석 · 금단, 줄 = 부재료 부적 · 깃털 · 파초잎 · 독니, 머리에 재료 기호(mat_icons.png)와 가진 수, 맨 위 깨달음도 기호와 함께), 아래 패시브 열두 칸(3줄 × 4).
 ##   칸마다 기호 · 이름 · 강화 점, 지금 배울 수 있으면 금빛 테두리, 게임에 없는 칸은 점선 '준비 중'. 방향키는 그쪽 가장 가까운 칸으로.
 ##   오른쪽은 고른 칸의 종류 · 이름 · 드는 것(깨달음 1 + 재료, 모자란 것은 붉게) · 설명. 배운 기술은 강화 가지(디아블로 4처럼:
 ##   기본에서 위로 1 · 2 · 3강, 강마다 A · B, 고른 쪽 금빛 · 안 고른 쪽 지운 채). Space로 배운다(Skills.train). 강화는 Space로 가지에 들어가
@@ -988,10 +988,7 @@ func _shop_key(e: InputEventKey, d: Vector2i) -> void:
 
 # ---------- 그리기 도우미(살펴보기 정보 칸도 쓴다) ----------
 static func bold_font(font: Font) -> Font:
-	var b := FontVariation.new()
-	b.base_font = font
-	b.variation_embolden = 0.6
-	return b
+	return UiFont.bold(font)   # 픽셀 글꼴은 굵히지 않는다(강조는 색으로)
 
 
 static func text(ci: CanvasItem, font: Font, at: Vector2, t: String, size: int, col: Color, align := 0) -> void:
@@ -1026,8 +1023,14 @@ static func caps_width(ci: CanvasItem, caps: Array) -> float:
 	var font: Font = ThemeDB.fallback_font
 	var x := 0.0
 	for p in caps:
-		x += _cap_w(font, p[0]) + 6
+		x += _slot_w(font, p) + 6
 	return x - 6
+
+
+## 키 하나의 자리 폭: 키와 아래 글 중 넓은 쪽(글이 키보다 넓어도 옆 글과 붙지 않게)
+static func _slot_w(font: Font, p: Array) -> int:
+	var lw := int(font.get_string_size(String(p[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x) + 4
+	return maxi(_cap_w(font, p[0]), lw)
 
 
 static func _cap_w(font: Font, k: String) -> int:
@@ -1035,16 +1038,17 @@ static func _cap_w(font: Font, k: String) -> int:
 	return w + w % 2
 
 
-## 키 줄(전투 키와 같은 밝은 회색 키보드 키 + 아래에 하는 일): [키, 하는 일]
+## 키 줄(전투 키와 같은 밝은 회색 키보드 키 + 아래에 하는 일): [키, 하는 일]. 키마다 자리(_slot_w) 가운데에 키와 글
 static func draw_caps(ci: CanvasItem, at: Vector2, caps: Array, rm) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var x := at.x
 	for p in caps:
 		var w := _cap_w(font, p[0])
-		var r := Rect2(x, at.y, w, KeyCapsH)
+		var sw := _slot_w(font, p)
+		var r := Rect2(x + (sw - w) / 2, at.y, w, KeyCapsH)
 		FightView.draw_key(ci, r, FightView.key_col(rm), p[0], font, 9, rm.pcol(0))
 		text(ci, font, Vector2(r.get_center().x, r.end.y + 13), p[1], 9, rm.pcol(4), 1)
-		x += w + 6
+		x += sw + 6
 
 const KeyCapsH := 16
 
@@ -2039,21 +2043,22 @@ const TR_PAS_H := 22.0
 const TR_OFF_Y := 366.0      # 조합표 밖에서 전에 배운 액티브 줄(있을 때만)
 
 
-## 재료 기호(7×7 도트): art/glyph/mat_icons.png(Aseprite로 고친다). 주재료 셋 · 부재료 넷 차례(Skills.MAINS + SUBS)로 가로로 7칸씩:
-## 현철 쇳덩이 · 선석 옥 · 금단 알약 · 부적 · 깃털 · 파초잎 · 독니(끝에 독 한 방울). 회색 8단 = 팔레트 번호, 투명 = 빈 도트
+## 재료 · 깨달음 기호(7×7 도트): art/glyph/mat_icons.png(Aseprite로 고친다). 주재료 셋 · 부재료 넷 · 깨달음 차례(MAT_ICON_ORDER)로 가로로 7칸씩:
+## 현철 쇳덩이 · 선석 옥 · 금단 알약 · 부적 · 깃털 · 파초잎 · 독니(끝에 독 한 방울) · 깨달음(금빛 반짝임). 회색 8단 = 팔레트 번호, 투명 = 빈 도트
 const MAT_ICONS_PNG := "res://art/glyph/mat_icons.png"
+const MAT_ICON_ORDER := ["iron", "stone", "pill", "seal", "feather", "leaf", "fang", "wis"]   # Skills.MAINS + SUBS + 깨달음
 const MAT_ICON_W := 18.0     # 재료 머리: 기호(7도트 × 2) + 틈 4
 static var _mat_icons := {}
 
 
-## 재료 기호 줄(icon 꼴: 글자 = 팔레트 번호, '.' 빈 도트). 없는 재료면 빈 배열
+## 재료 · 깨달음("wis") 기호 줄(icon 꼴: 글자 = 팔레트 번호, '.' 빈 도트). 없는 것이면 빈 배열
 static func mat_rows(k: String) -> Array:
 	if _mat_icons.is_empty():
 		var img: Image = (load(MAT_ICONS_PNG) as Texture2D).get_image()
 		if img.is_compressed():
 			img.decompress()
 		var n := img.get_height()
-		var order: Array = Skills.MAINS + Skills.SUBS
+		var order: Array = MAT_ICON_ORDER
 		for i in order.size():
 			var rows := []
 			for y in n:
@@ -2258,7 +2263,8 @@ func _draw_train() -> void:
 	var slots := _tr_slots()
 	tr_sel = clampi(tr_sel, 0, slots.size() - 1)
 	var wis := int(m.get("wis", 0))
-	text(self, bold, Vector2(lx, o.y + 18), "깨달음 %d" % wis, 11, room.pcol(7) if wis > 0 else dim)
+	icon(self, Vector2(lx, o.y + 7), mat_rows("wis"), 2, room, 7, wis == 0)   # 깨달음 기호(없으면 흐리게)
+	text(self, bold, Vector2(lx + MAT_ICON_W, o.y + 18), "깨달음 %d" % wis, 11, room.pcol(7) if wis > 0 else dim)
 	text(self, font, Vector2(rx, o.y + 18), "액티브 칸 %d/%d" % [m.acts.size(), Skills.ACTIVE_SLOTS], 9, dim, 2)
 	text(self, font, Vector2(lx, o.y + TR_SIG_Y + 16), "고유", 10, dim)
 	var x0 := lx + TR_HEAD
@@ -2382,20 +2388,25 @@ func _tr_detail(m: Dictionary, o: Dictionary, R: Rect2, font: Font, bold: Font, 
 	y += 18
 	text(self, bold, Vector2(rx, y), tr_name(o), 14, room.pcol(7) if st == "ok" else room.pcol(4))
 	y += 20
-	if st != "done" and not Skills.cost_of(m, o).is_empty():   # 드는 것: 깨달음 1 + 재료(모자란 것은 붉게)
+	if st != "done" and not Skills.cost_of(m, o).is_empty():   # 드는 것: 깨달음 1 + 재료(저마다 기호 + 이름 수, 모자란 것은 붉게)
 		var need := Skills.tally(Skills.cost_of(m, o))
 		var x := rx
-		var parts := [["깨달음 1", int(m.get("wis", 0)) >= 1]]
+		var parts := [["wis", "깨달음 1", int(m.get("wis", 0)) >= 1]]
 		for k in Skills.MAINS + Skills.SUBS:
 			if need.has(k):
-				parts.append(["%s %d" % [Skills.MAT_NAME[k], need[k]], int(room.mats.get(k, 0)) >= int(need[k])])
+				parts.append([k, "%s %d" % [Skills.MAT_NAME[k], need[k]], int(room.mats.get(k, 0)) >= int(need[k])])
 		if t == "up":
 			text(self, font, Vector2(x, y), "다음 강화", 10, dim)
 			x += font.get_string_size("다음 강화", HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 8
 		for i in parts.size():
-			var pt: String = ("+ " if i > 0 else "") + String(parts[i][0])
-			text(self, bold, Vector2(x, y), pt, 10, room.pcol(4) if parts[i][1] else room.pcol(6))
-			x += bold.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 8
+			var col: Color = room.pcol(4) if parts[i][2] else room.pcol(6)
+			if i > 0:
+				text(self, bold, Vector2(x, y), "+", 10, col)
+				x += bold.get_string_size("+", HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 5
+			icon(self, Vector2(x, y - 11), mat_rows(String(parts[i][0])), 2, room)
+			x += MAT_ICON_W
+			text(self, bold, Vector2(x, y), String(parts[i][1]), 10, col)
+			x += bold.get_string_size(String(parts[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 8
 		y += 15
 	if st == "done" and t != "up":
 		text(self, font, Vector2(rx, y), "익혔다" if t == "pas" else "배웠다", 10, dim)
