@@ -383,36 +383,54 @@ func _passives() -> void:
 	check("털 한 가닥: 시작하면 분신 하나(첫 턴부터 움직인다)", [f.allies().size(), f.allies()[1].acted, f.man(f.allies()[1].cell, h.cell)], [2, false, 1])
 
 
-# ---------- 레벨업 ----------
+# ---------- 깨달음과 재료(기술창) ----------
 func _levelup() -> void:
 	var m := RoomDesign.new_member("wukong")
-	check("처음 배운 것: 고유 기술만", [m.sk, m.acts, m.pas], [{"stretch": ""}, [], []])
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var o := Skills.offers(m, rng)
-	check("후보는 다듬는 중인 스킬(OFFER_ONLY: 이리오너라 · 늘어나라 여의봉!)과 그 강화만: 이리오너라 새로 · 늘어나라 여의봉! 강화",
-		[Skills.OFFER_ONLY, o], [["pull", "stretch"], [{"t": "new", "id": "pull"}, {"t": "up", "id": "stretch"}]])
+	check("처음 배운 것: 고유 기술만 · 시작 깨달음 1(재료는 없다)", [m.sk, m.acts, m.pas, m.wis], [{"stretch": ""}, [], [], 1])
+	check("조합표: 액티브 열둘(주재료 셋 × 부재료 넷) · 패시브 열둘, 게임에 있는 것은 액티브 일곱 · 패시브 아홉",
+		[Skills.grid_list().size(), Skills.PAS_COST.size(),
+		Skills.grid_list().filter(func(r): return Skills.DEFS.has(r[0])).size(), Skills.PAS_COST.filter(func(p): return Skills.PASSIVES.has(p[0])).size()],
+		[12, 12, 7, 9])
+	var mats := {}
+	var pull := {"t": "new", "id": "pull"}
+	check("이리오너라는 현철 + 부적, 재료가 없으면 못 배운다(둘 모자람)", [Skills.cost_of(m, pull), Skills.check(m, mats, pull).state], [["iron", "seal"], "short"])
+	mats = {"iron": 1}
+	check("하나 모자라면 near", Skills.check(m, mats, pull).state, "near")
+	mats["seal"] = 1
+	check("깨달음 1 + 현철 1 + 부적 1이면 배울 수 있다", Skills.check(m, mats, pull).state, "ok")
+	check("배우면 깨달음과 재료를 쓴다", [Skills.train(m, mats, pull), m.wis, mats, m.acts], [true, 0, {"iron": 0, "seal": 0}, ["pull"]])
+	var up := {"t": "up", "id": "pull"}
+	mats = {"iron": 3}
+	check("강화는 처음 쓴 주재료를 1·2·3개: 1강 현철 1, 깨달음이 없으면 nowis", [Skills.cost_of(m, up), Skills.check(m, mats, up).state], [["iron"], "nowis"])
+	m.wis = 3
+	Skills.train(m, mats, up, "B")
+	check("1강을 올리면 다음은 현철 2", [m.sk.pull, Skills.cost_of(m, up), mats.iron, m.wis], ["B", ["iron", "iron"], 2, 2])
+	Skills.train(m, mats, up, "A")
+	check("2강까지 현철 3개, 3강은 현철 3개가 더 든다", [m.sk.pull, mats.iron, Skills.check(m, mats, up).state], ["BA", 0, "short"])
+	var sig := {"t": "up", "id": "stretch"}
+	check("늘어나라 여의봉! 강화도 깨달음 1 + 현철 1·2·3", [Skills.main_of("stretch"), Skills.cost_of(m, sig)], ["iron", ["iron"]])
+	check("게임에 없는 칸은 준비 중(배울 수 없다)", [Skills.check(m, {"pill": 9, "seal": 9}, {"t": "new", "id": "정신법"}).state, Skills.train(m, {"pill": 9, "seal": 9}, {"t": "new", "id": "정신법"})], ["soon", false])
 	var mp := RoomDesign.new_member("wukong")
-	Skills.learn(mp, {"t": "new", "id": "pull"})
-	var o2 := Skills.offers(mp, rng).map(func(x): return "%s:%s" % [x.t, x.id])
-	o2.sort()
-	for lv in 3:
-		Skills.learn(mp, {"t": "up", "id": "pull"}, "A")
-	var o3 := Skills.offers(mp, rng)
-	for lv in 3:
-		Skills.learn(mp, {"t": "up", "id": "stretch"}, "B")
-	check("이리오너라를 배우면 두 스킬의 강화, 이리오너라를 다 올리면 늘어나라 여의봉! 강화만, 둘 다 다 올리면 후보 없음",
-		[o2, o3, mp.sk.stretch, Skills.offers(mp, rng)], [["up:pull", "up:stretch"], [{"t": "up", "id": "stretch"}], "BBB", []])
-	check("제천대성은 휘두르기·발구르기가 있어야", Skills._pas_pool(m).any(func(x): return x.id == "sage"), false)
-	Skills.learn(m, {"t": "new", "id": "swing"})
-	check("휘두르기를 배우면 제천대성 후보", Skills._pas_pool(m).any(func(x): return x.id == "sage"), true)
-	Skills.learn(m, {"t": "up", "id": "swing"}, "B")
-	Skills.learn(m, {"t": "new", "id": "hair"})
-	Skills.learn(m, {"t": "new", "id": "slam"})
-	Skills.learn(m, {"t": "new", "id": "stomp"})
-	check("칸이 차면 새 액티브는 뺄 것이 있어야", [Skills.slots_full(m), Skills.learn(m, {"t": "new", "id": "rock"})], [true, false])
-	Skills.learn(m, {"t": "new", "id": "rock"}, "swing")
-	check("뺀 자리에 끼고 뺀 스킬의 강화는 사라진다", [m.acts, m.sk.has("swing")], [["rock", "hair", "slam", "stomp"], false])
+	mp.wis = 9
+	var bag := {"iron": 9, "stone": 9, "pill": 9, "seal": 9, "feather": 9, "leaf": 9, "fang": 9}
+	var sage := {"t": "pas", "id": "sage"}
+	check("제천대성(현철 · 선석 · 금단)은 액티브 둘을 배운 뒤", [Skills.cost_of(mp, sage), Skills.check(mp, bag, sage).state], [["iron", "stone", "pill"], "lock"])
+	Skills.train(mp, bag, {"t": "new", "id": "swing"})
+	Skills.train(mp, bag, {"t": "new", "id": "hair"})
+	check("둘을 배우면 익힐 수 있다", Skills.check(mp, bag, sage).state, "ok")
+	Skills.train(mp, bag, {"t": "pas", "id": "iron"})
+	check("동두철액은 현철 × 2, 익히면 done", [bag.iron, Skills.check(mp, bag, {"t": "pas", "id": "iron"}).state], [9 - 1 - 2, "done"])
+	Skills.train(mp, bag, {"t": "new", "id": "rock"})
+	Skills.train(mp, bag, {"t": "new", "id": "vault"})
+	var swap := {"t": "new", "id": "swap"}
+	check("칸이 차면 새 액티브는 뺄 것이 있어야", [Skills.slots_full(mp), Skills.train(mp, bag, swap)], [true, false])
+	var w0: int = mp.wis
+	Skills.train(mp, bag, swap, "swing")
+	check("뺀 자리에 끼고 뺀 스킬의 강화는 사라진다(쓴 것은 돌아오지 않는다)", [mp.acts, mp.sk.has("swing"), mp.wis], [["swap", "hair", "rock", "vault"], false, w0 - 1])
+	var groups := Skills.train_groups(mp)
+	check("기술창 묶음: 고유 기술 1 · 액티브 12(배운 것은 강화 줄) · 패시브 12",
+		[groups.map(func(g): return (g[1] as Array).size()), (groups[1][1] as Array).filter(func(o): return o.t == "up").size()], [[1, 12, 12], 4])
 	var lv0: int = m.lv
+	var w1: int = m.wis
 	RoomDesign.gain_xp(m, RoomDesign.xp_need(1))
-	check("레벨이 오르면 스킬 고르기 +1", [m.lv, m.picks], [lv0 + 1, 1])
+	check("레벨이 오르면 깨달음 +1(고르는 창은 없다)", [m.lv, m.wis, m.has("picks")], [lv0 + 1, w1 + 1, false])

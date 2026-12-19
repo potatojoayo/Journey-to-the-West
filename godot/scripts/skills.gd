@@ -6,14 +6,13 @@ extends RefCounted
 ## - 파티원 m: "sk" {스킬 id → 고른 강화 글자들("" · "A" · "AB" · "ABA")} · "acts" [낀 액티브 id, 칸 차례(ACTIVE_SLOTS까지)] · "pas" [패시브 id]
 ##   고유 기술은 처음부터 sk에 있고 acts에는 없다. 액티브를 빼면 그 강화도 사라진다(sk에서 지운다)
 ## - 강화: 스킬마다 3레벨, 레벨마다 A·B 중 하나(고르면 못 바꾼다). up(m, id, 레벨)이 그 레벨에서 고른 글자
-## - 레벨업 후보(offers): 새 액티브 · 가진 스킬의 강화 · 패시브 하나씩, 모자라면 남은 것에서 채운다(셋)
-##   OFFER_ONLY가 있으면 그 스킬과 강화만 나온다(패시브 없음, 셋이 안 될 수 있다)
+## - 깨달음과 재료(깨달음과 스킬 조합.html): 레벨이 오르면 깨달음 1(파티원 "wis"), 재료는 파티 공용 주머니(RoomDesign.mats).
+##   기술창에서 깨달음 1 + 재료로 배운다: 액티브 = 주재료(계통) + 부재료(쓰임) 각 1(GRID), 패시브 = PAS_COST,
+##   강화 = 처음 배울 때 쓴 주재료 1·2·3개(늘어나라 여의봉!은 현철). 조합표에 있어도 게임에 아직 없는 기술은 이름만(준비 중)
 ## - aim(겨누는 법): dir 네 방향 · self 자기 둘레(자신·Enter) · cell 노란 칸 하나 · unit 요괴(분신) 하나 · cells2 빈 칸 둘(하나씩)
 
 const ACTIVE_SLOTS := 4
 const SIG := "stretch"
-## 스킬을 하나씩 써 보며 다듬는 동안 레벨업 후보를 이 스킬들(새로 배우기 · 강화)로 좁힌다. 비우면 전부 나온다
-const OFFER_ONLY := ["pull", "stretch"]
 
 ## id → {name, cd, aim, what(한 줄), desc, q[3](레벨마다 묻는 것), up[3] = [A 이름, A 글, B 이름, B 글]}
 const DEFS := {
@@ -98,7 +97,7 @@ const DEFS := {
 }
 const ACTIVE_ORDER := ["swing", "hair", "slam", "stomp", "vault", "ram", "pull", "throw", "swap", "rock", "needle", "cloud"]
 
-## 패시브(각각 한 번씩). legend: 그 스킬 중 하나를 가져야 후보에 나온다
+## 패시브(각각 한 번씩). legend: 전설(액티브 SAGE_ACTS개를 배운 뒤에 익힌다)
 const PASSIVES := {
 	"hitrun": {"name": "치고 빠지기", "desc": "요괴를 쓰러뜨린 행동 뒤에 2칸까지 더 움직일 수 있다(다 움직였으면 대기)"},
 	"hardpoke": {"name": "힘껏 찌르기", "desc": "찌르기가 요괴를 2칸 민다. 첫 칸에서 막히면 거기서 바로 부딪힌다"},
@@ -107,7 +106,7 @@ const PASSIVES := {
 	"momentum": {"name": "기세", "desc": "한 번의 행동으로 요괴 둘 이상을 맞히면(충돌·기절 포함) 체력 회복: 둘이면 기술+1, 하나 더 맞힐 때마다 +1"},
 	"slump": {"name": "나가떨어지기", "desc": "손오공이 기절한 요괴를 밀면, 축 늘어진 몸이 밀리던 쪽으로 4칸 안에서 처음 닿는 것까지 날아가 부딪힌다(충돌 피해, 맞은 요괴는 기절). 이 행동에서 막 기절한 요괴는 날아가지 않는다. 끌어오기는 아니다"},
 	"iron": {"name": "동두철액", "desc": "요괴가 붙어서 손오공을 치면(기본 공격이든 스킬이든) 그 요괴를 1칸 튕겨 낸다. 막히면 충돌 피해와 기절. 멀리서 쏜 공격은 튕겨 내지 않는다"},
-	"sage": {"name": "제천대성", "legend": ["swing", "stomp"], "desc": "전설. 한 번의 행동으로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 차례를 처음부터 다시 한다: 그 자리에서 이동력만큼 움직이고 한 번 더 행동한다. 전투마다 한 번. 휘두르기나 발구르기가 있어야 후보에 나온다"},
+	"sage": {"name": "제천대성", "legend": true, "desc": "전설. 한 번의 행동으로 요괴 셋 이상을 맞히면(충돌·기절 포함) 그 차례를 처음부터 다시 한다: 그 자리에서 이동력만큼 움직이고 한 번 더 행동한다. 전투마다 한 번. 액티브 둘을 배운 뒤에 익힌다"},
 	"wound": {"name": "상처를 노린다", "desc": "출혈이나 독에 걸린 요괴에게 주는 피해 +1(찌르기·스킬·충돌 모두)"},
 	"furnace": {"name": "팔괘로 단련", "desc": "팔괘로에서 49일을 버틴 몸. 화상에 걸리지 않고 불바닥을 걸어도 타지 않는다. 불바닥 위에 선 요괴를 손오공이 밀면 화상 +2"},
 	"launch": {"name": "날려 보내기", "desc": "손오공이 민 요괴가 그 행동으로 쓰러지면 밀리던 쪽으로 날아가, 4칸 안에서 처음 닿은 요괴와 부딪힌다(충돌 피해 + 기절). 밀지 않은 공격으로 쓰러지면 날아가지 않는다"},
@@ -161,55 +160,179 @@ static func up_lines(m: Dictionary, id: String) -> Array:
 	return out
 
 
-# ---------- 레벨업 후보 ----------
-## 레벨업 3택1 후보: {t: "new"|"up"|"pas", id}. 새 액티브 · 강화 · 패시브 하나씩(있으면), 모자라면 남은 것에서 섞어 채운다
-static func offers(m: Dictionary, rng: RandomNumberGenerator, n := 3) -> Array:
-	var pools := [_new_pool(m), _up_pool(m), _pas_pool(m)]
-	if not OFFER_ONLY.is_empty():   # 다듬는 중인 스킬과 그 강화만
-		pools = [pools[0].filter(func(o): return OFFER_ONLY.has(o.id)), pools[1].filter(func(o): return OFFER_ONLY.has(o.id)), []]
-	for p in pools:
-		_shuffle(p, rng)
+# ---------- 깨달음과 재료 ----------
+## 재료: 주재료 셋(계통, 요괴를 처음 이긴 방에서) · 부재료 넷(쓰임, 필드에서 채집). id는 깨달음과 스킬 조합.html과 같다
+const MAINS := ["iron", "stone", "pill"]
+const SUBS := ["seal", "feather", "leaf", "fang"]
+const MAT_NAME := {"iron": "현철", "stone": "선석", "pill": "금단", "seal": "부적", "feather": "깃털", "leaf": "파초잎", "fang": "독니"}
+## 액티브 조합표: 부재료(줄) × 주재료(칸, MAINS 차례). 게임에 아직 없는 기술은 이름 그대로(준비 중)
+const GRID := {
+	"seal": ["pull", "rock", "정신법"],
+	"feather": ["vault", "swap", "근두운"],
+	"leaf": ["swing", "hair", "회오리바람"],
+	"fang": ["난타", "날벌레 둔갑", "cloud"],
+}
+## 패시브 조합(깨달음 1 + 재료), 조합표 차례. 게임에 아직 없는 것은 이름 그대로
+const PAS_COST := [
+	["hardpoke", ["seal", "fang"]], ["aimpoke", ["seal", "feather"]], ["뒤엉키기", ["seal", "leaf"]],
+	["iron", ["iron", "iron"]], ["onehair", ["stone", "stone"]], ["화안금정", ["stone", "pill"]],
+	["돌아오는 여의봉", ["iron", "pill"]], ["hitrun", ["feather", "fang"]], ["wound", ["fang", "fang"]],
+	["furnace", ["pill", "pill"]], ["momentum", ["leaf", "leaf"]], ["sage", ["iron", "stone", "pill"]],
+]
+const SAGE_ACTS := 2         # 전설 패시브: 액티브 둘을 배운 뒤에
+
+
+## 기술창 액티브 차례: 주재료(계통)마다 부재료 차례로 [id 또는 이름, 주재료, 부재료]
+static func grid_list() -> Array:
 	var out := []
-	for p in pools:
-		if not p.is_empty() and out.size() < n:
-			out.append(p.pop_back())
-	var rest: Array = pools[0] + pools[1] + pools[2]
-	_shuffle(rest, rng)
-	while out.size() < n and not rest.is_empty():
-		out.append(rest.pop_back())
+	for k in MAINS.size():
+		for sub in SUBS:
+			out.append([GRID[sub][k], MAINS[k], sub])
 	return out
 
 
-static func _new_pool(m: Dictionary) -> Array:
-	return ACTIVE_ORDER.filter(func(id): return not has(m, id)).map(func(id): return {"t": "new", "id": id})
+## 게임에 있는 기술인가(조합표의 이름만 있는 칸은 아니다)
+static func ready_in_game(t: String, id: String) -> bool:
+	return PASSIVES.has(id) if t == "pas" else DEFS.has(id)
 
 
-static func _up_pool(m: Dictionary) -> Array:
-	var out := []
-	for id in [SIG] + Array(m.get("acts", [])):
-		if has(m, id) and level(m, id) < 3:
-			out.append({"t": "up", "id": id})
+## 액티브(과 고유 기술)의 계통 주재료(강화에 쓴다). 조합표에 없으면 ""
+static func main_of(id: String) -> String:
+	if id == SIG:
+		return "iron"
+	for row in grid_list():
+		if row[0] == id:
+			return row[1]
+	return ""
+
+
+## 배우기·강화 하나({t: "new"|"up"|"pas", id})에 드는 재료(같은 것은 겹쳐 적는다). 깨달음 1은 따로. 정할 수 없으면 []
+static func cost_of(m: Dictionary, o: Dictionary) -> Array:
+	var id: String = o.id
+	match String(o.t):
+		"new":
+			for row in grid_list():
+				if row[0] == id:
+					return [row[1], row[2]]
+		"up":
+			var mat := main_of(id)
+			if mat == "":
+				return []
+			var out := []
+			for i in level(m, id) + 1:   # 1강 1개 · 2강 2개 · 3강 3개
+				out.append(mat)
+			return out
+		"pas":
+			for pc in PAS_COST:
+				if pc[0] == id:
+					return (pc[1] as Array).duplicate()
+	return []
+
+
+## 재료 목록 → {재료: 개수}
+static func tally(cost: Array) -> Dictionary:
+	var out := {}
+	for k in cost:
+		out[k] = int(out.get(k, 0)) + 1
 	return out
 
 
-static func _pas_pool(m: Dictionary) -> Array:
-	var out := []
-	for id in PASSIVE_ORDER:
-		if has_pas(m, id):
-			continue
-		var need: Array = PASSIVES[id].get("legend", [])
-		if not need.is_empty() and not need.any(func(s): return has(m, s)):
-			continue
-		out.append({"t": "pas", "id": id})
+## 주머니 mats로 cost를 치르려면 모자란 개수({재료: 모자란 수})
+static func missing(mats: Dictionary, cost: Array) -> Dictionary:
+	var out := {}
+	var need := tally(cost)
+	for k in need:
+		var n: int = int(need[k]) - int(mats.get(k, 0))
+		if n > 0:
+			out[k] = n
 	return out
 
 
-static func _shuffle(a: Array, rng: RandomNumberGenerator) -> void:
-	for i in range(a.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var t = a[i]
-		a[i] = a[j]
-		a[j] = t
+## 재료 목록 글: "현철 2 · 부적 1"
+static func cost_text(cost: Array) -> String:
+	var need := tally(cost)
+	var parts := []
+	for k in MAINS + SUBS:
+		if need.has(k):
+			parts.append("%s %d" % [MAT_NAME[k], need[k]])
+	return " · ".join(parts)
+
+
+## 기술창 한 줄이 지금 어떤가: {state, why}. state: ok 배울 수 있다 · near 하나 모자란다 · short 모자란다 ·
+## nowis 재료는 있는데 깨달음이 없다 · lock 조건이 남았다 · done 배웠다/다 올렸다 · soon 게임에 아직 없다
+static func check(m: Dictionary, mats: Dictionary, o: Dictionary) -> Dictionary:
+	var t: String = o.t
+	var id: String = o.id
+	if not ready_in_game(t, id):
+		return {"state": "soon", "why": "게임에 아직 없는 기술이다"}
+	match t:
+		"new":
+			if has(m, id):
+				return {"state": "done", "why": "이미 배웠다"}
+		"up":
+			if level(m, id) >= 3:
+				return {"state": "done", "why": "다 올렸다"}
+			if main_of(id) == "":
+				return {"state": "soon", "why": "조합표에 없는 기술이라 강화할 수 없다"}
+		"pas":
+			if has_pas(m, id):
+				return {"state": "done", "why": "이미 익혔다"}
+			if PASSIVES[id].get("legend", false) and m.get("acts", []).size() < SAGE_ACTS:
+				return {"state": "lock", "why": "액티브 %d개를 배운 뒤에 익힌다(지금 %d개)" % [SAGE_ACTS, m.get("acts", []).size()]}
+	var cost := cost_of(m, o)
+	if cost.is_empty():
+		return {"state": "soon", "why": "조합표에 없는 기술이다"}
+	var miss := missing(mats, cost)
+	var n := 0
+	for k in miss:
+		n += int(miss[k])
+	if n > 0:
+		var parts := []
+		for k in MAINS + SUBS:
+			if miss.has(k):
+				parts.append("%s %d" % [MAT_NAME[k], miss[k]])
+		return {"state": "near" if n == 1 else "short", "why": "재료가 모자란다: " + " · ".join(parts)}
+	if int(m.get("wis", 0)) < 1:
+		return {"state": "nowis", "why": "깨달음이 없다 · 레벨이 오르면 1 얻는다"}
+	return {"state": "ok", "why": ""}
+
+
+## 기술창 줄 차례: [묶음 이름, [{t, id} …]] 셋(고유 기술 · 액티브 · 패시브). 액티브는 조합표 차례(배웠으면 강화 줄),
+## 조합표 밖에서 전에 배운 액티브가 있으면 뒤에(강화는 못 한다)
+static func train_groups(m: Dictionary) -> Array:
+	var acts := []
+	for row in grid_list():
+		acts.append({"t": "up" if has(m, row[0]) else "new", "id": row[0]})
+	for id in m.get("acts", []):
+		if main_of(id) == "":
+			acts.append({"t": "up", "id": id})
+	var pas := []
+	for pc in PAS_COST:
+		pas.append({"t": "pas", "id": pc[0]})
+	return [["고유 기술", [{"t": "up", "id": SIG}]], ["액티브", acts], ["패시브", pas]]
+
+
+## 지금 배울 수 있는 것의 수(기술 탭 뱃지 · 말풍선 알림)
+static func ready_count(m: Dictionary, mats: Dictionary) -> int:
+	var n := 0
+	for g in train_groups(m):
+		for o in g[1]:
+			if String(check(m, mats, o).state) == "ok":
+				n += 1
+	return n
+
+
+## 기술창에서 배운다: 깨달음 1과 재료를 쓰고 learn(pick = 강화면 "A"|"B", 칸이 찼으면 뺄 액티브 id). 못 하면 false
+static func train(m: Dictionary, mats: Dictionary, o: Dictionary, pick := "") -> bool:
+	if String(check(m, mats, o).state) != "ok":
+		return false
+	var cost := cost_of(m, o)
+	if not learn(m, o, pick):
+		return false
+	m["wis"] = int(m.wis) - 1
+	for k in cost:
+		mats[k] = int(mats[k]) - 1
+	return true
 
 
 ## 액티브 칸이 다 찼나

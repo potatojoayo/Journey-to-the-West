@@ -122,6 +122,10 @@ const DG := 15                # 던전 격자(DG×DG, 시작방 (0, 0)이 가운
 const MAIN := 12              # 시작방에서 보스방까지 가장 짧게 가도 지나는 방 수(줄기)
 const SIDE_MIN := 6           # 곁가지 방 수
 const SIDE_MAX := 10
+const GATHER_MAIN := 3        # 채집물: 줄기 세 구간에 하나씩
+const GATHER_SIDE := 3        # 채집물: 곁가지에 셋
+const GATHER_OBJ := {"seal": "비석", "feather": "새 둥지", "leaf": "파초 포기", "fang": "뱀 해골"}
+const GATHER_LINE := {"seal": "비석에 부적이 붙어 있다", "feather": "둥지에 깃털이 떨어져 있다", "leaf": "파초잎을 딸 수 있다", "fang": "해골에 독니가 남아 있다"}
 const VIS_ROOM := 1           # 그림 층(visibility_layer): 방 그림. 넘어갈 때 찍는 화면은 이것만 담는다
 const VIS_HERO := 2           # 손오공(화면에서 감추지 않고 찍은 화면에서만 뺀다)
 const VIS_SUN := 4            # 햇빛(넘어갈 때 찍는 화면에 방 그림과 함께 담는다)
@@ -229,6 +233,7 @@ const XP_GROW := 25
 var party: Array = []           # 파티(맨 앞이 손오공, 넷까지). 캐릭터마다 {id, lv, hp, max(레벨로 오른 바탕 최대 체력, 장비 몫은 Items.max_hp), xp,
 								# buffs: {효과: 남은 전투}, eq: {w 무기, h 머리, b 몸: 장비 또는 null}}. 레벨은 캐릭터마다 따로
 var coins := 0                  # 엽전(파티 전체)
+var mats := {}                  # 재료 주머니(파티 공용, 소지품 칸을 안 쓴다): 재료 id → 개수(Skills.MAINS 주재료 · SUBS 부재료). 기술창(K)에서 깨달음과 함께 쓴다
 var bag: Array = []             # 장비 주머니(파티 공용, Items.BAG_N칸)
 var items := {}                 # 소모품 → 개수(모두 Items.ITEM_N개까지, 필드에서만 쓴다)
 var new_items := 0              # 주머니 창을 마지막으로 연 뒤 새로 얻은 장비·소모품 수(주머니 버튼 뱃지). 주머니 창을 열면 0
@@ -237,6 +242,10 @@ var loot_nodes := {}            # 지금 방의 떨어진 장비 그림: 칸 →
 var shops := {}                 # 상인방 자리 → 남은 물건(처음 말을 걸 때 정한다)
 var box_open := {}              # 연 작은 함: Vector3i(방 x, 방 y, 칸 번호)
 var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 앞에서 Space로 연다)
+var main_path: Array = []       # 줄기 방 자리(시작방 다음부터 보스방 앞까지 MAIN개, 차례대로)
+var gather_at := {}             # 채집물이 있는 방 자리 → 부재료(seal 비석 · feather 새 둥지 · leaf 파초 포기 · fang 뱀 해골). 던전마다 여섯 방
+var gathered := {}              # 채집한 방(그 자리는 다시 생기지 않는다)
+var gather_sprites := {}        # 이 방 채집물 칸 → 그림(못 지나간다. 앞에서 Space로 줍는다)
 var loot_rng := RandomNumberGenerator.new()   # 장비·작은 함 굴리기
 var ui: PartyUI                 # 화면 가운데 창(주머니·캐릭터 창 · 장비 고르기 · 상인 · 요괴 정보)
 var look: LookMode              # 살펴보기(Tab) 중이면 커서
@@ -328,6 +337,7 @@ func _ready() -> void:
 	_place_lanterns()
 	_place_room_object()
 	_place_boxes()
+	_place_gather()
 	_index_floor()
 	_apply_palette()
 	set_zoom(0)   # 가까이 보기로 시작(Z로 넓게)
@@ -479,6 +489,7 @@ func regenerate(seed_: int) -> void:
 	obj_cells.clear()
 	obj_sprite = null
 	box_sprites.clear()
+	gather_sprites.clear()
 	touched = NO_CELL
 	glyph_at.clear()
 	xray_on.clear()
@@ -491,6 +502,7 @@ func regenerate(seed_: int) -> void:
 	_place_lanterns()
 	_place_room_object()
 	_place_boxes()
+	_place_gather()
 	_index_floor()
 	_restore_hunt()
 	_apply_palette()
@@ -1751,7 +1763,7 @@ func _start_hop(d: Vector2i) -> bool:
 	if obj_cells.has(to):
 		_touch_object(to)
 		return false
-	if box_sprites.has(to):   # 부딪히면 돌아서 보기만(열기는 Space, 오른쪽 아래 열기 버튼)
+	if box_sprites.has(to) or gather_sprites.has(to):   # 부딪히면 돌아서 보기만(열기·줍기는 Space, 오른쪽 아래 열기 버튼)
 		touched = to
 		return false
 	if shade_in_front():   # 떠도는 그림자 쪽: 걷지 않고 돌아서기만(Space로 찔러 쫓아낸다. 그림자가 들어오면 싸운다)
@@ -1796,7 +1808,7 @@ func _update_wading() -> void:
 func walkable(p: Vector2i) -> bool:
 	if not in_map(p):
 		return _corridor(p) and not cliff.has(p)
-	return super(p) and not lantern_cells.has(p) and not obj_cells.has(p) and not box_sprites.has(p)
+	return super(p) and not lantern_cells.has(p) and not obj_cells.has(p) and not box_sprites.has(p) and not gather_sprites.has(p)
 
 
 ## 첫 문에서 걸어서 닿는 칸 수(block 칸은 막힌 셈 친다)
@@ -2069,6 +2081,138 @@ func _place_boxes() -> void:
 		extras += 1
 
 
+## 채집물(gather_at에 있는 방이면 하나): 방 seed로 늘 같은 자리. 빈 땅에서 흙길과 3~6칸 떨어진 곳을 먼저, 문마다 네 칸 넘게,
+## 손오공에게서 세 칸 넘게, 방 안 물건·작은 함과 세 칸 넘게, 놓아도 빈 땅이 갇히지 않고 걸어서 닿는 자리. 종류마다 어울리는 땅을 먼저(_gather_fit).
+## 미니맵에는 없다. 주우면 빈 흔적 그림으로 남는다
+func _place_gather() -> void:
+	gather_sprites.clear()
+	if not gather_at.has(room_pos) or room_type.get(room_pos, "field") == "boss":
+		return
+	var kind: String = gather_at[room_pos]
+	var gr := RandomNumberGenerator.new()
+	gr.seed = room_seed * 17 + 5
+	var far := func(c: Vector2i) -> bool:
+		for q in obj_cells.keys() + box_sprites.keys():
+			if Vector2(q).distance_to(Vector2(c)) < 3.0:
+				return false
+		return true
+	var dd := _dirt_dist()
+	var spots := []
+	for y in range(1, MH - 1):
+		for x in range(1, MW - 1):
+			var c := Vector2i(x, y)
+			if not _obj_ground(c) or not far.call(c):
+				continue
+			if doors.any(func(d): return Vector2(door_in(d)).distance_to(Vector2(c)) < 4.0) or Vector2(player_cell).distance_to(Vector2(c)) < 3.0:
+				continue
+			var dist: int = dd.get(c, 99)
+			var score := _gather_fit(kind, c) + gr.randf() * 2.0 + (4.0 if dist >= 3 and dist <= 6 else 0.0)
+			spots.append([-score, c])
+	spots.sort_custom(func(a, b): return a[0] < b[0])
+	var reach0 := _reach_count()
+	for sp in spots:
+		var c: Vector2i = sp[1]
+		gather_sprites[c] = null
+		if _reach_count() != reach0 - 1:   # 갇힌 칸이거나 놓으면 다른 곳이 갇힌다
+			gather_sprites.erase(c)
+			continue
+		var s := Sprite2D.new()
+		s.texture = load(GL + "gatherables.png")
+		s.centered = false
+		s.region_enabled = true
+		s.region_rect = Rect2(gather_frame(kind, gathered.has(room_pos)) * 32, 0, 32, 32)
+		s.scale = Vector2(K, K)
+		s.offset = Vector2(-16, -31)
+		s.position = foot(c)
+		world.add_child(s)
+		_reflect(s, c)
+		gather_sprites[c] = s
+		return
+
+
+## gatherables.png 프레임: 부재료 차례(Skills.SUBS)마다 둘(줍기 전 · 주운 뒤)
+static func gather_frame(kind: String, spent: bool) -> int:
+	return Skills.SUBS.find(kind) * 2 + (1 if spent else 0)
+
+
+## 채집물이 어울리는 땅(클수록 먼저): 부적 비석은 바위 옆·절벽 아래, 깃털 새 둥지는 숲 가장자리,
+## 파초잎은 물가·긴풀 곁, 독니 뱀 해골은 바위틈·막다른 곳
+func _gather_fit(kind: String, c: Vector2i) -> float:
+	var rock := 0
+	var tree := 0
+	var wet := 0
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var n := c + Vector2i(dx, dy)
+			if n == c:
+				continue
+			if in_map(n) and at(n) == ROCK:
+				rock += 1
+			elif is_tree(n):
+				tree += 1
+			if pond.has(n) or tall.has(n):
+				wet += 1
+	var shut := 0
+	for d in D4:
+		if not walkable(c + d):
+			shut += 1
+	var up := c + Vector2i.UP
+	match kind:
+		"seal":
+			return rock * 2.0 + (3.0 if cliff.has(up) and int(cliff[up]) != 2 else 0.0)
+		"feather":
+			return minf(tree, 4.0)
+		"leaf":
+			return wet * 1.5
+		"fang":
+			return rock * 1.5 + shut
+	return 0.0
+
+
+## 칸마다 가장 가까운 흙길까지 거리(8방향 걸음, 방 안). 흙길이 없으면 비어 있다
+func _dirt_dist() -> Dictionary:
+	var dist := {}
+	var q: Array = []
+	for c in dirt:
+		if in_map(c):
+			dist[c] = 0
+			q.append(c)
+	var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]
+		i += 1
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var n := c + Vector2i(dx, dy)
+				if in_map(n) and not dist.has(n):
+					dist[n] = int(dist[c]) + 1
+					q.append(n)
+	return dist
+
+
+## 채집물을 줍는다: 부재료 1개를 재료 주머니에. 그 자리는 다시 생기지 않고 빈 흔적만 남는다
+func _gather(c: Vector2i) -> void:
+	if gathered.has(room_pos) or not gather_at.has(room_pos):
+		show_toast("이미 주웠다")
+		return
+	var kind: String = gather_at[room_pos]
+	gathered[room_pos] = true
+	mats[kind] = int(mats.get(kind, 0)) + 1
+	if gather_sprites.get(c) != null:
+		gather_sprites[c].region_rect.position.x = gather_frame(kind, true) * 32
+	var nm: String = Skills.MAT_NAME[kind]
+	var says := [[[[nm, 7], Bubbles.josa(nm, "을", "를") + " 주웠다!"], "", 7]]
+	if Skills.ready_count(party[0], mats) > 0:
+		says.append(learn_hint())
+	bubbles.say("lead", says)
+	_refresh_hud()
+
+
+## 말풍선 한 줄: 기술창에서 지금 배울 수 있는 것이 있다
+static func learn_hint() -> Array:
+	return [[["기술(K)", 7, true], "에서 새로 배울 수 있다"], "", 7]
+
+
 ## 손오공이 바라보는 앞 칸에 아직 안 연 궤짝·작은 함이 있나(전투 중이면 없다)
 func can_open_front() -> bool:
 	if fight_view != null:
@@ -2076,6 +2220,8 @@ func can_open_front() -> bool:
 	var c: Vector2i = player_cell + DIRS[facing]
 	if obj_cells.get(c, "") == "chest":
 		return room_todo.has(room_pos)
+	if gather_sprites.has(c):
+		return not gathered.has(room_pos)
 	return box_sprites.has(c) and not box_open.has(_box_key(c))
 
 
@@ -2086,6 +2232,8 @@ func open_front() -> bool:
 		_open_chest()
 	elif box_sprites.has(c):
 		_open_box(c)
+	elif gather_sprites.has(c):
+		_gather(c)
 	else:
 		return false
 	return true
@@ -2156,6 +2304,7 @@ func gen_dungeon(seed_: int) -> void:
 	r.seed = seed_
 	for tries in 500:
 		if _try_dungeon(r):
+			_pick_gather_rooms(seed_)
 			return
 	push_error("던전을 만들지 못했다")
 
@@ -2167,6 +2316,7 @@ func _try_dungeon(r: RandomNumberGenerator) -> bool:
 	room_todo.clear()
 	room_lair.clear()
 	room_event.clear()
+	main_path.clear()
 	room_dist[Vector2i.ZERO] = 0
 	var cur := Vector2i.ZERO
 	for i in MAIN + 1:   # 줄기
@@ -2175,7 +2325,9 @@ func _try_dungeon(r: RandomNumberGenerator) -> bool:
 			return false
 		_add_room(p, cur)
 		cur = p
+		main_path.append(p)
 	boss_pos = cur
+	main_path.pop_back()   # 보스방은 뺀다
 	var want := r.randi_range(SIDE_MIN, SIDE_MAX)   # 곁가지
 	var side := 0
 	for g in 300:
@@ -2246,6 +2398,36 @@ func _add_room(p: Vector2i, from: Vector2i) -> void:
 	links[_edge_key(from, D4.find(p - from))] = true
 
 
+## 채집물 여섯(깨달음과 스킬 조합.html '흑풍산 부재료 분포'): 줄기를 네 방씩 세 구간으로 나눠 구간마다 한 방,
+## 곁가지(줄기 밖, 시작방·보스방 말고)에서 세 방. 종류는 넷을 하나씩 넣고 둘을 더 뽑아 섞는다(한 종류는 1~3개). 같은 seed면 같은 방
+func _pick_gather_rooms(seed_: int) -> void:
+	gather_at.clear()
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_ * 31 + 7
+	var rooms := []
+	var seg := maxi(1, main_path.size() / GATHER_MAIN)
+	for k in GATHER_MAIN:
+		var part: Array = main_path.slice(k * seg, mini(main_path.size(), (k + 1) * seg))
+		if not part.is_empty():
+			rooms.append(part[r.randi_range(0, part.size() - 1)])
+	var side: Array = room_dist.keys().filter(func(c): return not main_path.has(c) and c != Vector2i.ZERO and c != boss_pos)
+	side.sort()
+	for k in GATHER_SIDE:
+		if side.is_empty():
+			break
+		rooms.append(side.pop_at(r.randi_range(0, side.size() - 1)))
+	var kinds: Array = Skills.SUBS.duplicate()
+	while kinds.size() < rooms.size():
+		kinds.append(Skills.SUBS[r.randi_range(0, Skills.SUBS.size() - 1)])
+	for i in range(kinds.size() - 1, 0, -1):
+		var j := r.randi_range(0, i)
+		var tmp: String = kinds[i]
+		kinds[i] = kinds[j]
+		kinds[j] = tmp
+	for i in rooms.size():
+		gather_at[rooms[i]] = kinds[i]
+
+
 ## 아직 들판(굴도 없는)이고 거리가 lo~hi인 방 하나(leaf면 막다른 방을 먼저), 없으면 null
 func _pick_room(r: RandomNumberGenerator, lo: int, hi: int, leaf: bool) -> Variant:
 	var o: Array = room_dist.keys().filter(func(c): return room_type.get(c, "field") == "field" and not room_lair.has(c) \
@@ -2269,10 +2451,10 @@ static func xp_need(lv: int) -> int:
 	return XP_FIRST if lv <= 1 else XP_LEVEL + XP_GROW * (lv - 1)
 
 
-## 새 파티원(Lv 1, 체력 가득)
+## 새 파티원(Lv 1, 체력 가득, 깨달음 1: 시작 지급. 재료는 주지 않는다)
 static func new_member(id: String) -> Dictionary:
 	var mx: int = CHAR_HP[id]
-	var m := {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}, "pts": 0, "ups": {}}
+	var m := {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}, "pts": 0, "ups": {}, "wis": START_WIS}
 	Skills.start(m)   # 배운 스킬: 고유 기술만(sk · acts · pas)
 	return m
 
@@ -2303,6 +2485,7 @@ func new_dungeon(seed_: int) -> void:
 	empty_say = false
 	shops.clear()
 	box_open.clear()
+	gathered.clear()
 	boss_seen = false
 	room_seeds.clear()
 	explored.clear()
@@ -2339,6 +2522,7 @@ const XP_YOGI := 25       # 요기 단계마다 경험치 +25%
 const COIN_RAND := 6      # 무리 처치 엽전 6±2(정예 ×2)
 const COIN_YOGI := 25     # 요기 단계마다 엽전 +25%
 const LV_HP := 3          # 레벨 업: 최대 체력 +3, 지금 체력도 +3
+const START_WIS := 1      # 시작 깨달음(재료는 없이). 레벨이 오를 때마다 1
 const STAT_LV := 5        # 고비 레벨: Lv 5·10·15…마다 능력치 점 1(캐릭터 창에서 공격·방어·이동·기술 중 하나 +1)
 var enc_rng := RandomNumberGenerator.new()
 var enc_on := true        # E로 끄고 켠다(방 둘러보기)
@@ -2409,7 +2593,7 @@ func _hunt_ground(c: Vector2i) -> bool:
 		if c.distance_squared_to(door_in(d)) < 4:
 			return false
 	for d in D4:
-		if obj_cells.has(c + d) or box_sprites.has(c + d):
+		if obj_cells.has(c + d) or box_sprites.has(c + d) or gather_sprites.has(c + d):
 			return false
 	return true
 
@@ -2859,6 +3043,7 @@ func end_fight(how: String) -> void:
 	var m: Dictionary = party[0]
 	var g := Items.fx(m)
 	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘, 왼쪽 막대 색]
+	var grew := false      # 깨달음이나 재료를 얻었다(기술창에서 새로 배울 수 있으면 말풍선 끝에 알린다)
 	match how:
 		"won":
 			m["hp"] = f.hero().hp
@@ -2871,7 +3056,8 @@ func end_fight(how: String) -> void:
 			var xs := "경험치 %d" % xp
 			says.append([[[cs, 7], Bubbles.josa(cs, "과", "와") + " ", [xs, 3], Bubbles.josa(xs, "을", "를") + " 얻었다!"], "", 3])
 			if ups > 0:
-				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d" % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups))], "", 7])
+				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d · " % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups)), ["깨달음 +%d" % ups, 7, true]], "", 7])
+				grew = true
 				if int(m.get("pts", 0)) > pts0:
 					says.append([[["능력치 점 +%d" % (int(m.pts) - pts0), 7, true], " · 캐릭터 창(C)에서 올린다"], "", 7])
 			if fight_elite:
@@ -2888,6 +3074,7 @@ func end_fight(how: String) -> void:
 		fight_gains = []
 		party = [new_member("wukong")]
 		coins = 0
+		mats.clear()
 		bag.clear()
 		new_items = 0
 		items.clear()
@@ -2903,6 +3090,11 @@ func end_fight(how: String) -> void:
 			var msg := "온 산의 요기가 짙어졌다… %d단계" % stage if stage <= LAST_STAGE else "요기가 폭주한다! +%d" % (stage - LAST_STAGE)
 			says.append([[msg], "", 6])
 		if not hunt_cells.has(room_pos) and room_type.get(room_pos, "field") not in ["rest", "boss"]:
+			var mk: String = Skills.MAINS[loot_rng.randi_range(0, Skills.MAINS.size() - 1)]   # 첫 승리(일반·정예): 주재료 하나(무작위)
+			mats[mk] = int(mats.get(mk, 0)) + 1
+			var mn: String = Skills.MAT_NAME[mk]
+			says.append([[[mn, 7], Bubbles.josa(mn, "을", "를") + " 얻었다!"], "", 7])
+			grew = true
 			hunt_cells[room_pos] = _fresh_cells()   # 첫 승리: 이 방의 기습은 끝, 이제 떠도는 그림자들(HUNT_WAIT걸음 뒤)
 			var at := []
 			for i in SHADE_N:
@@ -2913,6 +3105,8 @@ func end_fight(how: String) -> void:
 		_after_shade_fight()
 	elif room_type.get(room_pos, "field") not in ["rest", "boss"]:
 		enc_next = room_steps + ENC_QUIET
+	if grew and Skills.ready_count(m, mats) > 0:
+		says.append(learn_hint())
 	if empty_say:   # 싸우는 동안 빈 방으로 확정됐다
 		if not hunt_cells.has(room_pos):
 			says.append(empty_line())
@@ -2926,10 +3120,6 @@ func end_fight(how: String) -> void:
 		gain_says = says
 		return
 	fight_gains = []
-	if ui.lvup_due() >= 0 and not ui.is_open():   # 레벨이 올랐으면 스킬 고르기 창부터, 말풍선은 고른 뒤
-		gain_says = says
-		ui.open_lvup(ui.lvup_due())
-		return
 	bubbles.say("lead", says)
 
 
@@ -2944,7 +3134,7 @@ static func gain_xp(m: Dictionary, xp: int) -> int:
 		m["hp"] += LV_HP
 		if m["lv"] % STAT_LV == 0:
 			m["pts"] = int(m.get("pts", 0)) + 1
-		m["picks"] = int(m.get("picks", 0)) + 1   # 레벨마다 스킬 하나 고르기(레벨업 창)
+		m["wis"] = int(m.get("wis", 0)) + 1   # 레벨마다 깨달음 1(기술창에서 재료와 함께 쓴다)
 		n += 1
 	return n
 
@@ -3244,12 +3434,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if look.handle(event):
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_TAB, KEY_I, KEY_C] \
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_TAB, KEY_I, KEY_C, KEY_K] \
 			and not sliding and not full_map.visible and (fight_view == null or fight_view.can_act()):
 		if event.keycode == KEY_TAB:
 			set_look(true)
 		else:
-			open_window("bag" if event.keycode == KEY_I else "char")
+			open_window({KEY_I: "bag", KEY_C: "char", KEY_K: "train"}[event.keycode])
 		get_viewport().set_input_as_handled()
 		return
 	if fight_view != null:
@@ -3323,10 +3513,6 @@ func ui_closed() -> void:
 	if look != null:
 		look.refresh()
 	_refresh_ui()
-	if fight_view == null and not ui.is_open() and ui.lvup_due() >= 0:   # 얻은 장비 상자 다음은 레벨업 스킬 고르기
-		ui.open_lvup(ui.lvup_due())
-		if ui.is_open():
-			return
 	if not gain_says.is_empty() and not ui.is_open():   # 전투 끝 얻은 장비 상자·레벨업 창을 닫았으면 미뤄 둔 말풍선(엽전·경험치·레벨 업)
 		var says := gain_says
 		gain_says = []
@@ -3346,6 +3532,8 @@ func open_window(kind: String) -> void:
 		return
 	if kind == "bag":
 		ui.open_bag(0)
+	elif kind == "train":
+		ui.open_train(0)
 	else:
 		ui.open_char(0)
 	_refresh_ui()
@@ -3436,6 +3624,11 @@ func look_info(c: Vector2i) -> Dictionary:
 		return {"title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
 			"slot": 7 if it.rar == "r" else 4, "lines": Items.lines_of(it) + ["밟으면 줍는다"],
 			"line_slots": Items.line_rars(it).map(func(r): return PartyUI.rar_slot(r))}
+	if gather_sprites.has(c):
+		var gk: String = gather_at.get(room_pos, "seal")
+		var left := not gathered.has(room_pos)
+		return {"title": GATHER_OBJ[gk], "sub": "채집 · %s" % Skills.MAT_NAME[gk], "slot": 5 if left else 4,
+			"lines": [GATHER_LINE[gk] + ". 앞에서 Space로 줍는다" if left else "이미 주웠다. 다시 생기지 않는다"]}
 	if box_sprites.has(c):
 		var shut := not box_open.has(_box_key(c))
 		return {"title": "작은 함" if shut else "빈 함", "slot": 5 if shut else 4,

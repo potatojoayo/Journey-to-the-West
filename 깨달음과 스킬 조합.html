@@ -136,6 +136,20 @@ summary{cursor:pointer;color:var(--dim)}
 .lairs .panel:first-child{border-color:var(--iron)}
 .lairs .panel:nth-child(2){border-color:var(--pill)}
 .lairs .panel:last-child{border-color:var(--gold)}
+.routes{margin:16px 0 12px}
+.routes .panel{display:flex;flex-direction:column}
+.routes .panel p{flex:1}
+.routes ol{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0;list-style:none;margin:12px 0 0}
+.routes li{background:var(--bg);border-radius:6px;text-align:center;padding:10px 2px;font-weight:650}
+.routes li small{font-size:13px}
+.routes [data-item]::before{content:"";display:block;width:48px;height:48px;margin:7px auto 5px;image-rendering:pixelated;background-size:400% 200%;background-image:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAAAXNSR0IArs4c6QAABP5JREFUaIHtWD9om0cUf18JGWwttjppcpHxZEXRZFzVwkMXQ4mEDUIYmkF48eQqQRTRZkpSkQq3eKmhFh5SMEKQYEHASwah0DiejPk0BZuGDpoiZ4icocvr4L7z+9539/2xm+KQ/uDD1t29d/d+7927dweICGG/wfMbeB65i34bdhY37OyF5+br/wQMeDM4wjeDI0zUqpioVZHaT3az+FfiJzjZzSIfL3976aQvqHy9m8N6N4cLY6sAAMDXExZy/S4CaHGZ9SZk1puqPVGrYjSVxOHplnXVvgXD0y3LpNSkk7dx3V7y9W4utLGSaHIkAIBc/xUpyBfW22o4FMcWCxBNJbG/f2Dx9uHplgW7WeSkcJ30f2a9CZ3lvGvBXvKEhbFVePTqtq/hXv1Egl0+m8dCREcnAMC93hOtgu9jXwHAKTGSBL8FceMz602wyxVfefI+Gb+2M6X6pLyf8TSvS14miMkff8Djt4c4eH7D8W1/8zmOXr8WOAEdvz1E+khn2CS3YWcdOmh9pvlGr19TH59f9nEd2iR41b4Fx/f76jsvRiJxi3ue70UJnuTkvqfQT9Sq6Bc5714ewbuXRzA+M6/axmfmVbuE8RQY/S7q+BsGFI6JWhV52I9E4pbOADL40avbsDS5bZEs9VPo2+WKRSeCJGkkErcOnz2GoYm4apOJfGgiDrHFgmP7OJIgx0U8T5N3lvNqv9vlCrRKacz+/LvWg2s7U2CXK1aiVsWVOacebjiNPUUOiTDC4bPH7mT7zzp08I2AMES0SmlsldLKM507N+Fe74lqL7YHwPsJZDwAwMrcnlH/2s6UYyxPihyd5bxrC3SW89oTSBEgQ+r4fj9w+LdKaTzZzWKxPYDM3YcwPjMPva0GFH49cHwAAMX2QMmQPA/Jpcltiwxb25mClbk9qHdzyLeBlJEgb4/PzCsiTBGgjkGAs3334osXroFPm6+h2B5Af//AqnfdodcqpTFz9yF07txUbWQ07cvN2QgAAHyZ/xR0Zz53wtLktsVDnrYB9ZmMp/wzEom7jknd8WshIpBBJGxiiwojUw0QTSXxz1/G4GnztTKUQG1Eos74hbFVx9wrc3sO473qAGmsjgDZBsAiIJpKYmyx4Kr+TJDZlMBDm8KdPA8AYEqC8og7TYZ72uJHdxwmalWkAk0XoQSyk+QtRFSNEn5keEVCmPFBZL10SJkHv30G3379hxrrtR5HDvgYYTwGPxYYCyFeiQW9/HyIcBFgqtVpH30IROhsMDlRWweQgAmXlQSvlyJuD1+/4xgMM9llIyHIM5mOhCuygc5TeXWkau59Gn72YuP/WKIDN1Ae66aI9jwFhibijuvl+wT3YNho5KB7PzeYHBrqPYCU/RfgxpP3OQm8n16pZcjb5YoVWyw4HNbbajiI0EWx8RjkAueB7vHU6z2AsrSMhP7+gUXvBDRO9W81XHPoKlo+h4QnAQDhoiCaSiLV/ZuzEW0ob2pICFpn8MuYTndvqwH8PkNkeJ1ojldhYjpsEiTD6fJjIo3r8IoGbpw0gs+vizIpz+FbBwS5EVKYykxNLz4UAcX2QBEht9LmbER7K5S5gJzB56U+0/pMpJj6LER0eF8K6cjwuwVSNPBrMEWHSV63x8kZZLypmJHzy1ug6bcigDr/jfcAnge40URKUO/o1sMNkXpktMhtwNu07wGBrBa4rO8Bcuz/7wEe+Bu0iWdtv0MtnwAAAABJRU5ErkJggg==')}
+.routes [data-item="feather"]::before{background-position:33.3333% 0}
+.routes [data-item="leaf"]::before{background-position:66.6667% 0}
+.routes [data-item="fang"]::before{background-position:100% 0}
+#shuffle{font-size:14px;color:var(--jade)}
+.spots th:first-child{width:32%}
+.spots :is(td,th):last-child{width:18%;text-align:center}
+.spots td:last-child{color:var(--gold);font-weight:700}
 .check{padding-left:20px;color:var(--dim);font-size:15px}
 .check li{margin:8px 0}
 .check strong{color:var(--ink)}
@@ -174,6 +188,10 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
  .answer dl{grid-template-columns:1fr}.tools button{padding:7px 10px}.chip{font-size:14px}
  .yogi div{font-size:14px;padding:7px 2px;text-align:center}.yogi div small{font-size:12px}.yogi{gap:4px}
  .callout{padding:13px 14px}.sources th:first-child{width:26%}
+ .spots :is(td,th){font-size:14px;padding:8px}
+ .spots th:first-child{width:34%}
+ .spots :is(td,th):last-child{width:21%}
+ .routes li{font-size:14px}.routes li small{font-size:12px}
 }
 @media(max-width:460px){
  .pile{padding:8px 0 0}.pile .slot{flex-direction:column;gap:2px;font-size:13px}
@@ -196,6 +214,9 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
  .matrix .slot,.matrix thead .slot{gap:6px}.matrix td a{padding:0}.matrix small{font-size:8.5pt}
  .passives th,.passives td{font-size:9pt;padding:5px 7px}.passives thead th:nth-child(2){width:21%}
  .sources th,.sources td{padding:6px 10px}
+ #shuffle{display:none}
+ .routes ol{margin-top:6px}.routes li{padding:4px 0;background:#0c1618;color:#eef3dc}
+ .routes li small{color:#b0c5bf;font-size:9pt}.routes [data-item]::before{width:32px;height:32px;margin:3px auto}
  .lairs strong{font-size:11pt}.lairs h3{font-size:10.5pt}.lairs small{font-size:9pt}
  section+section{margin-top:22px}.note,table{margin-top:9px}.tag{font-size:8pt}
  #upgrade,#try,#field{line-height:1.4}
@@ -260,7 +281,7 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
 <main id="top">
 <header>
  <div class="brand"><span class="wukong" aria-hidden="true"></span>서유기 로그라이크　/　성장 기획안</div>
- <nav aria-label="문서 차례"><a href="#materials">공통 재료</a><a href="#active">액티브</a><a href="#passive">패시브</a><a href="#upgrade">강화</a><a href="#try">조합 예시</a><a href="#field">탐험</a><a href="#supply">재료 수급</a><a href="#boss">중간보스</a></nav>
+ <nav aria-label="문서 차례"><a href="#materials">공통 재료</a><a href="#active">액티브</a><a href="#passive">패시브</a><a href="#upgrade">강화</a><a href="#try">조합 예시</a><a href="#field">탐험</a><a href="#supply">재료 수급</a><a href="#boss">중간보스</a><a href="#distribution">부재료 분포</a></nav>
 </header>
 <div class="page">
  <section aria-labelledby="title">
@@ -281,12 +302,12 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
   </div>
   <div class="rules">
    <article class="panel"><h3>깨달음은 모아 둔다</h3><p>레벨업 때 깨달음을 자동으로 받는다. 원하는 재료가 나올 때까지 아껴 뒀다가 새 기술을 배우거나 이미 배운 기술을 강화할 수 있다.</p></article>
-   <article class="panel"><h3>조합표는 처음부터 공개한다</h3><p>재료는 자동으로 주워 전용 주머니에 넣는다. 소지품 칸을 쓰지 않는다. 수련창에서 지금 배울 수 있는 기술과 재료가 하나 모자란 기술을 보여 준다.</p></article>
-   <article class="panel"><h3>습득과 강화에 깨달음 1씩</h3><p>수련창에서 액티브나 패시브를 배우거나 액티브를 한 단계 강화할 때마다 깨달음 1과 해당 재료를 쓴다. 전투 중 발동에는 비용이 들지 않는다.</p></article>
+   <article class="panel"><h3>조합표는 처음부터 공개한다</h3><p>재료는 자동으로 주워 전용 주머니에 넣는다. 소지품 칸을 쓰지 않는다. 기술창에서 지금 배울 수 있는 기술과 재료가 하나 모자란 기술을 보여 준다.</p></article>
+   <article class="panel"><h3>습득과 강화에 깨달음 1씩</h3><p>기술창에서 액티브나 패시브를 배우거나 액티브를 한 단계 강화할 때마다 깨달음 1과 해당 재료를 쓴다. 전투 중 발동에는 비용이 들지 않는다.</p></article>
   </div>
   <p class="note"><b>선택의 기준</b>　무작위로 뽑은 후보 중 일부를 고르는 보상은 없앤다. 스킬별 A/B 강화와 5레벨마다 고르는 능력치는 유지한다. 쉼터에서도 회복과 강화 중 하나를 고를 수 있다.</p>
-  <p class="note"><b>4챕터에 걸친 성장</b>　오공의 패시브 12종을 모두 익히려면 깨달음 12가 든다. 액티브 4개를 배워 각각 3강까지 올리는 데 드는 16을 합하면 총 28이다. 후반에도 패시브 습득과 액티브 강화 사이에서 고민할 여지가 남는지 살핀다.</p>
-  <p class="note">‘깨달음’은 수련점에 붙인 이름이다. 오공(悟空)·오능(悟能)·오정(悟淨)의 법명에 공통으로 들어가는 깨달을 오(悟)에서 따왔다.</p>
+  <p class="note"><b>4챕터에 걸친 성장</b>　오공의 패시브 12종을 모두 익히려면 깨달음 12가 든다. 액티브 4개를 배워 각각 3강까지 올리는 데 드는 16을 합하면 총 28이다. 레벨은 사람마다 따로 오르고 깨달음도 레벨이 오른 동료가 받는다. 기획서의 챕터 경험치 안(챕터마다 ×2.2, 레벨마다 ×1.2)이면 오공은 한 판에 약 17번 레벨이 올라, 시작 1과 선단을 더해 깨달음 19쯤을 얻는다. 레벨 1로 합류한 동료는 합류한 챕터에서 7~14번 오른다. 후반에도 패시브 습득과 액티브 강화 사이에서 고민할 여지가 남는지 살핀다.</p>
+  <p class="note">‘깨달음’은 기술점에 붙인 이름이다. 오공(悟空)·오능(悟能)·오정(悟淨)의 법명에 공통으로 들어가는 깨달을 오(悟)에서 따왔다.</p>
  </section>
  <section id="materials">
   <div class="eyebrow">01　/　공통 재료</div>
@@ -304,10 +325,10 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
    <article class="panel">
     <h3>부재료 4종 <span>필드 채집</span></h3>
     <dl>
-     <dt><svg class="ico" aria-hidden="true"><use href="#seal"/></svg>부적</dt><dd>제압 · 봉인<small>관음원 터, 산신각</small></dd>
-     <dt><svg class="ico" aria-hidden="true"><use href="#feather"/></svg>깃털</dt><dd>이동 · 민첩<small>새 둥지, 숲길</small></dd>
-     <dt><svg class="ico" aria-hidden="true"><use href="#leaf"/></svg>파초잎</dt><dd>다수 · 범위<small>수풀과 파초 군락에서 채집</small></dd>
-     <dt><svg class="ico" aria-hidden="true"><use href="#fang"/></svg>독니</dt><dd>공격 · 살상<small>뱀굴 입구, 짐승의 사체</small></dd>
+     <dt><svg class="ico" aria-hidden="true"><use href="#seal"/></svg>부적</dt><dd>제압 · 봉인<small>바위 옆이나 절벽 아래의 비석</small></dd>
+     <dt><svg class="ico" aria-hidden="true"><use href="#feather"/></svg>깃털</dt><dd>이동 · 민첩<small>숲 가장자리의 새 둥지</small></dd>
+     <dt><svg class="ico" aria-hidden="true"><use href="#leaf"/></svg>파초잎</dt><dd>다수 · 범위<small>물가나 긴 풀 사이의 파초 포기</small></dd>
+     <dt><svg class="ico" aria-hidden="true"><use href="#fang"/></svg>독니</dt><dd>공격 · 살상<small>바위틈이나 막다른 숲길의 뱀 해골</small></dd>
     </dl>
    </article>
   </div>
@@ -435,7 +456,7 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
   </div>
   <p class="note"><a href="흑풍산 탐험과 요기.html">탐험과 요기 규칙</a>　챕터의 모든 방이 요기를 공유한다. 그림자와 중간보스를 포함해 전투에서 이길 때마다 1칸 오른다. 이동·재방문·도주는 세지 않는다. 다음 전투부터 새 단계가 적용되며 20승부터는 요기가 폭주한다. 챕터 보스의 강함은 그대로다.</p>
   <div class="callout"><b>15승째, 보스 앞 갈림길</b><br>파초잎 두 장을 모았지만 ‘기세’를 배울 깨달음이 없다. 레벨업까지 경험치가 10 남았다. 눈앞의 그림자를 잡으면 레벨이 오르지만 온 산의 요기도 5단계가 된다. 늑대굴에 선단을 남겨 뒀다면 돌아가서 깨달음 1을 얻을 수도 있다.</div>
-  <p class="note"><b>흑풍산 지도 200개로 추정한 수급량</b>　일반·정예 기습에 모두 이긴다고 가정하면 보스 직행 시 평균 7.4개, 직행 경로에서 방마다 10걸음씩 더 탐색하면 10.4개, 곁가지까지 전부 탐험하면 18.0개의 주재료를 얻는다. 시작 지급분과 중간보스 보상은 뺀 수치다.</p>
+  <p class="note"><b>흑풍산 지도 200개로 추정한 수급량</b>　일반·정예 기습에 모두 이긴다고 가정하면 보스 직행 시 평균 7.4개, 직행 경로에서 방마다 10걸음씩 더 탐색하면 10.4개, 곁가지까지 전부 탐험하면 18.0개의 주재료를 얻는다. 중간보스 보상은 뺀 수치다.</p>
  </section>
 </div>
 <div class="page">
@@ -449,13 +470,14 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
     <tr><th scope="row">일반 첫 승리</th><td><b>주재료 1개</b>를 무작위로 얻는다. 경험치와 엽전을 받고 장비가 떨어질 수 있다.</td></tr>
     <tr><th scope="row">정예 첫 승리</th><td><b>주재료 1개</b>를 무작위로 얻는다. 일반보다 경험치와 엽전이 많고 장비가 반드시 떨어진다.</td></tr>
     <tr><th scope="row">그림자 전투</th><td><b>재료 없음.</b> 경험치와 엽전을 받고 장비가 떨어질 수 있다. 정예를 잡은 방에서도 같다.</td></tr>
-    <tr><th scope="row">필드 채집</th><td><b>부재료 1개.</b> 발견한 부적·깃털·파초잎·독니를 줍는다. 한 번 채집한 자리에는 다시 생기지 않는다.</td></tr>
+    <tr><th scope="row">필드 채집</th><td><b>부재료 1개.</b> 흑풍산은 <a href="#distribution">본길 3곳과 곁가지 3곳</a>에서 채집할 수 있다. 한 번 채집한 자리에는 다시 생기지 않는다.</td></tr>
     <tr><th scope="row">중간보스 처치</th><td><a href="#boss">주재료 3종을 각 1개씩</a> 얻는다. 굴이 있는 방의 첫 인카운터 보상과 별도로 받는다.</td></tr>
     <tr><th scope="row">레벨업</th><td><b>깨달음 1.</b> 그림자 사냥으로 레벨이 올라도 똑같이 받는다.</td></tr>
    </tbody>
   </table>
   <p class="note">도주하면 보상을 받지 않으며 첫 승리 기회는 남는다. 상인의 재료 판매·교환과 일반 상자의 조합 재료 지급은 이번 수급안에서 제외한다.</p>
-  <p class="note"><b>시작 지급 시험안</b>　첫 기술을 바로 배울 수 있도록 깨달음 1과 서로 조합되는 주재료 1개, 부재료 1개를 준다. 나중에 써도 된다.</p>
+  <p class="note"><b>시작 지급은 깨달음 1</b>　재료 없이 깨달음 1만 갖고 시작한다. 첫 전투에서 이기면 Lv 2가 되어 깨달음 1을 더 얻고(첫 레벨업은 경험치 30, 전투 하나), 그 방의 첫 승리로 주재료 1개를 얻는다. 첫 기술은 부재료 하나를 줍거나 주재료를 하나 더 얻은 뒤에 배운다.</p>
+  <p class="note"><b>챕터 1에서 얻는 깨달음</b>　시작 1과 레벨업을 더해 보스 직행(8승쯤, Lv 3) 3, 보통 탐험(중간보스 1~2 포함 12~14승, Lv 4~5) 4~5, 전부 탐험(중간보스 셋 포함 21승쯤, Lv 6) 6. 늑대굴 선단을 먹으면 1이 더해진다. 경험치는 지금 게임 그대로이고, 중간보스도 한 번의 승리로 셌다.</p>
  </section>
  <section id="boss">
   <div class="eyebrow">08　/　흑풍산 중간보스</div>
@@ -470,12 +492,54 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
   <div class="callout"><b>세 굴을 모두 공략하면</b>　현철·선석·금단을 3개씩, 총 9개 얻는다. 현철 3개에 깨달음 2를 쓰면 갓 배운 여의봉술 하나를 2강까지 올릴 수 있다. 이미 2강이라면 현철 3개와 깨달음 1로 3강에 도달한다.</div>
   <p class="note"><b>보류</b>　물건마다 두 가지 사용법을 두는 안은 이번에 적용하지 않는다. 각 물건은 위의 효과 하나만 갖는다.</p>
  </section>
+</div>
+<div class="page">
+ <section id="distribution">
+  <div class="eyebrow">09　/　흑풍산 부재료 분포</div>
+  <h2>본길에 3개, 곁가지에 3개 <span class="tag">시험안</span></h2>
+  <p>흑풍산의 방 20~24개 중 시작방과 보스방을 제외하고 <em>서로 다른 여섯 방에 채집물을 하나씩</em> 놓는다. 본길을 따라가며 세 개를 찾을 수 있고, 곁가지까지 둘러보면 세 개를 더 얻을 수 있다.</p>
+  <div class="two routes" id="routeExample">
+   <article class="panel">
+    <h3>본길 · 12개 방</h3>
+    <p>본길을 네 방씩 세 구간으로 나누고 각 구간에서 한 방을 무작위로 고른다.</p>
+    <ol aria-label="본길 배치 예시">
+     <li><small>1~4번째 방</small><span data-item="seal">부적</span></li>
+     <li><small>5~8번째 방</small><span data-item="feather">깃털</span></li>
+     <li><small>9~12번째 방</small><span data-item="leaf">파초잎</span></li>
+    </ol>
+   </article>
+   <article class="panel">
+    <h3>곁가지 · 6~10개 방</h3>
+    <p>곁가지에서 세 방을 무작위로 고른다. 본길보다 채집물이 더 자주 보인다.</p>
+    <ol aria-label="곁가지 배치 예시">
+     <li><small>곁방 A</small><span data-item="leaf">파초잎</span></li>
+     <li><small>곁방 B</small><span data-item="fang">독니</span></li>
+     <li><small>곁방 C</small><span data-item="seal">부적</span></li>
+    </ol>
+   </article>
+  </div>
+  <div class="row"><h3>네 종류를 하나씩 보장하고 두 개를 더 뽑는다</h3><button id="shuffle" type="button" aria-controls="routeExample placements" hidden>배치 예시 바꾸기</button></div>
+  <p>부적·깃털·파초잎·독니를 하나씩 넣고, 같은 종류가 두 번 나올 수 있게 두 개를 더 뽑는다. 여섯 개를 섞어 정해 둔 여섯 방에 하나씩 놓는다. 한 종류는 최소 1개, 최대 3개까지 나온다.</p>
+  <table class="spots" id="placements" aria-label="부재료별 채집 위치와 예시 수량">
+   <thead><tr><th scope="col">부재료 · 채집물</th><th scope="col">우선 배치할 지형</th><th scope="col">예시 수량</th></tr></thead>
+   <tbody>
+    <tr><th scope="row">부적 · 비석</th><td>바위 옆, 절벽 아래</td><td data-total="seal">2개</td></tr>
+    <tr><th scope="row">깃털 · 새 둥지</th><td>나무가 빽빽한 숲 가장자리</td><td data-total="feather">1개</td></tr>
+    <tr><th scope="row">파초잎 · 파초 포기</th><td>물가, 긴 풀이 자란 곳</td><td data-total="leaf">2개</td></tr>
+    <tr><th scope="row">독니 · 뱀 해골</th><td>바위틈, 막다른 숲길</td><td data-total="fang">1개</td></tr>
+   </tbody>
+  </table>
+  <p class="note"><b>발견과 채집</b>　흙길에서 3~6칸 떨어진 곳을 우선한다. 걸어서 닿을 수 있고 상자나 다른 물건과 충분히 떨어진 자리에 놓는다. 미니맵에는 표시하지 않는다. 채집하면 금빛 반짝임이 사라지고 빈 둥지처럼 채집한 흔적만 남는다. 재료는 다시 생기지 않는다.</p>
+  <div class="callout"><b>4챕터 동안 필드에서 최대 24개</b>　챕터마다 6개씩 놓고 남은 부재료를 다음 챕터로 가져간다고 가정한다. 오공 혼자 액티브 4개를 배우면 4개, 부재료를 쓰는 일반 패시브 6종을 모두 배우면 12개가 들어 총 16개가 필요하다. 강화에는 부재료가 들지 않는다.</div>
+ </section>
  <section id="open">
   <h3>다음 플레이 테스트에서 확인할 것</h3>
   <ul class="check">
+   <li><strong>게임에 넣은 것</strong>　기술창(K), 시작 깨달음 1, 첫 승리 주재료, 채집물 여섯. 조합표에서 게임에 있는 액티브 일곱과 패시브 아홉만 배울 수 있고 효과는 지금 게임 그대로다. 정신법·근두운·회오리바람·난타·날벌레 둔갑과 뒤엉키기·화안금정·돌아오는 여의봉은 준비 중이다. 늘어나라 여의봉! 강화는 깨달음 1 + 현철 1·2·3. 칸이 찬 뒤 액티브를 바꾸면 뺀 기술에 쓴 깨달음·재료는 돌아오지 않는다. 중간보스와 굴 보상, 쉼터 강화는 아직 없다.</li>
+   <li><strong>부재료 수급</strong>　본길과 곁가지에서 실제로 주운 수량, 사용한 수량, 챕터가 끝날 때 종류별로 남은 수량을 기록한다. 동료 합류 후에도 후반에 부재료가 지나치게 남으면 챕터별 배치 수를 조절한다.</li>
    <li><strong>재료 편중</strong>　한 챕터에서 주력 액티브 하나를 3강까지 키우는 것을 목표로 한다. 중간보스 처치 수에 따라 주재료 부족으로 성장이 막히는 빈도와 첫 3강 시점을 비교한다.</li>
    <li><strong>선택 전투의 부담</strong>　깨달음을 얻기 위해 그림자 사냥을 반복하게 되는지, 중간보스 셋을 모두 잡아야만 보스전에 도전할 만한지 살핀다.</li>
-   <li><strong>추가로 정할 규칙</strong>　고유 기술의 강화 비용, 액티브 교체 시 투자한 자원의 처리, 동료 간 깨달음·재료 공유 범위, 사오정의 조합표는 열어 둔다.</li>
+   <li><strong>추가로 정할 규칙</strong>　액티브 교체 시 투자한 자원의 처리, 동료끼리 재료를 나눠 쓰는지(깨달음은 레벨이 오른 동료가 받는다), 사오정의 조합표는 열어 둔다.</li>
   </ul>
  </section>
  <footer>
@@ -488,6 +552,23 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
 'use strict';
 const byId = id => document.getElementById(id);
 const materials = {iron:'현철',stone:'선석',pill:'금단',seal:'부적',feather:'깃털',leaf:'파초잎',fang:'독니'};
+// 배치 예시는 기술창 예시 주머니와 독립적으로 갱신한다.
+const totals = [...document.querySelectorAll('#placements [data-total]')];
+const kinds = totals.map(cell => cell.dataset.total);
+byId('shuffle').onclick = () => {
+ const items = [...kinds];
+ for(let i=0;i<2;i++) items.push(kinds[Math.floor(Math.random()*kinds.length)]);
+ for(let i=items.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [items[i],items[j]]=[items[j],items[i]];
+ }
+ document.querySelectorAll('#routeExample [data-item]').forEach((cell,i) => {
+  cell.dataset.item=items[i];
+  cell.textContent=materials[items[i]];
+ });
+ for(const cell of totals) cell.textContent=items.filter(id=>id===cell.dataset.total).length+'개';
+};
+byId('shuffle').hidden=false;
 const primary = ['iron','stone','pill'];
 const initial = {iron:1,stone:0,pill:0,seal:1,feather:0,leaf:1,fang:1};
 const stock = {...initial};

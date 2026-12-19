@@ -945,6 +945,7 @@ func _run() -> void:
 	check("막 시작한 시작방(아직 나간 적 없음)도 지도에 절 기호 + 흰 테두리('?' 아님)", [lk_first["icon"], lk_first["frame"]], ["start", 4])
 	await _encounters(room)
 	await _inventory(room)
+	await _gather_train(room)
 	await _skill_view(room)
 	await _pull_view(room)
 	print("FAILS %d" % fails)
@@ -1348,10 +1349,11 @@ func _encounters(room) -> void:
 	var hp_before: int = h.hp
 	var c0: int = room.coins
 	room.end_fight("won")
-	var lv_open := [room.ui.mode, int(m.picks), m.offers.size(), room.bubbles.lines_of("lead").size()]
-	_key(room, KEY_SPACE)   # 첫 카드(새 액티브)를 배운다
-	check("레벨이 오르면 스킬 고르기 창부터(후보 셋, 다듬는 중이면 이리오너라 새로 · 늘어나라 여의봉! 강화 둘 · 말풍선은 고른 뒤) → Space로 첫 카드(새 액티브)를 배운다",
-		[lv_open, room.ui.mode, int(m.picks), m.acts.size()], [["lvup", 1, 3 if Skills.OFFER_ONLY.is_empty() else 2, 0], "", 0, 1])
+	var mat_n := 0
+	for k in Skills.MAINS:
+		mat_n += int(room.mats.get(k, 0))
+	check("레벨이 오르면 깨달음 +1(고르는 창은 뜨지 않고 말풍선이 바로) · 첫 승리로 주재료 하나",
+		[room.ui.mode, int(m.wis), mat_n, room.bubbles.lines_of("lead").size() > 0], ["", 2, 1, true])
 	check("전투가 끝나면 파티·엽전 HUD·주머니 버튼과 알림 글 자리가 돌아온다", [room.party_hud.visible, room.bag_btn.visible, room.toast.offset_bottom], [true, true, -14.0])
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 첫 승리로 기습 종료",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next == -1 and room.chapter_wins == 1],
@@ -1625,6 +1627,142 @@ func _shift_key(room, k: Key) -> void:
 	room._unhandled_input(u)
 
 
+## 채집물(부재료)과 기술창(K): 던전마다 여섯 방(줄기 세 구간 · 곁가지 셋, 네 종류 모두), 앞에서 Space로 줍기, 깨달음과 재료로 배우기
+func _gather_train(room) -> void:
+	var gbad := {}
+	var dg = RoomDesign.new()
+	for sd in 40:
+		dg.gen_dungeon(sd * 7 + 3)
+		var g: Dictionary = dg.gather_at
+		var on_main := []
+		for c in g:
+			var k: int = dg.main_path.find(c)
+			if k >= 0:
+				on_main.append(k / 4)
+		on_main.sort()
+		var kinds := {}
+		for c in g:
+			kinds[g[c]] = int(kinds.get(g[c], 0)) + 1
+		var ok: bool = g.size() == 6 and on_main == [0, 1, 2] and dg.main_path.size() == 12 and not g.has(Vector2i.ZERO) and not g.has(dg.boss_pos) \
+			and kinds.size() == 4 and kinds.values().all(func(n): return n >= 1 and n <= 3)
+		if not ok:
+			gbad[sd] = [g, on_main]
+	var same := true
+	dg.gen_dungeon(77)
+	var g1: Dictionary = dg.gather_at.duplicate()
+	dg.gen_dungeon(77)
+	same = g1 == dg.gather_at
+	dg.free()
+	check("채집물: 던전마다 여섯 방(줄기 1~4 · 5~8 · 9~12번째 방에 하나씩, 곁가지 셋, 시작방·보스방 없음), 부적·깃털·파초잎·독니 모두 1~3개, 같은 seed면 같은 방", [gbad, same], [{}, true])
+	# 채집물이 있는 방: 하나 놓이고(못 지나감, 걸어서 닿음) · 앞에서 Space로 줍고 · 다시 와도 빈 흔적
+	var keep: Vector2i = room.room_pos
+	var keep_doors: Array = room.doors.duplicate()
+	var gr := Vector2i(-99, -99)
+	for c in room.gather_at:
+		gr = c
+		break
+	room.room_pos = gr
+	room.doors = room.doors_at(gr)
+	room.regenerate(room.seed_at(gr))
+	var kind: String = room.gather_at[gr]
+	var gc := Vector2i(-1, -1)
+	if room.gather_sprites.size() == 1:
+		gc = room.gather_sprites.keys()[0]
+	var gd := Vector2i.ZERO
+	for d in room.D4:
+		if gd == Vector2i.ZERO and room.walkable(gc - d) and room._reach_count() > 0:
+			gd = d
+	var placed := [room.gather_sprites.size(), room.walkable(gc), gd != Vector2i.ZERO, room._doors_connected(),
+		room.gather_sprites[gc].region_rect.position.x if gc.x >= 0 else -1.0]
+	check("채집물 방: 하나 놓이고 막히고(문은 이어진 채) 옆에서 닿는다 · 줍기 전 그림", placed, [1, false, true, true, RoomDesign.gather_frame(kind, false) * 32.0])
+	var fow_keep: bool = room.fow_on
+	room.fow_on = false
+	var info: Dictionary = room.look_info(gc)
+	room.fow_on = fow_keep
+	check("살펴보기: 채집물 이름 · 채집 · 재료 이름 · 앞에서 Space로 줍는다", [info.get("title"), info.get("sub"), String(info.get("lines", [""])[0]).ends_with("앞에서 Space로 줍는다")],
+		[RoomDesign.GATHER_OBJ[kind], "채집 · " + Skills.MAT_NAME[kind], true])
+	room.mats = {}
+	room.place_player(gc - gd)
+	room.facing = room.DIRS.find(gd)
+	room._sync_open_btn()
+	var front := [room.can_open_front(), room.open_btn.visible]
+	_key(room, KEY_SPACE)
+	var got := [room.mats.get(kind, 0), room.gathered.has(gr), room.gather_sprites[gc].region_rect.position.x, room.can_open_front()]
+	_key(room, KEY_SPACE)
+	check("앞에서 Space(열기 버튼)로 줍는다: 부재료 1개 · 빈 흔적 그림 · 다시 누르면 '이미 주웠다'",
+		[front, got, room.toast.text], [[true, true], [1, true, RoomDesign.gather_frame(kind, true) * 32.0, false], "이미 주웠다"])
+	room.regenerate(room.seed_at(gr))
+	check("다시 와도 주운 채(다시 생기지 않는다)", [room.gather_sprites.size(), room.gather_sprites.values()[0].region_rect.position.x if room.gather_sprites.size() == 1 else -1.0],
+		[1, RoomDesign.gather_frame(kind, true) * 32.0])
+	room.room_pos = keep
+	room.doors = keep_doors
+	room.regenerate(room.seed_at(keep))
+	# 기술창: K로 열고, 배울 수 있는 첫 줄에 커서 · ↓로 이리오너라 · Space로 배운다 · Tab은 다음 창(캐릭터 → 기술 → 주머니)
+	room.ui.close()
+	var m: Dictionary = room.party[0]
+	m.sk = {"stretch": ""}
+	m.acts = []
+	m.pas = []
+	m.wis = 1
+	room.mats = {"iron": 1, "seal": 1}
+	_key(room, KEY_K)
+	var sel_o := func() -> Dictionary: return room.ui._tr_slots()[room.ui.tr_sel].o
+	var opened := [room.ui.mode, sel_o.call(), Skills.ready_count(m, room.mats)]
+	_key(room, KEY_S)   # 고유 기술 아래 가운데 칸(바위 둔갑)
+	var below_sig: Dictionary = sel_o.call()
+	_key(room, KEY_A)   # 그 왼쪽: 이리오너라(현철 + 부적)
+	var at_pull: Dictionary = sel_o.call()
+	_key(room, KEY_SPACE)
+	var learned := [m.acts, int(m.wis), room.mats, room.ui.msg, sel_o.call()]
+	_key(room, KEY_SPACE)   # 이제 깨달음도 현철도 없다: 이리오너라(배운 기술 · 강화) 칸에서 Space면 까닭만
+	var why: String = room.ui.msg
+	check("기술창(K): 배울 수 있는 첫 칸(고유 기술) · ↓ 바로 아래 바위 둔갑 · ← 이리오너라 · Space로 깨달음 1 + 현철 + 부적을 쓰고 배운다(칸은 강화로) · 다시 누르면 까닭",
+		[opened, below_sig, at_pull, learned, why],
+		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
+		[["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
+	# 격자 이동: ↓↓↓ 독니 줄 · ↓ 패시브 첫 줄(가장 가까운 칸) · ↑ 다시 독니 줄 · 맨 위에서 ↑ 탭 줄
+	var nav := []
+	for k in [KEY_S, KEY_S, KEY_S, KEY_S]:
+		_key(room, k)
+		nav.append(sel_o.call().id)
+	_key(room, KEY_W)
+	nav.append(sel_o.call().id)
+	for k in 4:
+		_key(room, KEY_W)
+	nav += [sel_o.call().id, room.ui.on_tab]
+	_key(room, KEY_W)
+	nav.append(room.ui.on_tab)
+	_key(room, KEY_S)
+	check("기술창 이동: 이리오너라 ↓ 여의봉 넘기기 · 휘두르기 · 난타 · ↓ 패시브에서 가장 가까운 노려 찌르기 · ↑ 난타 · ↑↑↑↑ 고유 기술 · 거기서 ↑ 탭 줄",
+		nav, ["vault", "swing", "난타", "aimpoke", "난타", "stretch", false, true])
+	# 강화 가지: 고유 기술에서 Space면 가지로(다음 강 A에 커서) · → B · Esc 돌아가기 · 다시 Space → → Space면 1강 B
+	m.wis = 1
+	room.mats = {"iron": 1}
+	_key(room, KEY_SPACE)
+	var up := [room.ui.tr_up, room.ui.tr_ab]
+	_key(room, KEY_D)
+	up.append(room.ui.tr_ab)
+	_key(room, KEY_ESCAPE)
+	up += [room.ui.tr_up, room.ui.mode]
+	_key(room, KEY_SPACE)
+	_key(room, KEY_D)
+	_key(room, KEY_SPACE)
+	up += [room.ui.tr_up, m.sk.stretch, int(m.wis), room.mats, room.ui.msg.begins_with("늘어나라 여의봉! 1강: ")]
+	check("강화 가지: Space로 들어가 A에 커서 · → B · Esc는 가지만 나온다 · 다시 Space → Space면 1강 B(깨달음 1 + 현철 1)",
+		up, [true, 0, 1, false, "train", false, "B", 0, {"iron": 0}, true])
+	var tabs := []
+	_key(room, KEY_TAB)
+	tabs.append(room.ui.mode)
+	_key(room, KEY_TAB)
+	tabs.append(room.ui.mode)
+	_key(room, KEY_TAB)
+	tabs.append(room.ui.mode)
+	_key(room, KEY_ESCAPE)
+	tabs.append(room.ui.mode)
+	check("Tab은 다음 창으로(기술 → 주머니 → 캐릭터 → 기술), Esc로 닫는다", tabs, ["bag", "char", "train", ""])
+	room.mats = {}
+
+
 func _key(room, k: Key) -> void:
 	var e := InputEventKey.new()
 	e.keycode = k
@@ -1837,8 +1975,8 @@ func _inventory(room) -> void:
 	c_key.append(room.ui.mode)
 	room.new_items = 0
 	room._refresh_hud()
-	check("캐릭터 버튼: 주머니 버튼 왼쪽, 같은 아래 끝, 뱃지 없음, 알림 글은 그 왼쪽까지 · 누르면 캐릭터 창(새 아이템 수는 그대로, 버튼은 숨는다) · C로 열고 C로 닫는다 · Tab은 주머니 창 ↔ 캐릭터 창(살펴보기로 가지 않는다)",
-		[c_now, c_open, c_key], [[true, "char", false, true, true, true], ["char", 2, false], ["char", "", "char", "bag", true, ""]])
+	check("캐릭터 버튼: 주머니 버튼 왼쪽, 같은 아래 끝, 뱃지 없음, 알림 글은 그 왼쪽까지 · 누르면 캐릭터 창(새 아이템 수는 그대로, 버튼은 숨는다) · C로 열고 C로 닫는다 · Tab은 다음 창(주머니 → 캐릭터 → 기술, 살펴보기로 가지 않는다)",
+		[c_now, c_open, c_key], [[true, "char", false, true, true, true], ["char", 2, false], ["char", "", "char", "train", true, ""]])
 	# 살펴보기 버튼: 캐릭터 버튼 왼쪽(칸 모서리, 밑에 Tab 키), 세 그림 가운데 사이가 같다, 그림·그늘은 키 아래(z) · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아오면 다시
 	var lb: HudButton = room.look_btn
 	var lbr: Rect2 = lb.get_global_rect()
@@ -1893,12 +2031,13 @@ func _inventory(room) -> void:
 	p_nav += [room.ui.focus, room.ui.on_tab]
 	_key(room, KEY_W)
 	p_nav += [room.ui.on_tab]
-	_key(room, KEY_D)   # 탭 줄에서 →: 주머니 창(탭은 왼쪽 캐릭터 · 오른쪽 주머니), 커서는 탭 줄에
+	_key(room, KEY_D)   # 탭 줄에서 →: 기술창(탭은 캐릭터 · 기술 · 주머니), 커서는 탭 줄에
 	p_nav += [room.ui.mode, room.ui.on_tab]
 	_key(room, KEY_A)   # ← 캐릭터 창
 	p_nav += [room.ui.mode, room.ui.on_tab]
-	_key(room, KEY_TAB)   # 탭 줄에서 Tab: 주머니 창, 커서는 탭 줄에
+	_key(room, KEY_TAB)   # 탭 줄에서 Tab: 다음 창(기술), 커서는 탭 줄에
 	p_nav += [room.ui.mode, room.ui.on_tab]
+	_key(room, KEY_TAB)   # 한 번 더: 주머니 창
 	_key(room, KEY_S)   # ↓ 목록으로
 	p_nav += [room.ui.on_tab, room.ui.idx]
 	_key(room, KEY_W)   # 맨 위 줄에서 ↑ 탭 줄로
@@ -1913,7 +2052,7 @@ func _inventory(room) -> void:
 		[lv_pts, p_hud, p_open, p_first, p_up, p_none, p_x],
 		[[0, 0, 0, 1, 1, 1, 1, 1, 2, 2], [1, true], ["char", "stat", 0, false], [2, 1, true], [0, 1, 0, true, 0, 0], true, true])
 	check("커서: 능력치 ↓ 장비 맨 위 · ↑ 능력치 · ↑ 탭 줄 · ←→·Tab은 탭 줄에 둔 채 창을 바꾼다 · 주머니 맨 위 줄 ↑ 탭 줄 · ↓·Space로 목록에",
-		p_nav, ["eq", 0, "stat", false, true, "bag", true, "char", true, "bag", true, false, 0, true, false, "bag"])
+		p_nav, ["eq", 0, "stat", false, true, "train", true, "char", true, "train", true, false, 0, true, false, "bag"])
 
 	# 희귀도 테두리: 그림 둘레 검은 띠(0) + 바깥 희귀도 색(-1), 그림 도트와 겹치지 않는다. 얇게(up 2)는 픽셀 격자
 	var rg := PartyUI.ring_of("h")
@@ -2272,11 +2411,9 @@ func _inventory(room) -> void:
 	var has_coin := func() -> bool: return room.bubbles.lines_of("lead").any(func(l): return l.contains("엽전"))
 	var fg_end := [room.ui.mode, room.ui.gains.size(), room.ui.gain_title, room.gain_says.size() > 0, room.bag.size() - bag0, has_coin.call()]
 	_key(room, KEY_ESCAPE)
-	var fg_lv := [room.ui.mode, has_coin.call()]
-	_key(room, KEY_SPACE)   # 레벨이 올랐으면 스킬 고르기 다음에
 	var fg_after := [room.ui.mode, room.gain_says.is_empty(), has_coin.call()]
-	check("전투 중에 주운 장비는 말풍선만 · 끝나면 '전투에서 장비 2개를 얻었다' 상자 · 닫으면 레벨업 스킬 고르기 · 고르면 엽전·경험치 말풍선",
-		[fg_during, fg_end, fg_lv, fg_after], [["", 2, "싸움 쇠테봉을 얻었다!"], ["gain", 2, "전투에서 장비 2개를 얻었다", true, 2, false], ["lvup", false], ["", true, true]])
+	check("전투 중에 주운 장비는 말풍선만 · 끝나면 '전투에서 장비 2개를 얻었다' 상자 · 닫으면 엽전·경험치 말풍선(레벨업 고르기 창은 없다)",
+		[fg_during, fg_end, fg_after], [["", 2, "싸움 쇠테봉을 얻었다!"], ["gain", 2, "전투에서 장비 2개를 얻었다", true, 2, false], ["", true, true]])
 	room.bag = room.bag.filter(func(it): return not String(it.name).begins_with("싸움 "))
 	room.new_items = 0
 	room.enc_on = false
@@ -2287,8 +2424,6 @@ func _skill_view(room) -> void:
 	room.ui.close()
 	var m: Dictionary = room.party[0]
 	m.hp = m.max
-	m.picks = 0
-	m.offers = []
 	m.acts = ["swing", "hair", "rock"]
 	m.sk = {"stretch": "", "swing": "", "hair": "", "rock": ""}
 	m.pas = []
@@ -2357,8 +2492,6 @@ func _pull_view(room) -> void:
 	room.ui.close()
 	var m: Dictionary = room.party[0]
 	m.hp = m.max
-	m.picks = 0
-	m.offers = []
 	m.acts = ["pull"]
 	m.sk = {"stretch": "", "pull": "BAB"}
 	m.pas = []
