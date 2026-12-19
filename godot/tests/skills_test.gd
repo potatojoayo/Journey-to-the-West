@@ -386,7 +386,7 @@ func _passives() -> void:
 # ---------- 깨달음과 재료(기술창) ----------
 func _levelup() -> void:
 	var m := RoomDesign.new_member("wukong")
-	check("처음 배운 것: 고유 기술만 · 시작 깨달음 1(재료는 없다)", [m.sk, m.acts, m.pas, m.wis], [{"stretch": ""}, [], [], 1])
+	check("처음 배운 것: 고유 기술만 · 켠 액티브 없음 · 시작 깨달음 1(재료는 없다)", [m.sk, m.acts, m.on, m.pas, m.wis], [{"stretch": ""}, [], [], [], 1])
 	check("조합표: 액티브 열둘(주재료 셋 × 부재료 넷) · 패시브 열둘, 게임에 있는 것은 액티브 일곱 · 패시브 아홉",
 		[Skills.grid_list().size(), Skills.PAS_COST.size(),
 		Skills.grid_list().filter(func(r): return Skills.DEFS.has(r[0])).size(), Skills.PAS_COST.filter(func(p): return Skills.PASSIVES.has(p[0])).size()],
@@ -422,14 +422,23 @@ func _levelup() -> void:
 	check("동두철액은 현철 × 2, 익히면 done", [bag.iron, Skills.check(mp, bag, {"t": "pas", "id": "iron"}).state], [9 - 1 - 2, "done"])
 	Skills.train(mp, bag, {"t": "new", "id": "rock"})
 	Skills.train(mp, bag, {"t": "new", "id": "vault"})
+	check("배운 액티브는 켤 칸(넷)이 남았으면 바로 켠다(배운 차례 = 전투 스킬 칸 3~6 차례)", [mp.acts, Skills.on_list(mp), Skills.on_full(mp)],
+		[["swing", "hair", "rock", "vault"], ["swing", "hair", "rock", "vault"], true])
 	var swap := {"t": "new", "id": "swap"}
-	check("칸이 차면 새 액티브는 뺄 것이 있어야", [Skills.slots_full(mp), Skills.train(mp, bag, swap)], [true, false])
 	var w0: int = mp.wis
-	Skills.train(mp, bag, swap, "swing")
-	check("뺀 자리에 끼고 뺀 스킬의 강화는 사라진다(쓴 것은 돌아오지 않는다)", [mp.acts, mp.sk.has("swing"), mp.wis], [["swap", "hair", "rock", "vault"], false, w0 - 1])
+	var learned5 := Skills.train(mp, bag, swap)
+	check("액티브는 수 제한 없이 배운다: 다섯째는 배우되 켤 칸이 다 차 꺼 둔다(아무것도 빠지지 않는다)",
+		[learned5, mp.acts, Skills.on_list(mp), Skills.is_on(mp, "swap"), mp.sk.has("swing"), mp.wis], [true, ["swing", "hair", "rock", "vault", "swap"], ["swing", "hair", "rock", "vault"], false, true, w0 - 1])
+	var tg := [Skills.toggle(mp, "swap"), Skills.toggle(mp, "hair"), Skills.on_list(mp), Skills.toggle(mp, "swap"), Skills.on_list(mp),
+		Skills.toggle(mp, "stretch"), Skills.toggle(mp, "pull"), mp.acts.size()]
+	check("켜고 끄기(기술창 Enter): 다 찼으면 full · 끄면 뒤 칸이 당겨지고 · 켜면 맨 뒤 칸에 · 고유 기술 · 안 배운 것은 못 한다 · 배운 것은 그대로",
+		tg, ["full", "off", ["swing", "rock", "vault"], "on", ["swing", "rock", "vault", "swap"], "", "", 5])
+	var old := {"sk": {"stretch": "", "swing": "", "hair": "", "rock": "", "vault": "", "swap": ""}, "acts": ["swing", "hair", "rock", "vault", "swap"]}
+	Skills.start(old)
+	check("켠 목록이 없던 파티원은 배운 차례로 넷까지 켠다", Skills.on_list(old), ["swing", "hair", "rock", "vault"])
 	var groups := Skills.train_groups(mp)
-	check("기술창 묶음: 고유 기술 1 · 액티브 12(배운 것은 강화 줄) · 패시브 12",
-		[groups.map(func(g): return (g[1] as Array).size()), (groups[1][1] as Array).filter(func(o): return o.t == "up").size()], [[1, 12, 12], 4])
+	check("기술창 묶음: 고유 기술 1 · 액티브 12(배운 것은 강화 줄, 켜 둔 것도 꺼 둔 것도) · 패시브 12",
+		[groups.map(func(g): return (g[1] as Array).size()), (groups[1][1] as Array).filter(func(o): return o.t == "up").size()], [[1, 12, 12], 5])
 	var lv0: int = m.lv
 	var w1: int = m.wis
 	RoomDesign.gain_xp(m, RoomDesign.xp_need(1))

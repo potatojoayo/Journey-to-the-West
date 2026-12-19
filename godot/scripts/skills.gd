@@ -3,15 +3,16 @@ extends RefCounted
 ## 손오공 스킬 데이터: 고유 기술 늘어나라 여의봉! · 액티브 12종 · 패시브 11종과 강화(손오공 스킬.html의 게임 글 그대로).
 ## 이리오너라만 손오공 스킬 개편안 2.html을 따른다(스킬을 하나씩 써 보며 옮기는 중). 늘어나라 여의봉!의 강화는 아직 손오공 스킬.html 그대로.
 ## 규칙(무엇이 어떻게 맞나)은 Fight에, 여기는 이름 · 쿨타임 · 겨누는 법 · 설명 · 강화 글과 파티원 딕셔너리에 붙는 배운 것들만.
-## - 파티원 m: "sk" {스킬 id → 고른 강화 글자들("" · "A" · "AB" · "ABA")} · "acts" [낀 액티브 id, 칸 차례(ACTIVE_SLOTS까지)] · "pas" [패시브 id]
-##   고유 기술은 처음부터 sk에 있고 acts에는 없다. 액티브를 빼면 그 강화도 사라진다(sk에서 지운다)
+## - 파티원 m: "sk" {스킬 id → 고른 강화 글자들("" · "A" · "AB" · "ABA")} · "acts" [배운 액티브 id, 배운 차례(수 제한 없음)] ·
+##   "on" [켠 액티브 id, 전투 스킬 칸 3~6 차례(ACTIVE_SLOTS까지)] · "pas" [패시브 id]
+##   고유 기술은 처음부터 sk에 있고 acts에는 없다. 전투에서는 켠 액티브만 쓴다(전투 유닛 sk에도 켠 것만 넘긴다)
 ## - 강화: 스킬마다 3레벨, 레벨마다 A·B 중 하나(고르면 못 바꾼다). up(m, id, 레벨)이 그 레벨에서 고른 글자
 ## - 깨달음과 재료(깨달음과 스킬 조합.html): 레벨이 오르면 깨달음 1(파티원 "wis"), 재료는 파티 공용 주머니(RoomDesign.mats).
 ##   기술창에서 깨달음 1 + 재료로 배운다: 액티브 = 주재료(계통) + 부재료(쓰임) 각 1(GRID), 패시브 = PAS_COST,
 ##   강화 = 처음 배울 때 쓴 주재료 1·2·3개(늘어나라 여의봉!은 현철). 조합표에 있어도 게임에 아직 없는 기술은 이름만(준비 중)
 ## - aim(겨누는 법): dir 네 방향 · self 자기 둘레(자신·Enter) · cell 노란 칸 하나 · unit 요괴(분신) 하나 · cells2 빈 칸 둘(하나씩)
 
-const ACTIVE_SLOTS := 4
+const ACTIVE_SLOTS := 4   # 켤 수 있는 액티브 수(전투 스킬 칸 3~6). 배우는 수는 제한 없다
 const SIG := "stretch"
 
 ## id → {name, cd, aim, what(한 줄), desc, q[3](레벨마다 묻는 것), up[3] = [A 이름, A 글, B 이름, B 글]}
@@ -121,6 +122,8 @@ static func start(m: Dictionary) -> void:
 		m["sk"] = {SIG: ""}
 	if not m.has("acts"):
 		m["acts"] = []
+	if not m.has("on"):   # 켠 액티브가 없던 파티원: 배운 차례로 넷까지 켠다
+		m["on"] = (m.acts as Array).slice(0, ACTIVE_SLOTS)
 	if not m.has("pas"):
 		m["pas"] = []
 
@@ -322,7 +325,7 @@ static func ready_count(m: Dictionary, mats: Dictionary) -> int:
 	return n
 
 
-## 기술창에서 배운다: 깨달음 1과 재료를 쓰고 learn(pick = 강화면 "A"|"B", 칸이 찼으면 뺄 액티브 id). 못 하면 false
+## 기술창에서 배운다: 깨달음 1과 재료를 쓰고 learn(pick = 강화면 "A"|"B"). 못 하면 false
 static func train(m: Dictionary, mats: Dictionary, o: Dictionary, pick := "") -> bool:
 	if String(check(m, mats, o).state) != "ok":
 		return false
@@ -335,12 +338,35 @@ static func train(m: Dictionary, mats: Dictionary, o: Dictionary, pick := "") ->
 	return true
 
 
-## 액티브 칸이 다 찼나
-static func slots_full(m: Dictionary) -> bool:
-	return m.get("acts", []).size() >= ACTIVE_SLOTS
+## 켠 액티브(전투 스킬 칸 3~6 차례, 배운 것만)
+static func on_list(m: Dictionary) -> Array:
+	return (m.get("on", []) as Array).filter(func(id): return has(m, id))
 
 
-## 후보 하나를 배운다. pick = 강화면 "A"|"B", 새 액티브인데 칸이 차 있으면 뺄 액티브 id(그 강화도 사라진다)
+static func is_on(m: Dictionary, id: String) -> bool:
+	return on_list(m).has(id)
+
+
+## 켤 칸(ACTIVE_SLOTS)이 다 찼나
+static func on_full(m: Dictionary) -> bool:
+	return on_list(m).size() >= ACTIVE_SLOTS
+
+
+## 배운 액티브를 켜고 끈다. "on" 켰다(맨 뒤 칸에) · "off" 껐다(뒤 칸이 당겨진다) · "full" 켤 칸이 다 찼다 · "" 배운 액티브가 아니다
+static func toggle(m: Dictionary, id: String) -> String:
+	start(m)
+	if id == SIG or not (m.acts as Array).has(id):
+		return ""
+	if (m.on as Array).has(id):
+		m.on.erase(id)
+		return "off"
+	if on_full(m):
+		return "full"
+	m.on.append(id)
+	return "on"
+
+
+## 후보 하나를 배운다. pick = 강화면 "A"|"B". 새 액티브는 수 제한 없이 배우고, 켤 칸이 남았으면 바로 켠다
 static func learn(m: Dictionary, o: Dictionary, pick := "") -> bool:
 	start(m)
 	var id: String = o.id
@@ -348,15 +374,10 @@ static func learn(m: Dictionary, o: Dictionary, pick := "") -> bool:
 		"new":
 			if has(m, id):
 				return false
-			if slots_full(m):
-				var i: int = m.acts.find(pick)
-				if i < 0:
-					return false
-				m.sk.erase(pick)
-				m.acts[i] = id   # 뺀 자리에 낀다
-			else:
-				m.acts.append(id)
+			m.acts.append(id)
 			m.sk[id] = ""
+			if not on_full(m):
+				m.on.append(id)
 		"up":
 			if not has(m, id) or level(m, id) >= 3 or not pick in ["A", "B"]:
 				return false

@@ -1703,6 +1703,7 @@ func _gather_train(room) -> void:
 	var m: Dictionary = room.party[0]
 	m.sk = {"stretch": ""}
 	m.acts = []
+	m.on = []
 	m.pas = []
 	m.wis = 1
 	room.mats = {"iron": 1, "seal": 1}
@@ -1714,13 +1715,24 @@ func _gather_train(room) -> void:
 	_key(room, KEY_A)   # 그 왼쪽: 이리오너라(현철 + 부적)
 	var at_pull: Dictionary = sel_o.call()
 	_key(room, KEY_SPACE)
-	var learned := [m.acts, int(m.wis), room.mats, room.ui.msg, sel_o.call()]
+	var learned := [m.acts, m.on, int(m.wis), room.mats, room.ui.msg, sel_o.call()]
 	_key(room, KEY_SPACE)   # 이제 깨달음도 현철도 없다: 이리오너라(배운 기술 · 강화) 칸에서 Space면 까닭만
 	var why: String = room.ui.msg
+	_key(room, KEY_ENTER)   # 켜고 끄기: 배운 액티브 칸에서 Enter
+	var tog := [m.on.duplicate(), room.ui.msg]
+	_key(room, KEY_ENTER)
+	tog += [m.on.duplicate(), room.ui.msg]
+	_key(room, KEY_W)   # 고유 기술 칸에서 Enter는 Space와 같다(강화: 까닭만)
+	_key(room, KEY_ENTER)
+	tog += [m.on.duplicate(), room.ui.msg]
+	_key(room, KEY_S)
+	_key(room, KEY_A)
 	check("기술창(K): 배울 수 있는 첫 칸(고유 기술) · ↓ 바로 아래 바위 둔갑 · ← 이리오너라 · Space로 깨달음 1 + 현철 + 부적을 쓰고 배운다(칸은 강화로) · 다시 누르면 까닭",
 		[opened, below_sig, at_pull, learned, why],
 		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
-		[["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
+		[["pull"], ["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다 · 전투 3번 키", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
+	check("기술창 Enter: 배운 액티브를 끄고(전투에서 못 쓴다) 다시 켠다(전투 3번 키) · 고유 기술 칸에서는 Space와 같다",
+		tog, [[], "이리오너라를 껐다 · 전투에서 못 쓴다", ["pull"], "이리오너라를 켰다 · 전투 3번 키", ["pull"], "재료가 모자란다: 현철 1"])
 	# 재료 · 깨달음 기호: mat_icons.png에서 여덟(주재료 셋 · 부재료 넷 · 깨달음), 7×7, 모두 다르고 비어 있지 않다
 	var mat_ok := []
 	var mat_seen := {}
@@ -2077,7 +2089,7 @@ func _inventory(room) -> void:
 	# 기술 버튼: 캐릭터와 주머니 사이(펼친 비급, 밑에 K 키) · 지금 배울 수 있는 수만큼 금빛 뱃지(검은 숫자) · 누르면 기술창
 	var tb: HudButton = room.train_btn
 	var m0: Dictionary = room.party[0]
-	var keep_t := [m0.get("wis", 0), room.mats.duplicate(), m0.sk.duplicate(), m0.acts.duplicate(), m0.pas.duplicate()]
+	var keep_t := [m0.get("wis", 0), room.mats.duplicate(), m0.sk.duplicate(), m0.acts.duplicate(), m0.pas.duplicate(), m0.on.duplicate()]
 	m0.wis = 0
 	room.mats = {}
 	room._refresh_hud()
@@ -2087,6 +2099,7 @@ func _inventory(room) -> void:
 	m0.wis = 1
 	m0.sk = {"stretch": ""}
 	m0.acts = []
+	m0.on = []
 	m0.pas = []
 	room.mats = {"iron": 1, "seal": 1}
 	room._refresh_hud()
@@ -2100,6 +2113,7 @@ func _inventory(room) -> void:
 	m0.sk = keep_t[2]
 	m0.acts = keep_t[3]
 	m0.pas = keep_t[4]
+	m0.on = keep_t[5]
 	room._refresh_hud()
 	check("기술 버튼: 캐릭터 버튼과 주머니 버튼 사이(K 키), 같은 아래 끝, 배울 것이 없으면 뱃지 없음 · 있으면 그 수(여의봉 강화 · 이리오너라 = 2)만큼 금빛 뱃지에 검은 숫자 · 누르면 기술창(버튼은 숨는다)",
 		[t_now, t_open], [[true, "train", "K", 0, true, true, true, 2, true, true], ["train", false, true]])
@@ -2555,8 +2569,9 @@ func _skill_view(room) -> void:
 	room.ui.close()
 	var m: Dictionary = room.party[0]
 	m.hp = m.max
-	m.acts = ["swing", "hair", "rock"]
-	m.sk = {"stretch": "", "swing": "", "hair": "", "rock": ""}
+	m.acts = ["swing", "hair", "vault", "rock"]
+	m.on = ["swing", "hair", "rock"]   # 여의봉 넘기기는 배웠지만 꺼 둔다(전투에 없다)
+	m.sk = {"stretch": "", "swing": "", "hair": "", "vault": "", "rock": ""}
 	m.pas = []
 	room.enc_rng.seed = 11
 	room.start_fight()
@@ -2571,13 +2586,13 @@ func _skill_view(room) -> void:
 	var f: Fight = fv.fight
 	var h: Fight.Unit = f.hero()
 	var sb = fv.bar
-	var bar := [fv.slot_ids(), sb.slot(2).name, sb.slot(2).kind, sb.slot(2).lv, sb.slot(2).cd, sb.slot(5)]
+	var bar := [fv.slot_ids(), sb.slot(2).name, sb.slot(2).kind, sb.slot(2).lv, sb.slot(2).cd, sb.slot(5), h.sk.has("vault")]
 	_key(room, KEY_3)
 	var sw := [fv.aim, fv.aim_arg == h.cell, fv.keys.caps.map(func(c): return c[0] + " " + c[1])]
 	_key(room, KEY_ESCAPE)
 	sw.append(fv.aim)
-	check("스킬 칸: 1 찌르기 · 2 고유 기술 · 3~5 배운 액티브(휘두르기 · 털 분신 · 바위 둔갑, 액티브 Lv1 쿨 3) · 6 빈 칸 → 3 휘두르기는 손오공 칸을 골라 둔 채 겨눔(Space 확정 · Esc 취소)",
-		[bar, sw], [[["poke", "stretch", "swing", "hair", "rock"], "휘두르기", "액티브", 1, 3, null], ["swing", true, ["Space 확정", "Esc 취소"], ""]])
+	check("스킬 칸: 1 찌르기 · 2 고유 기술 · 3~5 켠 액티브(휘두르기 · 털 분신 · 바위 둔갑, 액티브 Lv1 쿨 3, 꺼 둔 여의봉 넘기기는 칸에도 전투 유닛에도 없다) · 6 빈 칸 → 3 휘두르기는 손오공 칸을 골라 둔 채 겨눔(Space 확정 · Esc 취소)",
+		[bar, sw], [[["poke", "stretch", "swing", "hair", "rock"], "휘두르기", "액티브", 1, 3, null, false], ["swing", true, ["Space 확정", "Esc 취소"], ""]])
 	var hp_rk: int = h.hp
 	_key(room, KEY_5)
 	_key(room, KEY_SPACE)
@@ -2624,6 +2639,7 @@ func _pull_view(room) -> void:
 	var m: Dictionary = room.party[0]
 	m.hp = m.max
 	m.acts = ["pull"]
+	m.on = ["pull"]
 	m.sk = {"stretch": "", "pull": "BAB"}
 	m.pas = []
 	room.enc_rng.seed = 11

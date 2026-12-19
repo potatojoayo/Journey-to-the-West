@@ -1339,11 +1339,11 @@ func can_act() -> bool:
 	return not busy and done == ""
 
 
-## 스킬 칸에 놓인 것: 1 찌르기 · 2 고유 기술 · 3~6 배운 액티브(동료 창의 차례)
+## 스킬 칸에 놓인 것: 1 찌르기 · 2 고유 기술 · 3~6 켠 액티브(기술창에서 켠 차례, Skills.on_list)
 func slot_ids() -> Array:
 	var out := ["poke", "stretch"]
 	var h := fight.hero()
-	for id in room.party[0].get("acts", []):
+	for id in Skills.on_list(room.party[0]):
 		if h.sk.has(id) and out.size() < 2 + Skills.ACTIVE_SLOTS:
 			out.append(id)
 	return out

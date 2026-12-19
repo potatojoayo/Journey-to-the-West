@@ -2467,7 +2467,7 @@ static func xp_need(lv: int) -> int:
 static func new_member(id: String) -> Dictionary:
 	var mx: int = CHAR_HP[id]
 	var m := {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}, "pts": 0, "ups": {}, "wis": START_WIS}
-	Skills.start(m)   # 배운 스킬: 고유 기술만(sk · acts · pas)
+	Skills.start(m)   # 배운 스킬: 고유 기술만(sk · acts · on · pas)
 	return m
 
 
@@ -2944,6 +2944,9 @@ func start_fight(shade: HuntArt = null) -> void:
 	h.fx["sd"] = int(h.fx.get("sd", 0)) + Items.up_of(m, "atk")   # 능력치 점 공격 +1은 스킬 직접 피해도 +1
 	Skills.start(m)
 	h.sk = m.sk.duplicate()
+	for id in h.sk.keys():   # 전투에는 켠 액티브만(꺼 둔 것은 이 전투에서 못 쓴다)
+		if id != Skills.SIG and not Skills.is_on(m, id):
+			h.sk.erase(id)
 	h.pas = m.pas.duplicate()
 	_use_charms(h)
 	h.face = DIRS[facing]
