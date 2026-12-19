@@ -1271,7 +1271,7 @@ func _tab_rect(i: int, chosen := false) -> Rect2:
 
 
 ## 왼쪽 책갈피 셋(위에서 캐릭터 · 기술 · 주머니): 오른쪽 아래 버튼과 같은 그림(3배) + 이름. 왼쪽 귀퉁이는 한 도트 깎는다.
-## 지금 창은 쪽과 같은 바탕 · 밝은 테두리(오른쪽은 열려 쪽에 이어진다) · 크림 이름, 다른 것은 짧고 어둡게.
+## 바탕은 모두 쪽과 같은 색. 지금 창은 길게 · 밝은 테두리(오른쪽은 열려 쪽에 이어진다) · 크림 이름, 다른 것은 짧고 흐린 테두리 · 흐린 그림과 이름.
 ## 커서가 책갈피에 있으면 지금 창 책갈피에 꺾쇠. 남은 능력치 점은 캐릭터에 붉은 뱃지, 배울 수 있는 수는 기술에 금빛 뱃지(버튼과 같다)
 func _tabs() -> void:
 	var font := get_theme_default_font()
@@ -1284,7 +1284,7 @@ func _tabs() -> void:
 		var k: String = TABS[i]
 		var on: bool = mode == k
 		var r := _tab_rect(i, on)
-		var bg := Color(room.pcol(0), on_a) if on else Color(FightView.slot_col(room), PANE_A)
+		var bg := Color(room.pcol(0), on_a)   # 바탕은 모두 쪽과 같다(고른 것은 길이 · 테두리 · 글로 가른다)
 		if on and on_tab:
 			bg = FightView.sel_col(room)
 		var x := r.position.x
