@@ -1812,9 +1812,13 @@ func _gather_train(room) -> void:
 		mb.pressed = true
 		mb.position = at
 		ui._gui_input(mb)
-	var t_rs := [ui._tab_rect(0), ui._tab_rect(1, true), ui._tab_rect(2)]
-	sl += [t_rs[1].size.x > t_rs[0].size.x, t_rs[1].end.x == ui._origin().x and t_rs[0].end.x == ui._origin().x, t_rs[0].end.y < t_rs[1].position.y]
-	click.call(t_rs[2].get_center())
+	var strip: Array = ui._strip()
+	var srs := {}
+	for it in strip:
+		srs[it.key] = it.r
+	sl += [strip.map(func(it): return it.key), srs.train.size.x > srs.char.size.x, srs["face:0"].size.x > srs.train.size.x,
+		strip.all(func(it): return it.r.end.x == ui._origin().x), srs["face:0"].end.y < srs.char.position.y and srs.char.end.y < srs.train.position.y, srs.bag.end.y > vs.y - 20]
+	click.call(srs.bag.get_center())
 	sl += [ui.mode, ui.slide]
 	click.call(Vector2(ui._origin().x + 40, 200))   # 쪽 안을 눌러도 창은 그대로
 	sl.append(ui.mode)
@@ -1829,8 +1833,42 @@ func _gather_train(room) -> void:
 	_key(room, KEY_ESCAPE)
 	check("세 창은 화면 전체(왼쪽 책갈피 %d 오른쪽, 두 칸) · 열면 왼쪽 칸은 왼쪽 밖, 오른쪽 칸은 오른쪽 밖에서 들어와 제자리 · 지금 창 책갈피가 더 길고 셋 다 쪽 왼쪽 끝에 붙어 위에서부터 · 주머니 책갈피를 누르면 주머니(미끄러지지 않는다) · 쪽 안을 눌러도 그대로 · C로 바꿔도 그대로 · 열려 있는 동안 작은 지도 · 요기는 숨는다 · 닫으면 바로 방으로(HUD · 작은 지도) 돌아오고 창은 양쪽으로 빠진 뒤 사라진다 · 상인 창은 가운데 상자 그대로" % PartyUI.TAB_W,
 		sl, [true, true, true, true, false, false, 0.0, Vector2(PartyUI.TAB_W, PartyUI.TOP), float(PartyUI.TAB_W + int((vs.x - PartyUI.TAB_W) / 2.0)), [int(vs.x) - PartyUI.TAB_W, int(vs.y) - PartyUI.TOP, int((vs.x - PartyUI.TAB_W) / 2.0)], true,
-		true, true, true, "bag", 0.0, "bag", "char", 0.0,
+		["face:0", "char", "train", "bag"], true, true, true, true, true, "bag", 0.0, "bag", "char", 0.0,
 		"", true, true, "char", true, true, "", false, 1.0, false, PartyUI.BOX_W, true])
+	# 책갈피는 사람 기준: 동료 둘이면 위에서 손오공 얼굴 · 능력 · 기술 · 저팔계 얼굴, 맨 아래 따로 주머니. ↑↓는 줄을 따라(얼굴이면 그 동료로, 창은 그대로) ·
+	# Q/E도 동료 바꾸기(커서가 얼굴이면 얼굴도 따라간다) · 얼굴을 누르면 그 동료(주머니 창이었으면 그 동료의 능력 쪽)
+	room.party.append(RoomDesign.new_member("bajie"))
+	ui.open_train(0, true)
+	var bk := [ui._strip().map(func(it): return it.key), ui._tab_cur()]
+	_key(room, KEY_S)
+	bk += [ui.mi, ui.mode, ui._tab_cur(), ui._strip().map(func(it): return it.key)]
+	_key(room, KEY_S)
+	bk += [ui.mi, ui.mode, ui._tab_cur()]
+	_key(room, KEY_W)
+	_key(room, KEY_W)
+	bk += [ui.mi, ui.mode, ui._tab_cur()]
+	_key(room, KEY_E)
+	bk += [ui.mi, ui._tab_cur(), ui.on_tab]
+	_key(room, KEY_SPACE)
+	bk += [ui.on_tab, ui.mode]
+	var f0: Rect2 = ui._strip().filter(func(it): return it.key == "face:0")[0].r
+	click.call(f0.get_center())
+	bk += [ui.mi, ui.mode]
+	_key(room, KEY_I)
+	var f1: Rect2 = ui._strip().filter(func(it): return it.key == "face:1")[0].r
+	click.call(f1.get_center())
+	bk += [ui.mode, ui.mi]
+	_key(room, KEY_ESCAPE)
+	room.party.pop_back()
+	check("책갈피는 사람 기준: 얼굴 · 고른 동료 밑에 능력 · 기술 · 다음 동료 얼굴 · 주머니 · ↓ 저팔계 얼굴(저팔계의 기술 쪽, 저팔계 밑으로 펼친다) · ↓ 저팔계 능력 · ↑↑ 손오공 얼굴(능력 쪽 그대로) · E 저팔계(커서도) · Space 쪽으로 · 손오공 얼굴을 누르면 손오공 · 주머니 창에서 저팔계 얼굴을 누르면 저팔계 능력",
+		bk, [["face:0", "char", "train", "face:1", "bag"], "train",
+			1, "train", "face:1", ["face:0", "face:1", "char", "train", "bag"],
+			1, "char", "char",
+			0, "char", "face:0",
+			1, "face:1", true,
+			false, "char",
+			0, "char",
+			"char", 1])
 
 
 func _key(room, k: Key) -> void:
