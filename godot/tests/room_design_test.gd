@@ -1960,6 +1960,30 @@ func _inventory(room) -> void:
 	room.player_cell = lc
 	here.clear()
 	room._sync_loot()
+	# 뛰는 중에 찌르면: 뛰는 그림 그대로 여의봉만 따로 나오지 않고, 내려앉으면 서서 찌른다. 찌르는 동안은 누르고 있어도 다음 칸으로 안 뛰고, 끝나면 이어 뛴다
+	room.place_player(lc)
+	room.swing_t = 0.0
+	var hd := Vector2i.ZERO
+	for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+		if room.walkable(lc + d) and room.walkable(lc + d * 2) and not room.obj_cells.has(lc + d) and not room.box_sprites.has(lc + d) and not room.gather_sprites.has(lc + d):
+			hd = d
+			break
+	var hop_ok: bool = room._start_hop(hd)
+	room.tick(hd, room.HOP_T * 0.4)
+	var hop_mid := [hop_ok, room.swing(), room.swing_wait, room.thrusting, room.pose_row, room.world.get_children().any(func(n): return n is RoomDesign.StaffArt)]
+	room.tick(hd, room.HOP_T)
+	var landed := [room.hop_t < 0.0, room.player_cell == lc + hd, room.swing_wait, room.thrusting, room.step_row == room.ROW_THRUST, room.world.get_children().any(func(n): return n is RoomDesign.StaffArt)]
+	room.tick(hd, 0.1)
+	var held_still := [room.hop_t < 0.0, room.player_cell == lc + hd, room.step_row == room.ROW_THRUST]
+	var tw1 := 0.0
+	while tw1 < 0.3:
+		await process_frame
+		tw1 += root.get_process_delta_time()
+	room.tick(hd, 0.01)
+	check("뛰는 중에 찌르기: 그때는 미뤄 두고(여의봉 · 찌르는 자세 없음) 내려앉으면 서서 찌른다 · 찌르는 동안은 누르고 있어도 안 뛰고, 끝나면 이어 뛴다",
+		[hop_mid, landed, held_still, room.thrusting, room.hop_t >= 0.0, room.player_cell == lc + hd * 2],
+		[[true, false, true, false, -1, false], [true, true, false, true, true, true], [true, true, true], false, true, true])
+	room.place_player(lc)
 	room.enc_next = keep_enc
 	# 궤짝: 주머니가 가득하면 열지 않고 둔다(할 일 남음) · 자리가 있으면 셋 중 하나를 Space로 가져간다(바로 끼지 않는다)
 	var cc: Vector2i = room.player_cell + Vector2i(1, 0)

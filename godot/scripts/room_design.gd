@@ -1720,10 +1720,16 @@ func tick(d: Vector2i, delta: float) -> void:
 			_landed()
 			if fight_view != null:
 				d = Vector2i.ZERO   # 숨은 요괴가 나왔다: 누르고 있어도 더 걷지 않는다
+			if swing_wait:   # 뛰는 중에 누른 찌르기
+				swing_wait = false
+				if not ui_blocking():
+					swing()
 		elif land_t > 0.0:
 			var u := minf(left, land_t)
 			land_t -= u
 			left -= u
+		elif thrusting:   # 찌르는 동안은 서서(누르고 있던 방향은 찌르기가 끝나면 이어 뛴다)
+			break
 		else:
 			var nxt := d if d != Vector2i.ZERO else queued
 			queued = Vector2i.ZERO
@@ -1751,10 +1757,11 @@ func idle_row(t: float) -> int:
 	return ROW_BREATH if int((t - IDLE_DELAY) / BREATH) % 2 == 1 else 0
 
 
-## 손오공을 c칸에 바로 세운다(뛰기·디딤·미뤄 둔 방향 모두 멈춤)
+## 손오공을 c칸에 바로 세운다(뛰기·디딤·미뤄 둔 방향 · 미뤄 둔 찌르기 모두 멈춤)
 func place_player(c: Vector2i) -> void:
 	player_cell = c
 	hop_t = -1.0
+	swing_wait = false
 	land_t = 0.0
 	idle_t = 0.0
 	queued = Vector2i.ZERO
@@ -2543,6 +2550,8 @@ var fight_shade := -1     # 지금 싸우는 그림자의 자리 번호(그림�
 var shade_rng := RandomNumberGenerator.new()
 var shade_told := false   # 그림자를 처음 봤을 때 한 번 알려 준다
 var swing_t := 0.0        # 휘두르는 중(남은 초). 이 동안은 다시 못 휘두른다
+var swing_wait := false   # 뛰는 중에 누른 찌르기: 칸에 내려앉으면 바로 찌른다(서서 찌르는 것과 같은 모습)
+var thrusting := false    # 밖에서 찌르는 모션 중(_thrust): 이 동안은 다음 칸으로 뛰지 않는다
 var fight_view: FightView # 싸우는 중이면 전투 화면
 var fight_elite := false
 var fight_stage := 1
@@ -2831,6 +2840,7 @@ func shade_moved(s: HuntArt) -> void:
 ## 찌르기 모션(FightView._pose + _lunge와 같다): 두 손으로 여의봉을 내민 자세(ROW_THRUST)로 d쪽으로 LUNGE픽셀
 ## 0.06초에 내밀었다 0.09초에 돌아오고, 그동안 여의봉이 앞 칸까지 늘어났다 줄어든다(StaffArt). 끝나면 서 있는 자세로
 func _thrust(d: Vector2i) -> void:
+	thrusting = true
 	pose_row = ROW_THRUST
 	step_row = ROW_THRUST
 	_show_frame()
@@ -2843,6 +2853,7 @@ func _thrust(d: Vector2i) -> void:
 	tw.tween_property(wk_sprite, "position", Vector2.ZERO, 0.09)
 	tw.tween_interval(StaffArt.OUT_T + StaffArt.HOLD_T + StaffArt.IN_T - 0.15)
 	tw.tween_callback(func():
+		thrusting = false
 		pose_row = -1
 		step_row = 0
 		_show_frame())
@@ -2869,6 +2880,10 @@ func shade_in_front() -> bool:
 func swing() -> bool:
 	if swing_t > 0.0 or fight_view != null or starting_fight or not in_map(player_cell):
 		return false
+	if hop_t >= 0.0:   # 뛰는 중: 내려앉으면 찌른다(뛰는 그림에 찌르는 여의봉만 따로 나오지 않게)
+		swing_wait = true
+		return false
+	swing_wait = false
 	swing_t = SWING_T
 	_thrust(DIRS[facing])
 	var s := shade_front()
