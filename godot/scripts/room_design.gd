@@ -3790,6 +3790,9 @@ func _refresh_hud() -> void:
 		# 전투 동안: 파티·엽전 HUD를 숨기고(체력은 손오공 머리 위에), 알림 글은 화면 폭 가운데·스킬 칸 위로
 		var fighting := fight_view != null
 		party_hud.visible = not fighting and not full_map.visible and not (ui != null and ui.is_open())
+		if room_map != null:   # 세 창(화면 전체 반투명 쪽)이 떠 있으면 작은 지도 · 요기도 숨긴다: 쪽 뒤에는 방만 비친다
+			room_map.visible = not full_map.visible and not (ui != null and ui.is_open() and ui.full())
+			yogi_hud.visible = room_map.visible
 		bag_btn.refresh()
 		train_btn.refresh()
 		char_btn.refresh()

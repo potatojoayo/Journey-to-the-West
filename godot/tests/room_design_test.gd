@@ -1720,7 +1720,7 @@ func _gather_train(room) -> void:
 		[opened, below_sig, at_pull, learned, why],
 		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
 		[["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
-	# 격자 이동: ↓↓↓ 독니 줄 · ↓ 패시브 첫 줄(가장 가까운 칸) · ↑ 다시 독니 줄 · 맨 위에서 ↑ 탭 줄
+	# 격자 이동: ↓↓↓ 독니 줄 · ↓ 패시브 첫 줄(가장 가까운 칸) · ↑ 다시 독니 줄 · 맨 위에서 ↑ 그대로 · 맨 왼쪽에서 ← 책갈피 · → 돌아온다
 	var nav := []
 	for k in [KEY_S, KEY_S, KEY_S, KEY_S]:
 		_key(room, k)
@@ -1732,9 +1732,12 @@ func _gather_train(room) -> void:
 	nav += [sel_o.call().id, room.ui.on_tab]
 	_key(room, KEY_W)
 	nav.append(room.ui.on_tab)
-	_key(room, KEY_S)
-	check("기술창 이동: 이리오너라 ↓ 여의봉 넘기기 · 휘두르기 · 난타 · ↓ 패시브에서 가장 가까운 노려 찌르기 · ↑ 난타 · ↑↑↑↑ 고유 기술 · 거기서 ↑ 탭 줄",
-		nav, ["vault", "swing", "난타", "aimpoke", "난타", "stretch", false, true])
+	_key(room, KEY_A)
+	nav.append(room.ui.on_tab)
+	_key(room, KEY_D)
+	nav += [room.ui.on_tab, sel_o.call().id, room.ui.mode]
+	check("기술창 이동: 이리오너라 ↓ 여의봉 넘기기 · 휘두르기 · 난타 · ↓ 패시브에서 가장 가까운 노려 찌르기 · ↑ 난타 · ↑↑↑↑ 고유 기술 · ↑ 그대로 · ← 책갈피 · → 고유 기술로",
+		nav, ["vault", "swing", "난타", "aimpoke", "난타", "stretch", false, false, true, false, "stretch", "train"])
 	# 강화 가지: 고유 기술에서 Space면 가지로(다음 강 A에 커서) · → B · Esc 돌아가기 · 다시 Space → → Space면 1강 B
 	m.wis = 1
 	room.mats = {"iron": 1}
@@ -1761,6 +1764,39 @@ func _gather_train(room) -> void:
 	tabs.append(room.ui.mode)
 	check("Tab은 다음 창으로(기술 → 주머니 → 캐릭터 → 기술), Esc로 닫는다", tabs, ["bag", "char", "train", ""])
 	room.mats = {}
+	# 세 창은 화면 전체(왼쪽 책갈피 자리 오른쪽을 두 칸으로) · 새로 열면 오른쪽에서 스윽 · 셋 사이를 오가면 미끄러지지 않는다 · 책갈피를 누르면 그 창 · 닫으면 오른쪽으로 빠진다
+	await create_timer(PartyUI.SLIDE_T + 0.1).timeout
+	var ui: PartyUI = room.ui
+	var vs: Vector2 = ui._vs()
+	_key(room, KEY_K)
+	var sl := [ui.full(), ui.slide_x > vs.x * 0.5, room.room_map.visible, room.yogi_hud.visible]
+	await create_timer(PartyUI.SLIDE_T + 0.1).timeout
+	sl += [ui.slide_x, ui._origin(), [ui.PW, ui.PH, ui.HALF], ui.LIST_VIEW > PartyUI.BOX_H - 44 or vs.y < PartyUI.BOX_H + PartyUI.TOP + 44]
+	var click := func(at: Vector2) -> void:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = true
+		mb.position = at
+		ui._gui_input(mb)
+	var t_rs := [ui._tab_rect(0), ui._tab_rect(1, true), ui._tab_rect(2)]
+	sl += [t_rs[1].size.x > t_rs[0].size.x, t_rs[1].end.x == ui._origin().x and t_rs[0].end.x == ui._origin().x, t_rs[0].end.y < t_rs[1].position.y]
+	click.call(t_rs[2].get_center())
+	sl += [ui.mode, ui.slide_x]
+	click.call(Vector2(ui._origin().x + 40, 200))   # 쪽 안을 눌러도 창은 그대로
+	sl.append(ui.mode)
+	_key(room, KEY_C)
+	sl += [ui.mode, ui.slide_x]
+	_key(room, KEY_ESCAPE)
+	sl += [ui.mode, room.party_hud.visible, room.room_map.visible, ui._out_mode, ui.visible, ui.mouse_filter == Control.MOUSE_FILTER_IGNORE]
+	await create_timer(PartyUI.SLIDE_T + 0.1).timeout
+	sl += [ui._out_mode, ui.visible, ui.slide_x]
+	room.ui.open_shop([])
+	sl += [ui.full(), ui.PW, ui._origin().x > 0.0]
+	_key(room, KEY_ESCAPE)
+	check("세 창은 화면 전체(왼쪽 책갈피 %d 오른쪽, 두 칸) · 열면 오른쪽 끝에서 들어와 제자리 · 지금 창 책갈피가 더 길고 셋 다 쪽 왼쪽 끝에 붙어 위에서부터 · 주머니 책갈피를 누르면 주머니(미끄러지지 않는다) · 쪽 안을 눌러도 그대로 · C로 바꿔도 그대로 · 열려 있는 동안 작은 지도 · 요기는 숨는다 · 닫으면 바로 방으로(HUD · 작은 지도) 돌아오고 창은 오른쪽으로 빠진 뒤 사라진다 · 상인 창은 가운데 상자 그대로" % PartyUI.TAB_W,
+		sl, [true, true, false, false, 0.0, Vector2(PartyUI.TAB_W, PartyUI.TOP), [int(vs.x) - PartyUI.TAB_W, int(vs.y) - PartyUI.TOP, int((vs.x - PartyUI.TAB_W) / 2.0)], true,
+		true, true, true, "bag", 0.0, "bag", "char", 0.0,
+		"", true, true, "char", true, true, "", false, vs.x, false, PartyUI.BOX_W, true])
 
 
 func _key(room, k: Key) -> void:
@@ -2058,20 +2094,22 @@ func _inventory(room) -> void:
 	var p_nav := [room.ui.focus, room.ui.idx]
 	_key(room, KEY_W)
 	p_nav += [room.ui.focus, room.ui.on_tab]
-	_key(room, KEY_W)
+	_key(room, KEY_W)   # 능력치 줄에서 ↑: 그대로(위에 탭 줄은 없다)
 	p_nav += [room.ui.on_tab]
-	_key(room, KEY_D)   # 탭 줄에서 →: 기술창(탭은 캐릭터 · 기술 · 주머니), 커서는 탭 줄에
+	_key(room, KEY_A)   # 맨 왼쪽 능력치에서 ←: 왼쪽 책갈피로
+	p_nav += [room.ui.on_tab]
+	_key(room, KEY_S)   # 책갈피에서 ↓: 기술창(위에서 캐릭터 · 기술 · 주머니), 커서는 책갈피에
 	p_nav += [room.ui.mode, room.ui.on_tab]
-	_key(room, KEY_A)   # ← 캐릭터 창
+	_key(room, KEY_W)   # ↑ 캐릭터 창
 	p_nav += [room.ui.mode, room.ui.on_tab]
-	_key(room, KEY_TAB)   # 탭 줄에서 Tab: 다음 창(기술), 커서는 탭 줄에
+	_key(room, KEY_TAB)   # 책갈피에서 Tab: 다음 창(기술), 커서는 책갈피에
 	p_nav += [room.ui.mode, room.ui.on_tab]
 	_key(room, KEY_TAB)   # 한 번 더: 주머니 창
-	_key(room, KEY_S)   # ↓ 목록으로
+	_key(room, KEY_D)   # → 목록으로
 	p_nav += [room.ui.on_tab, room.ui.idx]
-	_key(room, KEY_W)   # 맨 위 줄에서 ↑ 탭 줄로
+	_key(room, KEY_A)   # 목록에서 ← 책갈피로
 	p_nav += [room.ui.on_tab]
-	_key(room, KEY_SPACE)   # 탭 줄에서 Space: 목록으로(끼지 않는다)
+	_key(room, KEY_SPACE)   # 책갈피에서 Space: 목록으로(끼지 않는다)
 	p_nav += [room.ui.on_tab, room.ui.mode]
 	_key(room, KEY_ESCAPE)
 	pm["pts"] = pts_keep[0]
@@ -2080,8 +2118,8 @@ func _inventory(room) -> void:
 	check("고비 레벨: Lv 5·10에 능력치 점 하나씩(Lv 2~11) · 캐릭터 버튼 뱃지 · C로 열면 능력치 줄 · → 두 번 이동, Space 한 번은 묻고 두 번이면 이동 +1(공격은 그대로, 점·뱃지 없어짐) · 점이 없으면 다음 고비 레벨 안내 · X는 되돌리지 않는다",
 		[lv_pts, p_hud, p_open, p_first, p_up, p_none, p_x],
 		[[0, 0, 0, 1, 1, 1, 1, 1, 2, 2], [1, true], ["char", "stat", 0, false], [2, 1, true], [0, 1, 0, true, 0, 0], true, true])
-	check("커서: 능력치 ↓ 장비 맨 위 · ↑ 능력치 · ↑ 탭 줄 · ←→·Tab은 탭 줄에 둔 채 창을 바꾼다 · 주머니 맨 위 줄 ↑ 탭 줄 · ↓·Space로 목록에",
-		p_nav, ["eq", 0, "stat", false, true, "train", true, "char", true, "train", true, false, 0, true, false, "bag"])
+	check("커서: 능력치 ↓ 장비 맨 위 · ↑ 능력치 · ↑ 그대로 · ← 왼쪽 책갈피 · ↑↓·Tab은 책갈피에 둔 채 창을 바꾼다 · →·Space로 쪽에 · 주머니 목록에서 ← 책갈피",
+		p_nav, ["eq", 0, "stat", false, false, true, "train", true, "char", true, "train", true, false, 0, true, false, "bag"])
 
 	# 희귀도 테두리: 그림 둘레 검은 띠(0) + 바깥 희귀도 색(-1), 그림 도트와 겹치지 않는다. 얇게(up 2)는 픽셀 격자
 	var rg := PartyUI.ring_of("h")
@@ -2096,11 +2134,14 @@ func _inventory(room) -> void:
 		[true, true, false, true, true, 7, 4])
 	# 목록 창(주머니·상인) 스크롤: 장비 20줄 · '소모품' 제목 · 2줄. 고른 줄이 보이게(소모품 첫 줄이면 제목까지), 끝은 넘지 않는다
 	var lay: Dictionary = room.ui._two_list(Items.BAG_N, 2)
+	var view_keep: int = room.ui.LIST_VIEW
+	room.ui.LIST_VIEW = PartyUI.BOX_H - 30 - 14   # 보이는 높이 360(상자 창 크기)으로 셈한다. 세 창은 화면 높이를 따른다
 	var sc := []
 	var sc_at := 0
 	for i in [14, 15, 20, 21, 0]:
 		sc_at = room.ui._fit_scroll(sc_at, lay, i, Items.BAG_N)
 		sc.append(sc_at)
+	room.ui.LIST_VIEW = view_keep
 	var lay0: Dictionary = room.ui._two_list(0, 0)
 	check("목록 창 스크롤: 줄 14까지는 그대로 · 15 → 22 · 소모품 첫 줄은 제목까지(166) · 끝(190) · 맨 위로 0 / 둘 다 비면 빈 글 두 줄 자리",
 		[sc, lay.head, lay.end, lay0.head, lay0.end], [[0, 22, 166, 190, 0], 480, 550, 24, 68])
