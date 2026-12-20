@@ -1639,22 +1639,37 @@ func _train_pas(room) -> void:
 	var m: Dictionary = room.party[0]
 	var keep := [(m.get("acts", []) as Array).duplicate(), m.get("wis", 0), room.mats.duplicate()]
 	room.ui.open_train(0)
-	var foot: float = room.ui._vs().y - 52
-	var fits := func() -> Array:
-		var sl: Array = room.ui._tr_slots()
+	var fits := func(ui: PartyUI) -> Array:
+		var foot := ui._vs().y - PartyUI.FOOT_FROM_BOTTOM
+		var sl := ui._tr_slots()
 		var bad := []
 		for i in sl.size():
 			var a: Rect2 = sl[i].r
-			if a.end.y > foot - 4:
+			if a.end.y > foot - 8:
 				bad.append(["foot", i])
 			for j in range(i + 1, sl.size()):
 				if a.intersects(sl[j].r):
 					bad.append([i, j])
 		var pas: Array = sl.filter(func(x): return x.kind == "pas")
 		return [bad, pas.size(), pas.all(func(x): return x.r.size.y >= 27.0)]
-	var plain: Array = fits.call()
-	m.acts = keep[0] + ["slam", "stomp", "ram", "throw", "needle"]
-	var crowded: Array = fits.call()
+	var plain: Array = fits.call(room.ui)
+	var extra := ["slam", "stomp", "ram", "throw", "needle"]
+	m.acts = keep[0] + extra
+	var crowded: Array = fits.call(room.ui)
+	# 실행 창이 커도 최소 해상도에서 조합표 밖 기술이 0·1·2줄일 때를 따로 확인한다.
+	var vp := SubViewport.new()
+	vp.size = Vector2i(800, 450)
+	room.add_child(vp)
+	var small := PartyUI.new(room)
+	vp.add_child(small)
+	small.mode = "train"
+	var layouts := []
+	for count in [0, 1, 5]:
+		m.acts = extra.slice(0, count)
+		layouts.append(fits.call(small))
+	check("기술창 800×450: 패시브 12칸과 추가 기술이 버튼 위 8픽셀 안쪽에 들어간다",
+		[small._vs(), layouts], [Vector2(800, 450), [[[], 12, true], [[], 12, true], [[], 12, true]]])
+	vp.free()
 	m.acts = keep[0]
 	m.wis = 1
 	room.mats = {"seal": 1}

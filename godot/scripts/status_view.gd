@@ -243,7 +243,7 @@ func _footer() -> void:
 			entries.append(secondary)
 		if primary != "":
 			entries.append([KEY_SPACE, "Space", primary])
-	var y := ui._vs().y - 52
+	var y := ui._vs().y - PartyUI.FOOT_FROM_BOTTOM
 	# 왼쪽 칸에는 오가는 키(닫기 · 다음 창 · 고르기), 오른쪽 칸에는 지금 고른 것에 하는 일. 벌어질 때는 저마다 제 칸과 함께 움직인다
 	var split := 3 if back == false else 2
 	buttons(Rect2(left.position.x - 16, y, ui.HALF - 2, 40), entries.slice(0, split))
@@ -812,8 +812,9 @@ func _skills() -> void:
 		var cy: float = slots[1 + j * 3].r.get_center().y
 		PartyUI.icon(ui, Vector2(x, cy - 7), PartyUI.mat_rows(mat), 2, room, 7, n == 0)
 		_text(x + PartyUI.MAT_ICON_W, cy + 5, "%s %d" % [Skills.MAT_NAME[mat], n], fg if n > 0 else dim)
-	var pas_top: float = slots[13].r.position.y
-	_rule(x, pas_top - 12, left.size.x, "패시브", "익힌 기술 %d" % (m.get("pas", []) as Array).size())
+	var pas_index := 1 + Skills.SUBS.size() * Skills.MAINS.size()
+	var title_y := roundf((slots[pas_index - 1].r.end.y + slots[pas_index].r.position.y) / 2) + 5
+	_rule(x, title_y, left.size.x, "패시브", "익힌 기술 %d" % (m.get("pas", []) as Array).size())
 	for i in slots.size():
 		_cell(slots[i], i)
 	_skill_detail(slots[ui.tr_sel].o)
@@ -868,7 +869,7 @@ func _cell(s: Dictionary, i: int) -> void:
 			_text(rx, r.position.y + 16, Skills.tier(lv), gold if lv > 0 else soft, 2)
 		"act":
 			var cx := r.get_center().x
-			_text(cx, r.position.y + 15, nm, name_col, 1)
+			_text(cx, r.position.y + roundf(r.size.y * 0.4), nm, name_col, 1)
 			var sub := ""
 			var sub_col := soft
 			if st == "soon":
@@ -891,7 +892,7 @@ func _cell(s: Dictionary, i: int) -> void:
 			else:
 				sub = "재료 부족"
 				sub_col = loss.lerp(base, 0.3)
-			_small(cx, r.position.y + 30, sub, sub_col, 1)
+			_small(cx, r.end.y - 7, sub, sub_col, 1)
 			if key > 0:
 				_num(Vector2(r.position.x + 4, r.end.y - 16), key)
 		"pas":   # 액티브 칸처럼 이름 밑에 한 줄: 익힌 것은 '익힘', 아니면 드는 재료 기호(모자란 것은 흐리게)와 상태

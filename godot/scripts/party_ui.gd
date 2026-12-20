@@ -39,6 +39,7 @@ const SHOP_ROW := 24         # 목록 창(상인·주머니) 한 줄 높이(칸 
 var LIST_VIEW := BOX_H - 30 - 14   # 목록이 보이는 높이(위 제목 줄 30, 아래 세모 자리 14)
 const TAB_W := 58            # 세 창 왼쪽 책갈피 자리 폭(쪽은 그 오른쪽부터)
 const TOP := 8               # 세 창 맨 위 여백
+const FOOT_FROM_BOTTOM := 52.0   # 화면 아래부터 세 창의 버튼 줄 위 끝까지
 const TAB_Y := 14            # 첫 책갈피 위 끝
 const TAB_H := 58            # 쪽 책갈피(능력 · 기술 · 주머니) 높이(그림 9도트 × 2 + 이름 + 단축키)
 const SLIDE_T := 0.22        # 세 창의 두 칸이 양쪽에서 들어오는(나가는) 시간
@@ -1808,6 +1809,7 @@ const TR_HEAD := 60.0        # 왼쪽 줄 머리(부재료 기호 · 이름과 �
 const TR_SIG_Y := 46.0       # 고유 기술 줄 위 끝(창 위에서)
 const TR_GRID_Y := 96.0      # 조합표 첫 줄 위 끝(그 위 8픽셀에 주재료 머리)
 const TR_GAP := 4.0
+const TR_MIN_H := 27.0       # 이름과 재료·상태 두 줄이 들어가는 최소 높이
 const TR_OFF_H := 22.0       # 조합표 밖 액티브 칸(이름 한 줄) 높이
 
 
@@ -1870,7 +1872,7 @@ func open_train(member := 0, tab := false) -> void:
 
 
 ## 기술창 칸들(왼쪽 반, 화면 자리와 함께): [{o: {t, id}, r: Rect2, kind: sig · act · pas · off}]
-## 고유 기술 한 줄(넓게) · 조합표(줄 = 부재료, 칸 = 주재료) · 패시브 3줄 × 4칸 · 조합표 밖에서 전에 배운 액티브(맨 아래 한 줄)
+## 고유 기술 한 줄(넓게) · 조합표(줄 = 부재료, 칸 = 주재료) · 패시브 3줄 × 4칸 · 조합표 밖에서 전에 배운 액티브
 func _tr_slots() -> Array:
 	var m: Dictionary = room.party[mi]
 	var o := _origin()
@@ -1878,24 +1880,29 @@ func _tr_slots() -> Array:
 	var x0 := lx + TR_HEAD
 	var gw := HALF - 26 - TR_HEAD
 	var offs := (m.get("acts", []) as Array).filter(func(id): return Skills.main_of(id) == "")
-	var extra := 0 if offs.is_empty() else ceili(offs.size() / 4.0)
-	var cell_h := 37 - extra * 3
-	var pas_y := o.y + 290 - extra * 12
-	var pas_h := 37 - extra * 5   # 패시브도 액티브 칸처럼 두 줄: 이름 · 재료 기호와 상태
+	# 버튼 위 여백 8픽셀과 조합표 밖 기술 자리를 먼저 빼고 두 줄짜리 칸에 높이를 나눈다.
+	var grid_y := o.y + TR_GRID_Y
+	var pas_rows := ceili(Skills.PAS_COST.size() / 4.0)
+	var rows := Skills.SUBS.size() + pas_rows
+	var available := _vs().y - FOOT_FROM_BOTTOM - 8 - grid_y
+	available -= ceili(offs.size() / 4.0) * (TR_OFF_H + TR_GAP) + (rows - 2) * TR_GAP
+	var heading_h := clampf(available - rows * TR_MIN_H, 25, 34)
+	var cell_h := clampf(floorf((available - heading_h) / rows), TR_MIN_H, 37)
+	var pas_y := grid_y + Skills.SUBS.size() * (cell_h + TR_GAP) - TR_GAP + heading_h
 	var cw := (gw - TR_GAP * 2) / 3.0
 	var out := [{"o": {"t": "up", "id": Skills.SIG}, "r": Rect2(x0, o.y + TR_SIG_Y, gw, 24), "kind": "sig"}]
 	for j in Skills.SUBS.size():
 		for k in Skills.MAINS.size():
 			var id: String = Skills.GRID[Skills.SUBS[j]][k]
 			out.append({"o": {"t": "up" if Skills.has(m, id) else "new", "id": id}, "kind": "act",
-				"r": Rect2(x0 + k * (cw + TR_GAP), o.y + TR_GRID_Y + j * (cell_h + TR_GAP), cw, cell_h)})
+				"r": Rect2(x0 + k * (cw + TR_GAP), grid_y + j * (cell_h + TR_GAP), cw, cell_h)})
 	var pw := (HALF - 26 - TR_GAP * 3) / 4.0
 	for i in Skills.PAS_COST.size():
 		out.append({"o": {"t": "pas", "id": Skills.PAS_COST[i][0]}, "kind": "pas",
-			"r": Rect2(lx + (i % 4) * (pw + TR_GAP), pas_y + (i / 4) * (pas_h + TR_GAP), pw, pas_h)})
+			"r": Rect2(lx + (i % 4) * (pw + TR_GAP), pas_y + (i / 4) * (cell_h + TR_GAP), pw, cell_h)})
 	for i in offs.size():
 		out.append({"o": {"t": "up", "id": offs[i]}, "kind": "off",
-			"r": Rect2(lx + (i % 4) * (pw + TR_GAP), pas_y + 3 * (pas_h + TR_GAP) + (i / 4) * (TR_OFF_H + TR_GAP), pw, TR_OFF_H)})
+			"r": Rect2(lx + (i % 4) * (pw + TR_GAP), pas_y + pas_rows * (cell_h + TR_GAP) + (i / 4) * (TR_OFF_H + TR_GAP), pw, TR_OFF_H)})
 	return out
 
 
