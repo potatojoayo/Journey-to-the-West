@@ -386,7 +386,7 @@ func _passives() -> void:
 # ---------- 깨달음과 재료(기술창) ----------
 func _levelup() -> void:
 	var m := RoomDesign.new_member("wukong")
-	check("처음 배운 것: 고유 기술만 · 켠 액티브 없음 · 시작 깨달음 1(재료는 없다)", [m.sk, m.acts, m.on, m.pas, m.wis], [{"stretch": ""}, [], [], [], 1])
+	check("처음 배운 것: 고유 기술만 · 켠 액티브 없음 · 시작 깨달음 0(재료는 없다)", [m.sk, m.acts, m.on, m.pas, m.wis], [{"stretch": ""}, [], [], [], 0])
 	check("조합표: 액티브 열둘(주재료 셋 × 부재료 넷) · 패시브 열둘, 게임에 있는 것은 액티브 일곱 · 패시브 아홉",
 		[Skills.grid_list().size(), Skills.PAS_COST.size(),
 		Skills.grid_list().filter(func(r): return Skills.DEFS.has(r[0])).size(), Skills.PAS_COST.filter(func(p): return Skills.PASSIVES.has(p[0])).size()],
@@ -397,6 +397,9 @@ func _levelup() -> void:
 	mats = {"iron": 1}
 	check("하나 모자라면 near", Skills.check(m, mats, pull).state, "near")
 	mats["seal"] = 1
+	check("시작할 때는 재료가 있어도 깨달음이 없다", Skills.check(m, mats, pull).state, "nowis")
+	RoomDesign.gain_xp(m, RoomDesign.xp_need(m.lv))
+	check("첫 레벨업으로 깨달음 1을 얻는다", [m.lv, m.wis], [2, 1])
 	check("깨달음 1 + 현철 1 + 부적 1이면 배울 수 있다", Skills.check(m, mats, pull).state, "ok")
 	check("배우면 깨달음과 재료를 쓴다", [Skills.train(m, mats, pull), m.wis, mats, m.acts], [true, 0, {"iron": 0, "seal": 0}, ["pull"]])
 	var up := {"t": "up", "id": "pull"}
@@ -442,5 +445,5 @@ func _levelup() -> void:
 		[groups.map(func(g): return (g[1] as Array).size()), (groups[1][1] as Array).filter(func(o): return o.t == "up").size()], [[1, 12, 12], 5])
 	var lv0: int = m.lv
 	var w1: int = m.wis
-	RoomDesign.gain_xp(m, RoomDesign.xp_need(1))
+	RoomDesign.gain_xp(m, RoomDesign.xp_need(lv0))
 	check("레벨이 오르면 깨달음 +1(고르는 창은 없다)", [m.lv, m.wis, m.has("picks")], [lv0 + 1, w1 + 1, false])

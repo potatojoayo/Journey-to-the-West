@@ -1357,7 +1357,7 @@ func _encounters(room) -> void:
 	for k in Skills.MAINS:
 		mat_n += int(room.mats.get(k, 0))
 	check("레벨이 오르면 깨달음 +1(고르는 창은 뜨지 않고 말풍선이 바로) · 첫 승리 주재료는 마지막 요괴가 떨어뜨릴 것(끝날 때 그냥 받지 않는다)",
-		[room.ui.mode, int(m.wis), first_mat.has("mat") and Skills.MAINS.has(first_mat.get("mat", "")), mat_n, room.bubbles.lines_of("lead").size() > 0], ["", 2, true, 0, true])
+		[room.ui.mode, int(m.wis), first_mat.has("mat") and Skills.MAINS.has(first_mat.get("mat", "")), mat_n, room.bubbles.lines_of("lead").size() > 0], ["", 1, true, 0, true])
 	check("전투가 끝나면 파티·엽전 HUD·주머니 버튼과 알림 글 자리가 돌아온다", [room.party_hud.visible, room.bag_btn.visible, room.toast.offset_bottom], [true, true, -14.0])
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 첫 승리로 기습 종료",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next == -1 and room.chapter_wins == 1],

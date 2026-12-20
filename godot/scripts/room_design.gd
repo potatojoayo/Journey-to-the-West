@@ -2484,7 +2484,7 @@ static func xp_need(lv: int) -> int:
 	return XP_FIRST if lv <= 1 else XP_LEVEL + XP_GROW * (lv - 1)
 
 
-## 새 파티원(Lv 1, 체력 가득, 깨달음 1: 시작 지급. 재료는 주지 않는다)
+## 새 파티원(Lv 1, 체력 가득, 깨달음 0, 재료 없음)
 static func new_member(id: String) -> Dictionary:
 	var mx: int = CHAR_HP[id]
 	var m := {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}, "pts": 0, "ups": {}, "wis": START_WIS}
@@ -2555,7 +2555,7 @@ const XP_YOGI := 25       # 요기 단계마다 경험치 +25%
 const COIN_RAND := 6      # 무리 처치 엽전 6±2(정예 ×2)
 const COIN_YOGI := 25     # 요기 단계마다 엽전 +25%
 const LV_HP := 3          # 레벨 업: 최대 체력 +3, 지금 체력도 +3
-const START_WIS := 1      # 시작 깨달음(재료는 없이). 레벨이 오를 때마다 1
+const START_WIS := 0      # 시작 깨달음(재료는 없이). 레벨이 오를 때마다 1
 const STAT_LV := 5        # 고비 레벨: Lv 5·10·15…마다 능력치 점 1(캐릭터 창에서 공격·방어·이동·기술 중 하나 +1)
 var enc_rng := RandomNumberGenerator.new()
 var enc_on := true        # E로 끄고 켠다(방 둘러보기)
