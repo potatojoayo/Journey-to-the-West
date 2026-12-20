@@ -240,7 +240,8 @@ func _footer() -> void:
 	if ui.on_tab:
 		if ui.face_switch_active():
 			entries.append([KEY_NONE, "←→", "동료 변경"])
-		entries.append([KEY_SPACE, "Space", "목록"])
+		var destination: String = "주머니로" if ui.mode == "bag" else PartyUI.TAB_NAME[ui.mode] + " 창으로"
+		entries.append([KEY_SPACE, "Space", destination])
 	elif not ui.read_only():
 		if not secondary.is_empty():
 			entries.append(secondary)
