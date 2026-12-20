@@ -2354,7 +2354,7 @@ class SkillBar extends Control:
 		var nw := bold.get_string_size("%d  %s" % [i + 1, s.name], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		var sub := String(s.kind)
 		if int(s.lv) > 0:
-			sub += " · Lv %d" % s.lv
+			sub += " · " + Skills.tier(int(s.lv) - 1)
 		sub += " · " + (("쿨 %d" % s.cd) if int(s.cd) > 0 else "매 턴")
 		PartyUI.text(self, font, Vector2(tx + nw + 10, 16), sub, 9, dim)
 		if int(s.left) > 0:

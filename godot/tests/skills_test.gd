@@ -407,6 +407,7 @@ func _levelup() -> void:
 	check("1강을 올리면 다음은 현철 2", [m.sk.pull, Skills.cost_of(m, up), mats.iron, m.wis], ["B", ["iron", "iron"], 2, 2])
 	Skills.train(m, mats, up, "A")
 	check("2강까지 현철 3개, 3강은 현철 3개가 더 든다", [m.sk.pull, mats.iron, Skills.check(m, mats, up).state], ["BA", 0, "short"])
+	check("화면의 경지 이름: 0~3 → 입문 · 소성 · 대성 · 극의(넘으면 끝 이름)", [Skills.tier(Skills.level(m, "pull")), Skills.tier(0), Skills.tier(1), Skills.tier(3), Skills.tier(9)], ["대성", "입문", "소성", "극의", "극의"])
 	var sig := {"t": "up", "id": "stretch"}
 	check("늘어나라 여의봉! 강화도 깨달음 1 + 현철 1·2·3", [Skills.main_of("stretch"), Skills.cost_of(m, sig)], ["iron", ["iron"]])
 	check("게임에 없는 칸은 준비 중(배울 수 없다)", [Skills.check(m, {"pill": 9, "seal": 9}, {"t": "new", "id": "정신법"}).state, Skills.train(m, {"pill": 9, "seal": 9}, {"t": "new", "id": "정신법"})], ["soon", false])

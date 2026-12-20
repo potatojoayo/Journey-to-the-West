@@ -10,10 +10,11 @@ extends Control
 ##   전투 기술 여섯 칸(키 1·2 / 3·4 / 5·6, 둘씩 나란히), 패시브. 오른쪽은 고른 것: 능력치면 오르는 모습(3 → 4)과 기본 · 올린 능력치 · 장비 효과,
 ##   다음 전투에 붙은 부적. 장비 칸이면 그 장비와 '바꿀 장비'(Space로 들어가 ↑↓ · Space 끼기 · 빼기, Esc·←로 돌아온다)
 ## - train 기술(K): 왼쪽은 조합표(고유 기술 한 줄, 칸 = 주재료 현철 · 선석 · 금단, 줄 = 부재료 부적 · 깃털 · 파초잎 · 독니, 머리에 재료 기호와 가진 수),
-##   아래 패시브 열두 칸(3줄 × 4). 배운 칸은 밝은 바탕, 지금 배울 수 있으면 청록 '배우기', 강화할 수 있으면 금빛 '강화', 켠 액티브는 전투 키 번호.
-##   오른쪽은 고른 기술의 머리(강화 단계 · 꺼짐) · 지금 효과와 범위 그림 · 고른 강화 · 다음 강화 두 갈래와 드는 것 · 전투 단축키 3~6.
-##   Space로 배우거나 강화 고르기(←→ A · B, Space로 올린다). 액티브는 수 제한 없이 배우고 넷까지 켠다(배운 액티브에서 Enter 켜기 · 끄기,
-##   다른 칸의 Enter는 Space와 같다. 켤 칸이 남았으면 배울 때 바로 켠다). 꺼도 강화는 남는다
+##   아래 패시브 열두 칸(3줄 × 4, 이름 밑에 드는 재료 기호와 상태). 배운 칸은 밝은 바탕, 지금 배울 수 있으면 청록 '배우기' · '익히기',
+##   연마(강화)할 수 있으면 금빛 '연마', 모자라면 '재료 부족' · '깨달음 부족', 켠 액티브는 전투 키 번호.
+##   오른쪽은 고른 기술의 머리(경지 · 꺼짐) · 지금 효과와 범위 그림 · 이룬 경지 · 다음 경지 두 갈래와 드는 것(재료 기호와 함께) · 전투 단축키 3~6.
+##   Space로 배우거나 연마 고르기(방향키로 갑 · 을, Space로 올린다). 액티브는 수 제한 없이 배우고 넷까지 켠다(배운 액티브에서 Enter 켜기 · 끄기,
+##   다른 칸의 Enter는 Space와 같다. 켤 칸이 남았으면 배울 때 바로 켠다). 꺼도 경지는 남는다
 ## - bag 주머니(I): 왼쪽은 착용 중(낀 동료 얼굴) · 보관 장비(20칸) · 소모품 세 묶음. 오른쪽은 고른 것: 보관 장비면 끼면 바뀌는 능력치 ·
 ##   얻는 효과 · 잃는 효과. 낄 수 있는 동료가 한 명이면 Space로 바로 끼고, 여럿이면 · 소모품 · 낀 장비는 동료 고르기 창(_who_dialog)을 거친다.
 ##   X 두 번 버리기(낀 장비는 빼고 나서). 낀 것은 늘 맨 위, 끼고 빼면 커서가 그 장비를 따라간다
@@ -107,8 +108,8 @@ var sel := 0
 var stock: Array = []        # 상인 물건(상인방마다 하나, 사면 빠진다)
 var foe = null               # 요괴 정보: Fight.Unit
 var tr_sel := 0              # 기술창: 고른 칸(_tr_slots 차례: 고유 기술 · 조합표 열둘 · 패시브 열둘 · 조합표 밖 액티브)
-var tr_up := false           # 기술창: 배운 기술의 다음 강화 A · B를 고르는 중(오른쪽 가지에서 ←→)
-var tr_ab := 0               # 그때 고른 쪽: 0 A · 1 B
+var tr_up := false           # 기술창: 배운 기술의 다음 경지 갑 · 을(A · B)을 고르는 중(오른쪽 가지에서 방향키)
+var tr_ab := 0               # 그때 고른 쪽: 0 갑(A) · 1 을(B)
 var foe_fight: Fight
 var _tex := {}               # 얼굴 그림(팔레트 색으로 바꾼 것)
 
@@ -1807,6 +1808,7 @@ const TR_HEAD := 60.0        # 왼쪽 줄 머리(부재료 기호 · 이름과 �
 const TR_SIG_Y := 46.0       # 고유 기술 줄 위 끝(창 위에서)
 const TR_GRID_Y := 96.0      # 조합표 첫 줄 위 끝(그 위 8픽셀에 주재료 머리)
 const TR_GAP := 4.0
+const TR_OFF_H := 22.0       # 조합표 밖 액티브 칸(이름 한 줄) 높이
 
 
 ## 재료 · 깨달음 기호(7×7 도트): art/glyph/mat_icons.png(Aseprite로 고친다). 주재료 셋 · 부재료 넷 · 깨달음 차례(MAT_ICON_ORDER)로 가로로 7칸씩:
@@ -1878,8 +1880,8 @@ func _tr_slots() -> Array:
 	var offs := (m.get("acts", []) as Array).filter(func(id): return Skills.main_of(id) == "")
 	var extra := 0 if offs.is_empty() else ceili(offs.size() / 4.0)
 	var cell_h := 37 - extra * 3
-	var pas_y := o.y + 290 - extra * 14
-	var pas_h := 25 - extra * 5
+	var pas_y := o.y + 290 - extra * 12
+	var pas_h := 37 - extra * 5   # 패시브도 액티브 칸처럼 두 줄: 이름 · 재료 기호와 상태
 	var cw := (gw - TR_GAP * 2) / 3.0
 	var out := [{"o": {"t": "up", "id": Skills.SIG}, "r": Rect2(x0, o.y + TR_SIG_Y, gw, 24), "kind": "sig"}]
 	for j in Skills.SUBS.size():
@@ -1892,7 +1894,8 @@ func _tr_slots() -> Array:
 		out.append({"o": {"t": "pas", "id": Skills.PAS_COST[i][0]}, "kind": "pas",
 			"r": Rect2(lx + (i % 4) * (pw + TR_GAP), pas_y + (i / 4) * (pas_h + TR_GAP), pw, pas_h)})
 	for i in offs.size():
-		out.append({"o": {"t": "up", "id": offs[i]}, "kind": "off", "r": Rect2(lx + (i % 4) * (pw + TR_GAP), pas_y + (3 + i / 4) * (pas_h + TR_GAP), pw, pas_h)})
+		out.append({"o": {"t": "up", "id": offs[i]}, "kind": "off",
+			"r": Rect2(lx + (i % 4) * (pw + TR_GAP), pas_y + 3 * (pas_h + TR_GAP) + (i / 4) * (TR_OFF_H + TR_GAP), pw, TR_OFF_H)})
 	return out
 
 
@@ -1919,9 +1922,9 @@ static func tr_move(slots: Array, from: int, d: Vector2i) -> int:
 
 func _train_key(e: InputEventKey, d: Vector2i) -> void:
 	var m: Dictionary = room.party[mi]
-	if tr_up:   # 강화 가지: ←→ A · B, Space 올리기, Esc 돌아가기
-		if d.x != 0:
-			tr_ab = 0 if d.x < 0 else 1
+	if tr_up:   # 연마 가지: ←→ · ↑↓ 갑 · 을(위아래로 놓였다), Space 올리기, Esc 돌아가기
+		if d != Vector2i.ZERO:
+			tr_ab = 0 if d.x < 0 or d.y < 0 else 1
 		elif d.y == 0 and not e.echo:
 			match e.keycode:
 				KEY_ESCAPE, KEY_BACKSPACE:
@@ -2027,7 +2030,7 @@ func _train_take(pick: String) -> void:
 			msg = "%s%s 배웠다" % [nm, Bubbles.josa(nm, "을", "를")] + (" · 전투 %d번 키" % (3 + Skills.on_list(m).find(o.id)) if on else " · 켤 칸이 다 차 꺼 두었다(Enter)")
 		"up":
 			var l: Array = Skills.up_lines(m, o.id).back()
-			msg = "%s %d강: %s" % [Skills.DEFS[o.id].name, Skills.level(m, o.id), l[0]]
+			msg = "%s %s: %s" % [Skills.DEFS[o.id].name, Skills.tier(Skills.level(m, o.id)), l[0]]
 		"pas":
 			var pn: String = Skills.PASSIVES[o.id].name
 			msg = "패시브 %s%s 익혔다" % [pn, Bubbles.josa(pn, "을", "를")]

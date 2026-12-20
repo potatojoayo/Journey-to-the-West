@@ -68,7 +68,7 @@ const OBJ_WIDE := ["shrine", "cave"]   # 두 칸 폭(발 칸 둘을 막는다)
 const EVENTS := ["woman", "earthgod", "woodcutter", "buddha"]   # 사건: 길가의 여인 · 토지신 · 묶인 나무꾼 · 버려진 절
 const OBJ_INFO := {
 	merchant = "떠돌이 상인: 엽전으로 장비를 사고, 주머니의 장비를 판다",
-	shrine = "산신각: 체력 30% 회복, 또는 가진 스킬 하나 강화(아직 없다)",
+	shrine = "산신각: 체력 30% 회복, 또는 가진 기술 하나 연마(아직 없다)",
 	cave = "중간보스 굴: 들어서면 보스 앞까지 걸어가 바로 싸움(굴 안은 아직 없다)",
 	woman = "길가의 여인: 밥을 지어 왔다며 바구니를 내민다(사건은 아직 없다)",
 	earthgod = "토지신: \"엽전 15닢만 주시면 이 산의 길을 일러 드리지요.\"(사건은 아직 없다)",
@@ -3679,7 +3679,7 @@ func look_info(c: Vector2i) -> Dictionary:
 	if loot_here().has(c) and loot_here()[c].has("mat"):
 		var mk: String = loot_here()[c].mat
 		return {"title": Skills.MAT_NAME[mk], "sub": "떨어진 재료 · 주재료", "slot": 7,
-			"lines": ["기술창(K)에서 깨달음과 함께 기술을 배우고 강화한다", "밟으면 줍는다"]}
+			"lines": ["기술창(K)에서 깨달음과 함께 기술을 배우고 연마한다", "밟으면 줍는다"]}
 	if loot_here().has(c):
 		var it: Dictionary = loot_here()[c]
 		return {"title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],

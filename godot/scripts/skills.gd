@@ -7,7 +7,8 @@ extends RefCounted
 ## - 파티원 m: "sk" {스킬 id → 고른 강화 글자들("" · "A" · "AB" · "ABA")} · "acts" [배운 액티브 id, 배운 차례(수 제한 없음)] ·
 ##   "on" [켠 액티브 id, 전투 스킬 칸 3~6 차례(ACTIVE_SLOTS까지)] · "pas" [패시브 id]
 ##   고유 기술은 처음부터 sk에 있고 acts에는 없다. 전투에서는 켠 액티브만 쓴다(전투 유닛 sk에도 켠 것만 넘긴다)
-## - 강화: 스킬마다 3레벨, 레벨마다 A·B 중 하나(고르면 못 바꾼다). up(m, id, 레벨)이 그 레벨에서 고른 글자
+## - 강화: 스킬마다 3레벨, 레벨마다 A·B 중 하나(고르면 못 바꾼다). up(m, id, 레벨)이 그 레벨에서 고른 글자.
+##   화면에서는 강화를 '연마', 레벨을 경지 이름으로 쓴다(TIERS: 배우기만 함 입문 → 소성 → 대성 → 극의, tier(레벨)), A · B는 갑 · 을(BRANCHES)
 ## - 깨달음과 재료(깨달음과 스킬 조합.html): 레벨이 오르면 깨달음 1(파티원 "wis"), 재료는 파티 공용 주머니(RoomDesign.mats).
 ##   기술창에서 깨달음 1 + 재료로 배운다: 액티브 = 주재료(계통) + 부재료(쓰임) 각 1(GRID), 패시브 = PAS_COST,
 ##   강화 = 처음 배울 때 쓴 주재료 1·2·3개(늘어나라 여의봉!은 현철). 조합표에 있어도 게임에 아직 없는 기술은 이름만(준비 중)
@@ -143,6 +144,18 @@ static func level(m: Dictionary, id: String) -> int:
 	return ups(m, id).length()
 
 
+## 강화 레벨(0~3)의 화면 이름(경지)
+const TIERS := ["입문", "소성", "대성", "극의"]
+
+
+static func tier(lv: int) -> String:
+	return TIERS[clampi(lv, 0, TIERS.size() - 1)]
+
+
+## 연마 두 갈래("A" · "B")의 화면 이름
+const BRANCHES := ["갑", "을"]
+
+
 ## 레벨 lv(1~3)에서 고른 것("A" · "B" · 안 골랐으면 "")
 static func up(m: Dictionary, id: String, lv: int) -> String:
 	var s := ups(m, id)
@@ -275,9 +288,9 @@ static func check(m: Dictionary, mats: Dictionary, o: Dictionary) -> Dictionary:
 				return {"state": "done", "why": "이미 배웠다"}
 		"up":
 			if level(m, id) >= 3:
-				return {"state": "done", "why": "다 올렸다"}
+				return {"state": "done", "why": "극의에 이르렀다"}
 			if main_of(id) == "":
-				return {"state": "soon", "why": "조합표에 없는 기술이라 강화할 수 없다"}
+				return {"state": "soon", "why": "조합표에 없는 기술이라 연마할 수 없다"}
 		"pas":
 			if has_pas(m, id):
 				return {"state": "done", "why": "이미 익혔다"}

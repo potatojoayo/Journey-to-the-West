@@ -948,6 +948,7 @@ func _run() -> void:
 	await _gather_train(room)
 	await _skill_view(room)
 	await _pull_view(room)
+	_train_pas(room)
 	_bubble_join(room)
 	await _gather_spots(room)
 	print("FAILS %d" % fails)
@@ -1632,6 +1633,45 @@ func _shift_key(room, k: Key) -> void:
 
 ## 말풍선: 말하는 중에 같은 쪽이 또 말하면 기다리지 않고 지금 띠 묶음 맨 아래에 바로 잇는다(전투 뒤 엽전·레벨 말풍선이 떠 있을 때 재료를 주우면).
 ## 다 사라진 뒤에 말하면 새 묶음
+## 기술창 패시브 칸은 액티브 칸처럼 두 줄(이름 · 드는 재료 기호와 상태). 조합표 밖 액티브가 다섯이어도 칸끼리 겹치지 않고 아래 키 줄 위에.
+## 오른쪽 소제목 줄의 드는 것: 깨달음 다음 재료, 모자란 것만 붉게(모자란가)
+func _train_pas(room) -> void:
+	var m: Dictionary = room.party[0]
+	var keep := [(m.get("acts", []) as Array).duplicate(), m.get("wis", 0), room.mats.duplicate()]
+	room.ui.open_train(0)
+	var foot: float = room.ui._vs().y - 52
+	var fits := func() -> Array:
+		var sl: Array = room.ui._tr_slots()
+		var bad := []
+		for i in sl.size():
+			var a: Rect2 = sl[i].r
+			if a.end.y > foot - 4:
+				bad.append(["foot", i])
+			for j in range(i + 1, sl.size()):
+				if a.intersects(sl[j].r):
+					bad.append([i, j])
+		var pas: Array = sl.filter(func(x): return x.kind == "pas")
+		return [bad, pas.size(), pas.all(func(x): return x.r.size.y >= 27.0)]
+	var plain: Array = fits.call()
+	m.acts = keep[0] + ["slam", "stomp", "ram", "throw", "needle"]
+	var crowded: Array = fits.call()
+	m.acts = keep[0]
+	m.wis = 1
+	room.mats = {"seal": 1}
+	var sv = room.ui.status_view
+	sv.room = room
+	sv.m = m
+	var parts: Array = sv._cost_parts(["seal", "fang"])
+	m.wis = 0
+	var nowis: bool = sv._cost_parts(["seal"])[0][3]
+	m.wis = keep[1]
+	room.mats = keep[2]
+	room.ui.close()
+	check("기술창 패시브 칸: 두 줄 높이로 열둘, 조합표 밖 액티브 다섯이 붙어도 겹치지 않고 키 줄 위 · 드는 것은 깨달음 · 부적 · 독니(독니만 모자람), 깨달음 0이면 깨달음이 모자람",
+		[plain, crowded, parts.map(func(p): return [p[0], p[1], p[3]]), nowis],
+		[[[], 12, true], [[], 12, true], [["wis", "깨달음 1", false], ["seal", "부적 1", false], ["fang", "독니 1", true]], true])
+
+
 func _bubble_join(room) -> void:
 	var b = room.bubbles
 	b.clear()
@@ -1783,7 +1823,7 @@ func _gather_train(room) -> void:
 	tog += [m.on.duplicate(), room.ui.msg]
 	_key(room, KEY_S)
 	_key(room, KEY_A)
-	check("기술창(K): 배울 수 있는 첫 칸(고유 기술) · ↓ 바로 아래 바위 둔갑 · ← 이리오너라 · Space로 깨달음 1 + 현철 + 부적을 쓰고 배운다(칸은 강화로) · 다시 누르면 까닭",
+	check("기술창(K): 배울 수 있는 첫 칸(고유 기술) · ↓ 바로 아래 바위 둔갑 · ← 이리오너라 · Space로 깨달음 1 + 현철 + 부적을 쓰고 배운다(칸은 연마로) · 다시 누르면 까닭",
 		[opened, below_sig, at_pull, learned, why],
 		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
 		[["pull"], ["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다 · 전투 3번 키", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
@@ -1804,7 +1844,7 @@ func _gather_train(room) -> void:
 	check("게임 글꼴(갈무리9): 테마 기본 · 10px 픽셀(안티에일리어싱 끔) · 굵게 없음 · 9·14는 10px, 20은 두 배 · 키 자리는 글 폭만큼",
 		[gf == UiFont.font, UiFont.font.fixed_size, UiFont.font.antialiasing == TextServer.FONT_ANTIALIASING_NONE, PartyUI.bold_font(gf) == gf,
 		gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 9) == g10, gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 14) == g10,
-		gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 20) == g10 * 2, PartyUI.caps_width(room.ui, [["A", "강화 고르기"]]) > PartyUI._cap_w(gf, "A")],
+		gf.get_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, 20) == g10 * 2, PartyUI.caps_width(room.ui, [["A", "연마 고르기"]]) > PartyUI._cap_w(gf, "A")],
 		[true, 10, true, true, true, true, true, true])
 	# 떠오르는 글(부딪힘! 따위)은 피해 숫자와 같은 크기 · 꼴: 숫자 · + · /는 3×5 도트 숫자, 글은 갈무리9 한 배(높이 10), 떠오르는 시간 · 높이도 같다
 	check("떠오르는 글: '부딪힘! 3'은 글 + 도트 숫자 · '출혈 +2'의 +2도 도트 · 한 배 글꼴(10) · 시간 · 높이는 피해 숫자와 같다",
@@ -1828,21 +1868,27 @@ func _gather_train(room) -> void:
 	nav += [room.ui.on_tab, sel_o.call().id, room.ui.mode]
 	check("기술창 이동: 이리오너라 ↓ 여의봉 넘기기 · 휘두르기 · 난타 · ↓ 패시브에서 가장 가까운 노려 찌르기 · ↑ 난타 · ↑↑↑↑ 고유 기술 · ↑ 그대로 · ← 책갈피 · → 고유 기술로",
 		nav, ["vault", "swing", "난타", "aimpoke", "난타", "stretch", false, false, true, false, "stretch", "train"])
-	# 강화 가지: 고유 기술에서 Space면 가지로(다음 강 A에 커서) · → B · Esc 돌아가기 · 다시 Space → → Space면 1강 B
+	# 연마 가지: 고유 기술에서 Space면 가지로(다음 경지 갑에 커서) · → 을 · ↑↓도 · Esc 돌아가기 · 다시 Space → → Space면 소성 을
 	m.wis = 1
 	room.mats = {"iron": 1}
 	_key(room, KEY_SPACE)
 	var up := [room.ui.tr_up, room.ui.tr_ab]
 	_key(room, KEY_D)
 	up.append(room.ui.tr_ab)
+	_key(room, KEY_W)
+	up.append(room.ui.tr_ab)
+	_key(room, KEY_S)
+	up.append(room.ui.tr_ab)
+	_key(room, KEY_UP)
+	up += [room.ui.tr_ab, room.ui.tr_up]
 	_key(room, KEY_ESCAPE)
 	up += [room.ui.tr_up, room.ui.mode]
 	_key(room, KEY_SPACE)
 	_key(room, KEY_D)
 	_key(room, KEY_SPACE)
-	up += [room.ui.tr_up, m.sk.stretch, int(m.wis), room.mats, room.ui.msg.begins_with("늘어나라 여의봉! 1강: ")]
-	check("강화 가지: Space로 들어가 A에 커서 · → B · Esc는 가지만 나온다 · 다시 Space → Space면 1강 B(깨달음 1 + 현철 1)",
-		up, [true, 0, 1, false, "train", false, "B", 0, {"iron": 0}, true])
+	up += [room.ui.tr_up, m.sk.stretch, int(m.wis), room.mats, room.ui.msg.begins_with("늘어나라 여의봉! 소성: ")]
+	check("연마 가지: Space로 들어가 갑(A)에 커서 · → 을 · ↑(W) 갑 · ↓(S) 을 · ↑ 갑(가지에 머문다) · Esc는 가지만 나온다 · 다시 Space → Space면 소성 을(B)(깨달음 1 + 현철 1)",
+		up, [true, 0, 1, 0, 1, 0, true, false, "train", false, "B", 0, {"iron": 0}, true])
 	var tabs := []
 	_key(room, KEY_TAB)
 	tabs.append(room.ui.mode)
@@ -2266,7 +2312,7 @@ func _inventory(room) -> void:
 	m0.pas = keep_t[4]
 	m0.on = keep_t[5]
 	room._refresh_hud()
-	check("기술 버튼: 캐릭터 버튼과 주머니 버튼 사이(K 키), 같은 아래 끝, 배울 것이 없으면 뱃지 없음 · 있으면 그 수(여의봉 강화 · 이리오너라 = 2)만큼 금빛 뱃지에 검은 숫자 · 누르면 기술창(버튼은 숨는다)",
+	check("기술 버튼: 캐릭터 버튼과 주머니 버튼 사이(K 키), 같은 아래 끝, 배울 것이 없으면 뱃지 없음 · 있으면 그 수(여의봉 연마 · 이리오너라 = 2)만큼 금빛 뱃지에 검은 숫자 · 누르면 기술창(버튼은 숨는다)",
 		[t_now, t_open], [[true, "train", "K", 0, true, true, true, 2, true, true], ["train", false, true]])
 	# 살펴보기 버튼: 캐릭터 버튼 왼쪽(칸 모서리, 밑에 Tab 키), 다섯 키(Space · Tab · C · K · I) 사이가 같다, 그림·그늘은 키 아래(z) · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아오면 다시
 	var lb: HudButton = room.look_btn
