@@ -26,11 +26,11 @@ extends Control
 ##   맨 아래 따로 파티 공용 주머니. 지금 것(동료 얼굴과 그 쪽, 또는 주머니)은 길게 쪽에 이어지고 다른 것은 짧고 어둡다.
 ##   책갈피에서 ↑↓는 줄을 따라(얼굴이면 그 동료로, 쪽이면 그 창으로), 누르거나 C·K·I 키로 오간다. Q/E는 어느 창에서나 동료 바꾸기.
 ##   Tab은 다음 창으로(능력 → 기술 → 주머니, 아래 키 칸에 'Tab 다음 창'). 전투 중에는 볼 수만 있다
-## - pick 장비 고르기(붉은 궤짝 셋 중 하나): Space·Enter 가져가기(주머니에, 끼는 것은 주머니 창에서) · Esc 두고 가기
+## - pick 장비 고르기(붉은 궤짝 셋 중 하나): ←→·클릭으로 고른다. Space·Enter 가져가기(주머니에) · Esc 두고 가기
 ## - shop 떠돌이 상인: 위는 상인의 물건(사기), 아래는 주머니의 장비(팔기, 값의 25%)
 ## - foe 요괴 정보(살펴보기에서 요괴에 Space): 체력·공격·이동·사거리, 하는 짓, 상태
-## - gain 얻은 장비(필드에서 주우면 · 전투에서 주운 것은 끝나고 한 번에): 작은 상자에 카드(여럿이면 목록) · [주머니 열기][닫기], 기본은 닫기.
-##   ←→ 고르기, Space 고른 것, Esc 닫기, I 주머니 창(커서는 얻은 장비에). 마우스로도 누른다
+## - gain 획득 창(장비 · 소모품 · 엽전): 이미 받은 물건을 보여 준다. Space·Enter·Esc 계속, I 주머니에서 보기.
+##   마우스로도 바로 누른다. 엽전만 받으면 아래에는 계속만 표시한다
 ## 글은 테마 기본 글꼴, 그림(장비·소모품 기호, 얼굴)은 팔레트 색 도트
 
 const BOX_W := 728           # 가운데 상자 창(고르기 · 상인 · 요괴) 폭 · 높이 · 한 칸 폭
@@ -103,11 +103,13 @@ var pick_who := false        # 주머니 창: 동료 고르기 작은 창이 떠
 var bag_order: Array = []    # 주머니 창 '장비' 줄 차례(장비 딕셔너리): 창을 열 때 낀 것 먼저 → 주머니 차례로 정하고, 끼고 빼도 그 자리 그대로
 var msg := ""                # 창 아래 알림(못 한 까닭·한 일)
 var drop_t := 0.0
-var picks: Array = []        # 장비 고르기 차례: {title, sub, opts, full}
+var picks: Array = []        # 장비 고르기 차례: {title, sub, opts}
+var _pick_cards: Array[Rect2] = []
+var _pick_hover := -1        # 마우스를 올린 칸. 실제 선택(sel)은 클릭할 때 바뀐다
 var gains: Array = []        # 얻은 것 상자(gain): 얻은 장비들(이미 주머니에 들어 있다) · 작은 함이면 {coin: 닢} 또는 {cons: 소모품} 하나
 var gain_title := ""
-var gain_sel := 1            # 0 주머니 열기 · 1 닫기(기본, 오른쪽)
-var _gain_btns: Array = []   # 그린 두 버튼 자리(마우스)
+var _reward_hot := KEY_NONE     # 마우스가 올라간 동작의 키. 키보드 입력과는 독립
+var _reward_btns := {}         # 동작 키 → 마우스로 누를 수 있는 영역
 var sel := 0
 var stock: Array = []        # 상인 물건(상인방마다 하나, 사면 빠진다)
 var foe = null               # 요괴 정보: Fight.Unit
@@ -141,6 +143,12 @@ func is_open() -> bool:
 
 
 func _show(m: String) -> void:
+	if mode in ["gain", "pick"]:
+		_reward_hot = KEY_NONE
+		_reward_btns.clear()
+		_pick_hover = -1
+		_pick_cards.clear()
+		mouse_default_cursor_shape = Control.CURSOR_ARROW
 	var from := -1.0   # 세 창을 새로 열면 두 칸이 화면 양쪽 밖에서(빠지던 중이면 그 자리에서) 제자리로
 	if m in TABS and not full():
 		from = slide if _out_mode != "" else 1.0
@@ -320,32 +328,22 @@ func _next_tab() -> String:
 	return TABS[(TABS.find(mode) + 1) % TABS.size()]
 
 
-## 장비를 얻었다 상자(가운데): 하나면 카드, 여럿이면 목록 · [주머니 열기][닫기], 커서는 닫기에서. 장비는 이미 주머니에 있다
+## 이미 주머니에 들어간 물건을 보여 준다. 전투에서 여럿을 주웠으면 한 번에 모아서 표시한다
 func open_gain(its: Array, title: String) -> void:
+	if its.is_empty():
+		return
 	gains = its.duplicate()
 	gain_title = title
-	gain_sel = 1
 	_show("gain")
 
 
-## 얻은 장비 상자 키: ←→ 고르기 · Space·Enter 고른 것 · Esc 닫기 · I 주머니 열기.
-## 걷던 방향키를 누른 채 주웠으면 그 키는 계속 echo로 들어온다: echo는 무시해 커서가 저절로 옮겨 가지 않게
-func _gain_key(e: InputEventKey, d: Vector2i) -> void:
-	if e.echo:
-		return
-	if d.x != 0:
-		gain_sel = 0 if d.x < 0 else 1
-		return
-	match e.keycode:
-		KEY_ESCAPE:
+## 키와 클릭은 같은 동작을 한다. 방향키나 마우스 위치에 따라 Space의 뜻이 바뀌지 않는다
+func _gain_action(key: Key) -> void:
+	match key:
+		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE:
 			close()
 		KEY_I:
 			_gain_open_bag()
-		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			if gain_sel == 0:
-				_gain_open_bag()
-			else:
-				close()
 
 
 ## 주머니 창을 열고 커서는 얻은 것(여럿이면 첫째)에: 장비면 오른쪽에 'OO에게 끼면' 비교, 소모품이면 그 줄. 엽전이면 맨 위
@@ -360,7 +358,7 @@ func _gain_open_bag() -> void:
 		idx = maxi(0, _order_at(first))
 
 
-## 세 창: 책갈피를 누르면 그 창으로. 얻은 장비 상자: 마우스를 올리면 그 버튼을 고르고, 누르면 그대로
+## 세 창은 책갈피를 누르면 그 창으로. 보상 창은 키와 글을 함께 누를 수 있다
 func _gui_input(e: InputEvent) -> void:
 	var click: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
 	if full() and click:
@@ -370,26 +368,41 @@ func _gui_input(e: InputEvent) -> void:
 				accept_event()
 				return
 		return
-	if mode != "gain":
+	if mode not in ["gain", "pick"]:
 		return
 	if not (e is InputEventMouseMotion or click):
 		return
-	for i in _gain_btns.size():
-		if (_gain_btns[i] as Rect2).has_point(e.position):
-			if gain_sel != i:
-				gain_sel = i
-				queue_redraw()
-			if click:
-				if i == 0:
-					_gain_open_bag()
-				else:
-					close()
-				accept_event()
-			return
+	var card := -1
+	for i in _pick_cards.size():
+		if _pick_cards[i].has_point(e.position):
+			card = i
+			break
+	var hot := KEY_NONE
+	for key in _reward_btns:
+		if (_reward_btns[key] as Rect2).has_point(e.position):
+			hot = key
+			break
+	if hot != _reward_hot or card != _pick_hover:
+		_reward_hot = hot
+		_pick_hover = card
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hot != KEY_NONE or card >= 0 else Control.CURSOR_ARROW
+		queue_redraw()
+	if click and (hot != KEY_NONE or card >= 0):
+		accept_event()
+		if card >= 0:
+			sel = card
+			msg = ""
+		elif mode == "pick":
+			_pick_action(hot)
+		else:
+			_gain_action(hot)
+		queue_redraw()
 
 
 ## 장비 고르기 창(차례가 있으면 뒤에 선다): 하나를 골라 주머니에 가져간다(끼는 것은 주머니 창에서). 주머니에 자리가 있을 때만 연다
 func open_pick(title: String, sub: String, opts: Array) -> void:
+	if opts.is_empty():
+		return
 	picks.append({"title": title, "sub": sub, "opts": opts})
 	if mode != "pick":
 		sel = 0
@@ -428,14 +441,18 @@ func handle(e: InputEvent) -> bool:
 		"char":
 			_char_key(e, d)
 		"pick":
-			_pick_key(e, d)
+			if d.x != 0:
+				_pick_action(KEY_LEFT if d.x < 0 else KEY_RIGHT)
+			elif not e.echo:
+				_pick_action(e.keycode)
 		"shop":
 			_shop_key(e, d)
 		"foe":
 			if not e.echo and e.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_TAB]:
 				close()
 		"gain":
-			_gain_key(e, d)
+			if not e.echo:
+				_gain_action(e.keycode)
 		"train":
 			_train_key(e, d)
 	queue_redraw()
@@ -959,15 +976,12 @@ func _bag_drop() -> void:
 	room._refresh_hud()
 
 
-func _pick_key(e: InputEventKey, d: Vector2i) -> void:
+func _pick_action(key: Key) -> void:
 	var pk: Dictionary = picks[0]
-	if d.x != 0:
-		sel = clampi(sel + d.x, 0, pk.opts.size() - 1)
-		msg = ""
-		return
-	if e.echo:
-		return
-	match e.keycode:
+	match key:
+		KEY_LEFT, KEY_RIGHT:
+			sel = clampi(sel + (-1 if key == KEY_LEFT else 1), 0, pk.opts.size() - 1)
+			msg = ""
 		KEY_ESCAPE:
 			room.show_toast("두고 갔다")
 			close()
@@ -976,7 +990,8 @@ func _pick_key(e: InputEventKey, d: Vector2i) -> void:
 				msg = "주머니가 가득 찼다(%d칸)" % Items.BAG_N
 				return
 			room.bag.append(pk.opts[sel])
-			room.show_toast("%s을(를) 주머니에 넣었다" % pk.opts[sel].name)
+			var item_name: String = pk.opts[sel].name
+			room.show_toast("%s%s 주머니에 넣었다" % [item_name, Bubbles.josa(item_name, "을", "를")])
 			close()
 
 
@@ -1250,7 +1265,7 @@ func _layout() -> void:
 
 func _draw_mode() -> void:
 	if not full():   # 세 창은 화면을 다 덮는다(_one_box)
-		draw_rect(Rect2(Vector2.ZERO, _vs()), Color(room.pcol(0), 0.45 if mode == "gain" else 0.72))
+		draw_rect(Rect2(Vector2.ZERO, _vs()), Color(room.pcol(0), 0.45 if mode in ["gain", "pick"] else 0.72))
 	match mode:
 		"bag":
 			_draw_bag()
@@ -2023,111 +2038,252 @@ func _card(it: Dictionary, at: Vector2, w: float, font: Font, bold: Font) -> flo
 	return y
 
 
-## 얻은 것 상자(가운데 320 폭): 제목 · '주머니에 넣었다 · 장비 n/20' · 하나면 카드(희귀도 테두리 그림, 희귀는 금빛 테두리) / 여럿이면 한 줄씩 · [주머니 열기][닫기].
-## 작은 함에서 나온 엽전·소모품이면 같은 자리에 그림 · 이름 · '소모품 · 필드에서만 쓴다'/'파티 공용' · 하는 일(부제는 소모품 n/6 · 엽전 n닢)
+## 획득 창. 위에는 출처와 보유량, 가운데는 얻은 물건, 아래는 바로 누르는 키를 둔다
+const GAIN_W := 336.0
+const REWARD_TOP := 32.0
+const REWARD_FOOT := 40.0
+const GAIN_NAME_X := 78.0
+
 func _draw_gain() -> void:
 	var font := get_theme_default_font()
-	var bold := bold_font(font)
-	var dim: Color = room.pcol(4).darkened(0.4)
-	var w := 320.0
-	var n := gains.size()
-	var cw := w - 28 - 52 - 10
-	var g0: Dictionary = gains[0]
-	var small: bool = g0.has("coin") or g0.has("cons")   # 작은 함에서 나온 엽전·소모품 하나
-	var small_lines := []
-	if small:
-		small_lines = wrap_text(font, Items.CONS[g0.cons].desc if g0.has("cons") else "떠돌이 상인에게서 장비를 산다", 11, cw)
-	var body_h: float = (14.0 + 18 + 20 + small_lines.size() * 15 - 6 + 22) if small else ((_card_h(g0, cw, font, bold) + 22) if n == 1 else (n * 24 + 8.0))
-	var h := 56 + body_h + 14 + 26 + 14
-	var o := ((_vs() - Vector2(w, h)) / 2.0).round()
-	_box(Rect2(o, Vector2(w, h)))
-	text(self, bold, Vector2(o.x + w / 2, o.y + 24), gain_title, 13, room.pcol(7), 1)
-	var sub := "주머니에 넣었다 · 장비 %d/%d" % [room.bag.size(), Items.BAG_N]
-	if g0.has("cons"):
-		sub = "주머니에 넣었다 · 소모품 %d/%d" % [Items.count(room.items), Items.ITEM_N]
-	elif g0.has("coin"):
-		sub = "엽전 %d닢" % room.coins
-	text(self, font, Vector2(o.x + w / 2, o.y + 41), sub, 9, dim, 1)
-	var br := Rect2(o.x + 14, o.y + 52, w - 28, body_h)
-	if small:   # 장비 카드와 같은 자리: 그림 · 이름 · '소모품 · 필드에서만 쓴다'/'엽전' · 하는 일
-		FightView.draw_box(self, br, Color(0, 0, 0, 0), FightView.line_col(room, true))
-		_item_icon(br.position + Vector2(12, 14), g0.cons if g0.has("cons") else "coin", 3)
-		var at := br.position + Vector2(52, 8)
-		var y := at.y + 14
-		text(self, bold, Vector2(at.x, y), Items.CONS[g0.cons].name if g0.has("cons") else "엽전 %d닢" % g0.coin, 14, room.pcol(7) if g0.has("coin") else room.pcol(4))
-		text(self, font, Vector2(at.x, y + 18), "소모품 · 필드에서만 쓴다" if g0.has("cons") else "파티 공용", 9, dim)
-		y += 38
-		for l in small_lines:
-			text(self, bold, Vector2(at.x, y), l, 11, room.pcol(4))
-			y += 15
-	elif n == 1:
-		var it: Dictionary = gains[0]
-		FightView.draw_box(self, br, Color(0, 0, 0, 0), room.pcol(7) if it.rar == "r" else FightView.line_col(room, true))
-		_item_icon(br.position + Vector2(12, 14), it.s, 3, false, it.rar)
-		_card(it, br.position + Vector2(52, 8), cw, font, bold)
+	var capacity := "장비 %d/%d" % [room.bag.size(), Items.BAG_N]
+	if gains.size() > 1:
+		_gain_list(capacity)
+		return
+
+	var item: Dictionary = gains[0]
+	var coin := item.has("coin")
+	var gold: bool = coin or item.get("rar") == "r"
+	var accent_slot := 7 if gold else 2
+	var title := ""
+	var sub := ""
+	var key := ""
+	var lines := []
+	var colors := []
+	if coin:
+		capacity = "보유 %d닢" % room.coins
+		key = "coin"
+		title = "엽전 +%d닢" % item.coin
+		sub = "떠돌이 상인에게서 장비를 산다"
+	elif item.has("cons"):
+		capacity = "소모품 %d/%d" % [Items.count(room.items), Items.ITEM_N]
+		key = item.cons
+		title = Items.CONS[key].name
+		sub = "소모품 · 필드에서 사용"
+		lines = [Items.CONS[key].desc]
+		colors = ["m"]
 	else:
-		FightView.draw_box(self, br, Color(0, 0, 0, 0), FightView.line_col(room, true))
-		for i in n:
-			var it: Dictionary = gains[i]
-			var y := br.position.y + 4 + i * 24
-			_item_icon(Vector2(br.position.x + 10, y + 4), it.s, 2, false, it.rar)
-			text(self, bold if it.rar == "r" else font, Vector2(br.position.x + 32, y + 15), it.name, 10, _rar_col(it))
-			text(self, font, Vector2(br.end.x - 10, y + 15), "%s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]], 9, room.pcol(7) if it.rar == "r" else dim, 2)
-	var by := br.end.y + 14
-	var bw := (w - 28 - 10) / 2.0
-	_gain_btns.clear()
-	for i in 2:
-		var r := Rect2(o.x + 14 + i * (bw + 10), by, bw, 26)
-		_gain_btns.append(r)
-		if i == gain_sel:
-			FightView.fill_round(self, r, FightView.sel_col(room))
-			_bracket(r, FightView.cursor_col(room))
-		else:
-			FightView.frame_round(self, r, FightView.line_col(room, true), 1.0)
-		text(self, bold if i == gain_sel else font, Vector2(r.get_center().x, r.position.y + 17), ["주머니 열기", "닫기"][i], 11, room.pcol(4) if i == gain_sel else dim, 1)
+		key = item.s
+		title = item.name
+		sub = "%s %s · %s" % [Items.RAR_NAME[item.rar], Items.SLOT_NAME[key], Items.who(item)]
+		lines = Items.lines_of(item)
+		colors = Items.line_rars(item)
+
+	# 갈무리9는 10px와 20px 두 크기를 쓴다. 이름과 효과가 길면 낱말 단위로 줄을 늘린다
+	var names := wrap_text(font, title, 20, GAIN_W - GAIN_NAME_X - 14)
+	var extra := (names.size() - 1) * 24
+	var body_h := 68.0 + extra
+	var effects: Array[PackedStringArray] = []
+	for line in lines:
+		var wrapped := wrap_text(font, line, 10, GAIN_W - 46)
+		effects.append(wrapped)
+		body_h += wrapped.size() * 15
+	if not effects.is_empty():
+		body_h += 8
+
+	var body := _reward_panel(GAIN_W, body_h, capacity, accent_slot, coin)
+	_reward_icon(body + Vector2(40, 34 + extra / 2.0), key, item.get("rar", ""), room.pcol(accent_slot))
+	var y := body.y + 30
+	for line in names:
+		text(self, font, Vector2(body.x + GAIN_NAME_X, y), line, 20, room.pcol(7 if gold else 4))
+		y += 24
+	text(self, font, Vector2(body.x + GAIN_NAME_X, y - 5), sub, 10, FightView.head_col(room))
+	_reward_effects(Vector2(body.x + 30, y + 23), effects, colors)
 
 
-## _card가 그릴 높이(얻은 장비 상자 크기를 먼저 잡으려고)
-func _card_h(it: Dictionary, cw: float, font: Font, bold: Font) -> float:
-	var y := 14.0 + wrap_text(bold, it.name, 14, cw).size() * 18 + 20
-	for l in Items.lines_of(it):
-		y += wrap_text(font, l, 11, cw).size() * 15
-	return maxf(y - 6, 52)
+## 효과 한 개당 그 등급 색으로 점 하나. 둘째 줄부터는 첫 글자에 맞춘다
+func _reward_effects(at: Vector2, effects: Array, colors: Array) -> void:
+	var font := get_theme_default_font()
+	var y := at.y
+	for i in effects.size():
+		var color: Color = room.pcol(rar_slot(colors[i]))
+		draw_rect(Rect2(at.x - 12, y - 6, 4, 4), color)
+		for line in effects[i]:
+			text(self, font, Vector2(at.x, y), line, 10, color)
+			y += 15
 
+
+## 전투에서 여러 개를 받으면 주머니 한도(20개)까지 한 화면에 보이게 한다
+func _gain_list(capacity: String) -> void:
+	var font := get_theme_default_font()
+	var n := gains.size()
+	var row_h := minf(30, floorf((_vs().y - REWARD_TOP - REWARD_FOOT - 18) / n))
+	var body := _reward_panel(GAIN_W, n * row_h + 8, capacity, 2)
+	for i in n:
+		var it: Dictionary = gains[i]
+		var cy := body.y + 4 + floorf((i + 0.5) * row_h)
+		_item_icon(Vector2(body.x + 18, cy - 7), it.s, 2, false, it.rar)
+		text(self, font, Vector2(body.x + 46, cy + 4), it.name, 10, _rar_col(it))
+		var kind := "%s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]]
+		text(self, font, Vector2(body.x + GAIN_W - 16, cy + 4), kind, 10, FightView.head_col(room), 2)
+
+
+## 획득 창과 궤짝 창은 모서리, 보유량, 아래 단축키 줄을 함께 쓴다
+func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, coin := false) -> Vector2:
+	var font := get_theme_default_font()
+	var accent: Color = room.pcol(accent_slot)
+	var size_px := Vector2(w, REWARD_TOP + body_h + REWARD_FOOT)
+	var box := Rect2(((_vs() - size_px) / 2).round(), size_px)
+	var o := box.position
+	var base: Color = room.pcol(0).lerp(room.pcol(1), 0.2)
+	var edge: Color = base.lerp(accent, 0.53)
+	draw_rect(Rect2(o + Vector2(3, 4), size_px), Color(Color.BLACK, 0.45))
+	FightView.draw_box(self, box, base, edge, 1)
+	_bracket(box, accent)
+	if mode == "pick":
+		var pk: Dictionary = picks[0]
+		icon(self, o + Vector2(15, 9), RoomDesign.RoomMap.ICON.treasure, 2, room)
+		text(self, font, o + Vector2(37, 20), pk.title, 10, room.pcol(4))
+		var split := 51 + font.get_string_size(pk.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		draw_rect(Rect2(o.x + split, o.y + 12, 1, 10), edge)
+		text(self, font, o + Vector2(split + 14, 20), pk.sub if msg == "" else msg, 10, FightView.head_col(room) if msg == "" else room.pcol(7))
+	else:
+		icon(self, o + Vector2(15, 12), ["..m..", ".mmm.", "mm4mm", ".mmm.", "..m.."], 2, room, accent_slot)
+		text(self, font, o + Vector2(32, 20), gain_title, 10, room.pcol(4))
+	if not coin:
+		var tw := font.get_string_size(capacity, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		icon(self, o + Vector2(w - 30 - tw, 12), RoomDesign.HudArt.icon_rows("bag"), 1, room)
+	text(self, font, o + Vector2(w - 16, 20), capacity, 10, FightView.head_col(room), 2)
+	draw_rect(Rect2(o.x + 14, o.y + REWARD_TOP, w - 28, 1), Color(edge, 0.55))
+
+	var foot := Rect2(o.x + 2, box.end.y - REWARD_FOOT, w - 4, REWARD_FOOT - 2)
+	draw_rect(foot, base.lerp(room.pcol(1), 0.52))
+	_reward_btns.clear()
+	if mode == "pick":
+		_pick_controls(foot)
+	elif coin:
+		_reward_button(foot, KEY_SPACE, "Space", "계속")
+	else:
+		var half := foot.size.x / 2
+		_reward_button(Rect2(foot.position, Vector2(half, foot.size.y)), KEY_I, "I", "주머니 열기")
+		_reward_button(Rect2(foot.position + Vector2(half, 0), Vector2(half, foot.size.y)), KEY_SPACE, "Space", "계속")
+		draw_rect(Rect2(foot.get_center().x, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
+	return o + Vector2(0, REWARD_TOP)
+
+
+## 장비와 소모품은 주머니의 그림을 그대로 키운다. 빛과 반짝임은 아이콘 바깥에만 더한다
+func _reward_icon(center: Vector2, key: String, rar: String, accent: Color) -> void:
+	for w in [50, 40, 30]:
+		draw_rect(Rect2(center - Vector2(w / 2, w / 2), Vector2(w, w)), Color(accent, 0.06))
+	_item_icon(center - Vector2(17, 17), key, 5, false, rar)
+	for p in [center + Vector2(-19, -17), center + Vector2(20, 18)]:
+		draw_rect(Rect2(p.x - 3, p.y - 1, 6, 2), accent)
+		draw_rect(Rect2(p.x - 1, p.y - 3, 2, 6), accent)
+
+
+## 동작마다 단축키와 글을 한 영역에 그린다. 마우스는 그 영역 전체에서 반응한다
+func _reward_button(r: Rect2, key: Key, cap: String, label: String, enabled := true) -> void:
+	if enabled:
+		_reward_btns[key] = r
+	var hot := enabled and _reward_hot == key
+	var primary := key == KEY_SPACE
+	var font := get_theme_default_font()
+	var w := _cap_w(font, cap)
+	var label_w := 0.0 if label.is_empty() else 8 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	var x := roundf(r.get_center().x - (w + label_w) / 2)
+	var y := r.get_center().y
+	if hot:
+		draw_rect(r.grow(-2), Color(room.pcol(2), 0.43))
+	var face: Color = room.pcol(4) if primary or hot else FightView.head_col(room)
+	if not enabled:
+		face = FightView.line_col(room, true)
+	FightView.draw_key(self, Rect2(x, y - 8, w, 16), face, cap, font, 9, room.pcol(0), hot)
+	text(self, font, Vector2(x + w + 8, y + 4), label, 10, face)
+
+
+## 궤짝의 세 장비는 이름과 효과를 먼저 줄바꿈해 가장 긴 칸에 맞춘다.
+## 커서를 옮겨도 이름, 등급, 효과, 지금 낀 장비의 위치가 변하지 않는다.
+const PICK_W := 230.0
+const PICK_GAP := 8.0
 
 func _draw_pick() -> void:
 	var font := get_theme_default_font()
-	var bold := bold_font(font)
-	var pk: Dictionary = picks[0]
-	var n: int = pk.opts.size()
-	var cw := 216.0
-	var w := n * cw + (n - 1) * 10 + 28
-	var h := 292.0
-	var o := ((_vs() - Vector2(w, h)) / 2.0).round()
-	_box(Rect2(o, Vector2(w, h)))
-	text(self, bold, Vector2(o.x + w / 2, o.y + 24), pk.title, 14, room.pcol(7), 1)
-	text(self, font, Vector2(o.x + w / 2, o.y + 42), pk.sub, 10, room.pcol(4).darkened(0.3), 1)
-	for i in n:
-		var it: Dictionary = pk.opts[i]
-		var r := Rect2(o.x + 14 + i * (cw + 10), o.y + 56, cw, 172)
-		FightView.draw_box(self, r, FightView.sel_col(room) if i == sel else Color(0, 0, 0, 0), room.pcol(7) if it.rar == "r" else FightView.line_col(room, true))
+	var opts: Array = picks[0].opts
+	var cards_w := opts.size() * PICK_W + (opts.size() - 1) * PICK_GAP
+	var width := maxf(GAIN_W, cards_w + 28)
+	var names: Array[PackedStringArray] = []
+	var effects := []
+	var name_n := 1
+	var line_n := 1
+	for it in opts:
+		var title := wrap_text(font, it.name, 20, PICK_W - 24)
+		names.append(title)
+		name_n = maxi(name_n, title.size())
+		var lines := []
+		var total := 0
+		for line in Items.lines_of(it):
+			var wrapped := wrap_text(font, line, 10, PICK_W - 38)
+			# 긴 효과의 괄호 설명은 따로 시작해서 '+1)'만 다음 줄로 떨어지지 않게 한다
+			var paren: int = line.find("(")
+			if wrapped.size() > 1 and paren > 0:
+				wrapped = wrap_text(font, line.left(paren), 10, PICK_W - 38)
+				wrapped.append_array(wrap_text(font, line.substr(paren), 10, PICK_W - 38))
+			lines.append(wrapped)
+			total += wrapped.size()
+		effects.append(lines)
+		line_n = maxi(line_n, total)
+
+	var sub_y := 108 + (name_n - 1) * 24
+	var effect_y := sub_y + 26
+	var height := effect_y + line_n * 15 + 32
+	var capacity := "장비 %d/%d" % [room.bag.size(), Items.BAG_N]
+	var body := _reward_panel(width, height + 24, capacity, 7 if opts[0].rar == "r" else 2)
+	_pick_cards.clear()
+	for i in opts.size():
+		var r := Rect2(body + Vector2((width - cards_w) / 2 + i * (PICK_W + PICK_GAP), 12), Vector2(PICK_W, height))
+		_pick_cards.append(r)
+		var it: Dictionary = opts[i]
+		var cx := r.get_center().x
 		if i == sel:
-			_bracket(r.grow(3), FightView.cursor_col(room))
-		_item_icon(r.position + Vector2(10, 10), it.s, 3, false, it.rar)
-		# 글은 그림(10~31, 희귀도 테두리까지 33)에서 한 칸 띄워 46부터(얻은 장비 상자와 같은 틈). 이름 윗선은 그림 윗선(10)에
-		var bot := _card(it, r.position + Vector2(46, 10), cw - 56, font, bold)
-		var m = _wearer(it)
-		var cur = m.eq.get(it.s) if m != null else null
-		text(self, font, Vector2(r.position.x + 10, maxf(bot + 6, r.end.y - 12)), "착용 중인 장비: %s" % (cur.name if cur != null else "없음"), 9, room.pcol(4).darkened(0.4))
-	if msg != "":
-		text(self, bold, Vector2(o.x + w / 2, o.y + h - 46), msg, 10, room.pcol(7), 1)
-	var caps := []
-	if n > 1:
-		caps.append(["방향키", "고르기"])
-	caps.append(["Space", "가져가기"])
-	caps.append(["Esc", "두고 가기"])
-	var cwid := caps_width(self, caps)
-	draw_caps(self, Vector2(o.x + (w - cwid) / 2, o.y + h - 38), caps, room)
+			FightView.draw_box(self, r, Color(room.pcol(2), 0.20), room.pcol(2), 1)
+			_bracket(r, room.pcol(4))
+		elif i == _pick_hover:
+			FightView.draw_box(self, r, Color(room.pcol(2), 0.10), room.pcol(2), 1)
+		elif i > 0 and i - 1 != sel:
+			draw_rect(Rect2(r.position.x - PICK_GAP / 2, r.position.y + 10, 1, height - 20), room.pcol(1))
+
+		var accent: Color = room.pcol(7 if it.rar == "r" else 2)
+		_reward_icon(Vector2(cx, r.position.y + 37), it.s, it.rar, accent)
+		var y := r.position.y + 88 + (name_n - names[i].size()) * 12
+		for title in names[i]:
+			text(self, font, Vector2(cx, y), title, 20, _rar_col(it), 1)
+			y += 24
+		var sub := "%s %s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)]
+		text(self, font, Vector2(cx, r.position.y + sub_y), sub, 10, FightView.head_col(room), 1)
+
+		_reward_effects(r.position + Vector2(24, effect_y), effects[i], Items.line_rars(it))
+
+		var wearer = _wearer(it)
+		var current = wearer.eq.get(it.s) if wearer != null else null
+		var hint: Color = FightView.head_col(room)
+		draw_rect(Rect2(r.position.x + 14, r.end.y - 32, PICK_W - 28, 1), Color(hint, 0.23))
+		text(self, font, Vector2(r.position.x + 14, r.end.y - 12), "착용 중", 10, hint)
+		text(self, font, Vector2(r.end.x - 14, r.end.y - 12), current.name if current != null else "없음", 10, hint, 2)
+
+
+## 카드를 눌러도 바로 가져가지 않는다. 아래 두 동작만 선택을 끝낸다
+func _pick_controls(foot: Rect2) -> void:
+	var many: bool = picks[0].opts.size() > 1
+	var w := floorf(foot.size.x / (3 if many else 2))
+	_reward_button(Rect2(foot.position, Vector2(w, foot.size.y)), KEY_ESCAPE, "Esc", "두고 가기")
+	_reward_button(Rect2(foot.end.x - w, foot.position.y, w, foot.size.y), KEY_SPACE, "Space", "가져가기")
+	draw_rect(Rect2(foot.position.x + w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
+	if many:
+		var c := foot.get_center()
+		draw_rect(Rect2(foot.end.x - w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
+		_reward_button(Rect2(c.x - 58, foot.position.y, 36, foot.size.y), KEY_LEFT, "←", "", sel > 0)
+		_reward_button(Rect2(c.x + 22, foot.position.y, 36, foot.size.y), KEY_RIGHT, "→", "", sel < picks[0].opts.size() - 1)
+		text(self, get_theme_default_font(), c + Vector2(0, 4), "고르기", 10, FightView.head_col(room), 1)
 
 
 # ---------- 기술창 ----------

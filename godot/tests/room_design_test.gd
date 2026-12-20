@@ -1954,28 +1954,36 @@ func _inventory(room) -> void:
 	var drawn := [room.loot_nodes.has(lc), room.loot_nodes.has(lc2)]
 	var li: Dictionary = room.look_info(lc2)
 	room._landed()
-	var got1 := [here.has(lc), room.bag.size(), room.party[0].eq.h, room.new_items, room.loot_nodes.has(lc), room.ui.mode, room.ui.gains.size(), room.ui.gain_title, room.ui.gain_sel]
-	check("떨어진 장비(필드): 땅에 그림 · 살펴보기는 이름·등급·효과·'밟으면 줍는다' · 밟으면 끼지 않고 주머니에(새 아이템 +1) · 얻은 장비 상자(커서는 닫기)",
-		[drawn, li.title, li.sub, li.lines.back(), got1], [[true, true], "번개 쇠테봉", "떨어진 장비 · 희귀 무기", "밟으면 줍는다", [false, 1, null, 1, false, "gain", 1, "장비를 얻었다", 1]])
-	# 얻은 장비 상자: 누른 채 들어온 방향키(echo)는 무시 · ←→ 고르기 · 닫기는 그냥 닫는다(새 아이템 수는 그대로, 걷지 않는다)
+	var got1 := [here.has(lc), room.bag.size(), room.party[0].eq.h, room.new_items, room.loot_nodes.has(lc), room.ui.mode, room.ui.gains.size(), room.ui.gain_title]
+	check("떨어진 장비(필드): 땅에 그림 · 살펴보기는 이름·등급·효과·'밟으면 줍는다' · 밟으면 끼지 않고 주머니에(새 아이템 +1) · 획득 창",
+		[drawn, li.title, li.sub, li.lines.back(), got1], [[true, true], "번개 쇠테봉", "떨어진 장비 · 희귀 무기", "밟으면 줍는다", [false, 1, null, 1, false, "gain", 1, "장비를 얻었다"]])
+	# 마우스가 주머니 위에 있거나 방향키를 누른 뒤에도 Space는 계속. 길게 누른 키는 무시한다
+	await process_frame
+	var bag_btn: Rect2 = room.ui._reward_btns[KEY_I]
+	var next_btn: Rect2 = room.ui._reward_btns[KEY_SPACE]
+	var hover := InputEventMouseMotion.new()
+	hover.position = bag_btn.get_center()
+	room.ui._gui_input(hover)
 	var echo := InputEventKey.new()
-	echo.keycode = KEY_A
+	echo.keycode = KEY_SPACE
 	echo.pressed = true
 	echo.echo = true
 	room._unhandled_input(echo)
-	var g_keys := [room.ui.gain_sel]
-	_key(room, KEY_A)
-	g_keys.append(room.ui.gain_sel)
+	var g_keys := [room.ui.mode, room.ui._reward_hot == KEY_I, bag_btn.end.x <= next_btn.position.x]
 	_key(room, KEY_D)
-	g_keys.append(room.ui.gain_sel)
+	_key(room, KEY_A)
 	_key(room, KEY_SPACE)
 	var g_close := [room.ui.mode, room.new_items, room.player_cell == lc]
-	# 하나 더 주워 ← Space면 주머니 창, 커서는 얻은 장비 · I도 같다
+	# 주머니를 클릭하면 방금 얻은 장비에 커서 · I도 같다
 	here[lc] = {"s": "w", "rar": "r", "ch": "", "name": "쇠테봉 둘", "lines": ["w_atk"]}
 	room._sync_loot()
 	room._landed()
-	_key(room, KEY_A)
-	_key(room, KEY_SPACE)
+	await process_frame
+	var gain_click := InputEventMouseButton.new()
+	gain_click.button_index = MOUSE_BUTTON_LEFT
+	gain_click.pressed = true
+	gain_click.position = room.ui._reward_btns[KEY_I].get_center()
+	room.ui._gui_input(gain_click)
 	var g_bag := [room.ui.mode, room.ui.idx, room.bag.size() - 1, room.new_items]
 	_key(room, KEY_ESCAPE)
 	here[lc] = {"s": "h", "rar": "m", "ch": "", "name": "두건 셋", "lines": ["h_move"]}
@@ -1984,10 +1992,16 @@ func _inventory(room) -> void:
 	_key(room, KEY_I)
 	var g_i := [room.ui.mode, room.ui.idx, room.bag.size() - 1]
 	_key(room, KEY_ESCAPE)
-	check("얻은 장비 상자: 누른 채 들어온 방향키는 무시 · ←→로 고르고 Space 닫기(걷지 않는다, 새 아이템 수 그대로) · 주머니 열기·I는 주머니 창(커서는 얻은 장비, 수는 0)",
-		[g_keys, g_close, g_bag, g_i], [[1, 0, 1], ["", 1, true], ["bag", 1, 1, 0], ["bag", 2, 2]])
+	check("획득 창: 키 반복 무시 · 마우스가 주머니 위에 있어도 Space는 계속(걷지 않고 새 아이템 수 유지) · 클릭과 I는 방금 얻은 장비로",
+		[g_keys, g_close, g_bag, g_i], [["gain", true, true], ["", 1, true], ["bag", 1, 1, 0], ["bag", 2, 2]])
 	while room.bag.size() < Items.BAG_N:
 		room.bag.append(Items.make(rng, "m", "b"))
+	room.ui.open_gain(room.bag, "전투에서 장비 %d개를 얻었다" % Items.BAG_N)
+	await process_frame
+	var actions_visible: bool = room.ui._reward_btns.size() == 2 and room.ui._reward_btns.values().all(
+		func(r): return room.ui.get_viewport_rect().encloses(r))
+	_key(room, KEY_ENTER)
+	check("전투 획득 목록이 주머니 한도까지 길어져도 두 동작이 보이고 Enter로 계속한다", [actions_visible, room.ui.mode], [true, ""])
 	room.player_cell = lc2
 	room._landed()
 	check("떨어진 장비(필드): 주머니가 가득 차면 밟아도 그 자리에 남는다",
@@ -2057,6 +2071,49 @@ func _inventory(room) -> void:
 	room.touched = room.NO_CELL
 	check("궤짝: 주머니가 가득하면 열지 않는다(할 일 남음) · 열면 Space로 고른 것을 주머니에 가져간다(끼지 않는다)",
 		ch1, ["", true, true, "pick", "", true, Items.BAG_N, null, true])
+	# 궤짝에서도 획득 창과 같은 아래 키를 쓴다. 장비를 클릭하면 선택만, 가져가기를 눌러야 주머니에 들어간다
+	var saved_item = room.bag.pop_back()
+	var opts := [
+		{"s": "w", "rar": "r", "ch": "wukong", "name": "늑대 송곳니 흑풍동 소나무봉", "lines": ["w_kill", "w_stretch_cd"]},
+		{"s": "h", "rar": "r", "ch": "", "name": "달빛 두건", "lines": ["h_deep", "h_move"]},
+		{"s": "b", "rar": "r", "ch": "", "name": "금테 누비옷", "lines": ["b_hp6", "b_def"]},
+	]
+	var pick_ui: PartyUI = room.ui
+	pick_ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", opts)
+	await process_frame
+	var cells: Array = pick_ui._pick_cards.duplicate()
+	var take: Rect2 = pick_ui._reward_btns[KEY_SPACE]
+	var fits := cells.size() == 3 and cells.all(func(r):
+		return pick_ui.get_viewport_rect().encloses(r) and r.end.y < take.position.y)
+	hover.position = cells[2].get_center()
+	pick_ui._gui_input(hover)
+	var picked := [fits, pick_ui.sel, pick_ui._pick_hover, pick_ui._reward_btns.has(KEY_LEFT)]
+	gain_click.position = hover.position
+	pick_ui._gui_input(gain_click)
+	await process_frame
+	picked += [pick_ui.mode, pick_ui.sel, room.bag.size(), pick_ui._reward_btns.has(KEY_RIGHT), pick_ui._pick_cards == cells]
+	gain_click.position = pick_ui._reward_btns[KEY_LEFT].get_center()
+	pick_ui._gui_input(gain_click)
+	hover.position = cells[0].get_center()
+	pick_ui._gui_input(hover)
+	gain_click.position = take.get_center()
+	pick_ui._gui_input(gain_click)
+	picked += [pick_ui.mode, is_same(room.bag.back(), opts[1]), room.bag.size(), room.party[0].eq.h]
+	check("궤짝: 긴 이름·효과에도 세 칸과 아래 키가 보이고, 마우스 올림은 선택 유지 · 클릭으로 고르고 화살표로 변경 · 가져가기로 한 개만 받는다",
+		picked, [true, 0, 2, false, "pick", 2, Items.BAG_N - 1, false, true, "", true, Items.BAG_N, null])
+	room.bag.pop_back()
+	pick_ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", opts)
+	await process_frame
+	_key(room, KEY_RIGHT)
+	echo.keycode = KEY_SPACE
+	room._unhandled_input(echo)
+	var leave := [pick_ui.mode, pick_ui.sel]
+	gain_click.position = pick_ui._reward_btns[KEY_ESCAPE].get_center()
+	pick_ui._gui_input(gain_click)
+	leave += [pick_ui.mode, room.bag.size(), pick_ui._pick_cards.is_empty(), pick_ui._reward_btns.is_empty()]
+	check("궤짝: 누르고 있던 Space로 가져가지 않는다 · 두고 가기 버튼은 장비를 받지 않고 닫는다",
+		leave, ["pick", 1, "", Items.BAG_N - 1, true, true])
+	room.bag.append(saved_item)
 	# 궤짝·상인 물건은 칸과 효과 줄이 같은 것이 둘 나오지 않는다(이름 바탕이 달라도)
 	var dup := 0
 	var drng := RandomNumberGenerator.new()
@@ -2511,7 +2568,11 @@ func _inventory(room) -> void:
 	var opened: bool = room.box_open.has(room._box_key(bx_cell))
 	var bx_frame: float = room.box_sprites[bx_cell].region_rect.position.x
 	var bx_gain := [room.ui.mode, room.ui.gains[0].get("coin", 0) == room.coins - c0, room.ui.gain_title]
-	_key(room, KEY_ESCAPE)
+	await process_frame
+	var coin_actions: Array = room.ui._reward_btns.keys()
+	gain_click.position = room.ui._reward_btns[KEY_SPACE].get_center()
+	room.ui._gui_input(gain_click)
+	check("엽전 획득 창에는 계속만 표시하고 누르면 닫힌다", [coin_actions, room.ui.mode], [[KEY_SPACE], ""])
 	room._sync_open_btn()
 	bx_gain += [room.can_open_front(), room.open_btn.visible, room.open_btn.text]
 	var wid: String = room.party[0].id   # 걷는 동료가 사오정이어도 Space 버튼은 같은 공격 그림
@@ -2528,8 +2589,7 @@ func _inventory(room) -> void:
 	room.items = {"geumgang": 1, "herb": 2}
 	room.ui.open_gain([{"cons": "herb"}], "작은 함을 열었다")
 	var bx_cons := [room.ui.mode]
-	_key(room, KEY_A)
-	_key(room, KEY_SPACE)
+	_key(room, KEY_I)
 	bx_cons += [room.ui.mode, room.ui._bag_rows()[room.ui.idx]]
 	_key(room, KEY_ESCAPE)
 	room.items = {}
