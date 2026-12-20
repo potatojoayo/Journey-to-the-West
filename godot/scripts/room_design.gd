@@ -259,7 +259,7 @@ var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: 주�
 var train_btn: HudButton        # 그 왼쪽 기술 버튼: 펼친 비급 + 지금 배울 수 있는 수(금빛 뱃지), 그 밑에 K 키. 누르면 기술창
 var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: 사람, 그 밑에 C 키. 누르면 캐릭터 창
 var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 칸 모서리, 그 밑에 Tab 키. 누르면 살펴보기
-var open_btn: HudButton         # 그 왼쪽 열기 버튼: '열기', 그 밑에 Space 키. 앞에 안 연 궤짝·작은 함이 있을 때만 보인다
+var open_btn: HudButton         # 그 왼쪽 Space 버튼: 앞에 열 것이 있으면 '열기' 글, 아니면 공격 그림(오른쪽 위로 뻗은 칼), 그 밑에 Space 키
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
@@ -442,19 +442,17 @@ func _process(delta: float) -> void:
 	_sync_open_btn()
 
 
-## 열기 버튼(Space 열기)은 다른 HUD 버튼이 보이고 손오공 앞에 안 연 궤짝·작은 함이 있을 때만.
-## 앞에 떠도는 그림자가 있으면 '치기'(Space로 찔러 쫓아낸다)
+## Space 버튼은 다른 HUD 버튼이 보이면 늘 보인다: 앞에 안 연 궤짝·작은 함·채집할 것이 있으면 '열기' 글,
+## 아니면 공격 그림(오른쪽 위로 뻗은 칼, 누가 걷든 같다 HudButton.ATTACK_ICON. Space로 찔러 그림자를 쫓아낸다)
 func _sync_open_btn() -> void:
 	if open_btn == null:
 		return
 	var can_open := can_open_front()
-	var v: bool = bag_btn.visible and (can_open or shade_in_front())
+	var v: bool = bag_btn.visible
 	if open_btn.visible != v:
 		open_btn.visible = v
-	var txt := HudButton.OPEN_TEXT if can_open else HudButton.HIT_TEXT
-	if v and open_btn.text != txt:
-		open_btn.text = txt
-		open_btn.queue_redraw()
+	if v:
+		open_btn.set_face(HudButton.OPEN_TEXT if can_open else HudButton.ATTACK_TEXT, "" if can_open else HudButton.ATTACK_ICON)
 
 
 func set_yogi(n: int) -> void:
@@ -3562,7 +3560,7 @@ func open_window(kind: String) -> void:
 	if kind == "look":   # 살펴보기 버튼(Tab 키와 같다)
 		set_look(true)
 		return
-	if kind == "open":   # 열기·치기 버튼(Space 키와 같다)
+	if kind == "open":   # Space 버튼(열기 · 찌르기 따위, Space 키와 같다)
 		if fight_view == null and not open_front():
 			swing()
 		return
@@ -3843,7 +3841,7 @@ func _refresh_hud() -> void:
 		open_btn.refresh()
 		_sync_open_btn()
 		toast.offset_left = 0 if fighting else HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
-		toast.offset_right = 0 if fighting else look_btn.offset_left - HUD_MARGIN
+		toast.offset_right = 0 if fighting else open_btn.offset_left - HUD_MARGIN   # Space 버튼(늘 보인다) 왼쪽까지
 		toast.offset_top = -34 - (FightView.BAR_UP + 4 if fighting else 0)
 		toast.offset_bottom = -14 - (FightView.BAR_UP + 4 if fighting else 0)
 	if full_map != null and full_map.visible:
@@ -4590,11 +4588,12 @@ class HudArt extends Control:
 	const WISP := ["...2...", "..22.2.", ".2222..", "2262622", "2222222", ".22222.", "..2.2.."]   # 요기: 붉은 눈의 기운
 	const TALISMAN := ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."]            # 부적(m = 표시 색)
 	const LOTUS := ["..m..", ".mmm.", "m.m.m", "mmmmm", ".mmm."]                                   # 절 축복·업보
-	# 오른쪽 아래 버튼 그림: art/glyph/hud_icons.png(Aseprite로 고친다). 9×9 칸 넷을 가로로, 왼쪽부터 화면 순서(살펴보기 칸 모서리 · 캐릭터 사람 · 기술 펼친 비급 · 주머니).
+	# 오른쪽 아래 버튼 그림: art/glyph/hud_icons.png(Aseprite로 고친다). 9×9 칸 다섯을 가로로: 살펴보기 칸 모서리 · 캐릭터 사람 · 기술 펼친 비급 · 주머니 ·
+	# Space 버튼의 공격(오른쪽 위로 뻗은 칼: 날 · 코등이 · 자루 · 칼자루 끝, 누가 걷든 같다).
 	# 다른 그림처럼 회색 8단 = 팔레트 번호(0 검정 · 36 짙은 그늘 · 73 그늘 · 109 빛 쪽 · 146 크림 · 182 흙 · 219 붉음 · 255 금빛), 투명 = 빈칸
 	# (둘레의 검은 테두리와 그늘은 저절로). 크림(4) 윗선과 그늘 색(2) 아랫선으로 형태를 잡고, 장면 팔레트를 따라 색이 바뀐다
 	const ICONS_PNG := "res://art/glyph/hud_icons.png"
-	const ICON_ORDER := ["look", "char", "train", "bag"]
+	const ICON_ORDER := ["look", "char", "train", "bag", "attack"]
 	static var _icons := {}       # kind → 줄 글자들(_pattern 꼴: . 빈칸 · 숫자 팔레트 번호 · e 검정). 처음 쓸 때 PNG에서 읽는다
 	const CHAR_W := 15            # 캐릭터 버튼 그림 자리(도트): 사람 9 + 머리 오른쪽 밖 뱃지(8부터 한 자리 7)
 	const BAG_Y := 3              # 주머니 그림 위로 뱃지가 올라올 자리(도트)
@@ -4614,6 +4613,7 @@ class HudArt extends Control:
 	var pop := 1.0                # bag·char: 그림(도트·테두리)만 이만큼 키운다(그늘은 제자리). 축은 pop_c 도트
 	var pop_c := Vector2.ZERO
 	var draw_shade := true        # false면 그늘은 남이 그린다(HudButton: 세 버튼 그늘을 그림들보다 아래에)
+	var act := ""                 # open(Space 버튼): 그릴 그림(attack, icon_rows). 비면 그림 없이 키 그늘만('열기' 글은 버튼이 쓴다)
 
 	func _init() -> void:
 		scale = Vector2.ONE * RoomDesign.MAP_SCALE
@@ -4697,7 +4697,7 @@ class HudArt extends Control:
 				_bar(x + k * pitch, 1, pitch - 2, 4, 1.0, ink if k < wins % RoomDesign.WINS_PER_STAGE else 1)
 		_text(count_x, 1, count, 4)
 
-	## 오른쪽 아래 버튼 그림(kind: look · char · train · bag)을 hud_icons.png에서 읽어 _pattern 줄 글자로. 칸 크기는 그림 높이(9)
+	## 오른쪽 아래 버튼 그림(kind: look · char · train · bag · attack)을 hud_icons.png에서 읽어 _pattern 줄 글자로. 칸 크기는 그림 높이(9)
 	static func icon_rows(k: String) -> Array:
 		if _icons.is_empty():
 			var img: Image = (load(ICONS_PNG) as Texture2D).get_image()
@@ -4760,6 +4760,9 @@ class HudArt extends Control:
 				_badge(room.stat_pts(), 8)   # 남은 능력치 점: 머리를 가리지 않게 머리 오른쪽 밖에
 			"look":
 				_pattern(0, BAG_Y, icon_rows("look"))
+			"open":
+				if act != "":
+					_pattern(0, BAG_Y, icon_rows(act))
 			"train":
 				_pattern(0, BAG_Y, icon_rows("train"))
 				_badge(HudButton.badge_n(room, "train"), 8, 7, 0)   # 지금 배울 수 있는 것: 금빛 칸에 검은 숫자(기술 탭 뱃지와 같다)
@@ -4777,7 +4780,7 @@ class HudArt extends Control:
 		_build_shade()
 		var k: int = RoomDesign.MAP_SCALE
 		var m: int = RoomDesign.HUD_MARGIN
-		if kind in ["bag", "train", "char", "look"]:     # 부모(주머니·기술·캐릭터·살펴보기 버튼) 안 at 자리
+		if kind in ["bag", "train", "char", "look", "open"]:     # 부모(주머니·기술·캐릭터·살펴보기·Space 버튼) 안 at 자리
 			anchor_left = 0.0
 			anchor_right = 0.0
 			anchor_top = 0.0

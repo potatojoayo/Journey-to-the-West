@@ -1516,9 +1516,9 @@ func _encounters(room) -> void:
 		if not sts.is_empty():
 			var st = sts[0]
 			reach_cell = Vector2i(((st.tip() + Vector2(-hd) * st.reach + Vector2(1, 1)) / room.CS).floor())
-		check("앞에 그림자가 오면 오른쪽 아래 버튼이 '치기' · Space로 찌르면 여의봉이 앞 칸까지 늘어나고, 그 그림자만 흩어져 사라진다(싸우지 않는다, 10걸음 뒤 다른 곳에)",
+		check("앞에 그림자가 와도 오른쪽 아래 Space 버튼은 공격 그림 · Space로 찌르면 여의봉이 앞 칸까지 늘어나고, 그 그림자만 흩어져 사라진다(싸우지 않는다, 10걸음 뒤 다른 곳에)",
 			btn + [reach_cell, room.fight_view == null, room.hunt_arts[0] == null, s1.fade >= 0.0, room.hunt_at[room.room_pos][0] - room.steps, room.hunt_cells[room.room_pos][0], room.chapter_wins, room.hunt_arts[1] != null],
-			[true, "치기", true, s1.cell, true, true, true, room.HUNT_WAIT, room.NO_CELL, wins0, true])
+			[true, "공격", true, s1.cell, true, true, true, room.HUNT_WAIT, room.NO_CELL, wins0, true])
 		var fxs: Array = []
 		var tw1 := 0.0
 		while fxs.is_empty() and tw1 < 0.5:
@@ -2155,25 +2155,35 @@ func _inventory(room) -> void:
 	room._refresh_hud()
 	check("기술 버튼: 캐릭터 버튼과 주머니 버튼 사이(K 키), 같은 아래 끝, 배울 것이 없으면 뱃지 없음 · 있으면 그 수(여의봉 강화 · 이리오너라 = 2)만큼 금빛 뱃지에 검은 숫자 · 누르면 기술창(버튼은 숨는다)",
 		[t_now, t_open], [[true, "train", "K", 0, true, true, true, 2, true, true], ["train", false, true]])
-	# 살펴보기 버튼: 캐릭터 버튼 왼쪽(칸 모서리, 밑에 Tab 키), 네 그림 가운데 사이가 같다, 그림·그늘은 키 아래(z) · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아오면 다시
+	# 살펴보기 버튼: 캐릭터 버튼 왼쪽(칸 모서리, 밑에 Tab 키), 다섯 키(Space · Tab · C · K · I) 사이가 같다, 그림·그늘은 키 아래(z) · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아오면 다시
 	var lb: HudButton = room.look_btn
 	var lbr: Rect2 = lb.get_global_rect()
 	var mid := func(b: HudButton) -> float: return b.get_global_rect().position.x + HudButton.icon_x(b.kind) + HudButton.ICON_W * room.MAP_SCALE / 2.0
+	var key_gaps := func(bs: Array) -> bool:   # 왼쪽부터 이웃 키 사이가 모두 KEY_SEP, 그림은 키 가운데 위
+		for i in bs.size() - 1:
+			var a: HudButton = bs[i]
+			var b: HudButton = bs[i + 1]
+			var a_end: float = a.get_global_rect().position.x + HudButton._key_x(a.kind) + HudButton.key_w(a.kind)
+			var b_x: float = b.get_global_rect().position.x + HudButton._key_x(b.kind)
+			if absf(b_x - a_end - HudButton.KEY_SEP) > 0.5 or absf(mid.call(b) - (b_x + HudButton.key_w(b.kind) / 2.0)) > 0.5:
+				return false
+		return true
 	var l_now := [lb.visible, lb.kind, lbr.end.x < cb.get_global_rect().position.x, absf(lbr.end.y - bbr.end.y) < 1.0,
-		absf((mid.call(bb) - mid.call(tb)) - (mid.call(cb) - mid.call(lb))) < 0.5 and absf((mid.call(tb) - mid.call(cb)) - (mid.call(cb) - mid.call(lb))) < 0.5, room.toast.offset_right <= lb.offset_left - room.HUD_MARGIN,
+		key_gaps.call([room.open_btn, lb, cb, tb, bb]), absf(mid.call(bb) - mid.call(tb) - HudButton.PITCH) < 0.5, room.toast.offset_right <= room.open_btn.offset_left - room.HUD_MARGIN,
 		[bb.art.z_index, tb.art.z_index, cb.art.z_index, lb.art.z_index].all(func(z): return z < 0), lb.art.solid.end.y > room.HudArt.BAG_H,
 		[bb, tb, cb, lb].all(func(b): return not b.art.draw_shade and b._shade.z_index < b.art.z_index)]
 	lb._gui_input(click)
 	var l_open := [room.look != null, lb.visible, bb.visible]
 	_key(room, KEY_TAB)
 	var l_back := [room.look == null, lb.visible]
-	var icon_ok := ["look", "char", "train", "bag"].map(func(k):
+	var icon_ok := ["look", "char", "train", "bag", "attack"].map(func(k):
 		var rows: Array = room.HudArt.icon_rows(k)
 		return rows.size() == 9 and rows.all(func(r): return (r as String).length() == 9) and "".join(rows).replace(".", "").length() > 0)
-	check("오른쪽 아래 버튼 그림은 art/glyph/hud_icons.png에서 읽는다(9×9 칸 넷: 칸 모서리 · 사람 · 펼친 비급 · 주머니, 주머니 끈은 크림 4)",
-		[icon_ok, "".join(room.HudArt.icon_rows("bag")).contains("4"), room.HudArt.icon_rows("train") != room.HudArt.icon_rows("bag")], [[true, true, true, true], true, true])
-	check("살펴보기 버튼: 캐릭터 버튼 왼쪽, 같은 아래 끝, 네 그림이 고르게, 알림 글은 그 왼쪽까지, 키 밑에도 그늘, 그늘 < 그림 < 키 순서로 그린다 · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아온다",
-		[l_now, l_open, l_back], [[true, "look", true, true, true, true, true, true, true], [true, false, false], [true, true]])
+	check("오른쪽 아래 버튼 그림은 art/glyph/hud_icons.png에서 읽는다(9×9 칸 다섯: 칸 모서리 · 사람 · 펼친 비급 · 주머니 · 공격 칼, 주머니 끈은 크림 4)",
+		[icon_ok, "".join(room.HudArt.icon_rows("bag")).contains("4"), room.HudArt.icon_rows("train") != room.HudArt.icon_rows("bag")],
+		[[true, true, true, true, true], true, true])
+	check("살펴보기 버튼: 캐릭터 버튼 왼쪽, 같은 아래 끝, 다섯 키 사이가 고르게(한 글자 키끼리 그림 사이 PITCH, 그림은 키 가운데 위), 알림 글은 Space 버튼 왼쪽까지, 키 밑에도 그늘, 그늘 < 그림 < 키 순서로 그린다 · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아온다",
+		[l_now, l_open, l_back], [[true, "look", true, true, true, true, true, true, true, true], [true, false, false], [true, true]])
 
 	# 고비 레벨 능력치 점: Lv 5·10…마다 하나 · 캐릭터 버튼·캐릭터 탭 뱃지 · C로 열면 커서가 능력치 줄 · Space 두 번이면 +1
 	var sm := RoomDesign.new_member("wukong")
@@ -2484,13 +2494,13 @@ func _inventory(room) -> void:
 	room.toast_t = 0.0
 	room._start_hop(bx_d)
 	room._refresh_hud()
-	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast_t == 0.0, room.can_open_front(), room.open_btn.visible, room.open_btn.offset_right <= room.look_btn.offset_left]
+	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast_t == 0.0, room.can_open_front(), room.open_btn.visible, room.open_btn.offset_right <= room.look_btn.offset_left, room.open_btn.text, room.open_btn.art.act, room.open_btn.art.dots.is_empty()]
 	room.items = {"herb": Items.ITEM_N}
 	var c0: int = room.coins
 	room.loot_rng.seed = 1
 	room.facing = room.DIRS.find(-bx_d)
 	room._sync_open_btn()
-	bx_bump += [room.can_open_front(), room.open_btn.visible]
+	bx_bump += [room.can_open_front(), room.open_btn.visible, room.open_btn.text, room.open_btn.art.act, room.open_btn.art.dots.is_empty()]
 	_key(room, KEY_SPACE)
 	bx_bump.append(room.box_open.has(room._box_key(bx_cell)))
 	room.facing = room.DIRS.find(bx_d)
@@ -2503,11 +2513,17 @@ func _inventory(room) -> void:
 	var bx_gain := [room.ui.mode, room.ui.gains[0].get("coin", 0) == room.coins - c0, room.ui.gain_title]
 	_key(room, KEY_ESCAPE)
 	room._sync_open_btn()
-	bx_gain += [room.can_open_front(), room.open_btn.visible]
+	bx_gain += [room.can_open_front(), room.open_btn.visible, room.open_btn.text]
+	var wid: String = room.party[0].id   # 걷는 동료가 사오정이어도 Space 버튼은 같은 공격 그림
+	room.party[0].id = "wujing"
+	room._sync_open_btn()
+	bx_gain += [room.open_btn.text, room.open_btn.art.act]
+	room.party[0].id = wid
+	room._sync_open_btn()
 	_key(room, KEY_SPACE)
-	check("작은 함: 막히고 문은 이어진 채 · 부딪히면 글 없이 돌아서고 오른쪽 아래 Tab 왼쪽에 열기(Space) 버튼 · 다른 쪽을 보면 버튼 없고 Space로 안 열림 · 앞에서 Space로 연다 · 소모품이 가득 차면 엽전만 받고 열림(얻은 것 상자에 엽전) · 연 함은 버튼 없음 · 연 함 그림 · 다시 열면 빈 함",
+	check("작은 함: 막히고 문은 이어진 채 · 부딪히면 글 없이 돌아서고 오른쪽 아래 Tab 왼쪽 Space 버튼이 '열기' (그림 없이 글) · 다른 쪽을 보면 공격 그림(오른쪽 위로 뻗은 칼, Space로 안 열림) · 앞에서 Space로 연다 · 소모품이 가득 차면 엽전만 받고 열림(얻은 것 상자에 엽전) · 연 함 앞에서는 공격 · 걷는 동료가 사오정이어도 같은 공격 그림 · 연 함 그림 · 다시 열면 빈 함",
 		[bx_ok, bx_bump, room.coins > c0, opened, bx_gain, bx_frame, room.toast.text, room.ui.mode],
-		[true, [false, true, true, true, true, false, false, false], true, true, ["gain", true, "작은 함을 열었다", false, false], room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다", ""])
+		[true, [false, true, true, true, true, "열기", "", true, false, true, "공격", "attack", false, false], true, true, ["gain", true, "작은 함을 열었다", false, true, "공격", "공격", "attack"], room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다", ""])
 	# 작은 함의 소모품도 얻은 것 상자로: 주머니 열기면 그 소모품 줄에 커서
 	room.items = {"geumgang": 1, "herb": 2}
 	room.ui.open_gain([{"cons": "herb"}], "작은 함을 열었다")

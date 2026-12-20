@@ -44,7 +44,7 @@ var LIST_VIEW := BOX_H - 30 - 14   # 목록이 보이는 높이(위 제목 줄 3
 const TAB_W := 58            # 세 창 왼쪽 책갈피 자리 폭(쪽은 그 오른쪽부터)
 const TOP := 8               # 세 창 맨 위 여백
 const TAB_Y := 14            # 첫 책갈피 위 끝
-const TAB_H := 54            # 책갈피 하나 높이(그림 9도트 × 3 + 이름)
+const TAB_H := 58            # 쪽 책갈피(능력 · 기술 · 주머니) 높이(그림 9도트 × 2 + 이름 + 단축키)
 const PANE_A := 0.8          # 세 창 쪽 바탕 불투명도(뒤의 방이 비친다)
 const STRIP_A := 0.3         # 책갈피 자리 바탕 불투명도
 const SLIDE_T := 0.22        # 세 창의 두 칸이 양쪽에서 들어오는(나가는) 시간
@@ -56,7 +56,8 @@ const TABS := ["char", "train", "bag"]   # 세 창(Tab 차례)
 const TAB_NAME := {"char": "능력", "train": "기술", "bag": "주머니"}
 const PAGES := ["char", "train"]   # 동료마다 있는 쪽(책갈피에서 그 동료 얼굴 밑). 주머니는 파티 공용이라 따로 맨 아래
 const FACE_H := 48           # 동료 책갈피 높이(얼굴 7도트 × 3 + 이름)
-const SUB_H := 42            # 고른 동료 밑 쪽 책갈피(능력 · 기술) 높이(그림 9도트 × 2 + 이름)
+const TAB_KEY := {"char": "C", "train": "K", "bag": "I"}   # 쪽 책갈피 이름 밑에 적는 단축키(오른쪽 아래 버튼 키와 같다)
+const TAB_KEY_S := 16.0      # 그 키 크기(가로 · 세로, 오른쪽 아래 버튼 키와 같은 모양 · 크기)
 const SUB_GAP := 4.0         # 동료 얼굴과 그 쪽 책갈피 사이
 const DROP_T := 2.0          # 버리기: 한 번 누르고 이 안에 한 번 더
 const ACTIVE_N := 4          # 액티브 칸(기본 공격 · 고유 기술 다음 3~6번 · 스킬 칸은 모두 여섯)
@@ -1289,6 +1290,15 @@ const SPLIT_DASH := 4.0      # 가운데 점선: 4픽셀 긋고 4픽셀 띄운�
 
 ## 창 하나(PW×PH)를 두 칸으로: 바깥 테두리 하나 + 가운데 세로 점선(어두운 회색, 위아래 8픽셀 띄움).
 ## 세 창은 화면 전체: 왼쪽 책갈피 자리(옅게) · 반투명 쪽(PANE_A) 두 칸(들어오고 나가는 동안은 따로, 칸마다 맞닿는 쪽에 세로 줄 · 제자리면 한 줄로 겹친다) ·
+## 글 줄 안의 키 안내: 글 밑줄 y에 맞춘 키(전투 키와 같은 모양) + 오른쪽에 하는 일. 다음 x를 돌려준다
+func _key_hint(x: float, y: float, k: String, does: String) -> float:
+	var font := get_theme_default_font()
+	var w := float(_cap_w(font, k))
+	FightView.draw_key(self, Rect2(x, y - 11, w, 15), FightView.key_col(room), k, font, 9, room.pcol(0))
+	text(self, font, Vector2(x + w + 4, y), does, 10, room.pcol(4))
+	return x + w + 4 + font.get_string_size(does, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+
+
 ## 쪽 왼쪽 끝 줄(지금 것 책갈피 자리는 비워 이어지게)
 func _one_box() -> void:
 	var o := _origin()
@@ -1332,15 +1342,15 @@ func _strip() -> Array:
 			for pg in PAGES:
 				var on_p: bool = mode == pg
 				var sw := TAB_W - 12 - (0 if on_p else 6)
-				out.append({"key": pg, "r": Rect2(px - sw, y, sw, SUB_H), "on": on_p})
-				y += SUB_H + SUB_GAP
+				out.append({"key": pg, "r": Rect2(px - sw, y, sw, TAB_H), "on": on_p})
+				y += TAB_H + SUB_GAP
 		y += TAB_GAP - SUB_GAP
 	var bw := TAB_W - 4 - (0 if mode == "bag" else 6)
 	out.append({"key": "bag", "r": Rect2(px - bw, _vs().y - 14 - TAB_H, bw, TAB_H), "on": mode == "bag"})
 	return out
 
 
-## 책갈피 줄 그리기(_strip): 동료 얼굴(HUD 얼굴 3배) + 이름 · 쪽은 오른쪽 아래 버튼과 같은 그림(능력 · 기술 2배, 주머니 3배) + 이름.
+## 책갈피 줄 그리기(_strip): 동료 얼굴(HUD 얼굴 3배) + 이름 · 쪽은 오른쪽 아래 버튼과 같은 그림(2배) + 이름 + 그 밑에 단축키(C · K · I).
 ## 왼쪽 귀퉁이는 한 도트 깎는다. 바탕은 모두 쪽과 같은 색. 지금 것은 길게 · 밝은 테두리(오른쪽은 열려 쪽에 이어진다) · 크림 이름,
 ## 다른 것은 짧고 흐린 테두리 · 흐린 그림과 이름. 커서가 책갈피에 있으면 그것에 꺾쇠. 뱃지: 남은 능력치 점은 능력에 붉게,
 ## 배울 수 있는 수는 기술에 금빛(버튼과 같다). 접힌 동료 얼굴에는 그 동료 것(점이 있으면 붉게, 아니면 배울 수)
@@ -1381,10 +1391,11 @@ func _tabs() -> void:
 				if bn == 0:
 					bn = Skills.ready_count(pm, room.mats)
 		else:
-			var s := 2 if k in PAGES else 3
 			var rows: Array = RoomDesign.HudArt.icon_rows(k)
-			icon(self, Vector2(roundf(cx - rows.size() * s / 2.0), y + (5 if s == 2 else 7)), rows, s, room, 7, not on)
-			text(self, bold if on else font, Vector2(cx, y + (35 if s == 2 else 47)), TAB_NAME[k], 10, room.pcol(7) if on else dim, 1)
+			icon(self, Vector2(roundf(cx - rows.size()), y + 4), rows, 2, room, 7, not on)
+			text(self, bold if on else font, Vector2(cx, y + 33), TAB_NAME[k], 10, room.pcol(7) if on else dim, 1)
+			var kc: Color = FightView.key_col(room)
+			FightView.draw_key(self, Rect2(roundf(cx - TAB_KEY_S / 2.0), y + 37, TAB_KEY_S, TAB_KEY_S), kc if on else kc.darkened(0.25), TAB_KEY[k], font, 9, room.pcol(0))
 			if k == "char":
 				bn = int(room.party[mi].get("pts", 0))
 				red = true
@@ -2513,8 +2524,11 @@ func _tr_detail(m: Dictionary, o: Dictionary, R: Rect2, font: Font, bold: Font, 
 	var toggles := tr_toggles(m, o)
 	if toggles:   # 배운 액티브: 켰나(전투 키 번호) · 꺼 뒀나
 		var on := Skills.is_on(m, id)
-		text(self, bold if on else font, Vector2(rx, y), "켜 둠 · 전투 %d번 키" % (3 + Skills.on_list(m).find(id)) if on else "꺼 둠 · 전투에서 못 쓴다(Enter로 켠다)", 10, room.pcol(7) if on else dim)
-		y += 15
+		var st_t := "켜 둠 · 전투 %d번 키" % (3 + Skills.on_list(m).find(id)) if on else "꺼 둠 · 전투에서 못 쓴다"
+		var sf := bold if on else font
+		text(self, sf, Vector2(rx, y), st_t, 10, room.pcol(7) if on else dim)
+		_key_hint(rx + sf.get_string_size(st_t, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10, y, "Enter", "끄기" if on else "켜기")   # 켜고 끄는 키
+		y += 17
 	if st != "done" and not Skills.cost_of(m, o).is_empty():   # 드는 것: 깨달음 1 + 재료(저마다 기호 + 이름 수, 모자란 것은 붉게)
 		var need := Skills.tally(Skills.cost_of(m, o))
 		var x := rx
