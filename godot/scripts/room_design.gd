@@ -124,6 +124,8 @@ const SIDE_MIN := 6           # 곁가지 방 수
 const SIDE_MAX := 10
 const GATHER_MAIN := 3        # 채집물: 줄기 세 구간에 하나씩
 const GATHER_SIDE := 3        # 채집물: 곁가지에 셋
+const DOOR_REACH := 0.7       # 방 짓기: 첫 문에서 걸어서 닿아야 하는 빈 땅 몫(문 하나인 방이 문 앞에서 갇히지 않게)
+const GATHER_PATH_FIRST := 100.0   # 채집물 자리 점수: 흙길에서 3~6칸이면 더한다(지형 점수보다 늘 앞선다)
 const GATHER_OBJ := {"seal": "비석", "feather": "새 둥지", "leaf": "파초 포기", "fang": "뱀 해골"}
 const GATHER_LINE := {"seal": "비석에 부적이 붙어 있다", "feather": "둥지에 깃털이 떨어져 있다", "leaf": "파초잎을 딸 수 있다", "fang": "해골에 독니가 남아 있다"}
 const VIS_ROOM := 1           # 그림 층(visibility_layer): 방 그림. 넘어갈 때 찍는 화면은 이것만 담는다
@@ -515,7 +517,8 @@ func regenerate(seed_: int) -> void:
 
 # ---------- 방 짓기(방 디자인용) ----------
 ## 방 끝 숲 띠 + 타원 숲 덩이 3~5개 → 세포 자동자로 다듬기(이웃 8칸 중 숲 5칸 이상이면 숲, 2칸 이하면 빈 땅) → 연못 →
-## 바위 무리(숲 가장자리에 박힌다, _place_outcrops) → 빈 땅 가운데 나무·바위 섬(_place_islands) → 문 안쪽 비우기 → 문끼리 이어지고 빈 땅이 넉넉한지 확인
+## 바위 무리(숲 가장자리에 박힌다, _place_outcrops) → 빈 땅 가운데 나무·바위 섬(_place_islands) → 문 안쪽 비우기 →
+## 문끼리 이어지고 빈 땅이 넉넉하고 문에서 빈 땅의 DOOR_REACH 넘게 걸어서 닿는지 확인
 func _gen_room() -> void:
 	var nz := FastNoiseLite.new()
 	nz.frequency = 0.18
@@ -563,8 +566,27 @@ func _gen_room() -> void:
 		var open := 0
 		for v in t:
 			open += 1 if v == FLOOR else 0
-		if _doors_connected() and open >= MW * MH * 0.45:
+		if _doors_connected() and open >= MW * MH * 0.45 and _door_floor() >= open * DOOR_REACH:
 			return
+
+
+## 첫 문에서 걸어서 닿는 방 안 빈 땅 칸 수. 문이 하나인 막다른 방은 _doors_connected가 늘 맞으니,
+## 들어서자마자 나무에 갇힌 방(문 앞 몇 칸만 닿는다)을 이것으로 거른다
+func _door_floor() -> int:
+	var start := door_in(doors[0])
+	var seen := {start: true}
+	var q: Array[Vector2i] = [start]
+	var n := 0
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		if in_map(c) and at(c) == FLOOR:
+			n += 1
+		for d in D4:
+			var nb: Vector2i = c + d
+			if not seen.has(nb) and walkable(nb):
+				seen[nb] = true
+				q.append(nb)
+	return n
 
 
 ## 연못 물가 다듬기: 상하좌우에 물이 하나 이하인 물 칸은 땅으로(삐죽 나온 칸), 셋 이상인 빈 땅은 물로(파인 칸)
@@ -2091,8 +2113,9 @@ func _place_boxes() -> void:
 		extras += 1
 
 
-## 채집물(gather_at에 있는 방이면 하나): 방 seed로 늘 같은 자리. 빈 땅에서 흙길과 3~6칸 떨어진 곳을 먼저, 문마다 네 칸 넘게,
-## 손오공에게서 세 칸 넘게, 방 안 물건·작은 함과 세 칸 넘게, 놓아도 빈 땅이 갇히지 않고 걸어서 닿는 자리. 종류마다 어울리는 땅을 먼저(_gather_fit).
+## 채집물(gather_at에 있는 방이면 하나): 방 seed로 늘 같은 자리. 빈 땅에서 흙길과 3~6칸 떨어진 곳을 먼저(그런 자리가 없을 때만 다른 곳),
+## 그 안에서 종류마다 어울리는 땅을 먼저(_gather_fit). 문마다 네 칸 넘게, 손오공에게서 세 칸 넘게, 방 안 물건·작은 함과 세 칸 넘게,
+## 놓아도 빈 땅이 갇히지 않고 걸어서 닿는 자리.
 ## 미니맵에는 없다. 주우면 빈 흔적 그림으로 남는다
 func _place_gather() -> void:
 	gather_sprites.clear()
@@ -2116,7 +2139,7 @@ func _place_gather() -> void:
 			if doors.any(func(d): return Vector2(door_in(d)).distance_to(Vector2(c)) < 4.0) or Vector2(player_cell).distance_to(Vector2(c)) < 3.0:
 				continue
 			var dist: int = dd.get(c, 99)
-			var score := _gather_fit(kind, c) + gr.randf() * 2.0 + (4.0 if dist >= 3 and dist <= 6 else 0.0)
+			var score := _gather_fit(kind, c) + gr.randf() * 2.0 + (GATHER_PATH_FIRST if dist >= 3 and dist <= 6 else 0.0)
 			spots.append([-score, c])
 	spots.sort_custom(func(a, b): return a[0] < b[0])
 	var reach0 := _reach_count()

@@ -948,6 +948,8 @@ func _run() -> void:
 	await _gather_train(room)
 	await _skill_view(room)
 	await _pull_view(room)
+	_bubble_join(room)
+	await _gather_spots(room)
 	print("FAILS %d" % fails)
 	quit(1 if fails else 0)
 
@@ -1626,6 +1628,60 @@ func _shift_key(room, k: Key) -> void:
 	var u := e.duplicate()
 	u.pressed = false
 	room._unhandled_input(u)
+
+
+## 말풍선: 말하는 중에 같은 쪽이 또 말하면 기다리지 않고 지금 띠 묶음 맨 아래에 바로 잇는다(전투 뒤 엽전·레벨 말풍선이 떠 있을 때 재료를 주우면).
+## 다 사라진 뒤에 말하면 새 묶음
+func _bubble_join(room) -> void:
+	var b = room.bubbles
+	b.clear()
+	b.say("lead", [[["엽전 5닢과 경험치 30을 얻었다!"], "", 3], [["레벨이 올랐다! Lv 2"], "", 7]])
+	b._process(3.0)   # 두 줄이 다 들어와 머무는 중(곧 옅어질 때)
+	var tk: Dictionary = b.talks[0]
+	var life0: float = tk.queue[0].life
+	b.say("lead", [[["선석을 얻었다!"], "mat:stone", 7]])
+	var joined := [b.talks.size(), tk.queue.size(), b.lines_of("lead"), tk.queue[0].starts, tk.queue[0].life > life0]
+	b._process(0.25)
+	var n: int = tk.node.strips.size() if tk.node != null else -1
+	var bottom := [n, tk.node.strips[2].modulate.a, tk.node.strips[2].position.y > tk.node.strips[1].position.y, tk.node.strips[0].modulate.a] if n == 3 else []
+	check("말풍선: 떠 있는 묶음에 같은 쪽 말이 오면 기다리지 않고 지금(3초) 맨 아래로 들어오고 묶음은 새 줄을 읽을 만큼 더 머문다",
+		[joined, bottom], [[1, 1, ["엽전 5닢과 경험치 30을 얻었다!", "레벨이 올랐다! Lv 2", "선석을 얻었다!"], [0.0, Bubbles.ROW_DELAY, 3.0], true], [3, 1.0, true, 1.0]])
+	b._process(tk.queue[0].life - tk.t + 0.05)   # 다 사라졌고 아직 거두기 전(GAP)
+	b.say("lead", [[["다른 말"], "", 4]])
+	check("말풍선: 다 사라진 뒤에 말하면 새 묶음(앞 줄은 다시 뜨지 않는다)", [b.talks.size(), b.lines_of("lead"), b.talks[0].t, b.talks[0].queue[0].starts],
+		[1, ["다른 말"], 0.0, [0.0]])
+	b.clear()
+
+
+## 채집물 자리와 문 하나인 방(깨달음과 스킬 조합.html '발견과 채집'). 맨 끝에 부른다(새 던전으로 바꾼다).
+## seed 83 · 109 · 161은 예전에 문이 하나인 방(쉼터 · 시작방 · 상인 · 보물)이 들어서자마자 나무에 갇히던 던전
+func _gather_spots(room) -> void:
+	var bad := []
+	var shut := []
+	for sd in [83, 109, 161]:
+		room.new_dungeon(sd)
+		for p in room.room_dist.keys():
+			var gat: bool = room.gather_at.has(p)
+			if not gat and room.doors_at(p).size() > 1:
+				continue
+			room.room_pos = p
+			room.doors = room.doors_at(p)
+			room.regenerate(room.seed_at(p))
+			if room.doors.size() == 1 and room._reach_count() < 150:
+				shut.append([sd, p, room._reach_count()])
+			if not gat:
+				continue
+			if room.gather_sprites.size() != 1:
+				bad.append([sd, p, "없음"])
+				continue
+			var c: Vector2i = room.gather_sprites.keys()[0]
+			var dist: int = room._dirt_dist().get(c, 99)
+			var near: bool = (room.obj_cells.keys() + room.box_sprites.keys()).any(func(q): return Vector2(q).distance_to(Vector2(c)) < 3.0)
+			if dist < 3 or dist > 6 or near:
+				bad.append([sd, p, dist, near])
+	await process_frame
+	check("채집물 여섯 방마다 하나, 흙길에서 3~6칸 · 방 안 물건·작은 함과 세 칸 넘게 / 문이 하나인 방도 문에서 방 안으로 걸어 들어간다(문 앞에서 갇히지 않는다)",
+		[bad, shut], [[], []])
 
 
 ## 채집물(부재료)과 기술창(K): 던전마다 여섯 방(줄기 세 구간 · 곁가지 셋, 네 종류 모두), 앞에서 Space로 줍기, 깨달음과 재료로 배우기
@@ -2334,10 +2390,9 @@ func _inventory(room) -> void:
 	room.items["herb"] = 1
 	_key(room, KEY_I)
 	var p0 := [room.ui.mode, room.ui.idx, room.party_hud.visible]
-	_key(room, KEY_SPACE)   # 낄 동료 고르기(혼자여도)
-	_key(room, KEY_SPACE)
+	_key(room, KEY_SPACE)   # 낄 수 있는 동료가 하나뿐이라 바로 낀다
 	var p1 := [room.party[0].eq.b == vest, room.bag.size(), room.party[0].hp, Items.max_hp(room.party[0])]
-	_key(room, KEY_S)   # 낀 옷은 첫 줄 그대로, 둘째 줄이 약초(하나뿐이라 쓰면 줄이 빠져 커서는 첫 줄로)
+	_key(room, KEY_S)   # 낀 옷은 맨 위 '착용 중', 둘째 줄이 약초(하나뿐이라 쓰면 줄이 빠져 커서는 첫 줄로)
 	_key(room, KEY_SPACE)   # 쓸 동료 고르기(혼자여도)
 	_key(room, KEY_SPACE)
 	var p2 := [room.ui.idx, room.party[0].hp, room.items.has("herb")]
@@ -2360,7 +2415,7 @@ func _inventory(room) -> void:
 	var cell0: Vector2i = room.player_cell
 	room._physics_process(0.2)
 	_key(room, KEY_ESCAPE)
-	check("주머니 창: I로 열고(HUD 숨김) Space 두 번(동료 고르기 → 끼기)으로 끼기(체력 20→23) · 소모품 약초도 Space 두 번 +5 · C로 캐릭터 창, 몸 칸 Space 두 번(목록 → 빼기)으로 빼기(→25) · I로 돌아와 X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
+	check("주머니 창: I로 열고(HUD 숨김) 낄 동료가 하나면 Space 한 번으로 끼기(체력 20→23) · 소모품 약초도 Space 두 번 +5 · C로 캐릭터 창, 몸 칸 Space 두 번(목록 → 빼기)으로 빼기(→25) · I로 돌아와 X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
 		[p0, p1, p2, p3, p4, room.player_cell == cell0, room.ui.mode, room.party_hud.visible],
 		[["bag", 0, false], [true, 0, 23, 33], [0, 28, false], ["char", "eq", false, 2, null, 1, 25, true], ["bag", true, 1, 0], true, "", true])
 
@@ -2401,7 +2456,8 @@ func _inventory(room) -> void:
 		[sw1, sw2, sw3, sw4, wr1, wr2],
 		[[0, [1, -1]], [1, 1, -1, "char"], [true, true, 2, -1, "eq", 0, true], [-1, true], [["worn", 0, "w"], ["gear", 0], 0, true], [null, 3, ["gear", 2], true]])
 
-	# 주머니 창 낄 동료 고르기(혼자여도 거친다) · 끼고 빼도 '장비' 줄은 그 자리(창을 다시 열 때만 낀 것 먼저)
+	# 주머니 창: 낄 수 있는 동료가 하나뿐이면 Space 한 번에 낀다(커서는 낀 장비를 따라 맨 위 '착용 중'으로) ·
+	# 낀 장비는 동료 고르기 창을 거친다(커서는 낀 동료, Esc로만 그만둔다) · 같은 동료를 고르면 빼고 커서는 보관 장비로 따라간다
 	room.bag.clear()
 	room.party[0].eq = {"w": null, "h": null, "b": null}
 	var ga := {"s": "h", "rar": "m", "ch": "", "name": "시험 두건 하나", "lines": ["h_move"]}
@@ -2411,31 +2467,81 @@ func _inventory(room) -> void:
 	_key(room, KEY_I)
 	_key(room, KEY_S)   # 둘째 줄 시험 옷
 	_key(room, KEY_SPACE)
-	var ws1 := [room.ui.pick_who, room.party[0].eq.b, room.ui.mi, room.party.size()]
-	_key(room, KEY_S)   # 혼자라 그대로
-	ws1.append(room.ui.mi)
+	var ws1 := [room.ui.pick_who, room.party[0].eq.b == gb, room.ui.idx, room.ui._bag_rows().slice(0, 2)]
+	_key(room, KEY_S)   # 둘째 줄 두건
 	_key(room, KEY_SPACE)
-	var ws2 := [room.ui.pick_who, room.party[0].eq.b == gb, room.ui.idx, room.ui._bag_rows().slice(0, 2)]
-	_key(room, KEY_W)   # 첫 줄 두건
-	_key(room, KEY_SPACE)
+	ws1 += [room.party[0].eq.h == ga, room.ui.idx, room.ui._bag_rows().slice(0, 2)]
+	_key(room, KEY_SPACE)   # 낀 두건: 동료 고르기 창(커서는 낀 동료)
+	var ws2 := [room.ui.pick_who, room.ui.mi]
 	for k in [KEY_W, KEY_S, KEY_X, KEY_BACKSPACE, KEY_C, KEY_I, KEY_TAB]:   # Esc 말고는 고르기를 그만두지 않는다
 		_key(room, k)
 	ws2 += [room.ui.pick_who, room.ui.idx, room.ui.mode]
 	_key(room, KEY_ESCAPE)   # 고르기만 그만둔다
-	ws2 += [room.ui.pick_who, room.ui.mode, room.party[0].eq.h]
-	_key(room, KEY_S)
-	_key(room, KEY_SPACE)   # 낀 옷: 동료 고르기 창(커서는 낀 동료) → Space 빼기. 줄은 그대로
+	ws2 += [room.ui.pick_who, room.ui.mode, room.party[0].eq.h == ga]
 	_key(room, KEY_SPACE)
-	ws2 += [room.party[0].eq.b, room.ui.idx, room.ui._bag_rows().slice(0, 2)]
-	_key(room, KEY_SPACE)
-	_key(room, KEY_SPACE)   # 다시 낀다
+	_key(room, KEY_SPACE)   # 같은 동료 → 빼기
+	ws2 += [room.party[0].eq.h, room.ui._bag_rows()[room.ui.idx], room.bag.back() == ga]
 	_key(room, KEY_ESCAPE)
-	_key(room, KEY_I)   # 다시 열면 낀 것 먼저
-	ws2.append(room.ui._bag_rows().slice(0, 2))
-	_key(room, KEY_ESCAPE)
-	check("주머니 창 끼기: Space → 동료 고르기 창(혼자여도, ↑↓로 옮김) → Space 끼기 · Esc로만 고르기를 그만둔다(↑↓·X·C·I·Tab 무시) · 끼고 빼도 줄은 그 자리, 다시 열 때만 낀 것 먼저",
+	check("주머니 창 끼기: 낄 동료가 하나면 Space 한 번에 끼고 커서는 낀 장비를 따라간다(낀 것은 늘 맨 위) · 낀 장비는 동료 고르기 창(Esc로만 그만둔다) → 같은 동료면 빼기",
 		[ws1, ws2],
-		[[true, null, 0, 1, 0], [false, true, 1, [["gear", 0], ["worn", 0, "b"]], true, 0, "bag", false, "bag", null, null, 1, [["gear", 0], ["gear", 1]], [["worn", 0, "b"], ["gear", 0]]]])
+		[[false, true, 0, [["worn", 0, "b"], ["gear", 0]], true, 0, [["worn", 0, "h"], ["worn", 0, "b"]]],
+			[true, 0, true, 0, "bag", false, "bag", true, null, ["gear", 0], true]])
+	# 상태창 시안(art/status-review): 아래 키 줄은 왼쪽 칸에 오가는 키(Esc · Tab), 오른쪽 칸에 고른 것에 하는 일(Enter · Space) ·
+	# 조합표 칸과 주머니 줄은 눌러 고른다 · 기술 범위 그림은 고른 강화를 따른다
+	var sv_m: Dictionary = room.party[0]
+	var sv_keep := [sv_m.sk.duplicate(), sv_m.acts.duplicate(), sv_m.on.duplicate()]
+	sv_m.sk["swing"] = ""
+	sv_m.acts = ["swing"]
+	sv_m.on = ["swing"]
+	var sv_wis = sv_m.get("wis", 0)
+	var sv_mats: Dictionary = room.mats.duplicate()
+	sv_m.wis = 1
+	room.mats["iron"] = 1
+	room.ui.open_train(0)
+	var sv_slots: Array = room.ui._tr_slots()
+	for i in sv_slots.size():
+		if sv_slots[i].o.id == "swing":
+			room.ui.tr_sel = i
+	room.ui.queue_redraw()
+	await process_frame
+	var sv_mid: float = room.ui._right_rect(room.ui._origin()).position.x
+	var sv_btn: Dictionary = room.ui._reward_btns
+	var sv_keys := [sv_btn.has(KEY_ESCAPE) and sv_btn[KEY_ESCAPE].end.x <= sv_mid, sv_btn.has(KEY_TAB) and sv_btn[KEY_TAB].end.x <= sv_mid,
+		sv_btn.has(KEY_ENTER) and sv_btn[KEY_ENTER].position.x >= sv_mid, sv_btn.has(KEY_SPACE) and sv_btn[KEY_SPACE].position.x >= sv_mid]
+	var sv_click := InputEventMouseButton.new()
+	sv_click.button_index = MOUSE_BUTTON_LEFT
+	sv_click.pressed = true
+	for t in room.ui.status_view.targets:   # 고유 기술 칸(들어오는 중이면 그린 자리를 따른다)
+		if t[1] == "train" and t[2] == 0:
+			sv_click.position = (t[0] as Rect2).get_center()
+	room.ui._gui_input(sv_click)
+	sv_keys += [room.ui.tr_sel, room.ui.mode]
+	_key(room, KEY_I)
+	room.ui.idx = 0
+	room.ui.queue_redraw()
+	await process_frame
+	var sv_row = null
+	for t in room.ui.status_view.targets:
+		if t[1] == "bag" and t[2] == 1:
+			sv_row = t[0]
+	sv_click.position = (sv_row as Rect2).get_center() if sv_row != null else Vector2.ZERO
+	room.ui._gui_input(sv_click)
+	sv_keys += [room.ui.idx, room.ui.mode]
+	_key(room, KEY_ESCAPE)
+	sv_m.sk = sv_keep[0]
+	sv_m.acts = sv_keep[1]
+	sv_m.on = sv_keep[2]
+	sv_m.wis = sv_wis
+	room.mats = sv_mats
+	var sv_r := []
+	var sv_t := {"sk": {"stretch": "", "swing": "", "rock": "", "pull": ""}}
+	for id in ["swing", "stretch", "pull", "rock"]:
+		sv_r.append(room.ui.status_view.reach(sv_t, id).size())
+	sv_t.sk = {"stretch": "B", "swing": "ABA", "rock": "BA", "pull": ""}
+	for id in ["swing", "stretch", "rock"]:
+		sv_r.append(room.ui.status_view.reach(sv_t, id).size())
+	check("상태창: 아래 키 줄 왼쪽 칸 Esc · Tab, 오른쪽 칸 Enter · Space · 조합표 칸을 누르면 고른다 · 주머니 줄을 누르면 고른다 / 범위 칸 수(휘두르기 8 · 여의봉 4 · 이리오너라 4 · 바위 0 → 큰 바퀴 24 · 굵은 봉 9 · 바위 8)",
+		[sv_keys, sv_r], [[true, true, true, true, 0, "train", 1, "bag"], [8, 4, 4, 0, 24, 9, 8]])
 	# 주머니 창 소모품도 쓸 동료를 고른다: 체력이 가득한 동료는 건너뛰고, 고른 동료 하나만 낫는다 · 모두 못 쓰면 까닭만
 	room.bag.clear()
 	room.items.clear()

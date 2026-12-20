@@ -1,5 +1,6 @@
 class_name UiFont
 ## 게임 글꼴: 갈무리9(Galmuri9, quiple 작, SIL OFL 1.1 · 사용 허락은 art/font/Galmuri-LICENSE.txt). 픽셀 글꼴, 한 벌 10px.
+## 작은 글은 같은 작가의 갈무리7(Galmuri7, 같은 허락, 8px 격자): small(). 기술창 칸의 둘째 줄(재료 부족 · 배우기 · 강화 따위)처럼 이름과 갈라 적을 때만
 ## - 방(RoomDesign)이 만들어질 때 apply()로 테마 기본 글꼴을 바꾼다(get_theme_default_font · ThemeDB.fallback_font를 쓰는 글 모두).
 ##   project.godot은 건드리지 않는다
 ## - 또렷하게: 안티에일리어싱 · 힌팅 · 서브픽셀 위치 끔. 크기는 10의 정수배로만 그린다(fixed_size PX + INTEGER_ONLY):
@@ -26,6 +27,25 @@ static func apply() -> void:
 	font.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_INTEGER_ONLY
 	ThemeDB.fallback_font = font
 	ThemeDB.get_default_theme().default_font = font
+
+
+const SMALL_PATH := "res://art/font/Galmuri7.ttf"
+const SMALL_PX := 8           # 갈무리7의 도트 크기(글자 7도트 + 틈 1)
+static var small_font: FontFile
+
+
+## 작은 글꼴(갈무리7, SMALL_PX 크기로 부른다). 또렷하게 갈무리9와 같은 설정
+static func small() -> Font:
+	if small_font == null:
+		small_font = load(SMALL_PATH) as FontFile
+		small_font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+		small_font.hinting = TextServer.HINTING_NONE
+		small_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		small_font.generate_mipmaps = false
+		small_font.allow_system_fallback = true
+		small_font.fixed_size = SMALL_PX
+		small_font.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_INTEGER_ONLY
+	return small_font
 
 
 ## 굵은 글(예전에는 variation_embolden으로 두껍게 했다): 픽셀 글꼴은 같은 글꼴 그대로

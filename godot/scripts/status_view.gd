@@ -1,0 +1,1037 @@
+extends RefCounted
+## 능력 · 기술 · 주머니 쪽을 PartyUI 위에 그린다. 목록을 그린 자리와 클릭 영역을 같이 만든다.
+## 전투/인벤토리 데이터 변경은 모두 PartyUI의 키 처리 경로를 거친다.
+
+var ui: PartyUI
+var room: RoomDesign
+var m: Dictionary
+var font: Font
+var targets: Array = []
+var left: Rect2
+var right: Rect2
+var base: Color
+var edge: Color
+var jade: Color
+var mint: Color
+var ink: Color
+var fg: Color
+var soft: Color
+var dim: Color
+var gold: Color
+var green: Color
+var loss: Color
+var primary := ""
+var secondary: Array = []
+var reach_end := 0.0   # 마지막 범위 그림의 아래 끝(그 밑으로 소제목 줄을 내린다)
+
+
+func target(r: Rect2, kind: String, i: int) -> void:
+	targets.append([r, kind, i])
+
+
+func point(owner: PartyUI, at: Vector2, click: bool) -> bool:
+	var key := KEY_NONE
+	var hit := []
+	for k in owner._reward_btns:
+		if owner._reward_btns[k].has_point(at):
+			key = k
+			break
+	for item in targets:
+		if item[0].has_point(at):
+			hit = item
+			break
+	if key != owner._reward_hot:
+		owner._reward_hot = key
+		owner.queue_redraw()
+	var active := key != KEY_NONE or not hit.is_empty()
+	owner.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if active else Control.CURSOR_ARROW
+	if not click or not active:
+		return false
+	if key != KEY_NONE:
+		var e := InputEventKey.new()
+		e.keycode = key
+		e.pressed = true
+		owner.handle(e)
+	else:
+		var i: int = hit[2]
+		owner.on_tab = false
+		owner.drop_t = 0.0
+		owner.msg = ""
+		match hit[1]:
+			"train": owner.tr_sel = i
+			"branch":
+				owner.tr_up = true
+				owner.tr_ab = i
+			"bag": owner.idx = i
+			"swap": owner.swap = i
+			"who": owner.mi = i
+			_:
+				owner.focus = hit[1]
+				owner.idx = i
+		owner.queue_redraw()
+	return true
+
+
+func _text(x: float, y: float, s: String, color: Color, align := 0, size := 10) -> void:
+	PartyUI.text(ui, font, Vector2(x, y), s, size, color, align)
+
+
+## 작은 글(갈무리7 8px): 이름 밑 상태 줄처럼 이름과 갈라 적는 글
+func _small(x: float, y: float, s: String, color: Color, align := 0) -> void:
+	PartyUI.text(ui, UiFont.small(), Vector2(x, y), s, UiFont.SMALL_PX, color, align)
+
+
+func _width(s: String, size := 10) -> float:
+	return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+func _paragraph(x: float, y: float, w: float, s: String, color: Color, step := 15) -> float:
+	for line in PartyUI.wrap_text(font, s, 10, w):
+		_text(x, y, line, color)
+		y += step
+	return y
+
+
+func _rule(x: float, y: float, w: float, title: String, extra := "", accent := Color.TRANSPARENT) -> void:
+	_text(x, y, title, soft)
+	var start: float = _width(title) + 10
+	var length: float = w - start - (_width(extra) + 10 if extra != "" else 0)
+	if length > 0:
+		ui.draw_rect(Rect2(x + start, y - 5, length, 1), edge)
+	_text(x + w, y, extra, dim if accent == Color.TRANSPARENT else accent, 2)
+
+
+func _select(r: Rect2, brackets := true) -> void:
+	FightView.draw_box(ui, r, jade, room.pcol(2), 1)
+	if brackets and not ui.on_tab:
+		ui._bracket(r, fg)
+
+
+func _key(x: float, y: float, label: String, color: Color) -> void:
+	FightView.draw_key(ui, Rect2(x, y, 18, 16), color, label, font, 9, ink)
+
+
+func _face(at: Vector2, id: String, scale: int) -> void:
+	PartyUI.icon(ui, at.round(), room.party_hud.FACES.get(id, room.party_hud.FACES.wukong), scale, room)
+
+
+func _glyph(center: Vector2, rows: Array) -> void:
+	for w in [50, 40, 30]:
+		ui.draw_rect(Rect2(center - Vector2.ONE * w / 2, Vector2.ONE * w), Color(room.pcol(2), 0.10))
+	if not rows.is_empty():
+		PartyUI.icon(ui, (center - Vector2(rows[0].length(), rows.size()) * 2.5).round(), rows, 5, room)
+
+
+func _heading(title: String, sub: String, color: Color, icon_space := true) -> void:
+	var x := right.position.x + (64 if icon_space else 0)
+	var size := 20 if _width(title, 20) <= right.end.x - x else 10
+	_text(x, 84, title, color, 0, size)
+	_text(x, 104, sub, soft)
+
+
+func _change(x: float, y: float, before: int, after: int) -> void:
+	_text(x - 48, y, str(before), fg, 2, 20)
+	_text(x - 34, y - 4, "→", soft, 1)
+	_text(x, y, str(after), green if after > before else loss, 2, 20)
+
+
+func draw(owner: PartyUI) -> void:
+	ui = owner
+	room = ui.room
+	m = room.party[ui.mi]
+	font = ui.get_theme_default_font()
+	ink = room.pcol(0)
+	jade = room.pcol(1)
+	fg = room.pcol(4)
+	base = ink.lerp(jade, 0.2)
+	edge = base.lerp(room.pcol(2), 0.47)
+	mint = room.pcol(2).lerp(fg, 0.35)
+	gold = room.pcol(7)
+	green = room.pcol(3)
+	loss = room.pcol(6).lerp(fg, 0.4)
+	soft = FightView.head_col(room)
+	dim = base.lerp(fg, 0.58)
+	primary = ""
+	secondary = []
+	ui._reward_btns.clear()
+	targets.clear()
+	var o := ui._origin()
+	var rx := ui._right_rect(o).position.x
+	var vs := ui._vs()
+	left = Rect2(o.x + 18, 54, ui.HALF - 26, vs.y - 120)
+	right = Rect2(rx + 26, 54, ui.HALF - 54, vs.y - 120)
+	ui.draw_rect(Rect2(Vector2.ZERO, vs), Color(ink, 0.49 * (1.0 - ui.slide)))
+	for side in [Rect2(o.x, 10, ui.HALF, vs.y - 20), Rect2(rx, 10, ui.HALF - 10, vs.y - 20)]:
+		FightView.draw_box(ui, side, base, edge, 1)
+		ui._bracket(side, room.pcol(2))
+		var seam: float = side.end.x - 8 if side.position.x == o.x else rx
+		ui.draw_rect(Rect2(seam, 11, 8, vs.y - 22), base)
+		ui.draw_rect(Rect2(side.position.x + 14, 46, side.size.x - 28, 1), edge)
+	ui.draw_rect(Rect2(rx + 8, 58, 1, right.size.y - 3), edge)
+	_header()
+	match ui.mode:
+		"char": _character()
+		"bag": _bag()
+		"train": _skills()
+	_footer()
+
+
+func _header() -> void:
+	var x := left.position.x
+	PartyUI.icon(ui, Vector2(x, 19), RoomDesign.HudArt.icon_rows(ui.mode), 2, room)
+	_text(x + 28, 32, PartyUI.TAB_NAME[ui.mode], fg)
+	ui.draw_rect(Rect2(x + 74, 23, 1, 10), edge)
+	match ui.mode:
+		"char":
+			_text(x + 88, 32, "남은 능력치 점", soft)
+			_text(x + 167, 32, str(m.get("pts", 0)), gold)
+		"train":
+			var name_text: String = PartyUI.NAMES.get(m.id, m.id)
+			_text(x + 88, 32, name_text, fg)
+			_text(x + 140, 32, "Lv %d" % m.lv, soft)
+			PartyUI.icon(ui, Vector2(x + 194, 21), PartyUI.mat_rows("wis"), 2, room)
+			_text(x + 214, 32, "깨달음 %d" % m.get("wis", 0), gold)
+		"bag":   # 엽전: 혼자면 머리줄 오른쪽 끝(Q/E 자리), 동료가 있으면 '공용' 옆
+			_text(x + 88, 32, "공용", fg)
+			var coin := "%d닢" % room.coins
+			var cx := x + 136 if room.party.size() > 1 else right.end.x - _width(coin) - 20
+			PartyUI.icon(ui, Vector2(cx, 21), room.party_hud.COIN, 2, room)
+			_text(cx + 20, 32, coin, gold)
+	if ui.msg != "" and not ui.pick_who:
+		_paragraph(right.position.x - 5, 27 if _width(ui.msg) > right.size.x else 32, right.size.x, ui.msg, gold, 13)
+	elif ui.read_only():
+		_text(right.end.x, 32, "전투 중에는 볼 수만 있다", soft, 2)
+	elif room.party.size() > 1 and ui.swap < 0 and not ui.tr_up:
+		for i in 2:
+			var k := KEY_Q if i == 0 else KEY_E
+			var xx := right.end.x - 115 + i * 94
+			_key(xx, 20, "Q" if i == 0 else "E", fg if ui._reward_hot == k else soft)
+			ui._reward_btns[k] = Rect2(xx - 4, 16, 26, 24)
+		_text(right.end.x - 59, 32, PartyUI.NAMES.get(m.id, m.id) if ui.mode == "bag" else "동료", soft, 1)
+
+
+func buttons(r: Rect2, entries: Array) -> void:
+	ui.draw_rect(r, base.lerp(jade, 0.52))
+	if entries.is_empty():
+		return
+	var unit := r.size.x / entries.size()
+	for i in entries.size():
+		var p: Array = entries[i]
+		var b := Rect2(roundf(r.position.x + unit * i), r.position.y, floorf(unit), r.size.y)
+		if i > 0:
+			ui.draw_rect(Rect2(b.position.x, b.position.y + 10, 1, b.size.y - 20), room.pcol(2))
+		ui._reward_button(b, p[0], p[1], p[2])
+
+
+func _footer() -> void:
+	var back := ui.swap >= 0 or ui.tr_up
+	var entries := [[KEY_ESCAPE, "Esc", "돌아가기" if back else "닫기"]]
+	if not back:
+		entries.append([KEY_TAB, "Tab", PartyUI.TAB_NAME[ui._next_tab()]])
+	var arrows := "↑↓" if ui.mode == "bag" or ui.swap >= 0 or ui.on_tab else "방향키"
+	entries.append([KEY_NONE, "←→" if ui.tr_up else arrows, "고르기"])
+	if ui.on_tab:
+		entries.append([KEY_SPACE, "Space", "목록"])
+	elif not ui.read_only():
+		if not secondary.is_empty():
+			entries.append(secondary)
+		if primary != "":
+			entries.append([KEY_SPACE, "Space", primary])
+	var y := ui._vs().y - 52
+	# 왼쪽 칸에는 오가는 키(닫기 · 다음 창 · 고르기), 오른쪽 칸에는 지금 고른 것에 하는 일. 벌어질 때는 저마다 제 칸과 함께 움직인다
+	var split := 3 if back == false else 2
+	buttons(Rect2(left.position.x - 16, y, ui.HALF - 2, 40), entries.slice(0, split))
+	buttons(Rect2(right.position.x - 26, y, ui.HALF - 12, 40), entries.slice(split))
+	ui.draw_rect(Rect2(right.position.x - 26, y + 11, 1, 18), room.pcol(2))
+
+
+# 능력
+func _character() -> void:
+	var st := Items.stats(m)
+	var x := left.position.x
+	var w := left.size.x
+	var tex := ui._portrait(m.id)
+	var portrait := Rect2(x, 56, 64, 64)
+	ui.draw_rect(portrait, base.lerp(jade, 0.5))
+	if tex != null:
+		ui.draw_texture_rect(tex, portrait, false)
+	else:
+		_face(portrait.position + Vector2(11, 11), m.id, 6)
+	var name_text: String = PartyUI.NAMES.get(m.id, m.id)
+	_text(x + 80, 76, name_text, fg, 0, 20)
+	_text(x + 92 + _width(name_text, 20), 75, "Lv %d" % m.lv, gold)
+	for i in 2:
+		var y := 97 + 17 * i
+		var value: int = m.hp if i == 0 else m.xp
+		var limit: int = st.max if i == 0 else RoomDesign.xp_need(m.lv)
+		_text(x + 80, y, "체력" if i == 0 else "경험치", soft)
+		PartyUI.bar(ui, Rect2(x + 123, y - 8, w - 194, 6), float(value) / limit, room.pcol(6) if i == 0 else green, jade)
+		_text(left.end.x - 4, y, "%d / %d" % [value, limit], fg, 2)
+	var step := floorf((w + 4) / 4)
+	for i in 4:
+		var k: String = Items.STAT_KEYS[i]
+		var rect := Rect2(x + i * step, 131, step - 4, 34)
+		if _row(rect, "stat", i):
+			_stat(k, st[k])
+		else:
+			FightView.draw_box(ui, rect, base, edge, 1)
+		_text(rect.position.x + 11, 152, Items.STAT_NAME[k], soft)
+		_text(rect.end.x - 12, 156, str(st[k]), fg, 2, 20)
+	_rule(x, 185, w, "착용 장비")
+	for i in 3:
+		var k: String = Items.SLOTS[i]
+		var it = m.eq.get(k)
+		var y := 191 + i * 22
+		if _row(Rect2(x, y, w, 22), "eq", i):
+			_equipment(k, it)
+		ui._item_icon(Vector2(x + 8, y + 4), k, 2, it == null, it.rar if it != null else "")
+		_text(x + 33, y + 15, Items.SLOT_NAME[k], soft)
+		_text(x + 75, y + 15, "비어 있음" if it == null else it.name, dim if it == null else ui._rar_col(it))
+		if it != null:
+			var brief: String = Items.lines_of(it)[0].get_slice("(", 0)
+			if _width(brief) + _width(it.name) > w - 96:
+				brief = "%s 효과 %d개" % [Items.RAR_NAME[it.rar], it.lines.size()]
+			_text(left.end.x - 7, y + 15, brief, soft, 2)
+	_rule(x, 274, w, "전투 기술", "액티브 %d/%d" % [Skills.on_list(m).size(), Skills.ACTIVE_SLOTS])
+	var skills := ui._skills(m)
+	for i in skills.size():
+		var r := Rect2(x + (i % 2) * (w + 4) / 2, 282 + (i / 2) * 23, (w - 4) / 2, 22)
+		var sk = skills[i]
+		if _row(r, "skill", i):
+			if sk == null:
+				_heading("%d번 빈 칸" % (i + 1), "액티브", fg, false)
+				_paragraph(right.position.x, 136, right.size.x, "기술 창(K)에서 배운 기술을 켠다. 최대 네 개까지 켤 수 있고, 끄더라도 배운 기술과 강화는 유지된다.", soft)
+			else:
+				_character_skill(sk)
+		var y := r.position.y + 15
+		_key(r.position.x + 5, y - 12, str(i + 1), dim if sk == null else soft)
+		_text(r.position.x + 31, y, "빈 칸" if sk == null else sk.name, dim if sk == null else fg)
+		if sk != null and sk.lv:
+			_text(r.end.x - 10, y, "%d강" % sk.lv, gold, 2)
+	ui.draw_rect(Rect2(x, 355, w, 1), edge)
+	var pas := PartyUI.passives(m)
+	_text(x, 376, "패시브", soft)
+	if pas.is_empty():
+		_text(x + 62, 376, "기술 창(K)에서 익힌다.", dim)
+	var cols := PartyUI.PASSIVE_COLS
+	var count := maxi(1, int((left.end.y - 360) / 22))
+	var first := maxi(0, ui.idx / cols - count + 1) if ui.focus == "pas" else 0
+	var step_x := floorf((w - 52) / cols)
+	for i in range(first * cols, mini(pas.size(), (first + count) * cols)):
+		var r := Rect2(x + 52 + (i % cols) * step_x, 361 + (i / cols - first) * 22, step_x - 2, 20)
+		var p: Dictionary = pas[i]
+		if _row(r, "pas", i):
+			_heading(p.name, "전설 패시브" if p.legend else "패시브", gold if p.legend else fg, false)
+			_paragraph(right.position.x, 138, right.size.x, p.desc, fg)
+		ui.draw_rect(Rect2(r.position.x + 5, r.position.y + 8, 4, 4), gold if p.legend else mint)
+		_text(r.position.x + 13, r.position.y + 14, p.name, fg)
+	if pas.size() > count * cols:
+		_text(x, 389, "%d/%d" % [first + 1, ceili(float(pas.size()) / cols)], mint)
+
+
+func _row(r: Rect2, kind: String, i: int) -> bool:
+	if ui.swap < 0:
+		target(r, kind, i)
+	if ui.focus != kind or ui.idx != i:
+		return false
+	_select(r, ui.swap < 0)
+	return true
+
+
+func _stat(k: String, current: int) -> void:
+	var x := right.position.x
+	var w := right.size.x
+	var name_text: String = Items.STAT_NAME[k]
+	var pts := int(m.get("pts", 0))
+	var can_raise := pts > 0 and not ui.read_only()
+	var graphic: Array = {"atk": FightView.skill_rows("poke"), "def": PartyUI.ICON.b, "move": PartyUI.mat_rows("feather"), "tech": PartyUI.mat_rows("wis")}[k]
+	_glyph(Vector2(x + 25, 86), graphic)
+	_heading(name_text, "", fg)
+	if can_raise:
+		_change(right.end.x - 10, 92, current, current + 1)
+	else:
+		_text(right.end.x - 10, 92, str(current), fg, 2, 20)
+	_paragraph(x + 64, 105, w - 64, Items.STAT_DESC[k], soft, 12)
+	var basic: int = Items.CHARS.get(m.id, Items.CHARS.wukong)[k]
+	var spent := Items.up_of(m, k)
+	_rule(x, 154, w, "현재 " + name_text)
+	for i in 3:
+		var y := 175 + i * 20
+		_text(x, y, ["기본", "올린 능력치", "장비 효과"][i], soft)
+		_text(right.end.x - 8, y, [str(basic), "%+d" % spent, "%+d" % (current - basic - spent)][i], fg, 2)
+	ui.draw_rect(Rect2(x, 228, w, 44), base.lerp(jade, 0.74))
+	if can_raise:
+		_text(x + 12, 246, "능력치 점 1 사용", gold)
+		_text(x + 12, 262, "한 번 올리면 되돌릴 수 없다.", soft)
+		_text(right.end.x - 14, 254, name_text + " +1", green, 2)
+		primary = "올리기 확정" if ui.drop_t > 0 else name_text + " 올리기"
+	else:
+		_text(x + 12, 254, "전투 중에는 능력치를 올릴 수 없다." if ui.read_only() else "Lv %d에 능력치 점 1을 얻는다." % PartyUI.next_stat_lv(m), soft)
+	_rule(x, 302, w, "다음 전투", "부적 효과는 한 전투 동안 유지")
+	var y := 324
+	for key in Items.CHARMS:
+		if m.buffs.has(key):
+			ui._item_icon(Vector2(x + 4, y - 12), key, 2)
+			_text(x + 28, y, Items.CONS[key].name, fg)
+			_text(right.end.x - 10, y, Items.CONS[key].desc.get_slice("(", 0).trim_prefix("다음 전투 하나 동안 "), mint, 2)
+			y += 24
+	if y == 324:
+		_text(x, y, "붙인 부적이 없다.", dim)
+
+
+func _equipment(slot: String, it) -> void:
+	var x := right.position.x
+	var w := right.size.x
+	var list := ui._swap_list(m, slot)
+	if ui.swap >= 0:
+		targets.clear()
+		it = room.bag[list[ui.swap]] if list[ui.swap] >= 0 else null
+		primary = "끼기" if it != null else "빼기"
+	elif not list.is_empty():
+		primary = "장비 바꾸기"
+	var y := 135.0
+	if it == null:
+		_heading(Items.SLOT_NAME[slot], "비어 있음" if ui.swap < 0 else "장비를 빼서 주머니에 넣는다.", soft, false)
+	else:
+		_item_heading(it)
+		y = _effects(x, y, w, it, fg)
+	y = maxf(y + 22, 178)
+	_rule(x, y, w, "바꿀 장비", "후보 %d개" % list.filter(func(v): return v >= 0).size())
+	y += 10
+	if list.is_empty():
+		_text(x, y + 18, "주머니에 이 칸에 낄 장비가 없다.", dim)
+		return
+	var visible_count := maxi(1, int((right.end.y - y) / 24))
+	var first := maxi(ui.swap - visible_count + 1, 0)
+	for i in range(first, mini(list.size(), first + visible_count)):
+		var row := Rect2(x, y + (i - first) * 24, w, 22)
+		if i == ui.swap:
+			_select(row)
+		if not ui.read_only():
+			target(row, "swap", i)
+		var choice = room.bag[list[i]] if list[i] >= 0 else null
+		ui._item_icon(row.position + Vector2(7, 4), slot, 2, choice == null, choice.rar if choice != null else "")
+		_text(x + 30, row.position.y + 15, choice.name if choice != null else "빼기", ui._rar_col(choice) if choice != null else fg)
+		var end := row.end.x - 6
+		for part in ui._diff_parts(m, slot, choice):
+			_text(end, row.position.y + 15, part[0], part[1], 2)
+			end -= _width(part[0]) + 12
+	if first + visible_count < list.size():
+		_text(right.get_center().x, right.end.y + 7, "↓", mint, 1)
+
+
+
+# 설명 머리 · 효과 줄
+## 장비 머리: 그림 상자 · 이름(희귀도 빛깔) · 등급 칸 · 누가 끼나
+func _item_heading(it: Dictionary) -> void:
+	var c := Vector2(right.position.x + 25, 86)
+	for s in [50, 40, 30]:
+		ui.draw_rect(Rect2(c - Vector2.ONE * s / 2, Vector2.ONE * s), Color(ui._rar_col(it), 0.08))
+	ui._item_icon(c - Vector2(17, 17), it.s, 5, false, it.rar)
+	_heading(it.name, "%s %s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)], ui._rar_col(it))
+
+
+## 효과 줄(앞에 작은 네모). 줄마다 접어 쓰고 다음 y를 돌려준다. mark가 없으면 글 색과 같다
+func _effects(x: float, y: float, w: float, it: Dictionary, color: Color, mark := Color.TRANSPARENT, limit := INF) -> float:
+	for line in Items.lines_of(it):
+		if y > limit:
+			break
+		ui.draw_rect(Rect2(x + 2, y - 7, 4, 4), color if mark.a == 0 else mark)
+		y = _paragraph(x + 14, y, w - 14, line, color) + 6
+	return y
+
+
+## 작은 금빛 딱지(이름 옆 '1강' · '꺼짐'). 다음 x
+func _tag(x: float, y: float, s: String, color: Color) -> float:
+	var w := _width(s) + 14
+	ui.draw_rect(Rect2(x, y - 13, w, 18), base.lerp(color, 0.16))
+	_text(x + w / 2, y, s, color, 1)
+	return x + w + 6
+
+
+# 기술 범위
+## 기술이 닿는 칸(손오공 자리 (0,0) 기준, 방향을 고르는 기술은 위를 보고). 고른 강화를 따른다. 그릴 수 없으면 []
+static func reach(m: Dictionary, id: String) -> Array:
+	var out := []
+	var line := func(a: int, b: int, k := 0) -> void:
+		for i in range(a, b + 1):
+			out.append(Vector2i(k, -i))
+	var diamond := func(n: int) -> void:
+		for dy in range(-n, n + 1):
+			for dx in range(-n, n + 1):
+				if absi(dx) + absi(dy) in range(1, n + 1):
+					out.append(Vector2i(dx, dy))
+	var rings := func(n: int) -> void:
+		for r in range(1, n + 1):
+			for c in Fight.ring(Vector2i.ZERO, r):
+				out.append(c)
+	match id:
+		"poke":
+			line.call(1, 1)
+		Skills.SIG:
+			var b := Skills.up(m, id, 1)
+			var n: int = Fight.STRETCH_LEN + (2 if b == "A" else (-1 if b == "B" else 0))
+			for k in ([-1, 0, 1] if b == "B" else [0]):
+				line.call(1, n, k)
+		"needle":
+			line.call(1, 6 if Skills.up(m, id, 1) == "B" else 4)
+		"ram":
+			line.call(1, 6)
+		"pull":
+			line.call(2, Fight.PULL_LEN)
+		"throw":
+			line.call(2, 7)
+		"slam":
+			line.call(2, 3 + (6 if Skills.up(m, id, 1) == "A" else 4))
+		"vault":
+			out.append(Vector2i(0, -1))
+			for i in range(1, (6 if Skills.up(m, id, 1) == "A" else 4) + 1):
+				out.append(Vector2i(0, i))
+		"swing", "stomp":
+			rings.call(2 if Skills.up(m, id, 3) == "A" else 1)
+		"rock":
+			if Skills.up(m, id, 2) == "A":
+				rings.call(1)
+		"hair":
+			diamond.call(3)
+		"swap":
+			diamond.call(4)
+		"cloud":
+			diamond.call(5)
+	return out
+
+
+## 범위 그림: 닿는 칸은 테두리 칸에 점, 가운데는 그 동료 얼굴. 칸 크기는 넓이에 맞춘다(왼쪽 위 at, 한 변 size, 오른쪽에 붙인다).
+## 그린 폭을 돌려준다(설명 글은 그 왼쪽에 접는다)
+func _reach(at: Vector2, size: float, id: String, dry := false) -> float:
+	var cells := reach(m, id)
+	var lo := Vector2i.ZERO
+	var hi := Vector2i.ZERO
+	for c in cells:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	var n := maxi(hi.x - lo.x, hi.y - lo.y) + 1
+	n = maxi(n, 3)
+	var gap := 3.0 if n <= 4 else 1.0
+	var cell := floorf((size + gap) / n - gap)
+	var cols := hi.x - lo.x + 1
+	var rows := hi.y - lo.y + 1
+	var origin := at + Vector2(size - cols * (cell + gap) + gap, (size - rows * (cell + gap) + gap) / 2.0).floor()
+	if rows < 3 and cols >= 3:
+		origin.y = at.y + floorf((size - rows * (cell + gap)) / 2.0)
+	if dry:
+		return cols * (cell + gap) - gap
+	reach_end = origin.y + rows * (cell + gap) - gap
+	for c in cells:
+		var r := Rect2(origin + Vector2(c - lo) * (cell + gap), Vector2(cell, cell))
+		FightView.draw_box(ui, r, base.lerp(jade, 0.45), room.pcol(2), 1)
+		if cell >= 6:
+			ui.draw_rect(Rect2(r.get_center() - Vector2(1, 1), Vector2(2, 2)), mint)
+	var me := Rect2(origin + Vector2(-lo) * (cell + gap), Vector2(cell, cell))
+	if cell >= 14:
+		_face(me.get_center() - Vector2(7, 7), m.id, 2)
+	else:
+		ui.draw_rect(me.grow(-maxf(1.0, floorf(cell / 5.0))), gold)
+	return cols * (cell + gap) - gap
+
+
+## 범위 그림 위 끝: 이름 · 딱지 · 둘째 줄(head_end까지, sub)과 겹치지 않으면 이름 줄 높이, 겹치면 그 아래
+func _reach_top(head_end: float, sub: String, id: String) -> float:
+	var left_edge := right.end.x - _reach(Vector2.ZERO, 80, id, true) - 8
+	return 86.0 if maxf(head_end, right.position.x + 64 + _width(sub)) < left_edge else 112.0
+
+
+## 고른 강화 줄들(n강 이름 · 그 글). 다음 y
+func _chosen_ups(x: float, y: float, w: float, id: String, limit: float) -> float:
+	var lines := Skills.up_lines(m, id)
+	for i in lines.size():
+		if y > limit:
+			break
+		_text(x, y, "%d강" % (i + 1), gold)
+		_text(x + 34, y, lines[i][0], fg)
+		y = _paragraph(x, y + 17, w, lines[i][1], soft, 14) + 6
+	return y
+
+
+# 능력 쪽: 고른 전투 기술
+func _character_skill(sk: Dictionary) -> void:
+	var x := right.position.x
+	var w := right.size.x
+	var id: String = sk.id
+	_glyph(Vector2(x + 25, 86), FightView.skill_rows(id))
+	_heading(sk.name, "", fg)
+	var tx := x + 64 + _width(sk.name, 20) + 10
+	if int(sk.lv) > 0:
+		_tag(tx, 84, "%d강" % int(sk.lv), gold)
+	var sub := "%s · %s" % [sk.kind, "매 턴" if int(sk.cd) == 0 else "재사용 대기 %d턴" % int(sk.cd)]
+	_text(x + 64, 104, sub, soft)
+	var cells := reach(m, id)
+	var tw := w
+	if not cells.is_empty():
+		tw = w - _reach(Vector2(right.end.x - 80, _reach_top(tx + 30, sub, id)), 80, id) - 14
+	var y := _paragraph(x, 133, tw, sk.desc, fg) + 8
+	if not cells.is_empty():
+		y = maxf(y, reach_end + 18)
+	if id != "poke" and Skills.DEFS.has(id):
+		_rule(x, y, w, "고른 강화", "%d/3" % int(sk.lv))
+		y += 24
+		if int(sk.lv) == 0:
+			_text(x, y, "아직 강화하지 않았다.", dim)
+		else:
+			_chosen_ups(x, y, w, id, right.end.y - 30)
+	_text(x, right.end.y - 4, "기술 창(K)에서 배우고 강화한다.", dim)
+
+
+# 주머니
+const ROW := 24.0
+## 묶음 셋(착용 중 · 보관 장비 · 소모품)의 자리(스크롤 전): {heads: [묶음 제목 밑줄 y], ys: [줄 위 끝 y], end}
+func _bag_layout(ns: Array) -> Dictionary:
+	var heads := []
+	var ys := []
+	var y := 12.0
+	for g in ns.size():
+		heads.append(y)
+		y += 7
+		if int(ns[g]) == 0:
+			y += ROW
+		for i in int(ns[g]):
+			ys.append(y)
+			y += ROW
+		y += 21
+	return {"heads": heads, "ys": ys, "end": y - 21}
+
+
+func _bag() -> void:
+	var x := left.position.x
+	var w := left.size.x
+	var rows := ui._bag_rows()
+	var worn := ui._worn_rows()
+	var ks := ui._cons_list()
+	var ns := [worn.size(), room.bag.size(), ks.size()]
+	var groups := [
+		["착용 중", "%d개" % worn.size(), "낀 장비가 없다."],
+		["보관 장비", "%d/%d" % [room.bag.size(), Items.BAG_N], "요괴 · 궤짝 · 상인에게서 장비를 얻는다."],
+		["소모품", "%d/%d" % [Items.count(room.items), Items.ITEM_N], "작은 함에서 약초와 부적이 나온다."]]
+	var lay := _bag_layout(ns)
+	var top := left.position.y
+	var view := left.size.y - 4
+	ui.idx = clampi(ui.idx, 0, maxi(0, rows.size() - 1))
+	# 스크롤: 고른 줄이 보이게(묶음 첫 줄이면 그 제목까지)
+	var sc := float(ui.bag_scroll)
+	if ui.idx < rows.size():
+		var g := 0 if ui.idx < ns[0] else (1 if ui.idx < ns[0] + ns[1] else 2)
+		var first: int = [0, ns[0], ns[0] + ns[1]][g]
+		var want_top: float = lay.heads[g] - 12 if ui.idx == first else lay.ys[ui.idx]
+		var want_end: float = lay.ys[ui.idx] + ROW
+		if want_top < sc:
+			sc = want_top
+		elif want_end > sc + view:
+			sc = want_end - view
+	sc = clampf(sc, 0, maxf(0, lay.end - view))
+	ui.bag_scroll = int(sc)
+	var shown := func(a: float, b: float) -> bool: return a >= sc - 0.5 and b <= sc + view + 0.5
+	for g in 3:
+		var hy: float = lay.heads[g]
+		if not shown.call(hy - 12, hy + 4):
+			continue
+		_rule(x, top + hy - sc, w, groups[g][0], groups[g][1])
+		if int(ns[g]) == 0 and shown.call(hy + 7, hy + 7 + ROW):
+			_text(x + 8, top + hy + 7 - sc + 15, groups[g][2], dim)
+	for i in rows.size():
+		var ry: float = lay.ys[i]
+		if not shown.call(ry, ry + ROW):
+			continue
+		var row: Array = rows[i]
+		var r := Rect2(x - 4, top + ry - sc, w + 8, ROW + 1)
+		if i == ui.idx and not ui.pick_who:
+			_select(r)
+		elif i == ui.idx:
+			FightView.draw_box(ui, r, jade, room.pcol(2), 1)
+		if not ui.pick_who:   # 전투 중에도 눌러 골라 볼 수는 있다
+			target(r, "bag", i)
+		var ty := r.position.y + 16
+		match row[0]:
+			"worn":
+				var wm: Dictionary = room.party[row[1]]
+				var it: Dictionary = wm.eq[row[2]]
+				ui._item_icon(Vector2(x + 8, r.position.y + 5), it.s, 2, false, it.rar)
+				_text(x + 36, ty, it.name, ui._rar_col(it))
+				_text(x + 205, ty, Items.SLOT_NAME[it.s], soft, 1)
+				var nm: String = PartyUI.NAMES.get(wm.id, wm.id)
+				_text(left.end.x - 6, ty, nm, soft, 2)
+				_face(Vector2(left.end.x - 6 - _width(nm) - 22, r.position.y + 5), wm.id, 2)
+			"gear":
+				var it: Dictionary = room.bag[row[1]]
+				ui._item_icon(Vector2(x + 8, r.position.y + 5), it.s, 2, false, it.rar)
+				_text(x + 36, ty, it.name, ui._rar_col(it))
+				var ok := ui._only_wearer(row) >= 0 or Items.can_wear(m, it)
+				_text(left.end.x - 6, ty, Items.SLOT_NAME[it.s] if ok else Items.who(it), soft if ok else loss, 2)
+			_:
+				var k: String = row[1]
+				ui._item_icon(Vector2(x + 8, r.position.y + 5), k, 2)
+				_text(x + 36, ty, Items.CONS[k].name, fg)
+				_text(left.end.x - 6, ty, "×%d" % int(room.items[k]), fg, 2)
+	if sc > 0:
+		_text(left.get_center().x, top + 2, "↑", mint, 1)
+	if lay.end - sc > view + 1:
+		_text(left.get_center().x, left.end.y + 8, "↓", mint, 1)
+	if rows.is_empty():
+		_heading("주머니가 비었다", "", dim, false)
+		return
+	var row: Array = rows[ui.idx]
+	match row[0]:
+		"cons": _bag_cons(row[1])
+		"worn": _bag_worn(row)
+		_: _bag_gear(row)
+
+
+## 소모품: 그림 · 이름 · 설명 · 'OO에게 쓰면'
+func _bag_cons(k: String) -> void:
+	var x := right.position.x
+	var w := right.size.x
+	var c := Vector2(x + 25, 86)
+	for s in [50, 40, 30]:
+		ui.draw_rect(Rect2(c - Vector2.ONE * s / 2, Vector2.ONE * s), Color(jade, 0.5))
+	ui._item_icon(c - Vector2(17, 17), k, 5)
+	_heading(Items.CONS[k].name, "소모품 · 필드에서만 쓴다", fg)
+	var y := _paragraph(x, 146, w, Items.CONS[k].desc, fg)
+	var nm: String = PartyUI.NAMES.get(m.id, m.id)
+	_rule(x, y + 18, w, "%s에게 쓰면" % nm)
+	var why := Items.cant_use(m, k)
+	y += 42
+	if why != "":
+		_paragraph(x, y, w, why, loss)
+	elif k == "herb":
+		var hp := int(m.hp)
+		var mx := Items.max_hp(m)
+		ui.draw_rect(Rect2(x, y - 18, w, 44), base.lerp(jade, 0.74))
+		_text(x + 12, y + 8, "체력", soft)
+		_change(right.end.x - 10, y + 12, hp, mini(mx, hp + Items.HERB))
+	else:
+		_paragraph(x, y, w, "다음 전투 하나 동안 붙는다.", fg)
+	secondary = [KEY_X, "X", "버리기 확정" if ui.drop_t > 0 else "버리기"]
+	primary = "%s에게 쓰기" % nm if room.party.size() == 1 else "쓰기"
+
+
+## 낀 장비: 설명 · 누가 끼고 있나
+func _bag_worn(row: Array) -> void:
+	var x := right.position.x
+	var w := right.size.x
+	var wm: Dictionary = room.party[row[1]]
+	var it: Dictionary = wm.eq[row[2]]
+	_item_heading(it)
+	var y := _effects(x, 146, w, it, fg, mint)
+	var nm: String = PartyUI.NAMES.get(wm.id, wm.id)
+	_rule(x, y + 14, w, "착용", nm)
+	_paragraph(x, y + 40, w, "%s이(가) 끼고 있다. 빼면 보관 장비로 돌아간다." % nm if room.party.size() == 1 else "%s이(가) 끼고 있다. 다른 동료를 고르면 옮겨 끼고, 같은 동료를 고르면 뺀다." % nm, soft)
+	secondary = [KEY_X, "X", "빼기"]
+	primary = "빼기" if room.party.size() == 1 else "옮겨 끼기"
+
+
+## 보관 장비: 설명 · 끼면 바뀌는 능력치 · 얻는 효과 · 잃는 효과
+func _bag_gear(row: Array) -> void:
+	var x := right.position.x
+	var w := right.size.x
+	var it: Dictionary = room.bag[row[1]]
+	var only := ui._only_wearer(row)
+	var who: Dictionary = room.party[only] if only >= 0 else m
+	var nm: String = PartyUI.NAMES.get(who.id, who.id)
+	_item_heading(it)
+	secondary = [KEY_X, "X", "버리기 확정" if ui.drop_t > 0 else "버리기"]
+	if not Items.can_wear(who, it):
+		_rule(x, 140, w, "%s 교체" % Items.SLOT_NAME[it.s], nm)
+		_paragraph(x, 166, w, "%s만 낄 수 있다." % Items.who(it).trim_suffix(" 전용"), loss)
+		_rule(x, 202, w, "효과")
+		_effects(x, 226, w, it, fg, mint)
+		return
+	var cur = who.eq.get(it.s)
+	_rule(x, 140, w, "%s %s" % [Items.SLOT_NAME[it.s], "교체" if cur != null else "착용"], nm)
+	var after: Dictionary = who.duplicate(true)
+	after.eq[it.s] = it
+	var s0 := Items.stats(who)
+	var s1 := Items.stats(after)
+	var diffs := []
+	for k in ["max", "atk", "def", "move", "tech"]:
+		if int(s0[k]) != int(s1[k]):
+			diffs.append(k)
+	var y := 152.0
+	var bh := 48.0 if diffs.size() <= 1 else 14.0 + diffs.size() * 24
+	ui.draw_rect(Rect2(x - 4, y, w + 8, bh), base.lerp(jade, 0.74))
+	if diffs.is_empty():
+		_text(x + 12, y + 28, "능력치는 그대로다.", soft)
+	elif diffs.size() == 1:
+		_text(x + 12, y + 28, "체력" if diffs[0] == "max" else Items.STAT_NAME[diffs[0]], fg)
+		_change(right.end.x - 10, y + 32, int(s0[diffs[0]]), int(s1[diffs[0]]))
+	else:
+		for i in diffs.size():
+			var k: String = diffs[i]
+			var yy := y + 26 + i * 24
+			_text(x + 12, yy, "체력" if k == "max" else Items.STAT_NAME[k], fg)
+			_text(right.end.x - 58, yy, str(s0[k]), fg, 2)
+			_text(right.end.x - 44, yy, "→", soft, 1)
+			_text(right.end.x - 10, yy, str(s1[k]), green if int(s1[k]) > int(s0[k]) else loss, 2)
+	y += bh + 26
+	var limit := right.end.y - 24
+	_rule(x, y, w, "얻는 효과", it.name, ui._rar_col(it))
+	y = _effects(x, y + 24, w, it, fg, green, limit)
+	if cur != null and y < limit - 20:
+		_rule(x, y + 10, w, "잃는 효과", cur.name, ui._rar_col(cur))
+		y = _effects(x, y + 34, w, cur, loss, loss, limit)
+	if cur != null:
+		_text(x, right.end.y - 4, "%s은(는) 주머니로 돌아간다." % cur.name, soft)
+	primary = "%s에게 끼우기" % nm if only >= 0 else "끼기"
+
+
+# 기술
+const LINE_NAME := {"iron": "여의봉술", "stone": "칠십이변", "pill": "신통술"}
+
+
+func _skills() -> void:
+	var x := left.position.x
+	var slots := ui._tr_slots()
+	ui.tr_sel = clampi(ui.tr_sel, 0, slots.size() - 1)
+	_text(x + 2, slots[0].r.position.y + 16, "고유", soft)
+	var cw: float = slots[1].r.size.x
+	for k in Skills.MAINS.size():   # 칸 머리: 주재료 기호 · 이름과 가진 수
+		var mat: String = Skills.MAINS[k]
+		var n := int(room.mats.get(mat, 0))
+		var label := "%s %d" % [Skills.MAT_NAME[mat], n]
+		var cx: float = slots[1 + k].r.get_center().x
+		var hx := roundf(cx - (PartyUI.MAT_ICON_W + _width(label)) / 2)
+		PartyUI.icon(ui, Vector2(hx, slots[1].r.position.y - 19), PartyUI.mat_rows(mat), 2, room, 7, n == 0)
+		_text(hx + PartyUI.MAT_ICON_W, slots[1].r.position.y - 8, label, fg if n > 0 else dim)
+	for j in Skills.SUBS.size():   # 줄 머리: 부재료 기호 · 이름과 가진 수
+		var mat: String = Skills.SUBS[j]
+		var n := int(room.mats.get(mat, 0))
+		var cy: float = slots[1 + j * 3].r.get_center().y
+		PartyUI.icon(ui, Vector2(x, cy - 7), PartyUI.mat_rows(mat), 2, room, 7, n == 0)
+		_text(x + PartyUI.MAT_ICON_W, cy + 5, "%s %d" % [Skills.MAT_NAME[mat], n], fg if n > 0 else dim)
+	var pas_top: float = slots[13].r.position.y
+	_rule(x, pas_top - 12, left.size.x, "패시브", "익힌 기술 %d" % (m.get("pas", []) as Array).size())
+	for i in slots.size():
+		_cell(slots[i], i)
+	_skill_detail(slots[ui.tr_sel].o)
+
+
+## 조합표 칸 하나. 배운 것은 밝은 바탕, 지금 배울 수 있는 것은 청록 테두리와 '배우기', 강화할 수 있으면 금빛 '강화'
+func _cell(s: Dictionary, i: int) -> void:
+	var o: Dictionary = s.o
+	var r: Rect2 = s.r
+	var id: String = o.id
+	var t: String = o.t
+	var st: String = Skills.check(m, room.mats, o).state
+	var owned := t == "up" or (t == "pas" and Skills.has_pas(m, id))
+	var sel: bool = i == ui.tr_sel
+	if not ui.tr_up:
+		target(r, "train", i)
+	var bg := base.lerp(jade, 0.45) if owned else base
+	var line := edge
+	if st == "soon":
+		line = base.lerp(edge, 0.45)
+	elif owned or st == "ok":
+		line = room.pcol(2)
+	if sel:
+		FightView.draw_box(ui, r, jade, room.pcol(2), 1)
+		if not ui.on_tab and not ui.tr_up:
+			ui._bracket(r, fg)
+	else:
+		FightView.draw_box(ui, r, bg, line, 1)
+	var nm := PartyUI.tr_name(o)
+	var name_col := fg
+	if st == "soon":
+		name_col = base.lerp(fg, 0.3)
+	elif st == "ok" and not owned:
+		name_col = mint
+	elif not owned:
+		name_col = soft
+	var key := 3 + Skills.on_list(m).find(id) if PartyUI.tr_toggles(m, o) and Skills.is_on(m, id) else 0
+	match String(s.kind):
+		"sig":
+			var rows := FightView.skill_rows(id)
+			if not rows.is_empty():
+				PartyUI.icon(ui, r.position + Vector2(8, (r.size.y - rows.size() * 2) / 2.0), rows, 2, room)
+			_text(r.position.x + 34, r.position.y + 16, nm, fg)
+			var lv := Skills.level(m, id)
+			var right_text := "강화" if st == "ok" else ("다 올림" if lv >= 3 else "")
+			var rx := r.end.x - 10
+			if right_text != "":
+				_text(rx, r.position.y + 16, right_text, gold, 2)
+				rx -= _width(right_text) + 8
+				_text(rx, r.position.y + 16, "·", soft, 2)
+				rx -= 14
+			if lv > 0:
+				_text(rx, r.position.y + 16, "%d강" % lv, gold, 2)
+		"act":
+			var cx := r.get_center().x
+			_text(cx, r.position.y + 15, nm, name_col, 1)
+			var sub := ""
+			var sub_col := soft
+			if st == "soon":
+				sub = "준비 중"
+				sub_col = name_col
+			elif owned:
+				var lv := Skills.level(m, id)
+				if st == "ok":
+					sub = "강화"
+					sub_col = gold
+				else:
+					sub = "%d강" % lv if lv > 0 else "배움"
+					sub_col = fg if lv > 0 else soft
+			elif st == "ok":
+				sub = "배우기"
+				sub_col = mint
+			elif st == "nowis":
+				sub = "깨달음 부족"
+				sub_col = loss.lerp(base, 0.3)
+			else:
+				sub = "재료 부족"
+				sub_col = loss.lerp(base, 0.3)
+			_small(cx, r.position.y + 30, sub, sub_col, 1)
+			if key > 0:
+				_num(Vector2(r.position.x + 4, r.end.y - 16), key)
+		_:   # 패시브 · 조합표 밖 액티브
+			var cx := r.get_center().x
+			if owned and t == "pas":
+				ui.draw_rect(Rect2(r.position.x + 7, r.get_center().y - 2, 4, 4), gold if Skills.PASSIVES[id].has("legend") else mint)
+				cx += 4
+			if key > 0:
+				_num(Vector2(r.position.x + 4, r.get_center().y - 6), key)
+				cx += 4
+			_text(cx, r.position.y + r.size.y / 2 + 5, nm, name_col, 1)
+
+
+## 전투 키 번호 딱지(금빛 칸에 검은 숫자)
+func _num(at: Vector2, n: int) -> void:
+	ui.draw_rect(Rect2(at, Vector2(12, 13)), gold)
+	_text(at.x + 6, at.y + 11, str(n), ink, 1)
+
+
+## 오른쪽: 고른 칸의 머리 · 지금 효과와 범위 · 고른 강화 · 다음 강화 두 갈래(또는 배우는 데 드는 것) · 전투 단축키
+func _skill_detail(o: Dictionary) -> void:
+	var x := right.position.x
+	var w := right.size.x
+	var id: String = o.id
+	var t: String = o.t
+	var c := Skills.check(m, room.mats, o)
+	var st: String = c.state
+	var lv := Skills.level(m, id)
+	var real := Skills.ready_in_game(t, id)
+	var rows: Array = FightView.skill_rows(id) if t != "pas" and Skills.DEFS.has(id) else PartyUI.mat_rows("wis")
+	_glyph(Vector2(x + 25, 86), rows if real else [])
+	var nm := PartyUI.tr_name(o)
+	_heading(nm, "", fg if real else dim)
+	var tx := x + 64 + _width(nm, 20) + 10
+	var toggles := PartyUI.tr_toggles(m, o)
+	if t == "up" and lv > 0:
+		tx = _tag(tx, 84, "%d강" % lv, gold)
+	if toggles and not Skills.is_on(m, id):
+		tx = _tag(tx, 84, "꺼짐", soft)
+	if t == "pas" and Skills.has_pas(m, id):
+		_tag(tx, 84, "익힘", mint)
+	var sub := ""
+	match t:
+		"pas":
+			var legend: bool = Skills.PASSIVES.has(id) and Skills.PASSIVES[id].has("legend")
+			sub = ("전설 패시브" if legend else "패시브") + " · " + " + ".join(Skills.cost_of(m, o).map(func(k): return Skills.MAT_NAME[k]))
+		_:
+			var mat := Skills.main_of(id)
+			sub = "고유 기술" if id == Skills.SIG else LINE_NAME.get(mat, "조합표 밖")
+			if Skills.DEFS.has(id):
+				sub += " · 재사용 대기 %d턴" % Fight.skill_cd(id, Skills.ups(m, id))
+	_text(x + 64, 104, sub, soft)
+	var keys_top := right.end.y - 62
+	var limit := keys_top - 26
+	var cells := reach(m, id) if t != "pas" and real else []
+	var tw := w
+	if not cells.is_empty():
+		tw = w - _reach(Vector2(right.end.x - 80, _reach_top(tx, sub, id)), 80, id) - 14
+	var desc := ""
+	if t == "pas":
+		desc = Skills.PASSIVES[id].desc if Skills.PASSIVES.has(id) else "개편안 2의 패시브로, 아직 게임에 넣지 않았다."
+	elif Skills.DEFS.has(id):
+		desc = Skills.DEFS[id].desc
+	else:
+		desc = "개편안 2의 기술로, 아직 게임에 넣지 않았다."
+	# 아래 강화 갈래가 들어갈 자리를 먼저 잡고, 설명은 남는 줄만큼
+	var need := 0.0
+	var next_up := t == "up" and Skills.DEFS.has(id) and Skills.main_of(id) != "" and lv < 3
+	if next_up:
+		var u: Array = Skills.DEFS[id].up[lv]
+		need += 30
+		for k in 2:
+			need += 18 + PartyUI.wrap_text(font, u[k * 2 + 1], 10, w - 30).size() * 14 + 8
+	elif t != "up" and st != "done":
+		need += 56
+	need += Skills.level(m, id) * 34 if t == "up" else 0.0
+	var lines := PartyUI.wrap_text(font, desc, 10, tw)
+	var room_lines := maxi(2, int((limit - need - 133 + 15) / 15))
+	var y := 133.0
+	for i in mini(lines.size(), room_lines):
+		var s: String = lines[i]
+		if i == room_lines - 1 and lines.size() > room_lines:
+			s = s.left(maxi(0, s.length() - 1)) + "…"
+		_text(x, y, s, fg if real else dim)
+		y += 15
+	if t == "up" and Skills.DEFS.has(id):
+		y = _chosen_ups(x, y + 7, tw if y < reach_end else w, id, limit)
+	if not cells.is_empty():   # 아래 소제목 줄은 범위 그림 밑에서
+		y = maxf(y, reach_end + 4)
+	if next_up:
+		var cost := Skills.cost_of(m, o)
+		_rule(x, y + 14, w, "%d강" % (lv + 1), _cost_text(cost), gold if st == "ok" or st == "done" else loss)
+		y += 22
+		var u: Array = Skills.DEFS[id].up[lv]
+		for k in 2:
+			var row := Rect2(x - 4, y, w + 8, 18 + PartyUI.wrap_text(font, u[k * 2 + 1], 10, w - 30).size() * 14 + 4)
+			if ui.tr_up and ui.tr_ab == k:
+				_select(row)
+			if ui.tr_up:
+				target(row, "branch", k)
+			var box := Rect2(x, y + 3, 18, 18)
+			ui.draw_rect(box, base.lerp(jade, 0.74) if not (ui.tr_up and ui.tr_ab == k) else room.pcol(2))
+			_text(box.get_center().x, y + 17, "AB"[k], fg, 1)
+			_text(x + 30, y + 17, u[k * 2], gold if ui.tr_up and ui.tr_ab == k else fg)
+			_paragraph(x + 30, y + 33, w - 30, u[k * 2 + 1], soft, 14)
+			y = row.end.y + 4
+	elif t != "up" and st != "done":
+		var cost := Skills.cost_of(m, o)
+		if not cost.is_empty():
+			_rule(x, y + 14, w, "익히기" if t == "pas" else "배우기", _cost_text(cost), gold if st == "ok" else loss)
+		if st != "ok" and c.why != "":
+			_paragraph(x, y + 40, w, c.why, loss if st != "soon" else dim)
+	elif st == "done" and t == "up" and lv >= 3:
+		_text(x, y + 14, "다 올렸다.", soft)
+	_battle_keys(keys_top, id)
+	if ui.tr_up:
+		primary = "강화"
+	elif st == "ok":
+		primary = {"new": "배우기", "up": "강화 고르기", "pas": "익히기"}[t]
+	if toggles and not ui.tr_up:
+		secondary = [KEY_ENTER, "Enter", "끄기" if Skills.is_on(m, id) else "켜기"]
+
+
+## '깨달음 1 + 현철 2'
+func _cost_text(cost: Array) -> String:
+	var need := Skills.tally(cost)
+	var parts := ["깨달음 1"]
+	for k in Skills.MAINS + Skills.SUBS:
+		if need.has(k):
+			parts.append("%s %d" % [Skills.MAT_NAME[k], need[k]])
+	return " + ".join(parts)
+
+
+## 전투 단축키 3~6: 켠 액티브 차례. 고른 기술의 칸은 밝게
+func _battle_keys(y: float, id: String) -> void:
+	var x := right.position.x
+	var w := right.size.x
+	var on := Skills.on_list(m)
+	_rule(x, y, w, "전투 단축키  %d/%d" % [on.size(), Skills.ACTIVE_SLOTS], "기술을 꺼도 강화는 유지된다.")
+	var bw := (w + 8 - 3 * 6) / 4.0
+	for i in Skills.ACTIVE_SLOTS:
+		var r := Rect2(roundf(x - 4 + i * (bw + 6)), y + 12, floorf(bw), 38)
+		var has := i < on.size()
+		var mine: bool = has and on[i] == id
+		FightView.draw_box(ui, r, jade if mine else base, room.pcol(2) if mine else edge, 1)
+		FightView.draw_key(ui, Rect2(r.get_center().x - 9, r.position.y + 4, 18, 14), fg if mine else soft, str(3 + i), font, 9, ink)
+		var nm: String = Skills.DEFS[on[i]].name if has else "빈 칸"
+		_text(r.get_center().x, r.end.y - 5, nm, fg if has else dim, 1)

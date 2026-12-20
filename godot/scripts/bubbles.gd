@@ -6,7 +6,9 @@ extends Control
 ## - 한 번 하는 말(say)의 줄들은 ROW_DELAY마다 하나씩 머리 위에 들어오고(POP_T 동안 옅게 → 또렷이, 왼쪽에서 살짝 밀려 들어온다),
 ##   새 줄이 들어오면 앞 줄들은 위로 밀려 올라간다(위가 먼저 한 말). 다 들어온 뒤 읽을 만큼 머물고(HOLD + 글자마다 PER_CHAR,
 ##   길어도 HOLD_MAX까지) 함께 옅어지며 사라진다(FADE_T)
-## - 말하는 쪽(이름: "lead" 대표 캐릭터 등, 자리는 room.speaker(이름)의 발 자리)마다 따로 뜨고, 같은 쪽이 또 말하면 앞 말이 끝난 뒤(GAP)
+## - 말하는 쪽(이름: "lead" 대표 캐릭터 등, 자리는 room.speaker(이름)의 발 자리)마다 따로 뜬다. 같은 쪽이 말하는 중에 또 말하면
+##   기다리지 않고 지금 띠 묶음 맨 아래에 바로 잇는다(들어오는 중인 줄이 있으면 그 뒤 ROW_DELAY마다, 앞 줄들은 위로 밀려 올라간다).
+##   묶음은 새 줄을 읽을 만큼 더 머문다. 이미 다 사라진 뒤(GAP 동안)면 새 묶음으로
 ## - 줄은 [조각들, 아이콘, 막대 색(팔레트 번호, 없으면 회색), 희귀도(m·r, 장비면 아이콘 둘레에 희귀도 테두리)].
 ##   조각은 "글" 또는 [글, 팔레트 번호(색)] 또는 [글, 팔레트 번호, 굵게]. 아이콘은 PartyUI.ICON 이름(없으면 "")
 
@@ -17,7 +19,7 @@ const FADE_T := 0.3
 const HOLD := 1.6            # 다 들어온 뒤 머무는 시간 바탕(초)
 const PER_CHAR := 0.045      # 글자마다 더(초)
 const HOLD_MAX := 5.5        # 아무리 길어도 이만큼까지
-const GAP := 0.12            # 같은 쪽의 다음 말까지
+const GAP := 0.12            # 다 사라진 묶음을 거두기까지
 const HEAD := 32.0           # 발 자리에서 띠 묶음 아래까지(월드 픽셀, 머리 바로 위. 전투 중에는 room.speaker_head가 체력 칸 위로 올린다)
 const ABOVE := 2.0           # 머리와 맨 아래 띠 사이(화면 픽셀)
 const PAD := 7.0             # 글 양옆 여백
@@ -29,7 +31,7 @@ const ICON_S := 2.0          # 아이콘 도트 크기(7도트 그림 → 14픽�
 const BG_A := 0.6            # 띠 바탕 불투명도
 
 var room                     # RoomDesign
-var talks: Array = []        # [{who: 말하는 쪽 이름, queue: [{rows, life}], t: 지금 말이 뜬 뒤 시간, node: Bubble}]
+var talks: Array = []        # [{who: 말하는 쪽 이름, queue: [{rows, starts: 줄마다 들어오기 시작하는 때, life}](늘 하나), t: 묶음이 뜬 뒤 시간, node: Bubble}]
 
 
 func _ready() -> void:
@@ -37,19 +39,39 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
-## who가 rows([조각들, 아이콘, 막대 색] 줄들)를 한 번에 말한다(같은 쪽이 앞서 한 말이 끝나면)
+## who가 rows([조각들, 아이콘, 막대 색] 줄들)를 말한다. 같은 쪽이 말하는 중이면 그 띠 묶음 맨 아래에 바로 잇는다
 func say(who: String, rows: Array) -> void:
 	if rows.is_empty():
 		return
-	var n := 0
-	for r in rows:
-		n += text_of(r[0]).length()
-	var line := {"rows": rows, "life": ROW_DELAY * (rows.size() - 1) + POP_T + minf(HOLD + PER_CHAR * n, HOLD_MAX) + FADE_T}
 	for tk in talks:
-		if tk.who == who:
-			tk.queue.append(line)
-			return
-	talks.append({"who": who, "queue": [line], "t": 0.0, "node": null})
+		if tk.who != who:
+			continue
+		if tk.t >= tk.queue[0].life:   # 이미 다 사라졌다: 새 묶음으로
+			if tk.node != null:
+				tk.node.queue_free()
+				tk.node = null
+			tk.queue = [{"rows": [], "starts": [], "life": 0.0}]
+			tk.t = 0.0
+		_add(tk, rows)
+		return
+	var tk := {"who": who, "queue": [{"rows": [], "starts": [], "life": 0.0}], "t": 0.0, "node": null}
+	talks.append(tk)
+	_add(tk, rows)
+
+
+## 묶음 tk 맨 아래에 rows를 잇는다: 지금부터(들어오는 중인 줄이 있으면 그 뒤) ROW_DELAY마다 한 줄씩 들어오고,
+## 묶음은 새로 온 줄을 읽을 만큼(HOLD + 글자마다 PER_CHAR, HOLD_MAX까지) 더 머문다
+func _add(tk: Dictionary, rows: Array) -> void:
+	var line: Dictionary = tk.queue[0]
+	var at: float = tk.t
+	if not line.starts.is_empty():
+		at = maxf(at, float(line.starts.back()) + ROW_DELAY)
+	var n := 0
+	for i in rows.size():
+		line.rows.append(rows[i])
+		line.starts.append(at + ROW_DELAY * i)
+		n += text_of(rows[i][0]).length()
+	line.life = maxf(line.life, float(line.starts.back()) + POP_T + minf(HOLD + PER_CHAR * n, HOLD_MAX) + FADE_T)
 
 
 ## 모두 거둔다(새 전투·새 던전)
@@ -103,7 +125,7 @@ func _process(delta: float) -> void:
 		if shown and tk.node == null:
 			tk.node = Bubble.new()
 			tk.node.room = room
-			tk.node.rows = line.rows
+			tk.node.line = line
 			add_child(tk.node)
 		if tk.node == null:
 			continue
@@ -113,6 +135,7 @@ func _process(delta: float) -> void:
 			continue
 		var tip: Vector2 = (who.get_global_transform_with_canvas() * Vector2(0, -room.speaker_head(tk.who))).round()   # 전투 중에는 체력 칸 위로
 		var b: Bubble = tk.node
+		b.sync()
 		var w := b.width()
 		b.position = Vector2(clampf(roundf(tip.x - w / 2.0), 4.0 + SLIDE, vw - 4.0 - w), tip.y - ABOVE)
 		b.modulate.a = clampf((line.life - tk.t) / FADE_T, 0.0, 1.0)
@@ -122,16 +145,23 @@ func _process(delta: float) -> void:
 ## 띠 묶음 하나: (0, 0)이 맨 아래 띠의 왼쪽 아래. 줄마다 Strip(제 투명도·자리로 들어온다)
 class Bubble extends Control:
 	var room
-	var rows: Array = []
+	var line: Dictionary = {}    # Bubbles의 말 {rows, starts, life}: 말이 이어지면 줄이 늘어난다
 	var strips: Array = []
+	var bold: Font
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bold := UiFont.bold(get_theme_default_font())   # 굵게는 색으로(픽셀 글꼴, UiFont)
-		for r in rows:
+		bold = UiFont.bold(get_theme_default_font())   # 굵게는 색으로(픽셀 글꼴, UiFont)
+		sync()
+
+	## 말에 이어진 줄만큼 띠를 더 만든다(새 띠는 아직 투명, layout이 들여온다)
+	func sync() -> void:
+		if not is_node_ready():
+			return
+		while strips.size() < line.rows.size():
 			var s := Strip.new()
 			s.room = room
-			s.row = r
+			s.row = line.rows[strips.size()]
 			s.bold = bold
 			s.modulate.a = 0.0
 			add_child(s)
@@ -143,11 +173,11 @@ class Bubble extends Control:
 			w = maxf(w, s.width())
 		return w
 
-	## 말이 뜬 뒤 t초: 줄 i는 i × ROW_DELAY에 들어오기 시작한다. 들어오는 줄만큼 위 줄들이 밀려 올라간다
+	## 묶음이 뜬 뒤 t초: 줄 i는 starts[i]에 들어오기 시작한다(한 번에 한 말은 ROW_DELAY마다). 들어오는 줄만큼 위 줄들이 밀려 올라간다
 	func layout(t: float) -> void:
 		var up := 0.0
 		for i in range(strips.size() - 1, -1, -1):
-			var k := clampf((t - i * Bubbles.ROW_DELAY) / Bubbles.POP_T, 0.0, 1.0)
+			var k := clampf((t - float(line.starts[i])) / Bubbles.POP_T, 0.0, 1.0)
 			k = 1.0 - pow(1.0 - k, 3.0)
 			up += k * (Bubbles.ROW_H + Bubbles.ROW_GAP)
 			var s: Strip = strips[i]
