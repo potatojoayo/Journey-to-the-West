@@ -2405,7 +2405,7 @@ func _inventory(room) -> void:
 	var st1 := Items.stats(pm)
 	var p_up := [int(pm.pts), st1.move - st0.move, st1.atk - st0.atk, room.ui.msg.contains("→"), room.stat_pts(), c_reds.call()]
 	_key(room, KEY_SPACE)
-	var p_none: bool = room.ui.msg.contains("능력치 점이 없다") and room.ui.msg.contains("Lv")
+	var p_none: bool = room.ui.msg.contains("분배할 점수가 없다") and room.ui.msg.contains("Lv")
 	_key(room, KEY_X)
 	var p_x: bool = room.ui.msg.contains("되돌리지")
 	_key(room, KEY_S)

@@ -190,8 +190,8 @@ func _header() -> void:
 	ui.draw_rect(Rect2(x + 74, 23, 1, 10), edge)
 	match ui.mode:
 		"char":
-			_text(x + 88, 32, "남은 능력치 점", soft)
-			_text(x + 167, 32, str(m.get("pts", 0)), gold)
+			_text(x + 88, 32, "분배 가능", soft)
+			_text(x + 140, 32, "%d점" % m.get("pts", 0), gold)
 		"train":
 			var name_text: String = PartyUI.NAMES.get(m.id, m.id)
 			_text(x + 88, 32, name_text, fg)
@@ -375,12 +375,12 @@ func _stat(k: String, current: int) -> void:
 		_text(right.end.x - 8, y, [str(basic), "%+d" % spent, "%+d" % (current - basic - spent)][i], fg, 2)
 	ui.draw_rect(Rect2(x, 228, w, 44), base.lerp(jade, 0.74))
 	if can_raise:
-		_text(x + 12, 246, "능력치 점 1 사용", gold)
+		_text(x + 12, 246, "1점을 사용해 %s%s 올린다." % [name_text, Bubbles.josa(name_text, "을", "를")], gold)
 		_text(x + 12, 262, "한 번 올리면 되돌릴 수 없다.", soft)
 		_text(right.end.x - 14, 254, name_text + " +1", green, 2)
 		primary = "올리기 확정" if ui.drop_t > 0 else name_text + " 올리기"
 	else:
-		_text(x + 12, 254, "전투 중에는 능력치를 올릴 수 없다." if ui.read_only() else "Lv %d에 능력치 점 1을 얻는다." % PartyUI.next_stat_lv(m), soft)
+		_text(x + 12, 254, "전투 중에는 능력치를 올릴 수 없다." if ui.read_only() else "Lv %d에 능력치를 1점 올릴 수 있다." % PartyUI.next_stat_lv(m), soft)
 	_rule(x, 302, w, "다음 전투", "부적 효과는 한 전투 동안 유지")
 	var y := 324
 	for key in Items.CHARMS:

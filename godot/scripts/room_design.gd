@@ -3121,7 +3121,7 @@ func end_fight(how: String) -> void:
 				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d · " % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups)), ["깨달음 +%d" % ups, 7, true]], "", 7])
 				grew = true
 				if int(m.get("pts", 0)) > pts0:
-					says.append([[["능력치 점 +%d" % (int(m.pts) - pts0), 7, true], " · 캐릭터 창(C)에서 올린다"], "", 7])
+					says.append([["캐릭터 창(C)에서 능력치를 ", ["%d점" % (int(m.pts) - pts0), 7, true], " 올릴 수 있다."], "", 7])
 			if fight_elite:
 				room_todo.erase(room_pos)
 			Items.heal(m, int(g.get("rest", 0)))

@@ -780,7 +780,7 @@ func _raise_stat() -> void:
 	var k: String = Items.STAT_KEYS[idx]
 	var nm: String = Items.STAT_NAME[k]
 	if int(m.get("pts", 0)) <= 0:
-		msg = "능력치 점이 없다 · Lv %d에 하나 얻는다" % next_stat_lv(m)
+		msg = "분배할 점수가 없다. Lv %d에 1점을 얻는다." % next_stat_lv(m)
 		return
 	if drop_t <= 0.0:
 		drop_t = DROP_T
