@@ -1821,9 +1821,11 @@ func _gather_train(room) -> void:
 	_key(room, KEY_K)
 	var sel_o := func() -> Dictionary: return room.ui._tr_slots()[room.ui.tr_sel].o
 	var opened := [room.ui.mode, sel_o.call(), Skills.ready_count(m, room.mats)]
-	_key(room, KEY_S)   # 고유 기술 아래 가운데 칸(바위 둔갑)
+	_key(room, KEY_DOWN)   # 고유 기술에서 조합표 왼쪽 위로
 	var below_sig: Dictionary = sel_o.call()
-	_key(room, KEY_A)   # 그 왼쪽: 이리오너라(현철 + 부적)
+	_key(room, KEY_RIGHT)
+	var at_rock: Dictionary = sel_o.call()
+	_key(room, KEY_LEFT)
 	var at_pull: Dictionary = sel_o.call()
 	_key(room, KEY_SPACE)
 	var learned := [m.acts, m.on, int(m.wis), room.mats, room.ui.msg, sel_o.call()]
@@ -1837,10 +1839,9 @@ func _gather_train(room) -> void:
 	_key(room, KEY_ENTER)
 	tog += [m.on.duplicate(), room.ui.msg]
 	_key(room, KEY_S)
-	_key(room, KEY_A)
-	check("기술창(K): 배울 수 있는 첫 칸(고유 기술) · ↓ 바로 아래 바위 둔갑 · ← 이리오너라 · Space로 깨달음 1 + 현철 + 부적을 쓰고 배운다(칸은 연마로) · 다시 누르면 까닭",
-		[opened, below_sig, at_pull, learned, why],
-		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
+	check("기술창(K): 고유 기술 ↓ 이리오너라 → 바위 둔갑 ← 이리오너라 · Space로 배우고 다시 누르면 까닭",
+		[opened, below_sig, at_rock, at_pull, learned, why],
+		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "pull"}, {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
 		[["pull"], ["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다 · 전투 3번 키", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
 	check("기술창 Enter: 배운 액티브를 끄고(전투에서 못 쓴다) 다시 켠다(전투 3번 키) · 고유 기술 칸에서는 Space와 같다",
 		tog, [[], "이리오너라를 껐다 · 전투에서 못 쓴다", ["pull"], "이리오너라를 켰다 · 전투 3번 키", ["pull"], "재료가 모자란다: 현철 1"])
@@ -1933,8 +1934,8 @@ func _gather_train(room) -> void:
 	var srs := {}
 	for it in strip:
 		srs[it.key] = it.r
-	sl += [strip.map(func(it): return it.key), srs.train.size.x > srs.char.size.x, srs["face:0"].size.x > srs.train.size.x,
-		strip.all(func(it): return it.r.end.x == ui._origin().x), srs["face:0"].end.y < srs.char.position.y and srs.char.end.y < srs.train.position.y, srs.bag.end.y > vs.y - 20]
+	sl += [strip.map(func(it): return it.key), srs.train.size.x > srs.char.size.x, srs["face"].size.x > srs.train.size.x,
+		strip.all(func(it): return it.r.end.x == ui._origin().x), srs["face"].end.y < srs.char.position.y and srs.char.end.y < srs.train.position.y, srs.bag.end.y > vs.y - 20]
 	click.call(srs.bag.get_center())
 	sl += [ui.mode, ui.slide]
 	click.call(Vector2(ui._origin().x + 40, 200))   # 쪽 안을 눌러도 창은 그대로
@@ -1950,42 +1951,58 @@ func _gather_train(room) -> void:
 	_key(room, KEY_ESCAPE)
 	check("세 창은 화면 전체(왼쪽 책갈피 %d 오른쪽, 두 칸) · 열면 왼쪽 칸은 왼쪽 밖, 오른쪽 칸은 오른쪽 밖에서 들어와 제자리 · 지금 창 책갈피가 더 길고 셋 다 쪽 왼쪽 끝에 붙어 위에서부터 · 주머니 책갈피를 누르면 주머니(미끄러지지 않는다) · 쪽 안을 눌러도 그대로 · C로 바꿔도 그대로 · 열려 있는 동안 작은 지도 · 요기는 숨는다 · 닫으면 바로 방으로(HUD · 작은 지도) 돌아오고 창은 양쪽으로 빠진 뒤 사라진다 · 상인 창은 가운데 상자 그대로" % PartyUI.TAB_W,
 		sl, [true, true, true, true, false, false, 0.0, Vector2(PartyUI.TAB_W, PartyUI.TOP), float(PartyUI.TAB_W + int((vs.x - PartyUI.TAB_W) / 2.0)), [int(vs.x) - PartyUI.TAB_W, int(vs.y) - PartyUI.TOP, int((vs.x - PartyUI.TAB_W) / 2.0)], true,
-		["face:0", "char", "train", "bag"], true, true, true, true, true, "bag", 0.0, "bag", "char", 0.0,
+		["face", "char", "train", "bag"], true, true, true, true, true, "bag", 0.0, "bag", "char", 0.0,
 		"", true, true, "char", true, true, "", false, 1.0, false, PartyUI.BOX_W, true])
-	# 책갈피는 사람 기준: 동료 둘이면 위에서 손오공 얼굴 · 능력 · 기술 · 저팔계 얼굴, 맨 아래 따로 주머니. ↑↓는 줄을 따라(얼굴이면 그 동료로, 창은 그대로) ·
-	# Q/E도 동료 바꾸기(커서가 얼굴이면 얼굴도 따라간다) · 얼굴을 누르면 그 동료(주머니 창이었으면 그 동료의 능력 쪽)
-	room.party.append(RoomDesign.new_member("bajie"))
-	ui.open_train(0, true)
-	var bk := [ui._strip().map(func(it): return it.key), ui._tab_cur()]
-	_key(room, KEY_S)
-	bk += [ui.mi, ui.mode, ui._tab_cur(), ui._strip().map(func(it): return it.key)]
-	_key(room, KEY_S)
-	bk += [ui.mi, ui.mode, ui._tab_cur()]
-	_key(room, KEY_W)
-	_key(room, KEY_W)
-	bk += [ui.mi, ui.mode, ui._tab_cur()]
+	# 맨 위 얼굴 하나만 고정하고 좌우로 순환한다. 혼자이면 →는 원래대로 목록으로.
+	ui.open_char(0, "", true)
+	_key(room, KEY_UP)
+	var solo := [ui._tab_cur(), ui.face_switch_active()]
+	_key(room, KEY_RIGHT)
+	solo.append(ui.on_tab)
+	check("혼자면 얼굴에 화살표 없이 →로 목록 복귀", solo, ["face", false, false])
+	ui.open_char(0, "eq", true)
+	_key(room, KEY_RIGHT)
+	check("능력 책갈피 →는 이전 위치가 장비여도 공격으로", [ui.focus, ui.idx, ui.on_tab], ["stat", 0, false])
+	for id in ["bajie", "wujing", "sanzang"]:
+		room.party.append(RoomDesign.new_member(id))
+	ui.open_char(0, "", true)
+	_key(room, KEY_UP)
+	var fixed := ui._strip()
+	var changes := []
+	for key in [KEY_LEFT, KEY_RIGHT, KEY_D, KEY_E, KEY_Q, KEY_A]:
+		_key(room, key)
+		changes.append(ui.mi)
+	check("얼굴 책갈피 하나에서 ←→·A/D·Q/E 순환, 커서와 책갈피 위치 유지",
+		[fixed.map(func(it): return it.key), changes, ui._strip() == fixed, ui._tab_cur(), ui.face_switch_active()],
+		[["face", "char", "train", "bag"], [3, 0, 1, 2, 1, 0], true, "face", true])
+	_key(room, KEY_DOWN)
+	_key(room, KEY_DOWN)
+	_key(room, KEY_RIGHT)
 	_key(room, KEY_E)
-	bk += [ui.mi, ui._tab_cur(), ui.on_tab]
-	_key(room, KEY_SPACE)
-	bk += [ui.on_tab, ui.mode]
-	var f0: Rect2 = ui._strip().filter(func(it): return it.key == "face:0")[0].r
-	click.call(f0.get_center())
-	bk += [ui.mi, ui.mode]
+	check("기술 쪽 → 목록 복귀 뒤에도 E로 동료 전환", [ui.mode, ui.on_tab, ui.mi], ["train", false, 1])
+	var face_rect: Rect2 = ui._strip()[0].r
+	var motion := InputEventMouseMotion.new()
+	motion.position = face_rect.get_center()
+	ui._gui_input(motion)
+	var hover := [ui.face_switch_active()]
+	_key(room, KEY_RIGHT)
+	hover.append(ui.mi)
+	motion.position = Vector2.ZERO
+	ui._gui_input(motion)
+	hover.append(ui.face_switch_active())
+	check("얼굴 위 마우스와 좌우 키", hover, [true, 2, false])
 	_key(room, KEY_I)
-	var f1: Rect2 = ui._strip().filter(func(it): return it.key == "face:1")[0].r
-	click.call(f1.get_center())
-	bk += [ui.mode, ui.mi]
+	face_rect = ui._strip()[0].r
+	click.call(face_rect.position + Vector2(7, 17))
+	var clicked := [ui.mi, ui._tab_cur()]
+	click.call(face_rect.position + Vector2(47, 17))
+	_key(room, KEY_ENTER)
+	check("얼굴 양옆을 클릭해도 주머니 유지, Enter로 목록 복귀",
+		[clicked, ui.mi, ui.mode, ui.on_tab, ui.face_switch_active()], [[1, "face"], 2, "bag", false, false])
+	_key(room, KEY_Q)
+	_key(room, KEY_Q)
 	_key(room, KEY_ESCAPE)
-	room.party.pop_back()
-	check("책갈피는 사람 기준: 얼굴 · 고른 동료 밑에 능력 · 기술 · 다음 동료 얼굴 · 주머니 · ↓ 저팔계 얼굴(저팔계의 기술 쪽, 저팔계 밑으로 펼친다) · ↓ 저팔계 능력 · ↑↑ 손오공 얼굴(능력 쪽 그대로) · E 저팔계(커서도) · Space 쪽으로 · 손오공 얼굴을 누르면 손오공 · 주머니 창에서 저팔계 얼굴을 누르면 저팔계 능력",
-		bk, [["face:0", "char", "train", "face:1", "bag"], "train",
-			1, "train", "face:1", ["face:0", "face:1", "char", "train", "bag"],
-			1, "char", "char",
-			0, "char", "face:0",
-			1, "face:1", true,
-			false, "char",
-			0, "char",
-			"char", 1])
+	room.party.resize(1)
 
 
 func _key(room, k: Key) -> void:
@@ -2367,6 +2384,10 @@ func _inventory(room) -> void:
 		lv_pts.append(int(sm.pts))
 	var pm: Dictionary = room.party[0]
 	var pts_keep := [pm.get("pts", 0), pm.get("ups", {}).duplicate()]
+	pm["pts"] = 0
+	_key(room, KEY_C)
+	check("능력치 점이 없어도 C로 열면 공격부터 선택", [room.ui.mode, room.ui.focus, room.ui.idx, room.ui.on_tab], ["char", "stat", 0, false])
+	_key(room, KEY_ESCAPE)
 	pm["pts"] = 1
 	pm["ups"] = {}
 	room._refresh_hud()
@@ -2459,6 +2480,7 @@ func _inventory(room) -> void:
 	var p2 := [room.ui.idx, room.party[0].hp, room.items.has("herb")]
 	_key(room, KEY_C)
 	var p3 := [room.ui.mode, room.ui.focus, room.party_hud.visible]
+	_key(room, KEY_S)   # 공격 → 무기
 	_key(room, KEY_S)
 	_key(room, KEY_S)   # 몸
 	_key(room, KEY_SPACE)   # 바꿀 장비 목록으로(주머니가 비어 '빼기'만)
@@ -2478,7 +2500,7 @@ func _inventory(room) -> void:
 	_key(room, KEY_ESCAPE)
 	check("주머니 창: I로 열고(HUD 숨김) 낄 동료가 하나면 Space 한 번으로 끼기(체력 20→23) · 소모품 약초도 Space 두 번 +5 · C로 캐릭터 창, 몸 칸 Space 두 번(목록 → 빼기)으로 빼기(→25) · I로 돌아와 X 두 번이면 버린다 · 창이 떠 있으면 안 걷는다 · Esc로 닫힘",
 		[p0, p1, p2, p3, p4, room.player_cell == cell0, room.ui.mode, room.party_hud.visible],
-		[["bag", 0, false], [true, 0, 23, 33], [0, 28, false], ["char", "eq", false, 2, null, 1, 25, true], ["bag", true, 1, 0], true, "", true])
+		[["bag", 0, false], [true, 0, 23, 33], [0, 28, false], ["char", "stat", false, 2, null, 1, 25, true], ["bag", true, 1, 0], true, "", true])
 
 	# 캐릭터 창 '바꿀 장비': 장비 칸 Space → 목록(그 칸에 낄 주머니 장비 + 빼기) · ↓ · Esc 돌아가기 · Space 끼기(원래 것은 그 주머니 자리로)
 	var wa := {"s": "w", "rar": "m", "ch": "", "name": "시험봉 하나", "lines": ["w_atk"]}

@@ -57,6 +57,7 @@ func point(owner: PartyUI, at: Vector2, click: bool) -> bool:
 	else:
 		var i: int = hit[2]
 		owner.on_tab = false
+		owner.tab_key = ""
 		owner.drop_t = 0.0
 		owner.msg = ""
 		match hit[1]:
@@ -237,6 +238,8 @@ func _footer() -> void:
 	var arrows := "↑↓" if ui.mode == "bag" or ui.swap >= 0 or ui.on_tab else "방향키"
 	entries.append([KEY_NONE, arrows, "고르기"])
 	if ui.on_tab:
+		if ui.face_switch_active():
+			entries.append([KEY_NONE, "←→", "동료 변경"])
 		entries.append([KEY_SPACE, "Space", "목록"])
 	elif not ui.read_only():
 		if not secondary.is_empty():
@@ -340,7 +343,11 @@ func _row(r: Rect2, kind: String, i: int) -> bool:
 		target(r, kind, i)
 	if ui.focus != kind or ui.idx != i:
 		return false
-	_select(r, ui.swap < 0)
+	# 책갈피에 있을 때도 설명은 유지하되 본문 커서는 그리지 않는다.
+	if not ui.on_tab:
+		_select(r, ui.swap < 0)
+	elif kind == "stat":
+		FightView.draw_box(ui, r, base, edge, 1)
 	return true
 
 
@@ -361,9 +368,10 @@ func _stat(k: String, current: int) -> void:
 	var basic: int = Items.CHARS.get(m.id, Items.CHARS.wukong)[k]
 	var spent := Items.up_of(m, k)
 	_rule(x, 154, w, "현재 " + name_text)
+	var gear_label := "장비 효과 (찌르기만)" if k == "atk" else "장비 효과"
 	for i in 3:
 		var y := 175 + i * 20
-		_text(x, y, ["기본", "올린 능력치", "장비 효과"][i], soft)
+		_text(x, y, ["기본", "올린 능력치", gear_label][i], soft)
 		_text(right.end.x - 8, y, [str(basic), "%+d" % spent, "%+d" % (current - basic - spent)][i], fg, 2)
 	ui.draw_rect(Rect2(x, 228, w, 44), base.lerp(jade, 0.74))
 	if can_raise:
@@ -828,7 +836,7 @@ func _cell(s: Dictionary, i: int) -> void:
 	var t: String = o.t
 	var st: String = Skills.check(m, room.mats, o).state
 	var owned := t == "up" or (t == "pas" and Skills.has_pas(m, id))
-	var sel: bool = i == ui.tr_sel
+	var sel: bool = not ui.on_tab and i == ui.tr_sel
 	if not ui.tr_up:
 		target(r, "train", i)
 	var bg := base.lerp(jade, 0.45) if owned else base
@@ -839,7 +847,7 @@ func _cell(s: Dictionary, i: int) -> void:
 		line = room.pcol(2)
 	if sel:
 		FightView.draw_box(ui, r, jade, room.pcol(2), 1)
-		if not ui.on_tab and not ui.tr_up:
+		if not ui.tr_up:
 			ui._bracket(r, fg)
 	else:
 		FightView.draw_box(ui, r, bg, line, 1)
@@ -1093,7 +1101,7 @@ func _battle_keys(y: float, id: String) -> void:
 	for i in Skills.ACTIVE_SLOTS:
 		var r := Rect2(roundf(x - 4 + i * (bw + 6)), y + 12, floorf(bw), 38)
 		var has := i < on.size()
-		var mine: bool = has and on[i] == id
+		var mine: bool = not ui.on_tab and has and on[i] == id
 		FightView.draw_box(ui, r, jade if mine else base, room.pcol(2) if mine else edge, 1)
 		FightView.draw_key(ui, Rect2(r.get_center().x - 9, r.position.y + 4, 18, 14), fg if mine else soft, str(3 + i), font, 9, ink)
 		var nm: String = Skills.DEFS[on[i]].name if has else "빈 칸"

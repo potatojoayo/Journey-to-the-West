@@ -18,9 +18,8 @@ extends Control
 ## - bag 주머니(I): 왼쪽은 착용 중(낀 동료 얼굴) · 보관 장비(20칸) · 소모품 세 묶음. 오른쪽은 고른 것: 보관 장비면 끼면 바뀌는 능력치 ·
 ##   얻는 효과 · 잃는 효과. 낄 수 있는 동료가 한 명이면 Space로 바로 끼고, 여럿이면 · 소모품 · 낀 장비는 동료 고르기 창(_who_dialog)을 거친다.
 ##   X 두 번 버리기(낀 장비는 빼고 나서). 낀 것은 늘 맨 위, 끼고 빼면 커서가 그 장비를 따라간다
-## - 쪽 왼쪽 끝 책갈피는 사람 기준(_strip): 위에서 동료마다 얼굴 + 이름, 고른 동료 밑에 그 동료의 쪽 능력 · 기술,
-##   맨 아래 따로 파티 공용 주머니. 지금 것(동료 얼굴과 그 쪽, 또는 주머니)은 길게 쪽에 이어지고 다른 것은 짧고 어둡다.
-##   책갈피에서 ↑↓는 줄을 따라(얼굴이면 그 동료로, 쪽이면 그 창으로), 누르거나 C·K·I 키로 오간다. Q/E는 어느 창에서나 동료 바꾸기.
+## - 맨 위 책갈피에는 현재 동료 하나만 표시하고 아래에 능력 · 기술, 맨 아래에 공용 주머니를 둔다.
+##   ↑↓로 책갈피 이동, 얼굴에서 ←→로 동료 바꾸기. Q/E는 어느 쪽에서나 동료를 바꾼다.
 ##   Tab은 다음 창으로(능력 → 기술 → 주머니)
 ## - pick 장비 고르기(붉은 궤짝 셋 중 하나): ←→·클릭으로 고른다. Space·Enter 가져가기(주머니에) · Esc 두고 가기
 ## - shop 떠돌이 상인: 위는 상인의 물건(사기), 아래는 주머니의 장비(팔기, 값의 25%)
@@ -46,7 +45,6 @@ const SLIDE_T := 0.22        # 세 창의 두 칸이 양쪽에서 들어오는(�
 var slide := 0.0             # 세 창의 두 칸이 비껴 있는 정도(0 제자리 · 1 왼쪽 칸은 왼쪽 밖, 오른쪽 칸은 오른쪽 밖)
 var _out_mode := ""          # 닫히며 빠지는 중인 창(그동안 그대로 그린다)
 var _slide_tw: Tween
-const TAB_GAP := 6.0              # 책갈피 사이(동료와 동료 사이)
 const TABS := ["char", "train", "bag"]   # 세 창(Tab 차례)
 const TAB_NAME := {"char": "능력", "train": "기술", "bag": "주머니"}
 const PAGES := ["char", "train"]   # 동료마다 있는 쪽(책갈피에서 그 동료 얼굴 밑). 주머니는 파티 공용이라 따로 맨 아래
@@ -91,8 +89,9 @@ var shop_scroll := 0         # 상인 창 목록이 창보다 길면 위에서 �
 var bag_scroll := 0          # 주머니 창 목록도 마찬가지
 var focus := "eq"            # 캐릭터 창: stat 능력치 넷 · eq 장비 칸 · skill 스킬 칸 · pas 패시브
 var idx := 0                 # 캐릭터 창: focus 안의 자리 · 주머니 창: 목록 줄(장비 다음 소모품) · 상인 창: 목록 줄
-var on_tab := false          # 세 창: 커서가 왼쪽 책갈피에 있다(맨 왼쪽에서 ←. ↑↓로 동료 · 창을 바꾸고 →·Space로 돌아온다)
-var tab_key := ""            # 책갈피 커서가 놓인 것: "" 지금 창의 책갈피 · "face:j" 동료 j 얼굴
+var on_tab := false          # 세 창: 커서가 왼쪽 책갈피에 있다(맨 왼쪽에서 ←. ↑↓로 이동, 얼굴에서 ←→로 동료 전환, Space로 돌아온다)
+var tab_key := ""            # "" 현재 쪽 · "face" 맨 위 동료
+var _face_hover := false
 var swap := -1               # 캐릭터 창: 장비 칸에서 Space로 들어간 '바꿀 장비' 목록의 자리(-1이면 목록 밖)
 var pick_who := false        # 주머니 창: 동료 고르기 작은 창이 떠 있다(장비·소모품에 Space, 낀 장비는 Space·X. 혼자여도). 커서는 mi
 var status_view := preload("res://scripts/status_view.gd").new()
@@ -138,6 +137,7 @@ func is_open() -> bool:
 
 
 func _show(m: String) -> void:
+	_face_hover = false
 	if mode in ["gain", "pick"] or full():
 		status_view.targets.clear()
 		_reward_hot = KEY_NONE
@@ -245,19 +245,28 @@ func open_bag(member := 0, tab := false) -> void:
 	_show("bag")
 
 
-## 캐릭터 창(f: 처음 고른 곳 stat · eq · skill · pas. 비우면 남은 능력치 점이 있을 때 stat, 아니면 eq). tab: 커서를 책갈피에 둔 채
+## 캐릭터 창(f: 처음 고른 곳 stat · eq · skill · pas. 비우면 공격부터). tab: 커서를 책갈피에 둔 채
 func open_char(member := 0, f := "", tab := false) -> void:
 	mi = clampi(member, 0, room.party.size() - 1)
-	focus = f if f != "" else ("stat" if int(room.party[mi].get("pts", 0)) > 0 else "eq")
+	focus = f if f != "" else "stat"
 	idx = 0
 	on_tab = tab
 	tab_key = ""
 	_show("char")
 
 
-## 커서가 왼쪽 책갈피에 있을 때(세 창 공통): ↑↓ 책갈피 줄을 따라(동료 얼굴이면 그 동료로, 쪽이면 그 창으로. 커서는 책갈피에 남는다) ·
-## →·Space·Enter 쪽으로 · I·C·K·Tab·Q·E·Esc는 평소대로. 처리했으면 true
+## 마우스가 얼굴 위에 있을 때도 좌우 키로 바로 바꿀 수 있다.
+func face_switch_active() -> bool:
+	return room.party.size() > 1 and (_face_hover or (on_tab and tab_key == "face"))
+
+
 func _tab_key(e: InputEventKey, d: Vector2i) -> bool:
+	if d.x != 0 and face_switch_active():
+		if not e.echo:
+			_member(d.x)
+		return true
+	if e.keycode not in [KEY_Q, KEY_E]:
+		_face_hover = false
 	if not on_tab:
 		return false
 	if d.y != 0:
@@ -268,6 +277,9 @@ func _tab_key(e: InputEventKey, d: Vector2i) -> bool:
 				_tab_go(keys[i])
 		return true
 	if d.x > 0 or (not e.echo and e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]):
+		if d.x > 0 and _tab_cur() == "char":
+			focus = "stat"
+			idx = 0   # 공격
 		on_tab = false
 		tab_key = ""
 		msg = ""
@@ -285,26 +297,15 @@ func _tab_cur() -> String:
 	return tab_key if tab_key != "" else mode
 
 
-## 책갈피 커서를 k로: 동료 얼굴이면 그 동료로(창은 그대로), 쪽이면 그 창을 연다. 커서는 책갈피에 남는다
+## 얼굴을 고르면 현재 쪽을 유지한다. 나머지 책갈피는 해당 쪽을 연다.
 func _tab_go(k: String) -> void:
-	if k.begins_with("face:"):
-		_set_member(int(k.substr(5)))
+	if k == "face":
 		on_tab = true
 		tab_key = k
+		msg = ""
+		drop_t = 0.0
 	else:
 		_open_tab(k, true)
-
-
-## 책갈피를 눌렀다: 동료 얼굴이면 그 동료(주머니 창이었으면 그 동료의 능력 쪽), 쪽이면 그 창
-func _tab_click(k: String) -> void:
-	if k.begins_with("face:"):
-		var j := int(k.substr(5))
-		if mode == "bag":
-			open_char(j)
-		else:
-			_set_member(j)
-	elif k != mode:
-		_open_tab(k)
 
 
 ## 책갈피의 창을 연다(tab: 커서를 책갈피에 둔 채)
@@ -357,13 +358,35 @@ func _gain_open_bag() -> void:
 func _gui_input(e: InputEvent) -> void:
 	var click: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
 	if full() and (click or e is InputEventMouseMotion):
-		if not pick_who and not tr_up and swap < 0 and click:
-			for it in _strip():
-				if (it.r as Rect2).has_point(e.position):
-					_tab_click(it.key)
+		if not pick_who and not tr_up and swap < 0:
+			var strip := _strip()
+			var face: Rect2 = strip[0].r
+			var over := face.has_point(e.position)
+			if over != _face_hover:
+				_face_hover = over
+				queue_redraw()
+			if over:
+				_reward_hot = KEY_NONE
+				mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+				if click:
+					_tab_go("face")
+					var dx: float = e.position.x - face.get_center().x
+					if room.party.size() > 1 and absf(dx) >= 12 and e.position.y < face.position.y + 30:
+						_member(-1 if dx < 0 else 1)
 					accept_event()
 					queue_redraw()
-					return
+				return
+			if click:
+				for it in strip:
+					if (it.r as Rect2).has_point(e.position):
+						if it.key != mode:
+							_open_tab(it.key)
+						else:
+							on_tab = false
+							tab_key = ""
+						accept_event()
+						queue_redraw()
+						return
 		var hit := status_view.point(self, e.position, click)
 		if click and hit:
 			accept_event()
@@ -494,7 +517,7 @@ func _member(step: int) -> void:
 	_set_member(posmod(mi + step, room.party.size()))
 
 
-## 보는 동료를 j로(창은 그대로. 책갈피 커서가 얼굴에 있었으면 그 동료 얼굴로)
+## 보는 동료를 j로 바꾸고 현재 쪽과 책갈피 위치는 유지한다.
 func _set_member(j: int) -> void:
 	mi = clampi(j, 0, room.party.size() - 1)
 	drop_t = 0.0
@@ -506,8 +529,6 @@ func _set_member(j: int) -> void:
 		else:
 			idx = mini(idx, n - 1)
 	msg = ""
-	if tab_key.begins_with("face:"):
-		tab_key = "face:%d" % mi
 
 
 ## 주머니 창 '장비' 맨 앞 낀 장비 줄: 파티가 낀 장비마다 ["worn", 동료 자리, 칸](동료 순서, 칸은 무기·머리·몸 순서)
@@ -1300,25 +1321,17 @@ func _one_box() -> void:
 		y += SPLIT_DASH * 2
 
 
-## 왼쪽 책갈피 줄(위에서): 동료마다 얼굴, 고른 동료(mi) 밑에 그 동료의 쪽 능력 · 기술(조금 짧게, 들여서), 맨 아래 따로 파티 공용 주머니.
-## 모두 쪽 왼쪽 끝에 붙어 왼쪽으로 튀어나온다. 지금 것(on)은 길게: 능력 · 기술 창이면 그 동료 얼굴과 그 쪽, 주머니 창이면 주머니.
-## [{key: "face:j" · "char" · "train" · "bag", r: Rect2, on}]
+## 동료 수와 관계없이 책갈피 위치는 고정한다.
 func _strip() -> Array:
 	var px := _origin().x
-	var out := []
-	var y := float(TAB_Y)
-	for j in room.party.size():
-		var on_f: bool = j == mi and mode in PAGES
-		var w := TAB_W - 4 - (0 if on_f else 6)
-		out.append({"key": "face:%d" % j, "r": Rect2(px - w, y, w, FACE_H), "on": on_f})
-		y += FACE_H + SUB_GAP
-		if j == mi:
-			for pg in PAGES:
-				var on_p: bool = mode == pg
-				var sw := TAB_W - 12 - (0 if on_p else 6)
-				out.append({"key": pg, "r": Rect2(px - sw, y, sw, TAB_H), "on": on_p})
-				y += TAB_H + SUB_GAP
-		y += TAB_GAP - SUB_GAP
+	var w := TAB_W - 4
+	var out := [{"key": "face", "r": Rect2(px - w, TAB_Y, w, FACE_H), "on": mode in PAGES}]
+	var y := TAB_Y + FACE_H + SUB_GAP
+	for pg in PAGES:
+		var on_p: bool = mode == pg
+		var sw := TAB_W - 12 - (0 if on_p else 6)
+		out.append({"key": pg, "r": Rect2(px - sw, y, sw, TAB_H), "on": on_p})
+		y += TAB_H + SUB_GAP
 	var bw := TAB_W - 4 - (0 if mode == "bag" else 6)
 	out.append({"key": "bag", "r": Rect2(px - bw, _vs().y - 14 - TAB_H, bw, TAB_H), "on": mode == "bag"})
 	return out
@@ -1327,7 +1340,7 @@ func _strip() -> Array:
 ## 책갈피 줄 그리기(_strip): 동료 얼굴(HUD 얼굴 3배) + 이름 · 쪽은 오른쪽 아래 버튼과 같은 그림(2배) + 이름 + 그 밑에 단축키(C · K · I).
 ## 왼쪽 귀퉁이는 한 도트 깎는다. 바탕은 모두 쪽과 같은 색. 지금 것은 길게 · 밝은 테두리(오른쪽은 열려 쪽에 이어진다) · 크림 이름,
 ## 다른 것은 짧고 흐린 테두리 · 흐린 그림과 이름. 커서가 책갈피에 있으면 그것에 꺾쇠. 뱃지: 남은 능력치 점은 능력에 붉게,
-## 배울 수 있는 수는 기술에 금빛(버튼과 같다). 접힌 동료 얼굴에는 그 동료 것(점이 있으면 붉게, 아니면 배울 수)
+## 배울 수 있는 수는 기술에 금빛으로 표시한다.
 func _tabs() -> void:
 	var font := get_theme_default_font()
 	var bold := bold_font(font)
@@ -1351,18 +1364,14 @@ func _tabs() -> void:
 		var cx := r.get_center().x
 		var bn := 0
 		var red := false
-		if k.begins_with("face:"):
-			var j := int(k.substr(5))
-			var pm: Dictionary = room.party[j]
+		if k == "face":
+			var pm: Dictionary = room.party[mi]
 			var face: Array = room.party_hud.FACES.get(pm.id, room.party_hud.FACES.wukong)
-			icon(self, Vector2(roundf(cx - face.size() * 1.5), y + 6), face, 3, room, 7, not on and j != mi)
-			var nm: String = NAMES.get(pm.id, pm.id)
-			text(self, bold if on else font, Vector2(cx, y + 41), nm, 10, room.pcol(7) if on else (room.pcol(4) if j == mi else dim), 1)
-			if j != mi:   # 접힌 동료: 그 동료의 남은 능력치 점(붉게) · 배울 수(금빛)
-				bn = int(pm.get("pts", 0))
-				red = bn > 0
-				if bn == 0:
-					bn = Skills.ready_count(pm, room.mats)
+			icon(self, Vector2(roundf(cx - face.size() * 1.5), y + 6), face, 3, room)
+			text(self, font, Vector2(cx, y + 41), NAMES.get(pm.id, pm.id), 10, room.pcol(7 if on else 4), 1)
+			if face_switch_active():
+				icon(self, Vector2(x + 4, y + 12), ["..7", ".77", "777", ".77", "..7"], 2, room)
+				icon(self, Vector2(r.end.x - 10, y + 12), ["7..", "77.", "777", "77.", "7.."], 2, room)
 		else:
 			var rows: Array = RoomDesign.HudArt.icon_rows(k)
 			icon(self, Vector2(roundf(cx - rows.size()), y + 4), rows, 2, room, 7, not on)
@@ -1908,6 +1917,8 @@ func _tr_slots() -> Array:
 
 ## 방향 d로 가장 가까운 칸(없으면 -1): 가는 쪽 거리 + 옆으로 어긋난 거리 ×2. 옆으로 갈 때는 위아래가 겹치는 칸만
 static func tr_move(slots: Array, from: int, d: Vector2i) -> int:
+	if from == 0 and d.y > 0:
+		return 1   # 고유 기술 아래는 조합표 맨 왼쪽 위부터
 	var a: Rect2 = slots[from].r
 	var c := a.get_center()
 	var best := -1
