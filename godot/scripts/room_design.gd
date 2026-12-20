@@ -3118,7 +3118,7 @@ func end_fight(how: String) -> void:
 			var xs := "경험치 %d" % xp
 			says.append([[[cs, 7], Bubbles.josa(cs, "과", "와") + " ", [xs, 3], Bubbles.josa(xs, "을", "를") + " 얻었다!"], "", 3])
 			if ups > 0:
-				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d · " % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups)), ["깨달음 +%d" % ups, 7, true]], "", 7])
+				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d · " % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups)), ["깨달음 +%d" % ups, 7, true, "mat:wis"]], "", 7])
 				grew = true
 				if int(m.get("pts", 0)) > pts0:
 					says.append([["캐릭터 창(C)에서 능력치를 ", ["%d점" % (int(m.pts) - pts0), 7, true], " 올릴 수 있다."], "", 7])

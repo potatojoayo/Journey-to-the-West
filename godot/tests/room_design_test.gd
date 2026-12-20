@@ -1365,6 +1365,8 @@ func _encounters(room) -> void:
 	var bl: Array = room.bubbles.lines_of("lead")
 	check("이기면 대표 캐릭터가 말풍선 하나에 줄마다: 엽전과 경험치를 얻었다 · 레벨이 올랐다",
 		[bl.size() >= 2, bl[0], bl[1].begins_with("레벨이 올랐다! Lv 2"), room.bubbles.talks.size(), room.bubbles.talks[0].queue.size()], [true, "엽전 %d닢과 경험치 30을 얻었다!" % (room.coins - c0), true, 1, 1])
+	check("레벨업 말풍선의 깨달음 획득 문구 앞에 기술창과 같은 아이콘 표시",
+		room.bubbles.talks[0].queue[0].rows[1][0].back(), ["깨달음 +1", 7, true, "mat:wis"])
 	check("말풍선 조사: 받침이면 과·을, 아니면 와·를(끝이 숫자면 읽는 소리로)",
 		[Bubbles.josa("엽전 6닢", "과", "와"), Bubbles.josa("경험치 30", "을", "를"), Bubbles.josa("경험치 24", "을", "를"), Bubbles.josa("경험치 68", "을", "를"),
 		Bubbles.josa("두건", "을", "를"), Bubbles.josa("약초", "을", "를"), RoomDesign.got_parts("날쌘 두건", 4)[1]],

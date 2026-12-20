@@ -10,7 +10,7 @@ extends Control
 ##   기다리지 않고 지금 띠 묶음 맨 아래에 바로 잇는다(들어오는 중인 줄이 있으면 그 뒤 ROW_DELAY마다, 앞 줄들은 위로 밀려 올라간다).
 ##   묶음은 새 줄을 읽을 만큼 더 머문다. 이미 다 사라진 뒤(GAP 동안)면 새 묶음으로
 ## - 줄은 [조각들, 아이콘, 막대 색(팔레트 번호, 없으면 회색), 희귀도(m·r, 장비면 아이콘 둘레에 희귀도 테두리)].
-##   조각은 "글" 또는 [글, 팔레트 번호(색)] 또는 [글, 팔레트 번호, 굵게]. 아이콘은 PartyUI.ICON 이름(없으면 "")
+##   조각은 "글" 또는 [글, 팔레트 번호(색)] 또는 [글, 팔레트 번호, 굵게, 글 앞 아이콘]. 굵게와 아이콘은 생략 가능. 아이콘은 PartyUI.icon_rows 키.
 
 const POP_T := 0.16          # 줄 하나가 들어오는 시간
 const ROW_DELAY := 0.2       # 다음 줄이 들어오기까지
@@ -201,14 +201,18 @@ class Strip extends Control:
 		return String(row[3]) if row.size() > 3 else ""
 
 	## 아이콘 몫 폭(테두리가 있으면 양옆 2픽셀씩 더)
-	func _icon_w() -> float:
-		if row[1] == "":
+	func _icon_w(key: String, rar := "") -> float:
+		if key == "":
 			return 0.0
-		return 7.0 * Bubbles.ICON_S + 4.0 + (4.0 if _rar() != "" else 0.0)
+		return 7.0 * Bubbles.ICON_S + 4.0 + (4.0 if rar != "" else 0.0)
+
+	func _inline_icon(p) -> String:
+		return p[3] if p is Array and p.size() > 3 else ""
 
 	func width() -> float:
-		var w := _icon_w()
+		var w := _icon_w(row[1], _rar())
 		for p in row[0]:
+			w += _icon_w(_inline_icon(p))
 			w += _font(p).get_string_size(p if p is String else p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, Bubbles.FONT_SIZE).x
 		return roundf(Bubbles.BAR_W + Bubbles.PAD * 2.0 + w)
 
@@ -217,14 +221,19 @@ class Strip extends Control:
 		var bar: Color = room.pcol(int(row[2])) if row.size() > 2 else FightView.line_col(room, true)
 		draw_rect(Rect2(0, 0, Bubbles.BAR_W, Bubbles.ROW_H), bar)
 		var x := Bubbles.BAR_W + Bubbles.PAD
-		if row[1] != "":
-			var ix := x + (2.0 if _rar() != "" else 0.0)
-			PartyUI.item_icon(self, Vector2(ix, (Bubbles.ROW_H - 7.0 * Bubbles.ICON_S) / 2.0), row[1], Bubbles.ICON_S, room, false, _rar())
-			x += _icon_w()
+		x += _draw_icon(x, row[1], _rar())
 		var font := get_theme_default_font()
 		var base := roundf((Bubbles.ROW_H - font.get_height(Bubbles.FONT_SIZE)) / 2.0 + font.get_ascent(Bubbles.FONT_SIZE))
 		for p in row[0]:
+			x += _draw_icon(x, _inline_icon(p))
 			var s: String = p if p is String else p[0]
 			var col: Color = room.pcol(4 if p is String else int(p[1]))
 			draw_string(_font(p), Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, Bubbles.FONT_SIZE, col)
 			x += _font(p).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, Bubbles.FONT_SIZE).x
+
+	func _draw_icon(x: float, key: String, rar := "") -> float:
+		if key == "":
+			return 0.0
+		var ix := roundf(x) + (2.0 if rar != "" else 0.0)
+		PartyUI.item_icon(self, Vector2(ix, (Bubbles.ROW_H - 7.0 * Bubbles.ICON_S) / 2.0), key, Bubbles.ICON_S, room, false, rar)
+		return _icon_w(key, rar)
