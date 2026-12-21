@@ -18,7 +18,7 @@ function select(i){
  el('title').textContent=r.boss
  el('area').textContent='0'+(idx+1)+'　/　'+r.name
  el('story').textContent=r.story
- el('minion').textContent=r.mob
+ el('minion').textContent=r.mob.join(' · ')
  el('terrain').textContent=r.land
  Array.from(el('places').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
  refresh()
@@ -30,7 +30,7 @@ function move(i){
  if(k===50&&hero===51){inspect();return}
  if(k!==58&&(k%10<1||k%10>7||k<11||k>97))return
  if(r.wall.includes(k)||r.wet?.includes(k))return
- if(!won&&r.start.slice(1).includes(k)){say(k===r.start[1]?r.boss:r.mob);return}
+ if(!won&&r.start.slice(1).includes(k)){say(k===r.start[1]?r.boss:r.mob[r.start.indexOf(k)-2]);return}
  hero=k;walking=time+.09
  if(k===57&&!won)say('전투 시작 위치 · 답사에서는 자유롭게 이동합니다.')
  if(!won&&r.fire?.includes(k))say('불바닥 · 진입 시 화상 2')

@@ -44,6 +44,12 @@ func run() -> void:
 	root.add_child(room)
 	await process_frame
 	for op in room.room_lair.keys() + [room.boss_pos]:
+		if op == room.boss_pos:
+			# 최종전은 일반 전투로 5레벨을 채우고 방어에 1점 투자한 상태로 시험한다.
+			var lead: Dictionary = room.party[0]
+			while lead.lv < 5:
+				room.gain_xp(lead, room.xp_need(lead.lv) - lead.xp)
+			check(Items.raise(lead, "def"), "방어 투자")
 		room.room_pos = op
 		room.doors = room.doors_at(op)
 		room.regenerate(room.seed_at(op))
@@ -78,7 +84,7 @@ func run() -> void:
 		var v: FightView = room.fight_view
 		var f: Fight = v.fight
 		var boss: Fight.Unit = f.units[1]
-		check(boss.kind == Fight.BOSSES[site] and f.foes().size() == 2,"보스 배치")
+		check(boss.kind == Fight.BOSSES[site] and f.foes().size() == 3,"보스 배치")
 		for action in 24:
 			if room.fight_view == null:
 				break

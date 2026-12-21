@@ -225,7 +225,7 @@ function draw(){
   for(let k of r.wall)box(X(k)-7,Y(k)-7,14,14,6,.35)
   for(let k of [57,58])box(X(k)-8,Y(k)-8,16,16,7,.18)
  }
- let [,b,m]=r.start
+ let [,b,...mobs]=r.start
  const colors=base.map(c=>'#'+c)
  for(let j=1;j<=8;j++){
   for(const k of r.wall)if(k%10===j)obstacle(k)
@@ -233,7 +233,10 @@ function draw(){
    const x=X(b),y=Y(b);shadow(x,y);light(x,y,19,6,.18)
    pattern(x,y+5,bosses[idx]);pattern(x,y-12+Math.round(Math.sin(time*3)),'.7./747/.7.')
   }
-  if(!won&&m%10===j){shadow(X(m),Y(m));sprite(atlas[1],r.art*64,64,X(m),Y(m)+6,colors)}
+  if(!won)mobs.forEach((m,i)=>{
+   if(m%10!==j)return
+   shadow(X(m),Y(m));sprite(atlas[1],r.art[i]*64,64,X(m),Y(m)+6,colors)
+  })
   if(hero%10===j){
    shadow(X(hero),Y(hero));light(X(hero),Y(hero),24,7,.1)
    const walk=walking>time

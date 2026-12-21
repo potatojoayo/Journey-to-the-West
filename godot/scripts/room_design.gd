@@ -203,9 +203,9 @@ var room_type := {}             # 방 자리 → 종류(start 시작방 · field
 var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다·정예를 못 잡았다·사건을 지나쳤다): 지도에서 밝게, 아니면 흐리게
 var room_lair := {}             # 방 → {site, prize, cleared}. 보상 사용 전까지 room_todo에 남긴다
 const LAIR_SITES := [
-	["늑대굴", "능허자", "바위 사이에 늑대 졸개가 서 있다."],
-	["뱀굴", "백의수사", "깊은 물과 석순 사이에 독사가 있다."],
-	["관음원 지하 보물고", "금지장로", "불붙은 선반 곁에 잿불 요괴가 있다."],
+	["늑대굴", "능허자", "바위 틈에 늑대 졸개와 늑대 요괴가 있다."],
+	["뱀굴", "백의수사", "물가에 독사와 늑대 졸개가 있다."],
+	["관음원 지하 보물고", "금지장로", "선반 사이에 잿불 요괴와 바위 요괴가 있다."],
 ]
 const LAIR_HINTS := {
 	"wis": "안쪽에서 선단을 굽는 향기가 난다.",
@@ -3257,7 +3257,7 @@ func _record_victory(says: Array) -> void:
 
 func _lair_info() -> Dictionary:
 	if room_pos == boss_pos:
-		return {"title":"흑풍동", "sub":"흑풍대왕", "slot":7, "lines":["흑풍산을 평정했다." if final_cleared else "돌기둥 사이로 검은 바람이 분다.", "가운데 문 앞에서 Space로 들어간다."]}
+		return {"title":"흑풍동", "sub":"흑풍대왕", "slot":7, "lines":["흑풍산을 평정했다." if final_cleared else "곰 문지기와 늑대 요괴가 지킨다.", "가운데 문 앞에서 Space로 들어간다."]}
 	var lair: Dictionary = room_lair[room_pos]
 	var site: Array = LAIR_SITES[lair.site]
 	var hint: String = LAIR_HINTS[lair.prize] if room_todo.has(room_pos) else "이미 보상을 받았다."

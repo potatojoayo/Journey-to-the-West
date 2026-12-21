@@ -8,10 +8,17 @@ func expect(got, want, label: String) -> void:
 		print("FAIL ", label, " ",got," / ",want)
 
 func _initialize() -> void:
+	expect(Lair.BG_ORIGIN + Vector2(80, 56) * 2, Vector2(Lair.cell(11) * 32) + Vector2(16, 16), "굴 배경 첫 칸 중심")
+	expect(Lair.BG_ORIGIN + Vector2(144, 168) * 2, Vector2(Lair.ENTRY * 32) + Vector2(16, 16), "계단 중심")
 	for i in 4:
 		var board := Lair.new(i,"gear",Vector2i.ZERO,false,false)
 		var f := Fight.new(board)
 		board.arm(f,Fight.make_hero(30,30,Lair.cell(57)))
+		expect(f.foes().size(), 3, "보스 한 명과 졸개 둘")
+		expect(f.units[3].kind, ["wolfkin", "grunt", "rock", "wolfkin"][i], "추가 졸개")
+		for enemy in f.foes():
+			expect(f.stand_ok(enemy.cell) and not f.fire.has(enemy.cell), true, "요괴 시작 칸")
+		expect(board.in_sight(Lair.cell(57)), false, "입장 직후 정찰 가능")
 		var h := f.hero()
 		var b: Fight.Unit = f.units[1]
 		var m: Fight.Unit = f.units[2]
