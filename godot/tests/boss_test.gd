@@ -19,7 +19,9 @@ func _initialize() -> void:
 		expect(f.units[3].kind, ["wolfkin", "grunt", "rock", "wolfkin"][i], "추가 졸개")
 		for enemy in f.foes():
 			expect(f.stand_ok(enemy.cell) and not f.fire.has(enemy.cell), true, "요괴 시작 칸")
-		expect(board.in_sight(Lair.cell(57)), false, "입장 직후 정찰 가능")
+		for y in range(Lair.START.y, Lair.ENTRY.y):
+			var step := Vector2i(Lair.ENTRY.x, y)
+			expect(board.fight_stand(step) and not board.guard.has(step) and not board.fires.has(step), true, "자동 입장 경로")
 		var h := f.hero()
 		var b: Fight.Unit = f.units[1]
 		var m: Fight.Unit = f.units[2]

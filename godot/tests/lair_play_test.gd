@@ -1,5 +1,5 @@
 extends SceneTree
-## 외부 입구에서 들어가 정찰 → 도주 → 재도전 → 처치 → 보상 → 재방문.
+## 외부 입구에서 들어가 자동 입장 → 도주 → 재도전 → 처치 → 보상 → 재방문.
 ## OUT가 있으면 창에서 전장별로 화면도 저장한다.
 var fails := 0
 var out := OS.get_environment("OUT")
@@ -29,14 +29,17 @@ func press_action(key: Key = KEY_SPACE) -> void:
 	room._unhandled_input(e)
 
 func approach() -> void:
-	for i in 6:
-		room.tick(Vector2i.RIGHT if room.lair.site == 1 and i >= 3 else Vector2i.UP, room.HOP_T + room.LAND_T)
-		if room.fight_view != null:
-			room.fight_view.intro_skip = true
-			while room.fight_view.busy:
-				await process_frame
-			return
-	check(false, "전투 미발생")
+	check(room.entering_lair() and room.action_hint() == "", "자동 이동 시작")
+	press_action(KEY_ESCAPE)
+	press_action(KEY_TAB)
+	press_action(KEY_ENTER)
+	check(room.entering_lair() and room.look == null, "입장 중 입력 차단")
+	while room.fight_view == null:
+		await physics_frame
+	check(room.player_cell == room.Lair.START and room.fight_view.fight.hero().cell == room.Lair.START, "중앙 착지 후 개전")
+	room.fight_view.intro_skip = true
+	while room.fight_view.busy:
+		await process_frame
 
 func run() -> void:
 	room = load("res://scenes/room_design.tscn").instantiate()
@@ -58,19 +61,12 @@ func run() -> void:
 		room.place_player(outside)
 		room.facing = 1
 		var before := [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins]
+		check(room.action_hint().contains("전투"), "입구 전투 예고")
+		await capture("gate"+str(3 if op == room.boss_pos else room.room_lair[op].site))
 		press_action(KEY_ENTER)
 		var site: int = room.lair.site
 		print("굴 ", site)
 		await capture("room"+str(site))
-		room.set_look(true)
-		room.look.cell = room.lair.guard.keys()[0]
-		room.look._moved()
-		check(room.look_info(room.look.cell).has("hp"),"정찰")
-		room.set_look(false)
-		press_action(KEY_KP_ENTER)
-		check(room.lair == null and room.player_cell == outside,"정찰 후 귀환")
-		room.facing = 1
-		press_action()
 		await approach()
 		await capture("fight"+str(site))
 		var hero_hp: int = room.party[0].hp
@@ -134,7 +130,8 @@ func run() -> void:
 		room.facing = 1
 		if site != 3:
 			room.place_player(room.Lair.CHEST + Vector2i.DOWN)
-			check(room.can_open_front() and room.look_ok(room.Lair.CHEST), "굴 상자 접근")
+			await capture("hint"+str(site))
+			check(room.action_hint() == "보물상자 열기" and room.can_open_front() and room.look_ok(room.Lair.CHEST), "굴 상자 접근")
 			press_action()
 			check(room.ui.mode == "pick" and room.ui.picks[0].opts.size() == 3, "상자 장비 셋")
 			var original: Array = room.ui.picks[0].opts.duplicate(true)
@@ -170,7 +167,10 @@ func run() -> void:
 		room.facing = 1
 		press_action()
 		check(room.lair.cleared and room.lair.claimed and room.lair.chest_taken,"재방문")
-		room._leave_lair()
+		check(room.action_hint() == "굴 나가기", "재방문 출구 안내")
+		await capture("exit"+str(site))
+		press_action(KEY_KP_ENTER)
+		check(room.lair == null and room.player_cell == outside, "계단 귀환")
 		room.party[0].hp = Items.max_hp(room.party[0])
 		await process_frame
 	check(room.chapter_wins == 4 and room.coins == 45 and room.bag.size() == 4, "승수 및 보상")

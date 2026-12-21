@@ -66,6 +66,7 @@ const LIGHTS_MAX := 16              # 셰이더 빛 목록 칸 수(palette_light
 const OBJ_FRAME := {chest = 0, chest_open = 1, merchant = 2, shrine = 3, woman = 5, earthgod = 6, woodcutter = 7, buddha = 8, box = 9, box_open = 10}
 const Lair := preload("res://scripts/lair.gd")
 var lair: Lair
+var entrance_pause := 0.0
 var final_cleared := false
 var final_claimed := false
 const CaveGate := preload("res://scripts/cave_gate.gd")
@@ -1704,6 +1705,9 @@ func _show_frame() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
+	if entering_lair():
+		_advance_entrance(delta)
+		return
 	if ui_blocking() and fight_view == null:   # 창이 떠 있거나 살펴보는 동안 손오공은 뛰던 칸에 내려앉고 선다
 		held.clear()
 		queued = Vector2i.ZERO
@@ -2296,10 +2300,28 @@ func _enter_lair() -> void:
 	facing = 1
 	place_player(Lair.ENTRY)
 	_refresh_hud()
-	var guidance := "접근하면 전투 시작"
 	if lair.cleared:
-		guidance = "이미 보상을 받았다" if lair.claimed and lair.chest_taken else "북쪽에서 보상을 확인하세요"
-	show_toast(lair.data.title + " · " + guidance)
+		show_toast(lair.data.title + (" · 이미 보상을 받았다" if lair.claimed and lair.chest_taken else " · 북쪽에서 보상을 확인하세요"))
+	else:
+		entrance_pause = 0.2
+		show_toast(lair.data.title)
+
+
+func entering_lair() -> bool:
+	return lair != null and not lair.cleared and not lair.fighting
+
+
+func _advance_entrance(delta: float) -> void:
+	if entrance_pause > 0.0:
+		entrance_pause -= delta
+		return
+	if player_cell != Lair.START or hop_t >= 0.0:
+		# 마지막 도약을 마치면 제자리에 착지한 뒤 전투 연출로 넘긴다.
+		tick(Vector2i.ZERO if player_cell == Lair.START else Vector2i.UP, minf(delta, HOP_T))
+		if player_cell == Lair.START and hop_t < 0.0:
+			entrance_pause = 0.18
+		return
+	start_fight()
 
 
 func _leave_lair() -> void:
@@ -2363,22 +2385,48 @@ func _lair_equipment(title: String) -> bool:
 
 
 func can_open_front() -> bool:
-	if fight_view != null:
-		return false
-	if lair != null:
-		return player_cell == Lair.ENTRY or lair.available(player_cell + DIRS[facing])
-	if _at_gate():
-		return true
+	return not _front_action().is_empty()
+
+
+func _front_action() -> String:
+	if fight_view != null or entering_lair():
+		return ""
 	var c: Vector2i = player_cell + DIRS[facing]
-	if obj_cells.get(c, "") == "chest":
-		return room_todo.has(room_pos)
-	if gather_sprites.has(c):
-		return not gathered.has(room_pos)
-	return box_sprites.has(c) and not box_open.has(_box_key(c))
+	if lair != null:
+		if player_cell == Lair.ENTRY:
+			return "굴 나가기"
+		if not lair.available(c):
+			return ""
+		if c == Lair.CHEST:
+			return "보물상자 열기"
+		if c == Lair.ALTAR:
+			return "보물 받기"
+		return str(lair.gift[0]) + " 사용"
+	if _at_gate():
+		var cleared: bool = final_cleared if room_pos == boss_pos else room_lair[room_pos].cleared
+		return "굴 들어가기" if cleared else "굴 입장 · 전투 시작"
+	if obj_cells.get(c, "") == "chest" and room_todo.has(room_pos):
+		return "보물상자 열기"
+	if gather_sprites.has(c) and not gathered.has(room_pos):
+		return str(Skills.MAT_NAME[gather_at[room_pos]]) + " 줍기"
+	if box_sprites.has(c) and not box_open.has(_box_key(c)):
+		return "작은 함 열기"
+	return ""
+
+
+func action_hint() -> String:
+	if fight_view != null or starting_fight or sliding or hop_t >= 0.0 or thrusting or ui_blocking() or full_map.visible:
+		return ""
+	var action := _front_action()
+	if action.is_empty() and lair == null and swing_t <= 0.0 and shade_in_front():
+		return "그림자 찌르기"
+	return action
 
 
 ## Space: 바라보는 칸(손오공 앞)의 궤짝·작은 함을 연다. 없으면 아무 일도 없다
 func open_front() -> bool:
+	if entering_lair():
+		return false
 	if lair != null or _at_gate():
 		if fight_view == null and hop_t < 0.0 and not sliding:
 			if lair != null:
@@ -2913,12 +2961,6 @@ func _after_shade_fight() -> void:
 ## 이긴 방에서는 기습 대신 HUNT_WAIT걸음 뒤 그림자가 나타나고, 그림자 칸을 밟으면 싸운다
 func _landed() -> void:
 	if lair != null:
-		if lair.in_sight(player_cell):
-			start_fight()
-		elif player_cell + Vector2i.UP in lair.reward_cells() and not lair.fighting:
-			var c := player_cell + Vector2i.UP
-			var info := lair.inspect(c)
-			show_toast(str(info.title) + " · " + ("앞에서 Space" if lair.available(c) else str(info.lines[0])))
 		return
 	if fight_view != null or sliding or not in_map(player_cell):
 		return
@@ -3430,7 +3472,7 @@ func end_fight(how: String) -> void:
 				show_toast("흑풍산을 평정했다! 북쪽 보물을 확인하자.")
 			else:
 				win_lair()
-				show_toast("북쪽에 보물상자와 " + str(lair.gift[0]) + " · 앞에서 Space")
+				show_toast("북쪽에 보물상자와 " + str(lair.gift[0]))
 		Items.heal(m, int(g.get("rest", 0)))
 		_refresh_hud()
 		return
@@ -3806,6 +3848,8 @@ func set_zoom(i: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if entering_lair():
+		return
 	if ui != null and ui.handle(event):   # 창이 떠 있으면 키는 모두 창으로
 		get_viewport().set_input_as_handled()
 		return
@@ -3907,7 +3951,7 @@ func ui_closed() -> void:
 
 ## 주머니 창(bag: I 키 · 주머니 버튼) · 캐릭터 창(char: C 키) 열기, 살펴보기 버튼(look)은 살펴보기(Tab 키와 같다). 창이 이미 떠 있거나 방을 넘어가는 중·전체 지도·살펴보기면 안 연다
 func open_window(kind: String) -> void:
-	if ui.is_open() or sliding or full_map.visible or look != null or (fight_view != null and not fight_view.can_act()):
+	if entering_lair() or ui.is_open() or sliding or full_map.visible or look != null or (fight_view != null and not fight_view.can_act()):
 		return
 	if kind == "look":   # 살펴보기 버튼(Tab 키와 같다)
 		set_look(true)

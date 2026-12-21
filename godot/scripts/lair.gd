@@ -3,6 +3,7 @@ extends Node2D
 ## 전장 좌표는 art/lair-review/rooms.js의 열·행(11~97)이다.
 const ORIGIN := Vector2i(100, 100)
 const AREA := Rect2i(ORIGIN, Vector2i(9, 7))
+const START := ORIGIN + Vector2i(4, 3) # 입장 후 전투를 시작하는 중앙 칸
 const ENTRY := ORIGIN + Vector2i(4, 7)
 const ALTAR := ORIGIN + Vector2i(4, -1) # 흑풍대왕 보물
 const CHEST := ALTAR + Vector2i.LEFT
@@ -70,20 +71,6 @@ func fight_deep(p: Vector2i) -> bool:
 
 func can_walk(p: Vector2i) -> bool:
 	return (not fighting and p == ENTRY) or (fight_stand(p) and (cleared or fighting or not guard.has(p)))
-
-func in_sight(p: Vector2i) -> bool:
-	if fighting or cleared:
-		return false
-	for c in guard:
-		if Fight.man(c, p) == 1:
-			return true
-	var boss := cell(data.at[0])
-	if p.x != boss.x or p.y <= boss.y or p.y > boss.y + 4:
-		return false
-	for y in range(boss.y + 1, p.y):
-		if walls.has(Vector2i(boss.x,y)):
-			return false
-	return true
 
 func arm(f: Fight, h: Fight.Unit) -> void:
 	fighting = true

@@ -738,7 +738,7 @@ func _run() -> void:
 					hit = true
 					ok = ok and not moved and room.player_cell == n
 					if kind == "chest":   # 궤짝: 부딪히면 글 없이 돌아서기만(할 일 남음), 앞에서 Space로 열리고 장비 셋 중 하나를 가져가는 창
-						ok = ok and room.room_todo.has(op) and room.ui.mode == "" and room.toast_t == 0.0 and room.can_open_front()
+						ok = ok and room.room_todo.has(op) and room.ui.mode == "" and room.toast_t == 0.0 and room.action_hint() == "보물상자 열기"
 						_key(room, KEY_SPACE)
 						ok = ok and not room.room_todo.has(op) and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32
 						ok = ok and room.ui.mode == "pick" and room.ui.picks[0].opts.size() == 3
@@ -1806,7 +1806,7 @@ func _gather_train(room) -> void:
 	room.mats = {}
 	room.place_player(gc - gd)
 	room.facing = room.DIRS.find(gd)
-	var front: bool = room.can_open_front()
+	var front: bool = room.action_hint().ends_with(" 줍기")
 	_key(room, KEY_SPACE)
 	var got := [room.mats.get(kind, 0), room.gathered.has(gr), room.gather_sprites[gc].region_rect.position.x, room.can_open_front()]
 	_key(room, KEY_SPACE)
@@ -2833,7 +2833,7 @@ func _inventory(room) -> void:
 	room.toast_t = 0.0
 	room._start_hop(bx_d)
 	room._refresh_hud()
-	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast_t == 0.0, room.can_open_front()]
+	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast_t == 0.0, room.action_hint() == "작은 함 열기"]
 	room.items = {"herb": Items.ITEM_N}
 	var c0: int = room.coins
 	room.loot_rng.seed = 1
@@ -3046,11 +3046,16 @@ func _pull_view(room) -> void:
 	e.max_hp = 20   # 1단계 요괴는 박치기 2에 쓰러질 수 있다. 살아남아야 취약이 남는다
 	e.hp = 20
 	var placed := false
-	for d in Fight.D4:   # 요괴 하나를 손오공에게서 3칸 떨어진 곧은 줄에 옮겨 둔다(사이는 빈 땅)
-		var c3: Vector2i = h.cell + d * 3
-		if f.free_at(h.cell + d) and f.free_at(h.cell + d * 2) and (f.free_at(c3) or f.unit_at(c3) == e):
-			e.cell = c3
-			placed = true
+	# 앞 시험의 종료 위치가 막혀 있을 수도 있다. 두 유닛을 놓을 3칸 직선을 찾는다.
+	for origin in [h.cell] + f.leap_cells(h.cell, 4):
+		for d in Fight.D4:
+			var c3: Vector2i = origin + d * 3
+			if f.free_at(origin + d) and f.free_at(origin + d * 2) and (f.free_at(c3) or f.unit_at(c3) == e):
+				h.cell = origin
+				e.cell = c3
+				placed = true
+				break
+		if placed:
 			break
 	fv._sync()
 	var at: Vector2i = e.cell

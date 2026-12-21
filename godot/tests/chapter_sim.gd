@@ -218,14 +218,9 @@ func play():
 			if not room._at_gate():
 				return
 			room.open_front()
-			for j in 6:
-				var step := Vector2i.RIGHT if room.lair.site==1 and j>=3 else Vector2i.UP
-				if not room.lair.can_walk(room.player_cell+step):
-					return
-				room.place_player(room.player_cell+step)
-				room._landed()
-				if room.fight_view!=null:
-					break
+			# 자동 입장 연출만 생략하고 실제 전투와 같은 중앙에서 시작한다.
+			room.place_player(room.Lair.START)
+			room.start_fight()
 			if room.fight_view==null or not battle():
 				return
 			if room.final_cleared:
