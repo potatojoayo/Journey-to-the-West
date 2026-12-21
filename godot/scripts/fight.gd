@@ -73,7 +73,14 @@ const ORB_RANGE := 2
 ## 잡요괴(M6 프로토타입 ENEMIES, 역할은 흑풍산 요괴.html). art = 요괴 그림 칸(yokai_walk.png의 atlas_order: 0 늑대 졸개 · 1 늑대 궁수 · 2 독사 ·
 ## 3 여우 술사 · 4 곰 문지기 · 5 바위 요괴 · 6 잿불 요괴 · 7 늑대 요괴). def 방어 · feat 특징(back 등을 노린다 · bash 후려치기 · fire 여우불)
 ## ability 기술(roll 구르기 · orb 여우 구슬 · pounce 덮치기 · stomp 땅 구르기)
+const BOSSES := ["wolf_lord", "white_snake", "elder", "black_bear"]
 const FOES := {
+	"wolf_lord": {"name":"능허자", "hp":10, "atk":3, "move":4, "range":1, "art":8, "ability":"moon"},
+	"white_snake": {"name":"백의수사", "hp":8, "atk":2, "move":2, "range":3, "art":9, "ability":"venom"},
+	"elder": {"name":"금지장로", "hp":8, "atk":2, "move":2, "range":2, "art":10, "ability":"ignite"},
+	"black_bear": {"name":"흑풍대왕", "hp":16, "atk":3, "move":2, "range":1, "art":11, "def":1, "ability":"wind"},
+	"viper": {"name":"독사", "hp":2, "atk":1, "move":3, "range":1, "art":2},
+	"ember": {"name":"잿불 요괴", "hp":2, "atk":1, "move":2, "range":1, "art":6},
 	"grunt": {"name": "늑대 졸개", "hp": 3, "atk": 1, "move": 3, "range": 1, "art": 0},
 	"archer": {"name": "늑대 궁수", "hp": 2, "atk": 1, "move": 2, "range": 3, "art": 1},
 	"rock": {"name": "바위 요괴", "hp": 4, "atk": 2, "move": 2, "range": 1, "art": 5, "def": 1, "ability": "roll"},
@@ -126,6 +133,7 @@ class Unit:
 	var killed := false       # 이 전투에서 요괴를 쓰러뜨렸다
 	var stunned_one := false  # 이 전투에서 요괴를 기절시켰다
 	var lasted := false       # 쓰러질 피해를 버텼다(전투마다 한 번)
+	var poison := 0
 	var bleed := 0            # 출혈: 자기 차례가 시작될 때 bleed 피해, 1 준다
 	var burn := 0             # 화상: 출혈과 같다(출혈보다 먼저). 젖어 있으면 걸리지 않고 젖음만 마른다
 	var torn := 0             # 찢어진 상처(여의봉 바늘): 다음에 부딪힐 때 출혈 +torn
@@ -153,7 +161,7 @@ class Unit:
 	func copy() -> Unit:
 		var u := Unit.new()
 		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
-				"bleed", "burn", "torn", "frail", "rock", "life", "owner", "extra", "swapped", "sage"]:
+				"poison", "bleed", "burn", "torn", "frail", "rock", "life", "owner", "extra", "swapped", "sage"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
 		u.sk = sk.duplicate()
@@ -236,6 +244,9 @@ static func make_foe(kind: String, cell: Vector2i, elite := false) -> Unit:
 	u.feat = String(d.get("feat", ""))
 	u.ability = String(d.get("ability", ""))
 	u.ab_cd = AB_START
+	if kind in BOSSES or kind in ["viper", "ember"]:
+		u.atk = d.atk
+		u.ab_cd = 0
 	u.cell = cell
 	u.elite = elite
 	return u
@@ -1912,7 +1923,10 @@ func _hit(t: Unit, n: int, back: bool, crash := false, dot := "", pierce := fals
 		events.append({"e": "endure", "u": t.id})
 		if n <= 0:
 			return
+	var turn_wind := t.kind == "black_bear" and t.hp > 8 and t.hp - n <= 8
 	t.hp = maxi(0, t.hp - n)
+	if turn_wind and t.alive():
+		events.append({"e":"gust", "u":t.id})
 	events.append({"e": "dmg", "u": t.id, "n": n, "back": back, "crash": crash, "dot": dot})
 	if t.alive():
 		_set_chase(t, 0)   # 피해를 받으면 추격이 모두 사라진다
@@ -1982,7 +1996,7 @@ func _burn(u: Unit, n: int, src_tech := 1) -> void:
 
 ## 차례가 시작될 때: 화상 · 출혈 차례로 쌓인 만큼 피해, 1씩 준다. 살아 있으면 true
 func _dot_tick(u: Unit) -> bool:
-	var ks := ["burn", "bleed"].filter(func(k): return int(u.get(k)) > 0)
+	var ks := ["burn", "bleed", "poison"].filter(func(k): return int(u.get(k)) > 0)
 	var extra := 0   # 취약: 함께 터지는 양을 합쳐 25% 늘리고(올림), 늘어난 몫은 마지막 것에 얹는다
 	if u.frail > 0 and not u.ally and not ks.is_empty():
 		var tot := 0
@@ -2064,6 +2078,8 @@ func _swim_to(e: Unit) -> Vector2i:
 
 ## 요괴가 쓰러졌다: 지닌 장비를 그 칸에 떨어뜨린다. 마지막 요괴였으면 last_drop(첫 승리 재료)도 그 곁에
 func _drop_loot(t: Unit) -> void:
+	if t.kind == "ember":
+		_set_fire(t.cell, 1)
 	if loot_of.has(t.id):
 		var it: Dictionary = loot_of[t.id]
 		loot_of.erase(t.id)
@@ -2119,7 +2135,7 @@ func _pick_at(u: Unit, cells: Array) -> void:
 func _check_end() -> void:
 	if not hero().alive():
 		phase = "lost"
-	elif foes().is_empty():
+	elif foes().is_empty() or units.any(func(u): return u.kind in BOSSES and not u.alive()):
 		phase = "won"
 
 
@@ -2164,7 +2180,7 @@ func end_player_turn() -> void:
 			continue
 		var plan := plan_of(e)
 		var ab := ability_plan(e)
-		if not ab.is_empty() and float(ab.v) <= _plan_val(e, plan):
+		if not ab.is_empty() and e.kind not in BOSSES and float(ab.v) <= _plan_val(e, plan):
 			ab = {}
 		var tg: Unit = null
 		var struck := false
@@ -2180,7 +2196,7 @@ func end_player_turn() -> void:
 			adj = struck and man(e.cell, tg.cell) == 1   # 친 순간 붙어 있었나(후려치기에 밀리기 전)
 			if struck:
 				_strike_foe(e, tg)
-		if e.alive():
+		if e.alive() and e.kind not in BOSSES:
 			_set_chase(e, 0 if struck or not ab.is_empty() else maxi(e.chase, mini(chase_cap(), e.chase + 1)))
 		if struck and not tg.is_clone() and tg.ally:   # 바위 둔갑(멀리서 쏜 것도) · 동두철액(붙어서 친 것만)
 			if tg.rock:
@@ -2237,9 +2253,84 @@ func _plan_val(e: Unit, plan: Dictionary) -> float:
 
 
 ## 요괴 e가 이번 차례에 쓸 기술: {v: 값, …}. 쓸 수 없거나 AB_MIN보다 작으면 {}
+## 흑풍산 보스는 걷기 전에만 기술을 쓴다. 직선의 첫 유닛과 장애물에서 멈춘다.
+func _boss_line(e: Unit, c: Vector2i, reach_n: int) -> bool:
+	var d := away(e.cell, c)
+	var n := man(e.cell, c)
+	if n < 1 or n > reach_n or e.cell + d * n != c:
+		return false
+	for i in range(1, n + 1):
+		var k := e.cell + d * i
+		if shot_blocked(k) or (i < n and unit_at(k) != null):
+			return false
+	if e.ability == "moon":
+		return n >= 2 and free_at(c + d) and not fire.has(c + d)
+	return e.ability != "venom" or n >= 2
+
+
+func _gust_area(e: Unit, d: Vector2i) -> Array:
+	var cells := []
+	var side := Vector2i(-d.y, d.x)
+	for j in [-1, 0, 1]:
+		for i in range(1, 6 if e.hp <= 8 else 4):
+			var c: Vector2i = e.cell + side * j + d * i
+			if shot_blocked(c):
+				break
+			cells.append(c)
+	return cells
+
+
+func _boss_plan(e: Unit) -> Dictionary:
+	if e.kind == "white_snake" and allies().any(func(a): return man(e.cell, a.cell) == 1):
+		return {}
+	var best := {}
+	var score := 0
+	for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		if e.ability == "wind":
+			var cells := _gust_area(e, d)
+			var hits := allies().filter(func(a): return cells.has(a.cell))
+			var weight := hits.size() * 2 + int(hits.has(hero()))
+			if weight > score:
+				best = {"dir":d, "cells":cells}
+				score = weight
+			continue
+		for n in range(1, int({"moon":3, "venom":5, "ignite":4}[e.ability]) + 1):
+			var c: Vector2i = e.cell + d * n
+			var t := unit_at(c)
+			if t == null or not t.ally or not _boss_line(e, c, n):
+				continue
+			var weight := 20 - n * 2 + int(t.is_clone())
+			if weight > score:
+				best = {"dir":d, "t":t, "to":c + d}
+				score = weight
+	return best
+
+
+func _poison(t: Unit, n: int) -> void:
+	if t.alive() and not t.rock:
+		t.poison += n
+		events.append({"e":"poison", "u":t.id, "n":n})
+
+
+func _cast_wind(e: Unit, ab: Dictionary) -> Unit:
+	var targets := units.filter(func(u): return u.alive() and ab.cells.has(u.cell))
+	var d: Vector2i = ab.dir
+	targets.sort_custom(func(a,b): return Vector2(a.cell).dot(d) > Vector2(b.cell).dot(d))
+	var hit: Unit = null
+	for t in targets:
+		if t.ally:
+			_hit(t, maxi(1, 2 - t.def - t.f("ranged")), false)
+			if not t.is_clone():
+				hit = t
+		_push(t, d, 2, e)
+	return hit
+
+
 func ability_plan(e: Unit) -> Dictionary:
 	if not ability_ready(e) or allies().is_empty():
 		return {}
+	if e.kind in BOSSES:
+		return _boss_plan(e)
 	var best := {}
 	match e.ability:
 		"roll":
@@ -2364,7 +2455,27 @@ func _shove_val(e: Unit, a: Unit, d: Vector2i) -> float:
 func _use_ability(e: Unit, ab: Dictionary) -> Unit:
 	e.ab_cd = AB_CD
 	var t: Unit = ab.get("t")
+	if e.kind in BOSSES:
+		e.face = ab.dir
+		events.append({"e":"boss_cast", "u":e.id, "kind":e.ability, "cells":ab.get("cells", [])})
 	match e.ability:
+		"wind":
+			return _cast_wind(e, ab)
+		"moon":
+			events.append({"e":"pounce", "u":e.id, "from":e.cell, "to":ab.to})
+			e.cell = ab.to
+			_strike_foe(e, t)
+			_bleed(t, 1)
+			return t
+		"venom", "ignite":
+			_strike_foe(e, t)
+			if e.ability == "venom":
+				_poison(t, 2)
+			else:
+				var side := Vector2i(-e.face.y, e.face.x)
+				for k in [t.cell, t.cell + side, t.cell - side]:
+					_set_fire(k, 1)
+			return t
 		"roll":
 			var f := e.cell
 			var d: Vector2i = ab.dir
@@ -2450,12 +2561,14 @@ func _strike_foe(e: Unit, t: Unit) -> void:
 	var n := est_dmg(e, t, e.cell)
 	var back := e.feat == "back" and back_of(t.cell, t.face, e.cell)
 	var ev := {"e": "strike", "u": e.id, "t": t.id, "kind": "shoot" if shot else "bite", "dir": f}
-	if shot and e.feat == "fire":
+	if shot and (e.feat == "fire" or e.kind == "elder"):
 		ev["fx"] = "fire"
 	events.append(ev)
 	if e.feat == "bash" and f != Vector2i.ZERO:
 		_push(t, f, 1, e)
 	_hit(t, n, back)
+	if e.kind == "viper":
+		_poison(t, 1)
 	if shot and e.feat == "fire":
 		_burn(t, 1)
 		_set_fire(t.cell, 1)
@@ -2522,8 +2635,21 @@ func threat(e: Unit) -> Dictionary:
 				var dd := absi(x) + absi(y)
 				if dd == 0 or dd > e.reach_l or out.has(c) or c == e.cell or not stand_ok(c):
 					continue
-				if dd == 1 or (not pin and los(k, c)):
+				if e.kind in BOSSES:
+					if can_hit(e, k, c):
+						out[c] = true
+				elif dd == 1 or (not pin and los(k, c)):
 					out[c] = true
+	if ability_ready(e) and e.kind in BOSSES:
+		for d in D4:
+			if e.ability == "wind":
+				for c in _gust_area(e, d):
+					out[c] = true
+			else:
+				for i in range(1, int({"moon":3, "venom":5, "ignite":4}[e.ability]) + 1):
+					var c: Vector2i = e.cell + i * d
+					if _boss_line(e, c, i) and stand_ok(c):
+						out[c] = true
 	if e.ability == "roll" and e.ab_cd == 0:   # 구르기: 곧은 줄로 2칸 넘게 굴러가 닿는 칸(아군은 비켜설 수 있으니 길에서 뺀다)
 		for d in D4:
 			var c := e.cell
@@ -2554,6 +2680,15 @@ func can_hit(e: Unit, from: Vector2i, to: Vector2i) -> bool:
 		return false
 	if d == 1:
 		return true
+	if e.kind in BOSSES:
+		var dir := away(from, to)
+		if from + dir * d != to:
+			return false
+		for i in range(1, d):
+			var c := from + dir * i
+			if shot_blocked(c) or (unit_at(c) != null and unit_at(c) != e):
+				return false
+		return true
 	return not pinned_at(e, from) and los(from, to)
 
 
@@ -2562,7 +2697,7 @@ func can_hit(e: Unit, from: Vector2i, to: Vector2i) -> bool:
 func est_dmg(e: Unit, a: Unit, x: Vector2i) -> int:
 	var d := e.atk
 	var shot := e.reach_l > 1 and man(x, a.cell) > 1
-	if e.reach_l > 1 and not shot:
+	if e.reach_l > 1 and not shot and e.kind != "elder":
 		d = maxi(1, d / 2)
 	if e.feat == "back" and back_of(a.cell, a.face, x):   # 등을 노린다
 		d += BACK
@@ -2625,6 +2760,10 @@ func plan_of(e: Unit) -> Dictionary:
 	var al := allies()
 	if al.is_empty():
 		return {"path": [], "target": null}
+	if e.kind in BOSSES:
+		for a in al:
+			if man(a.cell, e.cell) == 1:
+				return {"path":[], "target":a}
 	var mv := move_of(e)
 	var m := bfs(e, e.cell, 30)
 	var best = null
@@ -2642,6 +2781,10 @@ func plan_of(e: Unit) -> Dictionary:
 				if risk < 0.0:
 					risk = _tile_risk(e, k)
 				var sc: float = _attack_val(e, k, a) - risk - float(v.d) * 0.05
+				if e.kind == "white_snake":
+					sc += man(k, a.cell) * 2.0
+				elif e.kind == "wolf_lord" and back_of(a.cell, a.face, k):
+					sc += 0.04
 				if best == null or sc > best.sc:
 					best = {"k": k, "a": a, "sc": sc}
 			elif far == null or v.d < far.d:
@@ -2752,6 +2895,11 @@ func setup(h: Unit, kinds: Array, room_size: Vector2i, elite := false) -> Rect2i
 		u.face = away(u.cell, h.cell)
 		if u.face == Vector2i.ZERO:
 			u.face = Vector2i.DOWN
+	prepare_turn_one(h)
+	return area
+
+
+func prepare_turn_one(h: Unit) -> void:
 	turn = 1
 	phase = "player"
 	h.acted = false
@@ -2781,7 +2929,6 @@ func setup(h: Unit, kinds: Array, room_size: Vector2i, elite := false) -> Rect2i
 			if man(o.cell, h.cell) < man(near.cell, h.cell):
 				near = o
 		near.stun = 1
-	return area
 
 
 func spawn_area(c: Vector2i, room_size: Vector2i, n_units: int) -> Rect2i:

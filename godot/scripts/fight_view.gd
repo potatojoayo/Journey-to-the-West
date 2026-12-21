@@ -318,6 +318,8 @@ func _intro() -> void:
 	intro_fx.flash = 1.0
 	intro_fx.elite = elite
 	intro_fx.title = "정예 요괴가 나타났다!" if elite else "요괴 %d마리가 나타났다!" % foes.size()
+	if foes[0].kind in Fight.BOSSES:
+		intro_fx.title = foes[0].name
 	intro_fx.sub = foe_names(foes)
 	_itw(intro_fx, "flash", 0.0, INTRO_FLASH_T).set_ease(Tween.EASE_OUT)
 	_intro_tw[-1].set_ignore_time_scale(true)
@@ -615,7 +617,7 @@ func _play(evs: Array) -> void:
 		_at = i
 		var ev: Dictionary = evs[i]
 		var u: Fight.Unit = fight.by_id(int(ev.get("u", -1)))
-		if String(ev.e) in ["roll", "orb", "pounce", "stomp"] and arts.has(u.id):
+		if String(ev.e) in ["roll", "orb", "pounce", "stomp", "boss_cast"] and arts.has(u.id):
 			arts[u.id].ab_on = false   # 기술을 쓰는 순간 발밑 준비 표시가 사라진다
 		if top.staff_on and String(ev.e) != "slide":
 			top.staff_in()   # 닿고 밀어낸 데까지 늘어났으면 서지 않고 곧바로 줄어든다(부딪힘·쓰러짐과 함께)
@@ -629,6 +631,19 @@ func _play(evs: Array) -> void:
 			"roll":   # 구르기: '구르기!' · 곧은 줄로 흔들리며 굴러가 멈추면 먼지 · 화면 툭(뒤따르는 strike가 친다)
 				word_layer.add(_head(u) + Vector2(0, -6), "구르기!", "", 7)
 				await _roll(u, ev)
+			"boss_cast":
+				word_layer.add(_head(u) + Vector2(0, -6), PartyUI.ABILITY_NAME[ev.kind] + "!", "", 7)
+				marks.wind = ev.cells
+				marks.queue_redraw()
+				await _wait(0.35)
+				marks.wind = []
+				marks.queue_redraw()
+			"gust":
+				word_layer.add(_head(u) + Vector2(0, -6), "바람이 거세진다!", "", 7)
+				await _wait(0.25)
+			"poison":
+				word_layer.add(_head(u) + Vector2(0, -6), "독 +%d" % ev.n, "", 3)
+				await _wait(0.1)
 			"orb":   # 여우 구슬: 금빛 구슬이 다친 요괴에게 날아간다(뒤따르는 heal이 초록 숫자)
 				word_layer.add(_head(u) + Vector2(0, -6), "여우 구슬!", "", 7)
 				var oa: FoeArt = arts.get(u.id)
@@ -638,7 +653,8 @@ func _play(evs: Array) -> void:
 						oa.facing = DIRS.find(Fight.away(u.cell, ot.cell)) if DIRS.has(Fight.away(u.cell, ot.cell)) else oa.facing
 					await top.arrow(oa.position + Vector2(0, -16 - UP), room.foot(ot.cell) + Vector2(0, -16 - UP), false, true)
 			"pounce":   # 덮치기: '덮치기!' · 아군을 뛰어넘어 너머 칸에 내려선다(뒤따르는 strike가 친다)
-				word_layer.add(_head(u) + Vector2(0, -6), "덮치기!", "", 6)
+				if u.ability != "moon":
+					word_layer.add(_head(u) + Vector2(0, -6), "덮치기!", "", 6)
 				await _pounce(u, ev)
 			"stomp":   # 땅 구르기: 몸을 들었다 내리쳐 먼지 · 화면 쿵. 밀려나는 것은 뒤따르는 slide · bump · fall
 				word_layer.add(_head(u) + Vector2(0, -6), "땅 구르기!", "", 7)
@@ -2467,6 +2483,7 @@ class KeyCaps extends Control:
 
 ## 바닥 표시: 이동 범위 · 겨눔 · 밀려날 길
 class Marks extends Node2D:
+	var wind := []
 	var view
 
 	## 칸 네 귀퉁이에 ㄱ자(길이 len픽셀, 칸 안쪽(격자선 사이 30픽셀)에서 inset픽셀 안. 네 변 똑같이)
@@ -2528,6 +2545,11 @@ class Marks extends Node2D:
 					draw_rect(Rect2(o + Vector2(2, 28), Vector2(28, 2)), col)
 					draw_rect(Rect2(o + Vector2(2, 4), Vector2(2, 24)), col)
 					draw_rect(Rect2(o + Vector2(28, 4), Vector2(2, 24)), col)
+		for c in wind:
+			var w := Vector2(c) * 32
+			draw_rect(Rect2(w, Vector2(32,32)), RoomDesign.ix(1,0.8))
+			for j in 3:
+				draw_rect(Rect2(w + Vector2(4 + j*3, 6 + j*8),Vector2(18,2)), RoomDesign.ix(4 if j == 1 else 2))
 		for c in f.fire:   # 불바닥: 옅은 붉은 바탕 + 칸 안 불씨(남은 턴만큼 금빛 점)
 			var o := Vector2(c) * 32
 			draw_rect(Rect2(o + Vector2(2, 2), Vector2(28, 28)), RoomDesign.ix(6, 0.22))
@@ -2996,6 +3018,7 @@ class Top extends Node2D:
 		var wk: Fight.Unit = v.fight.hero()
 		if v.done == "" and hero_badge_a <= 0.0:   # 손오공 출혈 · 화상 · 바위 둔갑(기절 표시가 없을 때)
 			FightView.draw_badges(self, hp, [[FightView.icon_badge_rows(FightView.ROCK_ICON, 1 if wk.rock else 0, "5"), 1.0],
+				[FightView.icon_badge_rows([".333.", "3.3.3", "33333", ".333.", ".3.3."], wk.poison, "3"), 1.0],
 				[FightView.icon_badge_rows(FightView.BLEED_ICON, wk.bleed, "6"), 1.0], [FightView.icon_badge_rows(FightView.BURN_ICON, wk.burn, "7"), 1.0]])
 		if staff_on:   # 늘어난 여의봉: 스킬 자세의 끝 도트에서 곧게, 그림과 같은 1도트 굵기(대 5번 · 끝 금빛 7번 · 양옆과 끝 둘레 0번)
 			var u := Vector2(v.staff_dir)
@@ -3138,7 +3161,7 @@ class Ghost extends Node2D:
 
 	func _ready() -> void:
 		sprite = Sprite2D.new()
-		sprite.texture = load(FoeArt.TEX)
+		sprite.texture = FoeArt.sheet(art)
 		sprite.centered = false
 		sprite.region_enabled = true
 		sprite.scale = Vector2(2, 2)
@@ -3149,7 +3172,7 @@ class Ghost extends Node2D:
 	func show_frame() -> void:
 		if sprite != null:
 			var cut := FightView.SINK_PX if sink else 0
-			sprite.region_rect = Rect2(art * 64 + facing * 16, 0, 16, 16 - cut)
+			sprite.region_rect = Rect2((art % 8) * 64 + facing * 16, 0, 16, 16 - cut)
 			sprite.offset.y = -15 - RoomDesign.STAND_UP + cut
 
 	func _process(delta: float) -> void:
@@ -3160,6 +3183,10 @@ class Ghost extends Node2D:
 ## 요괴 그림 하나: 칸칸이 뛰기, 숨쉬기·깜빡임, 체력 칸, 기절 별
 class FoeArt extends Node2D:
 	const TEX := "res://art/glyph/yokai_walk.png"
+
+	static func sheet(id: int) -> Texture2D:
+		return preload("res://art/lairs/bosses.png") if id >= 8 else preload(TEX)
+
 	var view
 	var sprite: Sprite2D
 	var art := 0
@@ -3206,7 +3233,7 @@ class FoeArt extends Node2D:
 		shadow.position.y = -FightView.UP
 		add_child(shadow)
 		sprite = Sprite2D.new()
-		sprite.texture = hero_tex if hero_tex != null else load(TEX)
+		sprite.texture = hero_tex if hero_tex != null else sheet(art)
 		sprite.centered = false
 		sprite.region_enabled = true
 		sprite.scale = Vector2(2, 2)
@@ -3304,7 +3331,7 @@ class FoeArt extends Node2D:
 		if sprite == null:
 			return
 		var cut := roundi(sink * FightView.SINK_PX)   # 물에 잠긴 아래 도트(몸이 그만큼 내려가고 물 밑은 안 보인다)
-		sprite.region_rect = Rect2(facing * 16, 0, 16, 16 - cut) if hero_tex != null else Rect2(art * 64 + facing * 16, row * 16, 16, 16 - cut)
+		sprite.region_rect = Rect2(facing * 16, 0, 16, 16 - cut) if hero_tex != null else Rect2((art % 8) * 64 + facing * 16, (int(row == 4) if art >= 8 else row) * 16, 16, 16 - cut)
 		var wob := (1.0 if int(wobble * 40) % 2 == 0 else -1.0) * 2.0 if wobble > 0.0 else 0.0
 		sprite.position.x = wob if sprite.position.y == 0.0 else sprite.position.x
 		sprite.offset.y = -15 - RoomDesign.STAND_UP - roundi(lift) - roundi(drop * FightView.INTRO_DROP_PX) + cut
@@ -3313,7 +3340,7 @@ class FoeArt extends Node2D:
 		if wade != null:
 			wade.visible = cut > 0 and not gone
 		sprite.visible = white > 0.0 or int(flash * 25) % 2 == 0
-		var base: Texture2D = hero_tex if hero_tex != null else load(TEX)
+		var base: Texture2D = hero_tex if hero_tex != null else sheet(art)
 		sprite.texture = FightView.white_tex(base) if white > 0.0 else base
 		modulate.a = minf(modulate.a, 1.0) if gone else (1.0 - drop * 0.6) * (0.65 if hero_tex != null else 1.0)
 		for hl in [halo_back, halo_front]:

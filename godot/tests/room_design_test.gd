@@ -715,9 +715,16 @@ func _run() -> void:
 		room.doors = room.doors_at(op)
 		room.regenerate(room.seed_at(op))
 		var fc: Array = room.obj_cells.keys()
-		var ok: bool = room.obj_sprite != null and fc.size() == (2 if room.OBJ_WIDE.has(kind) else 1) and fc.all(func(q): return not room.walkable(q))
+		var ok: bool = room.obj_sprite != null and fc.size() == (3 if kind == "cave" else (2 if room.OBJ_WIDE.has(kind) else 1)) and fc.all(func(q): return not room.walkable(q))
 		ok = ok and room._doors_connected() and fc.all(func(q): return room.doors.all(func(od): return Vector2(room.door_in(od)).distance_to(Vector2(q)) >= 5.0))
-		ok = ok and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME[kind] * 32 and room.glyph_at.get(fc[0]) == room.obj_sprite
+		ok = ok and room.glyph_at.get(fc[0]) == room.obj_sprite
+		if kind == "cave" and ok:
+			var entry: Vector2i = fc[0]
+			var gate: Sprite2D = room.obj_sprite
+			ok = fc.has(entry + Vector2i.LEFT) and fc.has(entry + Vector2i.RIGHT) and room.walkable(entry + Vector2i.DOWN)
+			ok = ok and gate.region_rect.size == Vector2(48, 32) and gate.to_global(gate.get_rect().get_center()).x == room.world.to_global(room.foot(entry + Vector2i.DOWN)).x
+		elif kind != "cave":
+			ok = ok and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME[kind] * 32
 		# 부딪히기: 물건 옆 걸을 수 있는 칸에서 물건 쪽으로
 		var hit := false
 		for q in fc:

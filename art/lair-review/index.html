@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>흑풍산 · 굴 답사</title>
+<style>
+*{box-sizing:border-box}body{background:#080c0d;color:#edeedd;margin:0;font:15px/1.65 system-ui,sans-serif;word-break:keep-all}
+main{max-width:1192px;margin:auto;padding:26px 20px}header,nav,.tools,.keys,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer{justify-content:space-between}small,footer,.keys{font-size:13px;color:#99aca6}small{letter-spacing:.13em;color:var(--gold)}h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-.04em}h2{font-size:22px;color:var(--gold)}a{color:inherit}button{font:inherit;background:none;color:#acbdb5;border:1px solid #293432;cursor:pointer;padding:7px 13px;border-radius:3px}button:hover{color:#fff}button[aria-pressed=true]{color:var(--gold);background:#191e1d;border-color:var(--gold)}kbd{font:13px monospace;padding:2px 5px;color:#d5ddce;background:#24302e;border-radius:2px}
+article{display:grid;grid-template-columns:3fr 1fr;margin:20px 0;border:1px solid #293432;background:#0f1515}aside{padding:24px;display:flex;flex-direction:column;gap:14px}canvas{width:100%;display:block;image-rendering:pixelated;outline-offset:-2px}figure{margin:0;align-self:center;position:relative}#msg{position:absolute;left:50%;top:6%;transform:translateX(-50%);width:max-content;max-width:85%;text-align:center;background:#070c0eee;color:#ffe9b1;padding:5px 12px;border-left:2px solid var(--gold)}#msg:empty{display:none}dl{margin:0;display:grid;grid-template-columns:4em auto;gap:9px;font-size:14px;padding:15px 0;border-block:1px solid #293432}dt{color:#90a59f}dd{margin:0}.tools{margin-top:auto}.tools button{font-size:14px;padding:5px 9px}footer{padding-bottom:16px}#hint{color:#b2c1bb;font-size:14px}#pad{display:none}
+@media(max-width:930px){article{display:block}aside{padding:16px}main{padding:12px}nav{gap:4px}button{font-size:14px;padding:6px 8px}#pad{display:flex;gap:5px}#pad button{flex:1}#msg{font-size:12px}}
+</style>
+<main>
+<header><div><small>제1장　/　흑풍산</small><h1>굴 답사</h1></div><nav id="places"></nav></header>
+<article><figure><canvas width="288" height="192" tabindex="0" aria-label="화살표로 오공을 움직여 전장을 둘러보세요"></canvas><div role="status" id="msg"></div></figure>
+<aside><small id="area"></small><h2 id="title"></h2><p id="story"></p>
+<dl><dt>동행</dt><dd id="minion"></dd><dt>지형</dt><dd id="terrain"></dd><dt id="rewardTitle">입구 단서</dt><dd id="loot"></dd></dl><p id="hint"></p>
+<div class="tools"><button id="grid">격자</button><button id="win">승리 후</button><button id="reset">입구로</button><button id="new">새 챕터</button></div>
+<small>새 챕터에서 세 굴의 보상을 다시 섞습니다.</small><div id="pad"></div></aside></article>
+<footer><div class="keys"><span><kbd>← ↑ ↓ →</kbd> 이동</span><span><kbd>1–4</kbd> 굴 변경</span><span><kbd>G</kbd> 격자</span><span><kbd>V</kbd> 승리 후</span><span><kbd>Space</kbd> 조사</span></div><a href="../../흑풍산 보스전.html">보스전 설계 ↗</a></footer>
+</main>
+<script src="glyphs.js"></script><script src="rooms.js"></script><script src="paint.js"></script><script src="tour.js"></script>
+</html>

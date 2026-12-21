@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>흑풍산 보스전 · 서유기</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:#0b1617;color:#edf1db;font:16px/1.76 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1060px;margin:auto;padding:52px 5% 88px}header,section,footer{padding:30px 0;border-bottom:1px solid #35514d}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(38px,7vw,64px);letter-spacing:-.06em;line-height:1.3}h2{font-size:30px;letter-spacing:-.04em}h3{font-size:18px;margin-top:20px}strong,h3,a{color:#f7c489}small,aside,footer{color:#a8c3bb;font-size:14px}small{letter-spacing:.08em}b{color:#ace4ce}a{text-underline-offset:4px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:22px 0 0}nav a{padding:12px;background:#172b2a;text-decoration:none;border-top:3px solid #54aa97}nav span{display:block;font-size:14px;color:#cad6cb}
+.cols{display:grid;grid-template-columns:1.12fr 1fr;gap:32px}figure{margin:0;align-self:start}button{background:#162c2b;color:#d9e8db;border:1px solid #41645f;font:inherit;font-size:14px;padding:7px 10px;cursor:pointer}button[aria-pressed=true]{color:#092020;background:#9cdcc1;font-weight:bold}
+.board{display:grid;grid-template-columns:repeat(9,1fr);gap:1px;padding:4px;background:#34534d;margin:8px 0;font-size:clamp(13px,3.6vw,18px);font-weight:bold}
+.board span{display:grid;place-items:center;aspect-ratio:1;background:#10201f;position:relative}.board .wall{background:#41514e;color:#c3cdc5}.board .wet{background:#15526a;color:#88ecff}.board .fire{background:#792f21;color:#ffb27d}.board .unit{color:#ffa999;box-shadow:inset 0 0 0 2px currentColor}.board .me{color:#ffcf72}.board .foe{color:#c6d7a3}.board .path{color:#89dabc;background:#1a4139}.board .unit:after{content:attr(data-base);position:absolute;right:2px;bottom:0;font:10px system-ui}
+figcaption{font-size:15px;min-height:5.2em;color:#c6ded2}aside{border-left:3px solid #55a18d;background:#112422;padding:12px 16px;margin:14px 0 0}ul{padding-left:1.2em}li+li{margin-top:7px}table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:1px solid #304744;text-align:left;padding:9px 5px}th{color:#a1c7ba}
+@media(max-width:760px){main{padding-top:12px}.cols{grid-template-columns:1fr;gap:12px}nav{grid-template-columns:1fr 1fr}figure{width:100%;max-width:430px}table{font-size:13px}td,th{padding:6px 2px}}
+@media print{body{background:white;color:black}section,figure{break-inside:avoid}button{display:none}*{print-color-adjust:exact}small,aside,footer,h3,b,strong,a,figcaption{color:#254c45}aside{background:#eee}}
+</style>
+<main id="top">
+<header>
+<small>서유기　/　제1장 흑풍산　　보스전 플레이테스트</small>
+<h1>흑풍산 보스전</h1>
+<p>늑대를 바위에 몰고, 뱀의 사선을 끊고, 장로가 지른 불을 역이용한다. 흑풍대왕 앞에서는 <strong>내가 밀릴 자리와 적을 밀 자리를 함께 본다.</strong></p>
+<nav><a href="#wolf">능허자<span>등 뒤 한 칸</span></a><a href="#snake">백의수사<span>기둥과 사선</span></a><a href="#elder">금지장로<span>불길의 주인</span></a><a href="#bear">흑풍대왕<span>밀려날 두 칸</span></a></nav>
+</header>
+<section>
+<h2>한눈에 보기</h2>
+<p>손오공 혼자 도는 첫 챕터 기준이다. 중간보스는 모두 선택 전투다. 세 굴을 지나쳐도 흑풍대왕에게 갈 수 있다. 굴에 더 들어가면 기술을 강화하거나 체력을 회복할 기회가 생긴다.</p>
+<table><thead><tr><th>전장</th><th>체력</th><th>공격</th><th>이동</th><th>사거리</th><th>방어</th><th>동행 1체</th></tr></thead><tbody>
+<tr><td>능허자</td><td>10</td><td>3</td><td>4</td><td>1</td><td>0</td><td>늑대 졸개</td></tr>
+<tr><td>백의수사</td><td>8</td><td>2</td><td>2</td><td>3</td><td>0</td><td>독사</td></tr>
+<tr><td>금지장로</td><td>8</td><td>2</td><td>2</td><td>2</td><td>0</td><td>잿불 요괴</td></tr>
+<tr><td>흑풍대왕</td><td>16</td><td>3</td><td>2</td><td>1</td><td>1</td><td>곰 문지기</td></tr>
+</tbody></table>
+<aside>기존 M6 프로토타입에서 네 보스의 체력과 공격을 가져왔다. 능허자는 늑대 요괴처럼 이동 4로 올리고 흑풍대왕에게 방어 1을 줬다. 아래 수치는 첫 플레이테스트용 제안이다. 굴은 시작방에서 2~5방, 6~9방, 10방 이상 떨어진 곳에 하나씩 두고 첫 시험에서는 표 순서로 배치한다.</aside>
+</section>
+<section>
+<h2>전투에서 지킬 규칙</h2>
+<p>입구 중앙에서 위를 보고 Space로 입장한다. Tab으로 9×7 전장을 살핀다. 적에게 붙거나 보스 정면 시야에 들어가면 전투가 시작된다. 전투 전후에는 Esc로 돌아가거나 남쪽 계단에서 Space를 누른다. 전투 중 F로 도망치면 체력 3을 잃고 재도전 시 적과 지형이 초기화된다.</p>
+<ul>
+<li><b>한 차례 한 행동.</b> 오공이 먼저 움직인다. 이어서 보스, 졸개 순서다. 보스는 현재 칸에서 고유 기술을 먼저 검사한다. 조건이 안 맞으면 이동 후 기본 공격만 한다. 기술을 쓰면 걷거나 추가 공격하지 않는다.</li>
+<li><b>기술 하나, 같은 표시.</b> 시작부터 사용 가능하다. 1턴에 쓰면 2·3턴에는 이동과 기본 공격을 하고 4턴부터 다시 쓸 수 있다. 기절로 쉰 차례도 센다. 준비됐을 때 발밑 금빛 마름모와 살펴보기 설명만 보인다. 공격할 칸은 예고하지 않는다.</li>
+<li><b>밀기와 기절은 그대로.</b> 끌기, 몸 바꾸기, 넘기기, 충돌이 모두 통한다. 충돌 피해는 민 쪽의 기술 수치이고 방어를 무시한다. 기절은 연장되지 않는다. 오공은 충돌 피해만 받고 기절하지 않는다. 낙사로 끝나는 보스전은 피하도록 네 전장 모두 낭떠러지를 두지 않는다.</li>
+<li><b>판정 순서.</b> 출혈·독·화상은 차례 시작에 각각 쌓인 만큼 피해를 주고 1씩 줄어든다. 이후 기절과 깊은 물 탈출을 공용 규칙대로 처리한다. 공격 방향은 상하좌우다. 여러 대상이면 실제로 맞힐 수 있는 가장 가까운 아군, 동률이면 분신 우선, 이후 생성 순이다. 졸개가 길을 막으면 기본 공격으로 아군을 관통할 수 없다.</li>
+<li><b>승리 조건 제안.</b> 보스가 쓰러지면 현재 행동의 피해를 모두 처리한 뒤 살아남은 졸개는 퇴각한다. 오공까지 쓰러졌으면 패배다. 졸개에게서 별도 보상은 나오지 않는다. 도망치면 체력 3을 잃고 최소 1이 남는다. 재입장하면 양쪽 배치와 적 체력이 초기화된다. 오공의 체력과 소모품은 되돌리지 않는다.</li>
+</ul>
+<h3>전장 그림 보는 법</h3>
+<p>각 그림은 9×7칸이다. <strong>오</strong>는 오공, 붉은 글자는 보스, 연두 글자는 졸개다. ■는 장애물, ≈는 깊은 물, 火는 불바닥이다. 버튼으로 시작 배치와 같은 전장의 전술 예시를 비교할 수 있다.</p>
+<small>예시는 공격 2 · 기술 1 · 강화 없는 ‘늘어나라 여의봉!’ 기준이다. 오공이 오른쪽으로 뻗어 4칸 안의 첫 적을 5칸째까지 민다. 결과는 다음 적 차례가 시작되기 직전이며 화상 등 지속 피해는 아직 빠지지 않았다.</small>
+</section>
+<section id="wolf">
+<small>01　/　늑대굴　·　근접 추격</small>
+<h2>능허자　<span>등을 어디에 둘까?</span></h2>
+<div class="cols"><div>
+<p>늑대 요괴는 오공의 등을 노린다. 능허자는 <strong>오공을 뛰어넘어 직접 등 뒤로 간다.</strong> 평소 위험한 벽이 여기서는 방패가 된다.</p>
+<h3>고유 기술 · 달 넘어 물기</h3>
+<p>같은 줄 2~3칸 앞에 대상이 있고 그 너머 한 칸이 비어 있으면 쓴다. 사이에 유닛이나 장애물이 없어야 한다. 대상 너머에 착지한 뒤 피해 3과 출혈 1을 준다. 착지할 곳이 벽, 물, 불, 다른 유닛이면 뛰지 않는다. 별도의 뒷치기 보너스는 없다.</p>
+<h3>기본 행동 · 발톱</h3>
+<p>최단 경로로 붙어 피해 3. 같은 거리라면 대상의 뒤, 옆, 앞 순으로 선다. 이미 붙어 있다면 돌아가지 않고 바로 친다. 늑대 졸개는 기존 행동을 쓴다.</p>
+</div><figure data-id="wolf"></figure></div>
+<aside><b>공략</b>　바위에 등을 붙이면 도약이 막힌다. 반대로 능허자 뒤에 바위가 보이면 밀어 기절시킨다. 첫 턴에 거리를 좁혀 붙는 것도 답이다. 도약을 막아도 기본 공격은 받는다.</aside>
+</section>
+<section id="snake">
+<small>02　/　뱀굴　·　원거리 견제</small>
+<h2>백의수사　<span>어느 줄로 다가갈까?</span></h2>
+<div class="cols"><div>
+<p>늑대 궁수의 사격에 독과 긴 사거리를 더한다. <strong>위험한 직선은 오공의 여의봉도 잘 닿는 줄</strong>이다.</p>
+<h3>고유 기술 · 독니 일섬</h3>
+<p>직선 2~5칸의 첫 유닛이 공격 대상이면 피해 2와 독 2를 준다. 돌기둥과 유닛에 막히고 물은 통과한다. 독 2가 끝까지 남으면 다음 두 차례에 2, 1이 더 들어가 총 5다. 졸개가 앞을 가리면 발사하지 않는다.</p>
+<h3>기본 행동 · 흰 비늘</h3>
+<p>직선 2~3칸에서 피해 2. 사격 가능한 칸 중 가장 먼 칸으로 이동하고 같은 거리면 덜 걷는다. 차례 시작에 상하좌우로 붙은 상대가 있으면 물러서지 못하고 그 상대를 물어 피해 1만 준다. 쏠 곳이 없으면 가장 가까운 사격 자리로 접근한다.</p>
+</div><figure data-id="snake"></figure></div>
+<aside><b>독사</b>　체력 2 · 공격 1 · 이동 3 · 근접. 가장 가까운 대상에게 붙어 독 1을 더한다. 한 번에 하나의 독사만 나온다. 기둥을 돌면서 먼저 없애거나, 독사를 사선 가운데 세워 그 차례의 독니 일섬을 막는다. 깊은 물에 빠뜨리면 기절 대신 탈출을 유도한다.</aside>
+</section>
+<section id="elder">
+<small>03　/　관음원 지하 보물고　·　화상과 진로</small>
+<h2>금지장로　<span>불을 누구에게 넘길까?</span></h2>
+<div class="cols"><div>
+<p>가사 선반 사이 두 길에 불이 붙어 있다. 장로는 오공이 서 있던 자리에 불을 놓는다. <strong>불을 피하면서도 장로를 그 불 위로 밀 각도를 찾는다.</strong></p>
+<h3>고유 기술 · 가사 태우기</h3>
+<p>직선 1~4칸의 첫 대상에게 피해 2. 대상의 칸과 그 양옆 한 칸씩에 3턴 불바닥을 놓는다. 선반과 물에는 붙지 않는다. 같은 줄의 장애물과 유닛은 사격을 막는다. 이미 서 있는 유닛에게는 생성 순간 화상을 주지 않는다. 불이 더 번지지는 않는다.</p>
+<h3>기본 행동 · 불씨 던지기</h3>
+<p>직선 1~2칸에서 피해 2. 사격 가능한 가장 가까운 칸까지 걷고, 이미 사거리라면 그대로 쏜다. 맞은 칸에 별도 불은 남기지 않는다. 불바닥에 들어가면 장로도 화상 2를 받는다.</p>
+</div><figure data-id="elder"></figure></div>
+<aside><b>잿불 요괴</b>　체력 2 · 공격 1 · 이동 2 · 근접. 쓰러지면 그 칸 하나에 3턴 불바닥을 남긴다. 밀린 끝에서 죽으면 최종 칸에 남긴다. 폭발 피해는 없다. 출입구를 막는 잿불 요괴를 밀어 처치하고, 불이 남은 칸으로 장로를 넘겨도 된다. 불바닥은 들어갈 때만 화상 2를 주며 라운드 끝에 남은 시간이 1씩 줄어든다.</aside>
+</section>
+<section id="bear">
+<small>04　/　흑풍동　·　최종보스</small>
+<h2>흑풍대왕　<span>내 뒤에 무엇이 있나?</span></h2>
+<div class="cols"><div>
+<p>바위 요괴의 방어와 곰 문지기의 밀기를 합친다. <strong>벽은 대왕을 박을 때도, 오공이 날아갈 때도 같은 벽이다.</strong> 직접 맞는 피해만 1 줄이며 최소 1은 받는다.</p>
+<h3>고유 기술 · 검은 바람</h3>
+<p>현재 자리에서 한 방향으로 폭 3칸, 길이 3칸의 바람을 보낸다. 세 줄은 각각 장애물에서 끊긴다. 범위 안 아군이 하나라도 있으면 발동한다. 각 줄에서 먼 유닛부터 처리한다. 오공과 분신은 피해 2를 받고 곰 문지기는 직접 피해를 받지 않는다. 셋 모두 바람 방향으로 2칸 밀린다. 충돌은 양쪽 모두 정상 적용한다. 이미 밀린 유닛을 같은 바람으로 다시 밀지 않는다.</p>
+<p>가장 많은 아군을 맞히는 방향을 고른다. 동률이면 오공이 포함된 쪽, 그래도 같으면 위·오른쪽·아래·왼쪽 순이다. 대왕은 움직이지 않는다.</p>
+<h3>기본 행동 · 흑영창</h3>
+<p>가까운 대상에게 붙어 피해 3. 기본 공격에는 밀기가 없다. 곰 문지기는 평소처럼 후려치기와 땅 구르기를 쓴다.</p>
+</div><figure data-id="bear"></figure></div>
+<h3>체력 8 이하 · 거세진 바람</h3>
+<p>처음 절반 이하가 되면 검은 바람의 길이가 3칸에서 5칸으로 늘어난다. 폭, 피해, 밀기, 재사용 대기는 그대로다. 머리 위에 ‘바람이 거세진다’를 한 번 띄우고 살펴보기 범위를 갱신한다. 즉시 반격하거나 기절을 풀지 않는다. 죽는 피해였다면 전환을 생략한다.</p>
+<aside><b>공략</b>　첫 구간은 바람 밖에서 곰부터 줄이거나 대왕을 곰에게 박아 둘 다 멈춘다. 후반에는 대왕과 가로·세로 모두 2칸 이상 차이 나는 대각 지대가 안전하다. 오공과 대왕 사이의 기둥은 바람을 막지만 오공 등 뒤의 기둥은 충돌 피해를 만든다. 공격 2로 대왕을 그냥 찌르면 1, 벽에 박으면 기술 1을 더해 2다.</aside>
+</section>
+<section>
+<h2>더 들어갈 이유와 물러날 이유</h2>
+<p>굴 입구를 살펴보면 보스와 전장 특징, 동행 요괴, 보상 단서가 보인다. 들어가서 지형을 살핀 뒤 보스에게 다가가면 전투가 시작된다. 중간보스와 부하는 요기 단계와 무관하게 고정한다.</p>
+<p><b>승리 즉시</b>　경험치 60, 엽전 15닢, 무작위 주재료 1개. 기본 장비 지급은 없다. 바깥 첫 승리와 별도로 챕터 승수에 1을 더한다. 패배와 도주는 보상도 승수도 없다.</p>
+<p><b>굴마다 한 번</b>　챕터 생성 시 세 물건을 세 굴에 하나씩 무작위로 배치한다. 늑대굴에서 영천을 발견할 수도 있다. 도주·재방문으로 바뀌지 않는다. <a href="깨달음과 스킬 조합.html#boss">보상 상세</a> · <a href="art/lair-review/index.html">굴 답사 시안</a></p>
+<table><thead><tr><th>입구에서 읽는 단서</th><th>물건</th><th>효과</th></tr></thead><tbody>
+<tr><td>안쪽에서 선단을 굽는 향기가 난다.</td><td>선단 화로</td><td>깨달음 1</td></tr>
+<tr><td>맑은 샘물이 흐르는 소리가 들린다.</td><td>영천</td><td>최대 체력의 40% 회복. 체력 39라면 16 회복하며 가득 차면 소모하지 않는다.</td></tr>
+<tr><td>안쪽에서 궤짝의 금빛 장식이 반짝인다.</td><td>가사 궤짝</td><td>희귀 이상 장비 1개</td></tr>
+</tbody></table>
+<p>물건은 나중에 돌아와도 쓸 수 있다. 쓰기 전까지 지도에 할 일이 남는다. 흑풍대왕을 잡으면 챕터를 마친다. 다음 챕터로 이어질 때는 요기 초기화, 잃은 체력 절반 회복과 보물 1개 지급을 제안한다. 보물의 개별 효과는 별도 설계한다.</p>
+</section>
+<section>
+<h2>첫 시험에서 볼 것</h2>
+<p>아래 수치는 목표이며 측정 결과는 아니다. 손오공 단독으로 시험하고 굴 보상과 레벨업 회복을 받기 전의 손실을 기록한다. 같은 지도에서 길만 바꿔 비교한다.</p>
+<table><thead><tr><th>전투</th><th>목표 라운드</th><th>체력 손실 목표</th><th>벗어났을 때 먼저 바꿀 값</th></tr></thead><tbody>
+<tr><td>능허자</td><td>3~5</td><td>3~7</td><td>첫 차례에 자주 물리면 시작 거리를 1칸 늘린다.</td></tr>
+<tr><td>백의수사</td><td>3~5</td><td>3~8</td><td>독 피해가 손실의 절반을 넘으면 독니의 독을 2에서 1로 낮춘다.</td></tr>
+<tr><td>금지장로</td><td>3~5</td><td>3~8</td><td>퇴로가 자주 막히면 시작 불을 한 칸 줄인다.</td></tr>
+<tr><td>흑풍대왕</td><td>5~8</td><td>8~16</td><td>직행이 막히면 곰 문지기를 늑대 졸개로 먼저 교체한다.</td></tr>
+</tbody></table>
+<aside><b>검증할 질문</b>　① Lv 3 오공이 기본 기술 두 개로도 지형을 쓰면 직행 승리가 가능한가?　② Lv 4~5에 굴을 한두 곳 돈 오공은 공략이 더 안정적인가?　③ 굴을 다 도는 경로가 매번 유리해지지는 않는가?　④ 대왕이 한 번도 바람을 못 쓰고 죽는다면 기절 면역을 붙이기 전에 곰과 벽의 시작 위치부터 바꾼다.</aside>
+<p>현재 게임에서는 흑풍대왕을 쓰러뜨리면 북쪽 궤짝에서 임시 보상으로 희귀 장비 1개를 얻는다. 다음 챕터로 넘어가는 과정은 아직 연결하지 않았다.</p>
+</section>
+<footer><a href="#top">맨 위로 ↑</a>　<a href="흑풍산 요괴.html">일반 요괴 역할표</a>　<a href="공용 규칙.html">공용 규칙</a>　<a href="흑풍산 탐험과 요기.html">탐험과 요기</a><p>본문의 전장은 기술 예시다. 실제 시작 배치는 <a href="art/lair-review/index.html">굴 미리보기</a>에서 확인할 수 있다. 바위 요괴는 체력 4, 방어 1이며 강제 이동이 가능하다.</p></footer>
+</main>
+<script>
+const maps={
+ wolf:{boss:'능',minion:'졸',wall:[32,63,74,36,76],start:[26,52,84],demo:[24,54,82],end:64,
+ notes:['늑대 졸개가 오른쪽 길로 온다. 왼쪽 바위를 등지고 붙을지, 가운데로 나가 각을 만들지 정한다.','오공 뒤 한 칸이 비어 있다. 이대로 대기하면 능허자가 오공을 넘어 물 수 있다.','바위 앞에서 멈춘다. 직접 피해 2와 충돌 1로 체력 10 → 7. 기절해 도약도 한 번 쉰다.']},
+ snake:{boss:'백',minion:'독',wall:[33,73,46,76],wet:[42,62,64,65],start:[26,82,55],demo:[24,54,55],end:64,
+ notes:['왼쪽 기둥과 아래쪽 통로로 사선을 피한다. 독사가 아래로 오면 먼저 몰아붙일 수 있다.','독니가 닿는 거리다. 백의수사의 바로 뒤에는 깊은 물이 있다.','물에 빠져 체력 8 → 6. 충돌 피해와 기절은 없지만 다음 행동은 물에서 나오느라 쓴다.']},
+ elder:{boss:'금',minion:'잿',wall:[32,33,72,73,36,76],fire:[45,64],start:[25,82,56],demo:[24,54,56],end:74,
+ notes:['회색 선반 사이로 두 길이 열린다. 불은 3턴 뒤 꺼진다. 불을 밟지 않고 가운데 줄에 설 수 있다.','장로 뒤에 불이 한 칸 남았다. 밀려서 지나가기만 해도 화상을 입는다.','직접 피해로 체력 8 → 6. 화상 2가 남아 다음 차례 시작에 4, 그다음에는 3이 된다.']},
+ bear:{boss:'흑',minion:'곰',wall:[32,72,36,76],start:[25,84,63],demo:[24,54,74],end:64,
+ notes:['첫 바람은 길이 3칸이다. 오른쪽 곰이 붙기 전에 둘을 같은 줄에 세울 수 있는지 본다.','곰이 대왕 두 칸 뒤에 섰다. 오공은 바람 안에 있지만 지금은 먼저 밀 수 있다.','대왕은 방어로 직접 피해 1, 충돌 1을 받아 체력 16 → 14. 곰도 7 → 6. 둘 다 기절한다.']}
+};
+for(const fig of document.querySelectorAll('figure')){
+ const m=maps[fig.dataset.id], controls=document.createElement('div'),board=document.createElement('div'),caption=document.createElement('figcaption');
+ board.className='board';board.setAttribute('role','img');caption.setAttribute('aria-live','polite');
+ fig.append(controls,board,caption);
+ const buttons=['시작 배치','전술 예시','여의봉으로 밀기'].map((t,i)=>{
+  const b=document.createElement('button');b.textContent=t;b.type='button';b.onclick=()=>render(i);controls.append(b);return b
+ });
+ function render(step){
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(step===i)));
+  const [hero,boss,other]=step?m.demo:m.start, dest=step===2?m.end:boss;
+  board.replaceChildren();
+  for(let y=1;y<=7;y++)for(let x=1;x<=9;x++){
+   const k=x*10+y,s=document.createElement('span');
+   const base=m.wall.includes(k)?['wall','■']:m.wet?.includes(k)?['wet','≈']:m.fire?.includes(k)?['fire','火']:['',''];
+   let [cls,txt]=base;
+   if([hero,dest,other].includes(k)){
+    cls+=' unit'+(k===hero?' me':k===other?' foe':'');txt=k===hero?'오':k===other?m.minion:m.boss;s.dataset.base=base[1]
+   }else if(step===2&&y===4&&k>hero&&k<dest&&!txt){cls='path';txt='→'}
+   s.className=cls;s.textContent=txt;board.append(s)
+  }
+  caption.textContent=m.notes[step];board.setAttribute('aria-label',buttons[step].textContent+' · '+m.notes[step])
+ }
+ render(0)
+}
+</script>
+</html>

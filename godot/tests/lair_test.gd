@@ -1,0 +1,69 @@
+extends SceneTree
+## godot --headless --path godot --script res://tests/lair_test.gd
+var failures := 0
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL ", label)
+
+func _initialize() -> void:
+	run()
+
+func run() -> void:
+	var dg := RoomDesign.new()
+	var orders := {}
+	for n in 100:
+		dg.gen_dungeon(n)
+		var prizes := dg.room_lair.values().map(func(d): return d.prize)
+		orders[str(prizes)] = true
+		check(prizes.size() == 3 and ["wis", "gear", "spring"].all(func(k): return prizes.has(k)), "세 굴 보상 중복")
+		var old := dg.room_lair.duplicate(true)
+		dg.gen_dungeon(n)
+		check(old == dg.room_lair, "같은 던전 보상 유지")
+	check(orders.size() == 6, "여섯 가지 배치")
+	dg.free()
+	var room = load("res://scenes/room_design.tscn").instantiate()
+	room.dungeon_seed = 85
+	room.enc_on = false
+	root.add_child(room)
+	await process_frame
+	room.set_fow(false)
+	var m: Dictionary = room.party[0]
+	for p in room.room_lair:
+		room.room_pos = p
+		room.doors = room.doors_at(p)
+		room.regenerate(room.seed_at(p))
+		var prize: String = room.room_lair[p].prize
+		var c: Vector2i = room.obj_cells.keys()[0]
+		check(room.look_info(c).lines.back() == room.LAIR_HINTS[prize], "입구 힌트")
+		check(not room.claim_lair_prize(), "승리 전 사용 금지")
+		check(room.win_lair() and not room.win_lair(), "처치 보상 한 번")
+		check(room.bag.is_empty() or room.bag.size() == 1, "처치 장비 없음")
+		var wis := int(m.wis)
+		if prize == "spring":
+			m.hp = Items.max_hp(m)
+			check(not room.claim_lair_prize() and room.room_todo.has(p), "체력이 가득하면 영천 유지")
+			m.hp = 1
+		if prize == "gear":
+			for i in Items.BAG_N:
+				room.bag.append(Items.make(room.loot_rng, "r"))
+			check(not room.claim_lair_prize() and room.room_todo.has(p), "주머니가 가득하면 궤짝 유지")
+			room.bag.clear()
+		room._enter_lair()
+		check(room.lair.cleared and not room.lair.claimed, "처치 후 미사용 보상 유지")
+		room._leave_lair()
+		check(room.claim_lair_prize() and not room.claim_lair_prize(), "물건 한 번")
+		match prize:
+			"wis": check(m.wis == wis + 1, "깨달음 1")
+			"spring": check(m.hp == 1 + roundi(Items.max_hp(m) * 0.4), "영천 40%")
+			"gear":
+				check(room.bag.size() == 1 and room.bag[0].rar == "r", "희귀 장비 한 개")
+				room.ui.close()
+		check(not room.room_todo.has(p) and room.look_info(c).lines.back() == "이미 보상을 받았다.", "조사 완료")
+		await process_frame
+	check(room.coins == 45 and room.chapter_wins == 3 and room.hunt_cells.is_empty(), "엽전과 승수, 바깥 전투 분리")
+	check(room.mats.values().reduce(func(a,b): return a+b, 0) == 3, "총 주재료 세 개")
+	check(m.lv == 3 and m.xp == 25, "경험치 총 180")
+	print("FAILS ", failures)
+	quit(failures)

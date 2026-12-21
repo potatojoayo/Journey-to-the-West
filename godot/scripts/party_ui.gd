@@ -66,14 +66,24 @@ const ICON := {
 const CHARM_MARK := {"geumgang": 6, "cheolgap": 2, "chukji": 3}
 const NAMES := {"wukong": "손오공", "bajie": "저팔계", "wujing": "사오정", "sanzang": "삼장법사"}
 ## 요괴 기술(Fight의 ability): 이름과 살펴보기 창 설명
-const ABILITY_NAME := {"roll": "구르기", "orb": "여우 구슬", "pounce": "덮치기", "stomp": "땅 구르기"}
+const ABILITY_NAME := {"moon":"달 넘어 물기", "venom":"독니 일섬", "ignite":"가사 태우기", "wind":"검은 바람", "roll": "구르기", "orb": "여우 구슬", "pounce": "덮치기", "stomp": "땅 구르기"}
 const ABILITY_DESC := {
+	"moon":"직선 2~3칸 너머 빈칸으로 뛰어 피해 3과 출혈 1을 준다.",
+	"venom":"직선 2~5칸의 첫 상대에게 피해 2와 독 2를 준다.",
+	"ignite":"직선 4칸 안의 상대를 치고 양옆까지 3턴 불을 놓는다.",
+	"wind":"앞쪽 3줄을 2칸 민다. 피해 2. 체력 8 이하면 길이 3칸에서 5칸으로 늘어난다.",
 	"roll": "곧은 줄로 최대 5칸 굴러가 막은 아군을 친다(2칸 넘게 굴러갈 때).",
 	"orb": "2칸 안에서 가장 다친 요괴를 체력 2 회복한다(자기는 못 고친다).",
 	"pounce": "붙은 아군을 뛰어넘어 그 너머 칸에 내려서며 친다.",
 	"stomp": "둘레 8칸의 아군을 모두 1칸 밀어낸다(피해는 없다).",
 }
 const FOE_DESC := {
+	"wolf_lord":["바위를 등지면 뛰어넘을 수 없다."],
+	"white_snake":["붙으면 물어서 피해 1. 석순 뒤에서 사격을 피할 수 있다."],
+	"elder":["자신이 지른 불에도 화상을 입는다."],
+	"black_bear":["방어 1. 충돌 피해는 그대로 받는다. 곰도 바람에 밀린다."],
+	"viper":["물리면 독 1. 매 차례 독만큼 피해를 받고 독이 1 줄어든다."],
+	"ember":["쓰러진 자리에 3턴 동안 불이 남는다."],
 	"grunt": ["다가와 붙으면 칼로 벤다."],
 	"archer": ["3칸 안에서 활을 쏜다(나무·바위가 화살을 막는다).", "아군이 둘레 8칸에 붙으면 못 쏘고, 붙은 아군만 친다(공격 절반)."],
 	"rock": ["방어 1: 맞는 피해 -1(최소 1). 충돌 피해는 그대로 들어간다."],
@@ -2145,7 +2155,7 @@ func _draw_foe() -> void:
 	FightView.frame_round(self, pr, FightView.line_col(room, true), 1.0)
 	var key := "foe%d" % u.art
 	if not _tex.has(key):
-		_tex[key] = paletted(load(FightView.FoeArt.TEX), Rect2i(u.art * 64, 0, 16, 16), room)
+		_tex[key] = paletted(FightView.FoeArt.sheet(u.art), Rect2i((u.art % 8) * 64, 0, 16, 16), room)
 	draw_texture_rect(_tex[key], pr, false)
 	var x := o.x + 92
 	text(self, bold, Vector2(x, o.y + 32), u.name, 15, room.pcol(6) if u.elite else room.pcol(4))

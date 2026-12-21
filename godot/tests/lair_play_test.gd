@@ -1,0 +1,142 @@
+extends SceneTree
+## 외부 입구에서 들어가 정찰 → 도주 → 재도전 → 처치 → 보상 → 재방문.
+## OUT가 있으면 창에서 전장별로 화면도 저장한다.
+var fails := 0
+var out := OS.get_environment("OUT")
+var room
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		print("FAIL ",label)
+		fails += 1
+
+func _initialize() -> void:
+	create_timer(160.0,true,false,true).timeout.connect(func(): print("TIMEOUT"); quit(2))
+	run()
+
+func capture(key: String) -> void:
+	if out.is_empty():
+		return
+	for i in 5:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(key+".png"))
+
+func press_space() -> void:
+	var e := InputEventKey.new()
+	e.pressed = true
+	e.keycode = KEY_SPACE
+	room._unhandled_input(e)
+
+func approach() -> void:
+	for i in 6:
+		room.tick(Vector2i.RIGHT if room.lair.site == 1 and i >= 3 else Vector2i.UP, room.HOP_T + room.LAND_T)
+		if room.fight_view != null:
+			room.fight_view.intro_skip = true
+			while room.fight_view.busy:
+				await process_frame
+			return
+	check(false, "전투 미발생")
+
+func run() -> void:
+	room = load("res://scenes/room_design.tscn").instantiate()
+	room.dungeon_seed = 85
+	root.add_child(room)
+	await process_frame
+	for op in room.room_lair.keys() + [room.boss_pos]:
+		room.room_pos = op
+		room.doors = room.doors_at(op)
+		room.regenerate(room.seed_at(op))
+		var gate: Vector2i = room.obj_cells.keys()[0]
+		var outside := gate + Vector2i.DOWN
+		room.place_player(outside)
+		room.facing = 1
+		var before := [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins]
+		press_space()
+		var site: int = room.lair.site
+		print("굴 ", site)
+		await capture("room"+str(site))
+		room.set_look(true)
+		room.look.cell = room.lair.guard.keys()[0]
+		room.look._moved()
+		check(room.look_info(room.look.cell).has("hp"),"정찰")
+		room.set_look(false)
+		press_space()
+		check(room.lair == null and room.player_cell == outside,"정찰 후 귀환")
+		room.facing = 1
+		press_space()
+		await approach()
+		await capture("fight"+str(site))
+		var hero_hp: int = room.party[0].hp
+		await room.fight_view.flee()
+		await process_frame
+		check(room.lair == null and room.player_cell == outside and room.party[0].hp == hero_hp-3, "도망")
+		check(before == [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins], "바깥 상태 유지")
+		room.facing = 1
+		press_space()
+		await approach()
+		var v: FightView = room.fight_view
+		var f: Fight = v.fight
+		var boss: Fight.Unit = f.units[1]
+		check(boss.kind == Fight.BOSSES[site] and f.foes().size() == 2,"보스 배치")
+		for action in 24:
+			if room.fight_view == null:
+				break
+			var h := f.hero()
+			var best := -9999.0
+			var to := h.cell
+			var aim := ""
+			var direction := Vector2i.UP
+			for c in f.reach(h):
+				for enemy in f.foes():
+					var dist := Fight.man(c, enemy.cell)
+					var dir := Fight.away(c, enemy.cell)
+					var stretch: bool = dist <= 4 and c + dir * dist == enemy.cell and f.stretch_ready(h) and f._first_foe(f.stretch_line(c, dir)) == enemy
+					var skill := "stretch" if stretch else ("poke" if dist == 1 else "")
+					var score := (1000.0 if skill != "" else 0.0) - dist * 2 - Fight.man(h.cell, c)
+					if enemy == boss:
+						score += 50
+					if skill != "" and not f.stand_ok(enemy.cell + dir):
+						score += 20
+					if f.fire.has(c):
+						score -= 30
+					if score > best:
+						best = score
+						to = c
+						aim = skill
+						direction = dir
+			if h.cell != to:
+				await v._move_hero(to)
+				check(room.player_cell == h.cell, "이동 연출")
+			if aim == "":
+				v._end_turn()
+			else:
+				v._set_aim(aim, direction)
+				v._confirm()
+			while room.fight_view != null and v.busy:
+				await process_frame
+		print("라운드 ", f.turn, " ", f.phase, " 체력 ",f.hero().hp)
+		check(f.phase=="won", "보스 처치")
+		if f.phase!="won":
+			quit(1)
+			return
+		await process_frame
+		check(room.lair.cleared and room.fight_view == null,"승리")
+		await capture("won"+str(site))
+		room.place_player(room.Lair.ALTAR+Vector2i.DOWN)
+		room.facing = 1
+		room.party[0].hp = 10
+		press_space()
+		check(room.lair.claimed,"보상 사용")
+		if room.ui.is_open():
+			room.ui.close()
+		room._leave_lair()
+		room.facing = 1
+		press_space()
+		check(room.lair.cleared and room.lair.claimed,"재방문")
+		room._leave_lair()
+		room.party[0].hp = Items.max_hp(room.party[0])
+		await process_frame
+	check(room.chapter_wins == 4 and room.coins == 45 and room.bag.size() == 2, "승수 및 보상")
+	print("FAILS ",fails)
+	quit(fails)
