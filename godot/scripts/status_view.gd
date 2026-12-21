@@ -245,6 +245,8 @@ func _footer() -> void:
 			entries.append([KEY_NONE, "←→", "동료 변경"])
 		var destination: String = "주머니로" if ui.mode == "bag" else PartyUI.TAB_NAME[ui.mode] + " 창으로"
 		entries.append([KEY_SPACE, "Space", destination])
+	elif ui.mode == "train" and not ui.tr_up:
+		entries.append([KEY_SPACE, "Space / Enter", "상세"])
 	elif not ui.read_only():
 		if not secondary.is_empty():
 			entries.append(secondary)
@@ -1070,12 +1072,8 @@ func _skill_detail(o: Dictionary) -> void:
 	_battle_keys(keys_top, id)
 	if equip_focus:
 		primary = equip_label
-	elif ui.tr_up and st == "ok" and t == "up":
-		primary = "연마"
-	elif st == "ok":
-		primary = {"new": "배우기", "up": "연마 고르기", "pas": "익히기"}[t]
-	if not ui.tr_up:
-		secondary = [KEY_ENTER, "Enter", "상세"]
+	elif ui.tr_up and st == "ok":
+		primary = {"new": "배우기", "up": "연마", "pas": "익히기"}[t]
 
 
 ## 드는 것: [기호 이름, 이름과 수, 수만, 모자란가] 줄들. 깨달음 1 다음 재료(주재료 · 부재료 차례)

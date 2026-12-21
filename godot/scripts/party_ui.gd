@@ -13,7 +13,7 @@ extends Control
 ##   아래 패시브 열두 칸(3줄 × 4, 이름 밑에 드는 재료 기호와 상태). 배운 칸은 밝은 바탕, 지금 배울 수 있으면 청록 '배우기' · '익히기',
 ##   연마(강화)할 수 있으면 금빛 '연마', 모자라면 '재료 부족' · '깨달음 부족', 켠 액티브는 전투 키 번호.
 ##   오른쪽은 고른 기술의 머리(경지 · 꺼짐) · 지금 효과와 범위 그림 · 이룬 경지 · 다음 경지 두 갈래와 드는 것(재료 기호와 함께) · 전투 단축키 3~6.
-##   Space로 배우거나 연마 고르기(방향키로 갑 · 을, Space로 올린다). Enter로 상세를 연다.
+##   Space와 Enter 모두 목록에서는 상세를 열고 상세에서는 선택을 확정한다.
 ##   배운 액티브의 상세에서 장착 버튼을 누르면 위치를 고르는 창이 열린다.
 ## - bag 주머니(I): 왼쪽은 착용 중(낀 동료 얼굴) · 보관 장비(20칸) · 소모품 세 묶음. 오른쪽은 고른 것: 보관 장비면 끼면 바뀌는 능력치 ·
 ##   얻는 효과 · 잃는 효과. 낄 수 있는 동료가 한 명이면 Space로 바로 끼고, 여럿이면 · 소모품 · 낀 장비는 동료 고르기 창(_who_dialog)을 거친다.
@@ -2014,9 +2014,7 @@ func _train_key(e: InputEventKey, d: Vector2i) -> void:
 			_open_tab(_next_tab())
 		KEY_Q, KEY_E:
 			_member(-1 if e.keycode == KEY_Q else 1)
-		KEY_SPACE:
-			_train_ok()
-		KEY_ENTER, KEY_KP_ENTER:
+		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			tr_up = true
 			tr_ab = -1 if tr_toggles(room.party[mi], slots[tr_sel].o) and not read_only() else 0
 			msg = ""
@@ -2055,7 +2053,7 @@ func _confirm_binding() -> void:
 		room._refresh_hud()
 
 
-## Space: 고른 칸을 배운다(못 하면 까닭을 알림 칸에). 배운 기술이면 강화 가지로
+## 상세에서 선택한 동작을 확정한다.
 func _train_ok() -> void:
 	if tr_up and tr_ab == -1:
 		_open_binding()
@@ -2070,17 +2068,7 @@ func _train_ok() -> void:
 		msg = c.why
 		return
 	msg = ""
-	match String(o.t):
-		"new":
-			_train_take("")
-		"up":
-			if tr_up:
-				_train_take("AB"[tr_ab])
-			else:
-				tr_up = true
-				tr_ab = 0
-		"pas":
-			_train_take("")
+	_train_take("AB"[tr_ab] if o.t == "up" else "")
 
 
 func _train_take(pick: String) -> void:

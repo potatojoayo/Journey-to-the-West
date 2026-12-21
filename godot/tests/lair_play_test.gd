@@ -22,10 +22,10 @@ func capture(key: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out.path_join(key+".png"))
 
-func press_space() -> void:
+func press_action(key: Key = KEY_SPACE) -> void:
 	var e := InputEventKey.new()
 	e.pressed = true
-	e.keycode = KEY_SPACE
+	e.keycode = key
 	room._unhandled_input(e)
 
 func approach() -> void:
@@ -58,7 +58,7 @@ func run() -> void:
 		room.place_player(outside)
 		room.facing = 1
 		var before := [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins]
-		press_space()
+		press_action(KEY_ENTER)
 		var site: int = room.lair.site
 		print("굴 ", site)
 		await capture("room"+str(site))
@@ -67,10 +67,10 @@ func run() -> void:
 		room.look._moved()
 		check(room.look_info(room.look.cell).has("hp"),"정찰")
 		room.set_look(false)
-		press_space()
+		press_action(KEY_KP_ENTER)
 		check(room.lair == null and room.player_cell == outside,"정찰 후 귀환")
 		room.facing = 1
-		press_space()
+		press_action()
 		await approach()
 		await capture("fight"+str(site))
 		var hero_hp: int = room.party[0].hp
@@ -79,7 +79,7 @@ func run() -> void:
 		check(room.lair == null and room.player_cell == outside and room.party[0].hp == hero_hp-3, "도망")
 		check(before == [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins], "바깥 상태 유지")
 		room.facing = 1
-		press_space()
+		press_action()
 		await approach()
 		var v: FightView = room.fight_view
 		var f: Fight = v.fight
@@ -132,13 +132,13 @@ func run() -> void:
 		room.place_player(room.Lair.ALTAR+Vector2i.DOWN)
 		room.facing = 1
 		room.party[0].hp = 10
-		press_space()
+		press_action()
 		check(room.lair.claimed,"보상 사용")
 		if room.ui.is_open():
 			room.ui.close()
 		room._leave_lair()
 		room.facing = 1
-		press_space()
+		press_action()
 		check(room.lair.cleared and room.lair.claimed,"재방문")
 		room._leave_lair()
 		room.party[0].hp = Items.max_hp(room.party[0])

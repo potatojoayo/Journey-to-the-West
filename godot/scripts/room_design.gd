@@ -3753,7 +3753,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return   # 싸우는 동안은 다시 짓기·새 던전·지도를 막는다
 	if lair != null:
 		if event is InputEventKey and event.pressed and not event.echo and fight_view == null:
-			if event.keycode == KEY_SPACE:
+			if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 				open_front()
 			elif event.keycode == KEY_ESCAPE and hop_t < 0.0:
 				_leave_lair()
@@ -3793,7 +3793,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				if in_map(player_cell) and hop_t < 0.0 and not full_map.visible:
 					start_fight()
-			KEY_SPACE:   # 앞의 궤짝·작은 함을 연다. 열 것이 없으면 여의봉을 휘두른다(싸우는 동안은 안 된다)
+			KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:   # 앞의 궤짝·작은 함을 연다. 열 것이 없으면 여의봉을 휘두른다(싸우는 동안은 안 된다)
 				if fight_view == null and not full_map.visible and not open_front():
 					swing()
 

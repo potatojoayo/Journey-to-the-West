@@ -1819,7 +1819,7 @@ func _gather_train(room) -> void:
 	room.room_pos = keep
 	room.doors = keep_doors
 	room.regenerate(room.seed_at(keep))
-	# 기술창: K로 열고, 배울 수 있는 첫 줄에 커서 · ↓로 이리오너라 · Space로 배운다 · Tab은 다음 창(캐릭터 → 기술 → 주머니)
+	# 기술창: K로 열고, 배울 수 있는 첫 줄에 커서 · ↓로 이리오너라 · Space로 상세를 연다 · Tab은 다음 창(캐릭터 → 기술 → 주머니)
 	room.ui.close()
 	var m: Dictionary = room.party[0]
 	m.sk = {"stretch": ""}
@@ -1838,9 +1838,15 @@ func _gather_train(room) -> void:
 	_key(room, KEY_LEFT)
 	var at_pull: Dictionary = sel_o.call()
 	_key(room, KEY_SPACE)
+	check("Space는 상세만 열고 재료를 쓰지 않는다", [room.ui.tr_up, m.acts, m.wis, room.mats], [true, [], 1, {"iron":1, "seal":1}])
+	_key(room, KEY_KP_ENTER)
 	var learned := [m.acts, m.on, int(m.wis), room.mats, room.ui.msg, sel_o.call()]
-	_key(room, KEY_SPACE)   # 이제 깨달음도 현철도 없다: 이리오너라(배운 기술 · 강화) 칸에서 Space면 까닭만
+	_key(room, KEY_SPACE)
+	check("배운 기술에서도 Space는 장착 버튼에 초점", [room.ui.tr_up, room.ui.tr_ab], [true, -1])
+	_key(room, KEY_DOWN)
+	_key(room, KEY_SPACE)
 	var why: String = room.ui.msg
+	_key(room, KEY_ESCAPE)
 	_key(room, KEY_ENTER)
 	var tog := [room.ui.tr_up, m.on.duplicate()]
 	_key(room, KEY_ESCAPE)
@@ -1864,7 +1870,7 @@ func _gather_train(room) -> void:
 	_key(room, KEY_SPACE)
 	tog.append(m.on.duplicate())
 	_key(room, KEY_ESCAPE)
-	check("기술창(K): 고유 기술 ↓ 이리오너라 → 바위 둔갑 ← 이리오너라 · Space로 배우고 다시 누르면 까닭",
+	check("기술창(K): 고유 기술 ↓ 이리오너라 → 바위 둔갑 ← 이리오너라 · Space로 상세, 숫자패드 Enter로 배우고 연마 시 부족한 재료 안내",
 		[opened, below_sig, at_rock, at_pull, learned, why],
 		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "pull"}, {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
 		[["pull"], ["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다 · 전투 3번 키", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
@@ -2615,7 +2621,7 @@ func _inventory(room) -> void:
 	var sv_mid: float = room.ui._right_rect(room.ui._origin()).position.x
 	var sv_btn: Dictionary = room.ui._reward_btns
 	var sv_keys := [sv_btn.has(KEY_ESCAPE) and sv_btn[KEY_ESCAPE].end.x <= sv_mid, sv_btn.has(KEY_TAB) and sv_btn[KEY_TAB].end.x <= sv_mid,
-		sv_btn.has(KEY_ENTER) and sv_btn[KEY_ENTER].position.x >= sv_mid, sv_btn.has(KEY_SPACE) and sv_btn[KEY_SPACE].position.x >= sv_mid]
+		not sv_btn.has(KEY_ENTER), sv_btn.has(KEY_SPACE) and sv_btn[KEY_SPACE].position.x >= sv_mid and sv_btn[KEY_SPACE].size.x > room.ui.HALF * 0.8]
 	var sv_click := InputEventMouseButton.new()
 	sv_click.button_index = MOUSE_BUTTON_LEFT
 	sv_click.pressed = true
@@ -2648,7 +2654,7 @@ func _inventory(room) -> void:
 	sv_t.sk = {"stretch": "B", "swing": "ABA", "rock": "BA", "pull": ""}
 	for id in ["swing", "stretch", "rock"]:
 		sv_r.append(room.ui.status_view.reach(sv_t, id).size())
-	check("상태창: 아래 키 줄 왼쪽 칸 Esc · Tab, 오른쪽 칸 Enter · Space · 조합표 칸을 누르면 고른다 · 주머니 줄을 누르면 고른다 / 범위 칸 수(휘두르기 8 · 여의봉 4 · 이리오너라 4 · 바위 0 → 큰 바퀴 24 · 굵은 봉 9 · 바위 8)",
+	check("상태창: 아래 키 줄 왼쪽 칸 Esc · Tab, 오른쪽 칸 Space / Enter 상세 하나 · 조합표 칸을 누르면 고른다 · 주머니 줄을 누르면 고른다 / 범위 칸 수(휘두르기 8 · 여의봉 4 · 이리오너라 4 · 바위 0 → 큰 바퀴 24 · 굵은 봉 9 · 바위 8)",
 		[sv_keys, sv_r], [[true, true, true, true, 0, "train", 1, "bag"], [8, 4, 4, 0, 24, 9, 8]])
 	# 주머니 창 소모품도 쓸 동료를 고른다: 체력이 가득한 동료는 건너뛰고, 고른 동료 하나만 낫는다 · 모두 못 쓰면 까닭만
 	room.bag.clear()
