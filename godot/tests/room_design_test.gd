@@ -2998,9 +2998,9 @@ func _skill_view(room) -> void:
 	_key(room, KEY_SPACE)
 	await _wait_idle(fv)
 	var cl: Array = f.allies().filter(func(u): return u.is_clone())
-	check("4 분신술: 칸을 하나씩 고른다(Space 세우기) → 둘을 고르면 선다(분신 그림은 손오공 그림, 체력 1/4)",
+	check("4 분신술: 칸을 하나씩 고른다(Space 세우기) → 둘을 고르면 선다(분신 그림은 손오공 그림, 체력 1/6)",
 		[hair_aim, one, cl.size(), cl.all(func(k): return fv.arts.has(k.id) and fv.arts[k.id].hero_tex != null), cl[0].max_hp if cl.size() > 0 else 0],
-		[["hair", true, ["Space 세우기", "Esc 취소"]], [1, 1], 2, true, h.max_hp / 4])
+		[["hair", true, ["Space 세우기", "Esc 취소"]], [1, 1], 2, true, h.max_hp / 6])
 	t = 0.0
 	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
 		await process_frame

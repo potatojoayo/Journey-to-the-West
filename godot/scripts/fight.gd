@@ -1320,7 +1320,7 @@ func _do_flurry(a: Act, e: Unit) -> void:
 			break
 
 
-## 분신술: 고른 빈 칸마다 분신(손오공 최대 체력의 1/4, 다음 턴이 지나면 사라진다, 이번 차례에는 못 움직인다)
+## 분신술: 고른 빈 칸마다 분신(손오공 최대 체력의 1/6, 다음 턴이 지나면 사라진다, 이번 차례에는 못 움직인다)
 func _do_hair(a: Act, cs: Array) -> void:
 	events.append({"e": "strike", "u": a.u.id, "t": -1, "kind": "hair", "dir": a.u.face, "at": a.u.cell})
 	for c in cs:
@@ -1334,7 +1334,7 @@ func spawn_clone(w: Unit, c: Vector2i, acted := true, plain := false) -> Unit:
 	k.ally = true
 	k.kind = "clone"
 	k.name = "털 분신"
-	k.hp = maxi(1, w.max_hp / 4)
+	k.hp = maxi(1, w.max_hp / 6)
 	k.max_hp = k.hp
 	k.atk = 0
 	k.move = 2

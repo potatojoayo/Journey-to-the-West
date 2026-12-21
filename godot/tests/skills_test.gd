@@ -184,9 +184,9 @@ func _actives() -> void:
 	f = _fight(Vector2i(5, 4), [["grunt", Vector2i(9, 4)]], {"hair": ""})
 	check("분신술: 둘을 세운다", f.use(f.hero(), "hair", [Vector2i(6, 4), Vector2i(5, 5)]), true)
 	var cl: Array = f.allies().filter(func(u): return u.is_clone())
-	check("분신술: 체력 7(30/4) · 이번 차례엔 못 움직임 · 2턴", [cl.size(), cl[0].hp, cl[0].acted, cl[0].life], [2, 7, true, 2])
+	check("분신술: 체력 5(30/6) · 이번 차례엔 못 움직임 · 2턴", [cl.size(), cl[0].hp, cl[0].acted, cl[0].life], [2, 5, true, 2])
 	f.end_player_turn()
-	check("분신술: 요괴는 분신을 먼저 친다", cl[0].hp < 7 or cl[1].hp < 7, true)
+	check("분신술: 요괴는 분신을 먼저 친다", cl[0].hp < 5 or cl[1].hp < 5, true)
 	check("분신술: 다음 아군 차례에 움직일 수 있다(이동 2)", [cl[0].acted if cl[0].alive() else false, f.reach(cl[0]).values().max() if cl[0].alive() else 2], [false, 2])
 	f.wait(f.hero())
 	for k in cl:
