@@ -486,7 +486,7 @@ static func reach(m: Dictionary, id: String) -> Array:
 			for c in Fight.ring(Vector2i.ZERO, r):
 				out.append(c)
 	match id:
-		"poke":
+		"poke", "flurry":
 			line.call(1, 1)
 		Skills.SIG:
 			var b := Skills.up(m, id, 1)
@@ -505,7 +505,7 @@ static func reach(m: Dictionary, id: String) -> Array:
 			line.call(2, 3 + (6 if Skills.up(m, id, 1) == "A" else 4))
 		"vault":
 			out.append(Vector2i(0, -1))
-			for i in range(1, (6 if Skills.up(m, id, 1) == "A" else 4) + 1):
+			for i in range(1, (6 if Skills.up(m, id, 1) == "B" else 4) + 1):
 				out.append(Vector2i(0, i))
 		"swing", "stomp":
 			rings.call(2 if Skills.up(m, id, 3) == "A" else 1)

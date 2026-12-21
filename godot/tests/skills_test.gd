@@ -1,5 +1,5 @@
 extends SceneTree
-## 손오공 스킬 규칙(fight.gd · skills.gd): 여의봉 늘리기 강화 · 액티브 12종 · 패시브 11종 · 레벨업 후보·배우기.
+## 손오공 기술 전투 판정과 미리보기, 조합·연마·장착, 시작 자원과 레벨업.
 ## godot --headless --path . --script res://tests/skills_test.gd
 
 var fails := 0
@@ -79,6 +79,7 @@ func _ev(f: Fight) -> Array:
 
 func _initialize() -> void:
 	_sig()
+	_flurry()
 	_actives()
 	_actives2()
 	_passives()
@@ -108,13 +109,52 @@ func _sig() -> void:
 	f.stretch(f.hero(), Vector2i.RIGHT)
 	check("늘리기 2B 정수리 깨기: 기절한 요괴 2+4", f.units[1].hp, 3)
 
-	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(3, 4)]], {"stretch": "AAA"}, [], 9)
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(3, 4)], ["dummy", Vector2i(5, 4)], ["dummy", Vector2i(7, 4)]], {"stretch": "AAA"}, [], 9)
 	f.stretch(f.hero(), Vector2i.RIGHT)
-	check("늘리기 3A 손에 익다: 쿨타임 2", f.hero().cool, 2)
+	check("몰아붙이기 연쇄 충돌", [f.units[1].cell.x, f.units[2].cell.x, f.units[3].cell.x, f.units[2].hp, f.units[2].bleed, f.units[3].stun, f.hero().cool], [6, 7, 8, 7, 2, 1, 3])
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(3, 4)]], {"stretch": "AAB"}, [], 9)
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("눌러 두기 빈 땅 기절", [f.units[1].stun, f.units[1].hp], [1, 7])
 
-	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(3, 4)], ["dummy", Vector2i(5, 4)]], {"stretch": "AAB"}, [], 9)
-	f.stretch(f.hero(), Vector2i.RIGHT)
-	check("늘리기 3B 혼절시키기: 부딪힌 둘 다 기절 2", [f.units[1].stun, f.units[2].stun], [2, 2])
+
+func _flurry() -> void:
+	var h := Vector2i(5, 4)
+	var t := Vector2i(6, 4)
+	var f := _fight(h, [["dummy", t], ["dummy", h + Vector2i.ONE]], {"flurry": ""}, [], 12)
+	check("난타 인접 직선만", f.skill_opts(f.hero(), "flurry"), [t])
+	var pre := f.preview("flurry", t)
+	check("난타 미리보기", [pre[1].hp, pre[1].cell.x, f.preview_hero.x, f.hero().cell, f.preview_path.has(Vector2i(9,4))], [9,9,8,h,true])
+	f.use(f.hero(), "flurry", t)
+	check("난타 따라붙기", [f.hero().cell.x, f.units[1].cell.x, f.units[1].hp, f.hero().cds.flurry], [8,9,9,3])
+	f = _fight(h, [["dummy", t], ["dummy", t + Vector2i.DOWN]], {"flurry": "AA"}, [], 1)
+	f.use(f.hero(), "flurry", t)
+	check("본보기와 잔상, 사망 즉시 종료", [_ev(f).count("strike"), f.units[2].frail, f.unit_at(h).is_clone()], [1,2,true])
+	f = _fight(h, [["dummy", t]], {"flurry": "AB"}, [], 12, Board.new(14,9,[t + Vector2i.RIGHT]))
+	f.use(f.hero(), "flurry", t)
+	check("벽에 세 번 충돌하면 혼절", [f.hero().cell, f.units[1].stun, f.units[1].hp], [h,2,6])
+	f = _fight(h, [["dummy", t]], {"flurry": "ABA"}, [], 12)
+	f.units[1].stun = 1
+	f.use(f.hero(), "flurry", t)
+	check("모진 매 매번 +1, 기존 기절은 유지", [f.units[1].hp, f.units[1].stun], [6,1])
+	f = _fight(h, [["dummy", t], ["dummy", h + Vector2i.LEFT]], {"flurry": "BA"}, [], 12)
+	f.use(f.hero(), "flurry", t)
+	check("끌며 치기와 잔상", [f.hero().cell.x, f.units[1].cell.x, f.units[2].cell.x, f.unit_at(t).is_clone()], [2,3,1,true])
+	f = _fight(h, [["dummy", t]], {"flurry": "BBB"}, [], 12)
+	f.use(f.hero(), "flurry", t)
+	check("두 번 당긴 뒤 5칸째까지 민다", [f.hero().cell.x, f.units[1].cell.x, f.units[1].stun], [3,8,1])
+	f = _fight(h, [["dummy", t]], {"flurry": "B"}, [], 12, Board.new(14,9,[h + Vector2i.LEFT]))
+	f.use(f.hero(), "flurry", t)
+	check("물러날 수 없으면 오공과 충돌", [f.hero().hp, f.units[1].hp, f.hero().cell], [30,6,h])
+	f = _fight(h, [["dummy", t]], {"flurry": ""}, [], 12)
+	var clone := f.spawn_clone(f.hero(), t + Vector2i.RIGHT, true, true)
+	var hp := clone.hp
+	f.use(f.hero(), "flurry", t)
+	check("분신이 길을 막아도 분신은 무사", [f.units[1].hp, clone.hp, clone.stun], [6,hp,0])
+	var board := Board.new()
+	board.deep[t + Vector2i.RIGHT] = true
+	f = _fight(h, [["dummy", t]], {"flurry": "AB"}, [], 12, board)
+	f.use(f.hero(), "flurry", t)
+	check("깊은 물에서 연타 정지", [f.units[1].hp, f.units[1].stun, _ev(f).count("strike")], [11,0,1])
 
 
 # ---------- 액티브 ----------
@@ -126,22 +166,17 @@ func _actives() -> void:
 	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(6, 4)]], {"swing": "A"}, [], 9)
 	f.use(f.hero(), "swing", Vector2i(5, 4))
 	check("휘두르기 1A 날려 버리기: 2칸", f.units[1].cell, Vector2i(8, 4))
-	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(6, 4)]], {"swing": "B"}, [], 9)
-	f.use(f.hero(), "swing", Vector2i(5, 4))
-	check("휘두르기 1B 묵직하게: 4 피해, 안 민다", [f.units[1].hp, f.units[1].cell], [5, Vector2i(6, 4)])
-	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(8, 4)]], {"swing": "BA"}, [], 9)
-	check("휘두르기 2A 뛰어들어: 2칸 안 빈 칸이 후보", f.skill_opts(f.hero(), "swing").has(Vector2i(7, 4)), true)
-	f.use(f.hero(), "swing", Vector2i(7, 4))
-	check("휘두르기 2A: (7,4)로 뛰어 휘두른다", [f.hero().cell, f.units[1].hp], [Vector2i(7, 4), 5])
-	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(7, 4)], ["dummy", Vector2i(7, 6)]], {"swing": "AB"}, [], 9)
-	f.use(f.hero(), "swing", Vector2i(5, 4))
-	check("휘두르기 2B 휘감아 치기: 바깥 한 바퀴를 1칸 끌어와 치고(1A) 2칸 날린다", [f.units[1].cell, f.units[1].hp, f.units[2].cell], [Vector2i(8, 4), 7, Vector2i(8, 7)])
-	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(7, 6)]], {"swing": "BAA"}, [], 9)
-	f.use(f.hero(), "swing", Vector2i(5, 4))
-	check("휘두르기 3A 큰 바퀴: 2칸 떨어진 요괴도", f.units[1].hp, 5)
-	f = _fight(Vector2i(5, 4), [["grunt", Vector2i(6, 4)], ["grunt", Vector2i(4, 4)]], {"swing": "BAB"})
-	f.use(f.hero(), "swing", Vector2i(5, 4))
-	check("휘두르기 3B 피바람: 둘 쓰러뜨리면 쿨타임 1", [f.foes().size(), f.hero().cds.swing], [0, 1])
+	var center := Vector2i(5, 4)
+	f = _fight(center, [["dummy", Vector2i(6, 4)]], {"swing": "BAB"}, [], 9)
+	check("휘두르기 자신만", f.skill_opts(f.hero(), "swing"), [center])
+	f.use(f.hero(), "swing", center)
+	check("눌러 치기 · 골병 · 한 바퀴 더", [f.units[1].cell.x, f.units[1].hp, f.units[1].frail, f.hero().cds.swing], [6,4,2,3])
+	f = _fight(center, [["dummy", Vector2i(6, 4)], ["dummy", Vector2i(7, 4)]], {"swing": "ABA"}, [], 9)
+	f.units[1].weak = 2
+	f.units[2].weak = 2
+	f.units[2].stun = 1
+	f.use(f.hero(), "swing", center)
+	check("큰 원 바깥부터 · 깨진 균형 한 번씩", [f.units[1].cell.x, f.units[2].cell.x, f.units[1].hp, f.units[2].hp], [8,9,5,5])
 
 	# 털 분신
 	f = _fight(Vector2i(5, 4), [["grunt", Vector2i(9, 4)]], {"hair": ""})
@@ -195,7 +230,7 @@ func _actives() -> void:
 	check("넘기기: 반대편 4칸이 후보", [f.skill_opts(f.hero(), "vault").has(Vector2i(9, 4)), f.skill_opts(f.hero(), "vault").has(Vector2i(10, 4))], [true, false])
 	f.use(f.hero(), "vault", Vector2i(8, 4))
 	check("넘기기: 2 피해, (8,4)까지, 빈 칸이라도 패대기(충돌 1 + 기절)", [f.units[1].cell, f.units[1].hp, f.units[1].stun], [Vector2i(8, 4), 6, 1])
-	for upgrade in ["", "A"]:
+	for upgrade in ["", "A", "B"]:
 		for distance in [1, 3]:
 			var wall := Vector2i(5 + distance, 4)
 			f = _fight(Vector2i(5, 4), [["dummy", Vector2i(4, 4)]], {"vault": upgrade}, [], 9, Board.new(14, 9, [wall]))
@@ -204,8 +239,17 @@ func _actives() -> void:
 			check("넘기기: 벽 너머 사용 거부", f.use(f.hero(), "vault", wall + Vector2i.RIGHT), false)
 			check("넘기기: 벽 선택 시 충돌", [f.use(f.hero(), "vault", wall), f.units[1].stun, f.units[1].hp], [true, 1, 6])
 	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(4, 4)], ["dummy", Vector2i(7, 4)], ["dummy", Vector2i(6, 5)]], {"vault": "BAB"}, [], 9)
+	f.units[1].frail = 2
 	f.use(f.hero(), "vault", Vector2i(9, 4))
-	check("넘기기 1B 4 피해 · 막히면 거기서 부딪힘 · 2A 충격파 · 3B 여파(상하좌우 2 피해, 특성으로 밀린다)", [f.units[1].cell, f.units[1].hp, f.units[2].hp, f.units[2].stun, f.units[3].stun, f.units[3].hp, f.units[3].cell], [Vector2i(6, 4), 4, 6, 1, 1, 7, Vector2i(7, 6)])
+	check("땅울림 중복 없음 · 실제 착지 거리 · 혼절", [f.units[1].cell.x, f.units[1].hp, f.units[2].hp, f.units[2].stun, f.units[3].hp], [6,4,8,2,8])
+	check("땅울림만 맞으면 일반 기절", f.units[3].stun, 1)
+	f = _fight(Vector2i(5,4), [["dummy", Vector2i(4,4)], ["dummy", Vector2i(6,4)], ["dummy", Vector2i(8,4)]], {"vault":"AB"}, [], 9)
+	f.use(f.hero(), "vault", Vector2i(9,4))
+	check("구슬치기 연쇄와 마지막 패대기 · 출혈은 처음만", [f.units[1].bleed, f.units[2].cell.x, f.units[2].bleed, f.units[3].cell.x, f.units[3].hp], [2,7,0,9,7])
+	f = _fight(Vector2i(5,4), [["dummy", Vector2i(4,4)], ["dummy", Vector2i(13,6)]], {"vault":"BBA"}, [], 9)
+	f.units[1].stun = 1
+	f.use(f.hero(), "vault", Vector2i(11,4))
+	check("멀리 던지기 · 바닥에 갈기 · 한곳에 모아", [f.units[1].hp, f.units[1].bleed, f.units[2].cell], [4,3,Vector2i(12,5)])
 
 	# 근두운 박치기
 	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(5, 4)]], {"ram": ""}, [], 9)
@@ -339,6 +383,16 @@ func _actives2() -> void:
 
 # ---------- 패시브 ----------
 func _passives() -> void:
+	var pair := _fight(Vector2i(5,4), [["dummy", Vector2i(6,4)], ["dummy", Vector2i(7,4)]], {}, ["tangle"], 12)
+	pair.units[1].atk = 5
+	pair.poke(pair.hero(), pair.units[1])
+	check("뒤엉키기 두 적 약화, 공격력 내림", [pair.units[1].weak, pair.units[2].weak, pair.est_dmg(pair.units[1], pair.hero(), Vector2i(6,4))], [2,2,3])
+	pair._debuff_tick(pair.units[1])
+	pair._debuff_tick(pair.units[1])
+	check("약화 해제", pair.est_dmg(pair.units[1], pair.hero(), Vector2i(6,4)), 5)
+	pair = _fight(Vector2i(5,4), [["dummy", Vector2i(4,4)]], {"vault":""}, ["tangle"], 12)
+	pair.use(pair.hero(), "vault", Vector2i(7,4))
+	check("빈 땅 패대기는 뒤엉키지 않음", pair.units[1].weak, 0)
 	var f := _fight(Vector2i(2, 4), [["dummy", Vector2i(3, 4)]], {}, ["hardpoke"], 9)
 	f.poke(f.hero(), f.units[1])
 	check("힘껏 찌르기: 2칸", f.units[1].cell, Vector2i(5, 4))
@@ -393,31 +447,50 @@ func _passives() -> void:
 
 
 # ---------- 깨달음과 재료(기술창) ----------
+## 모든 극의 조합에서 겨누기와 실제 사용의 위치·피해가 같은지 비교한다.
+func _staff_preview() -> void:
+	var h := Vector2i(5,4)
+	var targets := {"pull": Vector2i(9,4), "vault": Vector2i(9,4), "swing": h, "flurry": Vector2i(6,4), "stretch": Vector2i.RIGHT}
+	var foes := [["dummy", Vector2i(4,4)], ["dummy", Vector2i(6,4)], ["dummy", Vector2i(9,4)], ["dummy", Vector2i(7,5)]]
+	for id in targets:
+		for path in ["AAA", "AAB", "ABA", "ABB", "BAA", "BAB", "BBA", "BBB"]:
+			var f := _fight(h, foes, {id: path}, ["tangle"], 20)
+			var pre := f.preview(id, targets[id])
+			var same := not pre.is_empty() and f.use(f.hero(), id, targets[id])
+			for e in f.foes():
+				var dest := Vector2i(foes[e.id - 1][1])
+				var p: Dictionary = pre.get(e.id, {"hp":20, "cell":dest})
+				same = same and e.hp == p.hp and e.cell == p.cell
+			check(id + " " + path + " 미리보기", [same, f.hero().cell], [true, f.preview_hero])
+
+
 func _staff_training() -> void:
 	var room := RoomDesign.new()
-	room.staff_training = true
 	for branch in ["A", "B"]:
 		room._start_party()
 		var m: Dictionary = room.party[0]
-		check("여의봉 시험 시작", [m.sk, m.wis, room.mats], [{"stretch": ""}, 11, {"iron": 20, "seal": 1, "feather": 1}])
-		for id in ["pull", "vault", "stretch"]:
+		check("시작과 재시작은 고유기만", [m.sk, m.acts, m.on, m.pas, m.wis, room.mats], [{"stretch": ""}, [], [], [], 0, {}])
+		m.wis = 19
+		room.mats = {"iron":34, "seal":1, "feather":1, "leaf":1, "fang":1}
+		for id in ["pull", "vault", "swing", "flurry", "stretch"]:
 			if id != "stretch":
 				check(id + " 습득", Skills.train(m, room.mats, {"t":"new", "id":id}), true)
 			for stage in range(1, 4):
 				var ok := Skills.train(m, room.mats, {"t":"up", "id":id}, branch)
 				check(id + " " + branch + str(stage), [ok, Skills.level(m, id)], [true, stage])
-		check("세 기술 극의까지 모두 사용", [m.wis, room.mats], [0, {"iron":0, "seal":0, "feather":0}])
+		check("다섯 기술 극의까지 모두 사용", [m.wis, room.mats], [0, {"iron":0, "seal":0, "feather":0, "leaf":0, "fang":0}])
 	room.free()
 
 
 func _levelup() -> void:
 	_staff_training()
+	_staff_preview()
 	var m := RoomDesign.new_member("wukong")
 	check("처음 배운 것: 고유 기술만 · 켠 액티브 없음 · 시작 깨달음 0(재료는 없다)", [m.sk, m.acts, m.on, m.pas, m.wis], [{"stretch": ""}, [], [], [], 0])
-	check("조합표: 액티브 열둘(주재료 셋 × 부재료 넷) · 패시브 열둘, 게임에 있는 것은 액티브 일곱 · 패시브 아홉",
+	check("조합표: 액티브 열둘(주재료 셋 × 부재료 넷) · 패시브 열둘, 게임에 있는 것은 액티브 여덟 · 패시브 열",
 		[Skills.grid_list().size(), Skills.PAS_COST.size(),
 		Skills.grid_list().filter(func(r): return Skills.DEFS.has(r[0])).size(), Skills.PAS_COST.filter(func(p): return Skills.PASSIVES.has(p[0])).size()],
-		[12, 12, 7, 9])
+		[12, 12, 8, 10])
 	var mats := {}
 	var pull := {"t": "new", "id": "pull"}
 	check("이리오너라는 현철 + 부적, 재료가 없으면 못 배운다(둘 모자람)", [Skills.cost_of(m, pull), Skills.check(m, mats, pull).state], [["iron", "seal"], "short"])

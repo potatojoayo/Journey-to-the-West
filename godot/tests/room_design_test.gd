@@ -64,7 +64,6 @@ func _fi(room, c: Vector2i) -> int:   # 탐색 어둠: 칸 가운데 반 칸 번
 
 func _run() -> void:
 	var room = load("res://scenes/room_design.tscn").instantiate()
-	room.staff_training = false  # 일반 시작 자원으로 검증
 	room.dungeon_seed = 85   # 시험용 던전: 첫 방 문이 오른쪽·왼쪽·아래(첫 방은 room_seed 7 그대로)
 	room.enc_on = false      # 걷기·방 시험 중에는 숨은 요괴가 나오지 않게(숨은 요괴는 맨 끝에서 따로 본다)
 	root.add_child(room)
@@ -1914,7 +1913,7 @@ func _gather_train(room) -> void:
 	_key(room, KEY_D)
 	nav += [room.ui.on_tab, sel_o.call().id, room.ui.mode]
 	check("기술창 이동: 이리오너라 ↓ 여의봉 넘기기 · 휘두르기 · 난타 · ↓ 패시브에서 가장 가까운 노려 찌르기 · ↑ 난타 · ↑↑↑↑ 고유 기술 · ↑ 그대로 · ← 책갈피 · → 고유 기술로",
-		nav, ["vault", "swing", "난타", "aimpoke", "난타", "stretch", false, false, true, false, "stretch", "train"])
+		nav, ["vault", "swing", "flurry", "aimpoke", "flurry", "stretch", false, false, true, false, "stretch", "train"])
 	# 연마 가지: 고유 기술에서 Space면 가지로(다음 경지 A에 커서) · → B · ↑↓도 · Esc 돌아가기 · 다시 Space → → Space면 소성 B
 	m.wis = 1
 	room.mats = {"iron": 1}

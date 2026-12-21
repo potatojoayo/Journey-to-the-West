@@ -24,7 +24,6 @@ func run() -> void:
 	check(orders.size() == 6, "여섯 가지 배치")
 	dg.free()
 	var room = load("res://scenes/room_design.tscn").instantiate()
-	room.staff_training = false  # 일반 시작 자원으로 검증
 	room.dungeon_seed = 85
 	room.enc_on = false
 	root.add_child(room)

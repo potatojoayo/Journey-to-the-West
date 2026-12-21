@@ -123,6 +123,7 @@ const READY_ICON := ["..7..", ".777.", "77477", ".777.", "..7.."]   # 기술 준
 const ROLL_T := 0.07            # 구르기: 한 칸 굴러가는 시간
 const POUNCE_T := 0.24          # 덮치기: 뛰어넘는 시간
 const POUNCE_LIFT := 14.0       # 덮치기: 가장 높이 뜬 도트
+const WEAK_ICON := ["..4..", "..4..", "4.4.4", ".444.", "..4.."]
 const FRAIL_ICON := ["..5..", ".55..", "..55.", ".55..", "..5.."]   # 취약: 금 간 자국
 const ROCK_ICON := [".555.", "55555", "55455", "55555", ".555."]    # 바위 둔갑
 const CHASE_HOPS := 2           # 추격이 붙을 때 제자리 콩콩 수
@@ -438,6 +439,9 @@ static func skill_rows(id: String) -> Array:
 					r += "." if c.a < 0.5 else str(int(round(c.r * 7.0)))
 				rows.append(r)
 			_skill_icons[SKILL_ICON_ORDER[i]] = rows
+		_skill_icons["flurry"] = ["..7..7.", ".75.75.", "75.75.7", "5.75.75", "..5.75.", "....5..", "......."]
+		_skill_icons["pull"] = ["....77.", "...7..7", "......7", ".7...75", "755555.", ".7.....", "......."]
+		_skill_icons["vault"] = ["..777..", ".7...7.", "7....57", "7...555", ".......", ".55..7.", ".55.777"]
 	return _skill_icons.get(ICON_ALIAS.get(id, id), [])
 
 
@@ -787,6 +791,12 @@ func _play(evs: Array) -> void:
 				if arts.has(u.id):
 					arts[u.id].burn = u.burn
 				await _wait(0.1)
+			"weak", "weak_out":
+				if arts.has(u.id):
+					arts[u.id].weak = u.weak
+				if ev.e == "weak":
+					word_layer.add(_head(u) + Vector2(0, -6), "약화 %d" % ev.n, "", 4)
+					await _wait(0.1)
 			"frail":
 				word_layer.add(_head(u) + Vector2(0, -6), "취약 %d" % ev.n, "", 5)
 				if arts.has(u.id):
@@ -842,6 +852,7 @@ func _sync() -> void:
 		a.bleed = u.bleed
 		a.burn = u.burn
 		a.torn = u.torn
+		a.weak = u.weak
 		a.frail = u.frail
 		a.hp = u.hp
 		a.stun = 2 if u.stun > 0 else (1 if u.hold > 0 else 0)
@@ -958,6 +969,8 @@ func _walk_foe(u: Fight.Unit, path: Array) -> void:
 
 func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 	var d: Vector2i = ev.dir
+	if ev.kind in ["flurry", "swing"]:
+		_struck.clear()   # 연타는 타격마다 닿는 순간을 따로 보여 준다
 	hit_kind = String(ev.kind) if u.ally else "foe"
 	hit_from = _body(u)
 	if u.ally and not u.is_clone():
@@ -1795,6 +1808,8 @@ func _refresh() -> void:
 			st += " · 화상 %d" % o.burn
 		if o.torn > 0:
 			st += " · 찢어진 상처 %d" % o.torn
+		if o.weak > 0:
+			st += " · 약화 %d(공격력 -25%%)" % o.weak
 		if o.frail > 0:
 			st += " · 취약 %d(받는 피해 +25%%)" % o.frail
 		info.text = "%s  체력 %d/%d · 공격 %d%s · 이동 %d%s%s%s" % [o.name, o.hp, o.max_hp, o.atk, " · 방어 %d" % o.def if o.def > 0 else "", fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "",
@@ -2597,6 +2612,9 @@ class Marks extends Node2D:
 				var arg = v.aim_dir if dir_aim else (v.aim_sel + [v.aim_arg] if v.aim == "hair" else v.aim_arg)
 				for c in f.skill_area(h, v.aim, arg):
 					cells[c] = true
+			if v.aim == "flurry":
+				for c in f.preview_path:
+					cells[c] = true
 			if v.aim == "vault":   # 넘길 수 있는 나머지 칸도 붉은 격자로 표시하고, 선택한 경로는 진하게 유지
 				var landings := {}
 				for c in v.aim_opts:
@@ -3220,6 +3238,7 @@ class FoeArt extends Node2D:
 	var bleed := 0             # 출혈 · 화상 · 찢어진 상처(발밑 표시)
 	var burn := 0
 	var torn := 0
+	var weak := 0
 	var frail := 0             # 취약 남은 차례(발밑 표시)
 	var hero_tex: Texture2D    # 털 분신이면 손오공 그림(옅게)
 	var sink := 0.0            # 물에 잠긴 몫(SINK_T 동안 0 ↔ 1)
@@ -3306,7 +3325,8 @@ class FoeArt extends Node2D:
 		var on := 0.0 if gone or drop > 0.5 else 1.0
 		return [[FightView.READY_ICON, ab_a], [FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a], [FightView.chase_badge_rows(chase_n), chase_a],
 			[FightView.icon_badge_rows(FightView.BLEED_ICON, bleed, "6"), on], [FightView.icon_badge_rows(FightView.BURN_ICON, burn, "7"), on],
-			[FightView.icon_badge_rows(FightView.TORN_ICON, torn, "6"), on], [FightView.icon_badge_rows(FightView.FRAIL_ICON, frail, "5"), on]]
+			[FightView.icon_badge_rows(FightView.TORN_ICON, torn, "6"), on], [FightView.icon_badge_rows(FightView.FRAIL_ICON, frail, "5"), on],
+			[FightView.icon_badge_rows(FightView.WEAK_ICON, weak, "4"), on]]
 
 	func _process(delta: float) -> void:
 		idle_t += delta

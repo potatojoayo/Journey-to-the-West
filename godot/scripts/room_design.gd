@@ -281,7 +281,6 @@ var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 칸 모서리,
 var open_btn: HudButton         # 그 왼쪽 Space 버튼: 앞에 열 것이 있으면 '열기' 글, 아니면 공격 그림(오른쪽 위로 뻗은 칼), 그 밑에 Space 키
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
-@export var staff_training := false  # 여의봉 세 기술을 직접 배우고 극의까지 연마하는 시험용
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
 var sliding := false            # 옆 방으로 넘어가는 중(조작을 받지 않는다)
 var slide_cam: Camera2D         # 넘어가는 동안 쓰는 카메라(한계 없이 옛 화면 자리 → 새 방 화면 자리)
@@ -2623,10 +2622,6 @@ static func xp_need(lv: int) -> int:
 func _start_party() -> void:
 	party = [new_member("wukong")]
 	mats.clear()
-	if staff_training:
-		# 이리오너라·넘기기 습득 2회 + 고유 기술 포함 3종 × 3단계 강화
-		party[0].wis = 2 + 3 * 3
-		mats = {"iron": 2 + 3 * (1 + 2 + 3), "seal": 1, "feather": 1}
 
 
 ## 새 파티원(Lv 1, 체력 가득, 깨달음 0, 재료 없음)
