@@ -1404,7 +1404,7 @@ func _encounters(room) -> void:
 	room._landed()
 	var s0 = room.hunt_arts[0]
 	var sh2 = room.hunt_arts[1]
-	check("10걸음째에 그림자 둘이 나타나고 처음 한 번 알려 준다", [early, room.SHADE_N, room.shades().size(), room.bubbles.lines_of("lead").any(func(l): return l.begins_with("그림자가 떠돈다"))], [true, 2, 2, true])
+	check("10걸음째에 그림자 둘이 안내 없이 나타난다", [early, room.SHADE_N, room.shades().size(), room.bubbles.lines_of("lead").any(func(l): return l.begins_with("그림자가 떠돈다"))], [true, 2, 2, false])
 	if s0 == null or sh2 == null:
 		return
 	var sd: Dictionary = room._hunt_distances()
@@ -1535,6 +1535,7 @@ func _encounters(room) -> void:
 		var turned := [room._start_hop(-hd), room.player_cell == s1.cell + hd, room.facing == room.DIRS.find(-hd), room.fight_view == null]
 		check("그림자 쪽으로 누르면 걷지 않고 돌아서기만 한다(찔러 쫓아낼 수 있게)", turned, [false, true, true, true])
 		var in_front: bool = room.shade_in_front()
+		check("그림자 앞에서 Space 말풍선 없음", room.action_hint(), "")
 		var wins0: int = room.chapter_wins
 		_key(room, KEY_SPACE)
 		var sts: Array = room.world.get_children().filter(func(n): return n is RoomDesign.StaffArt)
@@ -1583,9 +1584,13 @@ func _encounters(room) -> void:
 
 	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 +2 → 3단계 넷), 이기면 할 일 끝, 경험치 ×1.5
 	room.room_type[room.room_pos] = "elite"
+	room.icon_known.erase(room.room_pos)
 	room.room_todo[room.room_pos] = true
 	room.start_fight()
 	fv = room.fight_view
+	for atlas in [room.room_map, room.full_map]:
+		var crown: Dictionary = atlas.look(room.room_pos)
+		check("정예 첫 조우 즉시 탐색률과 관계없이 금관 표시", [crown.icon, crown.dim, crown.frame], ["elite", false, 4])
 	var el := [room.fight_elite, room.fight_stage, fv.fight.foes().size(), fv.fight.foes()[0].name.begins_with("정예"), room.room_met.has(room.room_pos), room.chapter_wins]
 	t = 0.0
 	while fv.busy and t < 5.0:
@@ -1597,6 +1602,9 @@ func _encounters(room) -> void:
 	for i in room.HUNT_WAIT:
 		room._landed()
 	check("정예도 1승. 4번째 승리 보상은 전투 시작 기준, 다음 무리부터 전역 2단계", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1, room.chapter_wins, room.chapter_stage(), room.yogi, room.shades().map(func(s): return s.pack.size())], [true, 3, 4, true, true, 3, false, 68, 4, 2, 1, [4, 4]])
+	for atlas in [room.room_map, room.full_map]:
+		var cleared: Dictionary = atlas.look(room.room_pos)
+		check("정예 처치 뒤 두 지도에 흐린 금관 유지", [cleared.icon, cleared.dim], ["elite", true])
 	var sf = room.hunt_arts[1]
 	room.start_fight(sf)
 	check("정예 처치 후에는 일반 무리만(닿은 그림자의 무리)", [room.fight_stage, room.fight_elite, room.fight_view.fight.foes().map(func(u): return u.kind) == sf.pack], [2, false, true])

@@ -196,6 +196,7 @@ var lantern_sprites: Array[Sprite2D] = []   # 석등 그림(불 켜짐·꺼짐�
 var tall := {}                # 긴풀 칸 → 모양(0·1). 지나갈 수 있다
 var sun: Node2D               # 낮 햇빛(빛줄기·먼지·눈부심). 요기가 짙어지면 사라진다
 var tall_sprites := {}        # 긴풀 칸 → 그림(TallGrass)
+var interaction_light: Node2D
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
 var flash_lights: Array = []       # 잠깐 켜지는 빛(전투 타격 섬광, FightView.Shine이 매 프레임 채운다): Vector4(x, y, 반경, 세기)
 var room_pos := Vector2i.ZERO   # 세계 격자에서 이 방 자리(옆 방은 문 쪽으로 한 칸)
@@ -1267,6 +1268,8 @@ func _build_props() -> void:
 	_place_flowers()
 	_build_fog()
 	_build_sun()
+	interaction_light = preload("res://scripts/interaction_light.gd").new(self)
+	add_child(interaction_light)
 
 
 ## 낮 햇빛: 방과 둘레 숲을 덮는 사각형 하나에 sunlight.gdshader(더하기). 숲 어둠 막(z 5) 아래, 나무·손오공 위(z 4)
@@ -2417,10 +2420,7 @@ func _front_action() -> String:
 func action_hint() -> String:
 	if fight_view != null or starting_fight or sliding or hop_t >= 0.0 or thrusting or ui_blocking() or full_map.visible:
 		return ""
-	var action := _front_action()
-	if action.is_empty() and lair == null and swing_t <= 0.0 and shade_in_front():
-		return "그림자 찌르기"
-	return action
+	return _front_action()
 
 
 ## Space: 바라보는 칸(손오공 앞)의 궤짝·작은 함을 연다. 없으면 아무 일도 없다
@@ -2706,7 +2706,6 @@ func new_dungeon(seed_: int) -> void:
 	yogi = 0
 	hunt_cells.clear()
 	hunt_at.clear()
-	shade_told = false
 	steps = 0
 	last_fight = -1000000
 	icon_known.clear()
@@ -2764,7 +2763,6 @@ var hunt_at := {}         # 첫 승리를 거둔 방 → 그림자마다 (다시
 var hunt_arts: Array = [] # 지금 방의 떠도는 그림자(자리 번호 HuntArt.slot마다, 없으면 null)
 var fight_shade := -1     # 지금 싸우는 그림자의 자리 번호(그림자와 싸우는 게 아니면 -1)
 var shade_rng := RandomNumberGenerator.new()
-var shade_told := false   # 그림자를 처음 봤을 때 한 번 알려 준다
 var swing_t := 0.0        # 휘두르는 중(남은 초). 이 동안은 다시 못 휘두른다
 var swing_wait := false   # 뛰는 중에 누른 찌르기: 칸에 내려앉으면 바로 찌른다(서서 찌르는 것과 같은 모습)
 var thrusting := false    # 밖에서 찌르는 모션 중(_thrust): 이 동안은 다음 칸으로 뛰지 않는다
@@ -2977,9 +2975,6 @@ func _landed() -> void:
 		for i in SHADE_N:
 			if i < hunt_arts.size() and hunt_arts[i] == null and steps >= int(hunt_at[room_pos][i]):
 				_spawn_shade(i)
-				if hunt_arts[i] != null and not shade_told:
-					shade_told = true
-					bubbles.say("lead", [[["그림자가 떠돈다… 닿으면 싸운다. 바로 앞에서 Space로 찌르면 사라진다."], "", 6]])
 		var s := shade_at(player_cell)
 		if s != null:
 			start_fight(s)
@@ -3151,6 +3146,8 @@ func start_fight(shade: HuntArt = null) -> void:
 	fight_stage = stage + (ELITE_UP if elite else 0)
 	if elite:
 		room_met[room_pos] = true
+		icon_known[room_pos] = true   # 정예와 마주치면 탐색률과 관계없이 금관을 표시한다
+		room_map.queue_redraw()
 	held.clear()
 	queued = Vector2i.ZERO
 	if full_map.visible:
@@ -4643,7 +4640,7 @@ class TallGrass extends Sprite2D:
 ## 두 배 도트(MAP_SCALE). 전체 지도(full, M)는 화면 대부분을 덮는 판(panel)에 네 배 도트로, 가운데(view)를 방향키로 민다(판 가장자리는 잘라 그린다).
 ##  - 처음엔 시작방만, 가 본 방에서 문으로 이어진 안 가 본 방은 짙은 1번 '?'
 ##  - 방 정체가 드러나면(icon_known: 방 물건을 보거나 물건 없는 방을 다 둘러봄, 보스방은 들어설 때. 시작방은 처음부터) 그 방 종류 기호(7×7 ICON)가 붙는다:
-##    시작방(절)·보물(상자)·상인(엽전)·쉼터(모닥불)·사건(두루마리)·정예(칼)·보스(요괴 탈). 가 봤지만 아직 정체를 모르는 방은 점 셋(덜 뒤짐, 2번).
+##    시작방(절)·보물(상자)·상인(엽전)·쉼터(모닥불)·사건(두루마리)·정예(금관)·보스(요괴 탈). 가 봤지만 아직 정체를 모르는 방은 점 셋(덜 뒤짐, 2번).
 ##    들판은 기호 없는 빈칸, 정예방은 정예와 싸우기 전에는 들판처럼 보인다
 ##  - 할 일이 남은 방(room_todo)은 제 색 기호에 그늘 쪽 2번 테두리(밝게), 끝난 방은 기호·테두리 모두 짙은 1번(흐리게)
 ##  - 중간보스 굴이 있는 들판 방은 굴 입구를 보면 칸 오른쪽 위에 작은 굴 입구('중' 표시, 흙길 5번)
@@ -4664,7 +4661,7 @@ class RoomMap extends Control:
 		"merchant": ["..777..", ".77777.", "777.777", "77...77", "777.777", ".77777.", "..777.."],
 		"rest": ["...6...", "..667..", ".66776.", ".67776.", "..777..", ".5.5.5.", "5.5.5.5"],
 		"event": ["5444445", ".41114.", ".44444.", ".41414.", ".44444.", ".41114.", "5444445"],
-		"elite": ["4.....4", ".4...4.", "..4.4..", "...4...", "..4.4..", ".5...5.", "5.....5"],
+		"elite": ["...4...", "7..7..7", "77.7.77", "7776777", ".77677.", ".55555.", ".77777."],
 		"boss": ["7.....7", "66...66", ".66666.", "6766676", "6666666", ".6.6.6.", "..666.."],
 		"unknown": [".......", ".......", ".......", ".2.2.2.", ".......", ".......", "......."],   # 가 봤지만 아직 정체 모름(덜 뒤짐)
 		"exploring": ["..222..", ".2...2.", "....2..", "...2...", ".......", "...2...", "......."],   # 지금 방, 아직 정체 모름(탐색 중): 안 가 본 방 '?'와 같은 꼴·같은 자리, 밝은 2번

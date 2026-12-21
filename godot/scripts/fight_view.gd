@@ -1652,7 +1652,13 @@ func skill_info(i: int) -> Dictionary:
 	if i >= SKILLS.size():
 		var id: String = ids[i]
 		var dd: Dictionary = Skills.DEFS[id]
-		return {"id": id, "name": dd.name, "tag": "", "cd": fight.cd_of(h, id), "left": fight.cd_left(h, id), "desc": dd.what}
+		var desc: String = dd.what
+		if id == "cloud":
+			var power := 6 if h.up(id, 3) == "A" else 4
+			match h.up(id, 1):
+				"A": desc = "요괴 차례 끝에 중심 %d, 둘레 2 피해. 5×5 감전·화상은 3×3" % power
+				"B": desc = "즉시 중심 %d, 둘레 2 피해와 화상. 중심만 감전" % power
+		return {"id": id, "name": dd.name, "tag": "", "cd": fight.cd_of(h, id), "left": fight.cd_left(h, id), "desc": desc}
 	var s: Dictionary = SKILLS[i]
 	var out := {"id": s.id, "name": s.name, "tag": s.get("tag", ""), "cd": 0, "left": 0}
 	match String(s.id):
@@ -2055,7 +2061,7 @@ func _refresh() -> void:
 	elif o != null and o.is_clone() and not room.ui_blocking():
 		info.text = "털 분신  체력 %d/%d · 이동 %d · %d턴 남음%s" % [o.hp, o.max_hp, fight.move_of(o), o.life, " · 움직였다" if o.acted else ""]
 	elif fight.fire.has(hover) and not room.ui_blocking():
-		info.text = "불바닥 %d턴 · 들어오면 화상" % fight.fire[hover].t
+		info.text = "불바닥 %d턴 · 들어오면 화상 +1" % fight.fire[hover].t
 	elif fight.posts.has(hover) and not room.ui_blocking():
 		info.text = "꽂힌 봉 %d턴 · 막힌 칸" % fight.posts[hover]
 	else:
@@ -2782,6 +2788,20 @@ class Marks extends Node2D:
 					for k in range(0, 32, 4):
 						draw_rect(Rect2(at + (Vector2(k, 0) if horiz else Vector2(0, k)), Vector2(2, 2)), edge)
 
+	# 낙뢰 피해가 닿는 3×3과 감전만 닿는 바깥 고리를 구분한다.
+	func _cloud_area(cells: Dictionary, center: Vector2i, aiming: bool) -> void:
+		var damage := {}
+		var shock := {}
+		for c in cells:
+			if Fight.cheb(c, center) <= 1:
+				damage[c] = true
+			else:
+				shock[c] = true
+		_area(shock, RoomDesign.ix(2, 0.23), RoomDesign.ix(3))
+		_area(damage, RoomDesign.ix(6, 0.30 if aiming else 0.15), RoomDesign.ix(6))
+		if not aiming:
+			_corners(center, 4, 8.0, 0.0)
+
 	func _draw() -> void:
 		var v = view
 		if v == null or v.done != "":
@@ -2827,12 +2847,14 @@ class Marks extends Node2D:
 		for wind in f.winds:
 			_corners(wind.at, 4, 6.0, 5.0)
 			FightView.pix_pattern(self, Vector2(wind.at) * 32 + Vector2(16, 24), FightView.skill_rows("wind"), 1.0)
-		for cl in f.clouds:   # 먹구름: 범위에 어두운 바탕 + 2번 경계
+		for cl in f.clouds:
 			var cells := {}
 			for dy in range(-int(cl.r), int(cl.r) + 1):
 				for dx in range(-int(cl.r), int(cl.r) + 1):
-					cells[Vector2i(cl.at) + Vector2i(dx, dy)] = true
-			_area(cells, RoomDesign.ix(0, 0.35), RoomDesign.ix(2))
+					var pos := Vector2i(cl.at) + Vector2i(dx, dy)
+					if f.on_board(pos):
+						cells[pos] = true
+			_cloud_area(cells, cl.at, false)
 		var h: Fight.Unit = v.me()
 		if h.is_clone() and not v.busy:   # 조작하는 털 분신: 금빛 귀퉁이
 			_corners(h.cell, 7, 6.0, 2.0)
@@ -2862,7 +2884,10 @@ class Marks extends Node2D:
 					if not cells.has(c):
 						landings[c] = true
 				_area(landings, RoomDesign.ix(6, 0.18), RoomDesign.ix(6))
-			_area(cells, RoomDesign.ix(6, 0.3), RoomDesign.ix(6))
+			if v.aim == "cloud" and v.aim_arg != null:
+				_cloud_area(cells, v.aim_arg, true)
+			else:
+				_area(cells, RoomDesign.ix(6, 0.3), RoomDesign.ix(6))
 			if not dir_aim:
 				if v.aim != "vault":
 					for c in v.aim_opts:

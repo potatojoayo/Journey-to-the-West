@@ -367,14 +367,45 @@ func _actives2() -> void:
 	f.use(f.hero(), "cloud", Vector2i(6, 4))
 	check("벼락: 먹구름만 뜨고 아직 아무 일 없다", [f.clouds.size(), f.units[1].hp], [1, 9])
 	f._storm()
-	check("벼락: 가운데 4 피해 · 범위 감전 · 마른 칸 불바닥", [f.units[1].hp, f.units[1].stun, f.units[2].stun, f.clouds.size(), f.fire.size()], [5, 1, 1, 0, 9])
+	check("벼락: 중심 4 · 주변 2 피해와 감전 · 마른 칸 불바닥", [f.units[1].hp, f.units[2].hp, f.units[1].stun, f.units[2].stun, f.clouds.size(), f.fire.size()], [5, 7, 1, 1, 0, 9])
+	f = _fight(Vector2i(4, 4), [["dummy", Vector2i(6, 5)], ["dummy", Vector2i(7, 6)]], {"cloud":"A"}, [], 9)
+	var bait := f.spawn_clone(f.hero(), Vector2i(5, 4))
+	f.use(f.hero(), "cloud", bait.cell)
+	f._storm()
+	check("먹구름 키우기: 대각선 피해 · 바깥은 감전만 · 오공과 분신 보호", [f.units[1].hp, f.units[2].hp, f.units[2].stun, f.fire.size(), f.hero().hp, bait.hp], [7, 9, 1, 9, 30, 5])
 	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(9, 4)]], {"cloud": "AAB"}, [], 9)
 	f.use(f.hero(), "cloud", Vector2i(5, 4))
 	f.end_player_turn()
-	check("벼락 3B 머무는 구름: 요괴 차례 끝에 떨어지고 한 번 더 남는다(5×5 불바닥)", [f.clouds.size(), f.fire.size()], [1, 25])
+	check("벼락 3B 머무는 구름: 요괴 차례 끝에 떨어지고 한 번 더 남는다(3×3 불바닥)", [f.clouds.size(), f.fire.size()], [1, 9])
 	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(4, 4)], ["dummy", Vector2i(4, 5)]], {"cloud": "BB"}, [], 9)
+	var bolt_preview := f.preview("cloud", Vector2i(4, 4))
 	f.use(f.hero(), "cloud", Vector2i(4, 4))
-	check("벼락 1B 날벼락(바로, 가운데만 감전) · 2B 불벼락(화상 +2)", [f.units[1].hp, f.units[1].stun, f.units[2].stun, f.units[1].burn], [5, 1, 0, 2])
+	check("날벼락 미리보기와 실제 피해 · 중심만 감전 및 뇌진탕", [bolt_preview[2].hp, f.units[1].hp, f.units[2].hp, f.units[1].stun, f.units[2].stun, f.units[1].burn, f.units[2].burn, f.units[1].frail, f.units[2].frail], [7, 5, 7, 1, 0, 1, 1, 2, 0])
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(6, 4)]], {"cloud":"BAB"}, [], 9)
+	f.use(f.hero(), "cloud", Vector2i(4, 4))
+	check("휘몰아치는 구름: 빈 중심 옆으로 당긴 뒤 2 피해", [f.units[1].cell, f.units[1].hp], [Vector2i(5, 4), 7])
+	f._storm()
+	check("머무는 구름: 두 번째 낙뢰에도 둘레 2 피해", [f.units[1].hp, f.clouds.size()], [5, 0])
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(5, 4)], ["dummy", Vector2i(8, 5)]], {"cloud":"AAA"}, [], 9)
+	f.use(f.hero(), "cloud", Vector2i(5, 4))
+	f.units[1].cell = Vector2i(7, 4)
+	f._storm()
+	check("천벌: 이동한 중심 기준으로 6과 둘레 2 피해", [f.units[1].hp, f.units[2].hp], [3, 7])
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(4, 4)], ["dummy", Vector2i(5, 4)]], {"cloud":"BBA"}, [], 9)
+	f.units[1].wet = 1
+	f.units[2].wet = 1
+	f.use(f.hero(), "cloud", Vector2i(4, 4))
+	check("천벌 즉시 6 · 젖은 적은 감전 전파 후 마르고 뇌진탕 적용", [f.units[1].hp, f.units[1].wet, f.units[1].burn, f.units[2].frail, f.units[2].burn], [3, 0, 0, 2, 0])
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(6, 4)]], {"cloud":"AB"}, [], 9)
+	f.use(f.hero(), "cloud", Vector2i(4, 4))
+	f._storm()
+	check("뇌진탕: 바깥 고리에는 피해와 화상 없이 취약", [f.units[1].hp, f.units[1].burn, f.units[1].frail], [9, 0, 2])
+	var lake := Board.new()
+	for x in range(3, 8):
+		lake.water[Vector2i(x, 4)] = true
+	f = _fight(Vector2i(3, 4), [["dummy", Vector2i(4, 4)], ["dummy", Vector2i(7, 4)]], {"cloud":"BB"}, [], 9, lake)
+	f.use(f.hero(), "cloud", Vector2i(4, 4))
+	check("뇌진탕: 물을 타고 감전된 요괴만 취약, 아군은 감전만", [f.hero().stun, f.hero().frail, f.units[1].burn, f.units[2].stun, f.units[2].frail], [1, 0, 0, 1, 2])
 
 
 # ---------- 패시브 ----------
@@ -419,9 +450,13 @@ func _passives() -> void:
 	f.units[1].bleed = 1
 	f.poke(f.hero(), f.units[1])
 	check("상처를 노린다: 출혈 중이면 +1", f.units[1].hp, 6)
+	f = _fight(Vector2i(2, 4), [["dummy", Vector2i(3, 4)]], {}, [], 9)
+	f._set_fire(Vector2i(2, 5))
+	f.move_to(f.hero(), Vector2i(2, 5))
+	check("불바닥 한 칸을 밟으면 화상 +1", f.hero().burn, 1)
 	f = _fight(Vector2i(2, 4), [["dummy", Vector2i(3, 4)]], {}, ["furnace"], 9)
-	f.fire[Vector2i(2, 5)] = {"t": 3, "tech": 1}
-	f.fire[Vector2i(3, 4)] = {"t": 3, "tech": 1}
+	f.fire[Vector2i(2, 5)] = {"t": 3}
+	f.fire[Vector2i(3, 4)] = {"t": 3}
 	f.move_to(f.hero(), Vector2i(2, 5))
 	var b0 := f.hero().burn
 	f.move_to(f.hero(), Vector2i(2, 4))
@@ -606,7 +641,7 @@ func _magic() -> void:
 	check("시전 라운드에는 되감지 않는다", f.winds.size(), 1)
 	f.units[1].cell = Vector2i(10,4)
 	f.turn += 1
-	f.clouds.append({"at":right, "r":1, "owner":f.hero().id, "tech":1, "pull":false, "fire":false, "center":false, "left":1, "follow":-1})
+	f.clouds.append({"at":right, "r":1, "owner":f.hero().id, "tech":1, "pull":false, "frail":false, "power":4, "center":false, "left":1, "follow":-1})
 	var copy := f.clone()
 	copy._storm()
 	check("되감은 후 벼락, 원래 판과 독립", [copy.units[2].cell, copy.units[2].hp, copy.units[2].weak, copy.winds.size(), f.winds.size()], [right,15,0,0,1])

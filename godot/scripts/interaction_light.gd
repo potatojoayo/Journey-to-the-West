@@ -1,0 +1,117 @@
+extends Node2D
+## 상호작용할 수 있는 물건에만 더하기 합성으로 빛을 얹는다. 탐색 어둠(z 5) 아래.
+const Lair := preload("res://scripts/lair.gd")
+const COLORS := {
+	"chest": Color("ffbf42"), "box": Color("ffeac2"), "gather": Color("bdff75"),
+	"forge": Color("ff7025"), "wis": Color("ffb858"), "spring": Color("57ffeb"), "exit": Color("ffefc9")
+}
+var room
+var tex: Texture2D
+var active := {}
+var elapsed := 0.0
+var inside := false
+
+func _init(r) -> void:
+	room = r
+	tex = r.light_tex
+	var blend := CanvasItemMaterial.new()
+	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	material = blend
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	z_index = 4
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	var cave = room.lair
+	if inside != (cave != null):
+		inside = cave != null
+		active.clear()
+		queue_redraw()
+	if room.fight_view != null or room.starting_fight or (inside and (cave.fighting or not cave.cleared)):
+		if not active.is_empty():
+			active.clear()
+			queue_redraw()
+		return
+	for key in active:
+		active[key].target = 0.0
+	if inside:
+		for c in cave.reward_cells():
+			if not cave.available(c):
+				continue
+			var kind := "chest"
+			if c == Lair.GIFT:
+				kind = "spring" if cave.gift == Lair.GIFTS.spring else ("forge" if cave.gift == Lair.GIFTS.forge else "wis")
+			_mark(c, kind)
+		_mark(Lair.ENTRY, "exit")
+	else:
+		if room.room_todo.has(room.room_pos):
+			for c in room.obj_cells:
+				if room.obj_cells[c] == "chest":
+					_mark(c, "chest")
+		for c in room.box_sprites:
+			if not room.box_open.has(room._box_key(c)):
+				_mark(c, "box")
+		if not room.gathered.has(room.room_pos):
+			for c in room.gather_sprites:
+				_mark(c, "gather")
+	if active.is_empty():
+		return
+	for c in active.keys():
+		var fx: Dictionary = active[c]
+		fx.alpha = move_toward(fx.alpha, fx.target, delta * 3.6)
+		if fx.alpha <= 0.0 and fx.target == 0.0:
+			active.erase(c)
+	queue_redraw()
+
+func _mark(c: Vector2i, kind: String) -> void:
+	if not inside and room.fow_on and not room.fow_goal.is_empty() and room.fow_goal[room._cell_fi(c)] > 0.5:
+		return
+	var dist := Vector2(room.player_cell).distance_to(Vector2(c))
+	var focus: bool = room.player_cell == c if kind == "exit" else room.player_cell + room.DIRS[room.facing] == c
+	var intensity := 0.54 + 0.46 * (1.0 - smoothstep(1.0, 4.0, dist))
+	if not active.has(c) or active[c].kind != kind:
+		active[c] = {"kind":kind, "alpha":0.0, "target":0.0}
+	active[c].target = 1.22 if focus else intensity
+
+func _light(pos: Vector2, radius: Vector2, color: Color, alpha: float) -> void:
+	if alpha > 0.005:
+		draw_texture_rect(tex, Rect2(pos - radius, radius * 2.0), false, Color(color, alpha))
+
+func _draw() -> void:
+	for c in active:
+		var fx: Dictionary = active[c]
+		var kind: String = fx.kind
+		var tint: Color = COLORS[kind]
+		var seed_ := fposmod(c.x * 2.37 + c.y * 4.71, TAU)
+		var t := elapsed + seed_
+		var a: float = fx.alpha * (0.91 + 0.09 * sin(t * 2.4))
+		var p: Vector2 = room.foot(c) - Vector2(0, 11)
+		if kind == "exit":
+			_light(p, Vector2(30, 8), tint, 1.05 * a)
+			for i in 3:
+				_light(p + Vector2((i - 1) * 7, -9), Vector2(6, 19 + sin(t * 2 + i) * 5), tint, 0.46 * a)
+			continue
+		var hot := kind == "forge" or kind == "wis"
+		var small := kind == "box"
+		if hot:
+			a *= 1.0 + 0.13 * sin(t * 12) + 0.06 * sin(t * 23)
+		_light(p, Vector2.ONE * (26 if small else 39), tint, a * (0.24 if small else 0.32))
+		if kind == "chest" or small:
+			_light(p + Vector2(0, 2), Vector2(13 if small else 19, 4), tint, a * (0.36 if small else 0.58))
+		elif hot or kind == "spring":
+			_light(p - Vector2(0, 6), Vector2(13, 9), tint, a * 0.9)
+		# 입자가 서로 다른 속도로 떠오른다. 가까워지면 희미하던 입자도 보인다.
+		for i in (3 if small else 7):
+			var phase := i * 2.4 + seed_
+			var u := fposmod(elapsed / ((1.4 if hot else 2.6) + 0.4 * cos(phase)) + phase, 1.0)
+			var dx := sin(phase) * (8 if hot else 15) + sin(phase + u * 5) * 3
+			var point := p + Vector2(dx, 3 - u * (41 if hot else 34))
+			var strength := maxf(0.0, a - (0.46 if i >= 3 else 0.0)) * sin(PI * u)
+			_light(point, Vector2.ONE * 4.6, tint, strength * 0.68)
+			_light(point, Vector2.ONE * 1.9, tint.lightened(0.5), strength * 1.6)
+		if not hot:
+			var flash := maxf(0.0, 1.0 - absf(fposmod(t, 3.8) - 1.9) * 3.0)
+			var tip := p + Vector2(6, -6 if small else -10)
+			_light(tip, Vector2(9, 1.8), Color.WHITE, flash * a)
+			_light(tip, Vector2(1.8, 10), Color.WHITE, flash * a)
+			_light(tip, Vector2.ONE * 6, tint, flash * a)

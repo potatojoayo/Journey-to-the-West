@@ -80,7 +80,7 @@ func arm(f: Fight, h: Fight.Unit) -> void:
 		e.face = Vector2i.DOWN
 	f.prepare_turn_one(h)
 	for c in fires:
-		f._set_fire(c, 1)
+		f._set_fire(c)
 	f.events.clear()
 	queue_redraw()
 
@@ -114,12 +114,12 @@ func inspect(c: Vector2i) -> Dictionary:
 	if deep.has(c):
 		return {"title":"깊은 물","lines":["빠지면 다음 차례에 한 칸만 헤엄친다."]}
 	if not cleared and not fighting and fires.has(c):
-		return {"title":"불바닥","lines":["전투 중 들어가면 화상 2."]}
+		return {"title":"불바닥","lines":["전투 중 들어가면 화상 +1."]}
 	return {"title":"굴 입구" if c == ENTRY else data.title,"lines":[]}
 
 func _process(delta: float) -> void:
 	elapsed += delta
-	if not fighting and (not claimed or not chest_taken):
+	if not fighting and not cleared:
 		queue_redraw()
 
 func _draw() -> void:
@@ -136,8 +136,6 @@ func _draw() -> void:
 			tint *= Color("ff9260")
 		var pos := Vector2(c * 32) - Vector2(16, 32)
 		draw_texture_rect_region(preload("res://art/lairs/prizes.png"),Rect2(pos, Vector2(64,64)),Rect2(frame*32,0,32,32),tint)
-		if not fighting and available(c):
-			_marker(c)
 	if fighting:
 		return
 	if not cleared:

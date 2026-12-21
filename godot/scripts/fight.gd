@@ -45,7 +45,7 @@ extends RefCounted
 ##   특성 주체할 수 없는 힘(_force): 스킬에 맞고 밀리지도 부딪히지도 않은(keep도 아닌) 요괴는 1칸 밀린다 — 방향 스킬은 그 방향, 아니면 손오공 반대쪽 8방향.
 ##   손오공의 공격은 털 분신을 피해 없이 민다. 밀려 분신에 부딪히면 충돌(손오공에게 밀리면 그 앞에서 그냥 멈춘다)
 ## - 상태: 출혈·화상(자기 차례 시작에 그만큼 피해, 1씩 준다. 화상 → 출혈 차례, 기절해도) · 찢어진 상처(다음 충돌에 출혈 +) ·
-##   불바닥(3턴, 들어오면 화상 +2, 젖었으면 마르기만) · 꽂힌 봉(2턴 막힌 칸) · 먹구름(요괴 차례 끝에 벼락: 가운데 4 피해 · 감전 · 물은 이어진 곳 모두 감전 ·
+##   불바닥(3턴, 들어오면 화상 +1, 젖었으면 마르기만) · 꽂힌 봉(2턴 막힌 칸) · 먹구름(요괴 차례 끝에 벼락: 가운데 4 피해 · 감전 · 물은 이어진 곳 모두 감전 ·
 ##   마른 칸 불바닥) · 바위 둔갑(다음 아군 턴까지 피해·밀림·기절 없음, 친 요괴를 튕겨 낸다). 아군이 거는 출혈·화상은 기술 - 1을 더한다
 ##   취약(요괴만, 공용 규칙): 받는 피해 25% 증가(올림). 직접 피해·충돌은 덤을 다 더한 뒤 맞을 때마다, 화상·출혈은 차례 시작에 함께 터지는 양을 합쳐 한 번.
 ##   n턴 = 그 요괴 자신의 차례 n번(기절로 쉬는 차례도 센다), 다시 걸면 긴 쪽. 행동 중에 건 취약은 그 행동의 피해가 다 들어간 뒤에 붙는다
@@ -59,7 +59,7 @@ const STRETCH_CD := 3      # 1턴에 쓰면 4턴에 다시
 const WET := 2             # 젖음: 깊은 물에 빠지면(그 안에 있는 동안 계속) 2. 물에서 나온 뒤 자기 차례 두 번 이동 -1
 const AREA := Vector2i(11, 9)   # 요괴가 나타나는 판(손오공 둘레)
 const FIRE_T := 3          # 불바닥 남은 턴
-const FIRE_BURN := 2       # 불바닥에 들어오면 화상
+const FIRE_BURN := 1       # 불바닥에 들어오면 화상
 const POST_T := 2          # 꽂힌 여의봉 남은 턴
 const PULL_LEN := 5        # 이리오너라 사거리(2칸부터)
 const FRAIL_T := 2         # 넋 빼기 취약 턴
@@ -207,10 +207,10 @@ var bag_free := 999           # 주울 수 있는 남은 주머니 칸
 var picked: Array = []        # 이 전투에서 주운 것 [{it, at}] (화면이 차례로 보인다)
 var last_drop := {}           # 마지막으로 쓰러지는 요괴가 떨어뜨릴 것(그 방 첫 승리의 주재료 {mat: id}). 재료는 주머니 칸을 쓰지 않는다
 # 바닥과 판 위의 것(손오공 스킬이 만든다). 라운드가 끝날 때(요괴 차례 뒤) 남은 턴이 1씩 준다
-var fire := {}                # 불바닥: 칸 → {t: 남은 턴, tech: 깐 유닛의 기술}. 들어올 때마다 화상 +FIRE_BURN(+기술-1)
+var fire := {}                # 불바닥: 칸 → {t: 남은 턴}. 들어올 때마다 화상 +FIRE_BURN
 var posts := {}               # 꽂힌 여의봉: 칸 → 남은 턴. 바위처럼 이동·화살을 막고 부딪힌다
 var winds: Array = []        # 되감는 바람: {at, turn, owner}
-var clouds: Array = []        # 먹구름: {at, r, tech, follow(따라갈 요괴 id, -1), stay(한 번 더), pull, fire} 요괴 차례가 끝나면 벼락
+var clouds: Array = []        # 먹구름: {at, r, tech, follow(따라갈 요괴 id, -1), left(남은 횟수), pull, frail, power, center, owner} 요괴 차례가 끝나면 벼락
 
 
 func _init(m: Object = null, seed_ := 0) -> void:
@@ -1406,7 +1406,7 @@ func _do_slam(a: Act, at: Vector2i) -> void:
 			_push(e, away8(at, e.cell), 1, u, a)
 	if u.up("slam", 3) == "A":
 		for c in p.hit:
-			_set_fire(c, _tech_of(u))
+			_set_fire(c)
 
 
 ## 발구르기: 둘레 8칸(땅울림 5×5) 모두 기절, 피해·밀기 없음. 묵직한 발 2 피해 · 밀쳐내기 · 뛰어 찍기(먼저 뛴다) · 찍고 뛰기(구른 뒤 뛴다) · 혼절
@@ -1986,7 +1986,7 @@ func _do_wind(a: Act, at: Vector2i, repeat := false) -> void:
 func _do_cloud(a: Act, at: Vector2i) -> void:
 	var u := a.u
 	var c := {"at": at, "r": 2 if u.up("cloud", 1) == "A" else 1, "owner": u.id, "tech": _tech_of(u),
-		"pull": u.up("cloud", 2) == "A", "fire": u.up("cloud", 2) == "B", "center": u.up("cloud", 1) == "B",
+		"pull": u.up("cloud", 2) == "A", "frail": u.up("cloud", 2) == "B", "power": 6 if u.up("cloud", 3) == "A" else 4, "center": u.up("cloud", 1) == "B",
 		"left": 2 if u.up("cloud", 3) == "B" else 1, "follow": -1}
 	if u.up("cloud", 3) == "A":
 		var o := unit_at(at)
@@ -2001,8 +2001,8 @@ func _do_cloud(a: Act, at: Vector2i) -> void:
 		clouds.append(c)
 
 
-## 먹구름 c에 벼락: 휘몰아치는 구름(바깥 한 바퀴 요괴를 1칸 안으로) → 가운데 요괴 4 피해 → 범위 요괴 감전(날벼락이면 가운데만, 젖은 요괴를 타고 번진다)
-## → 불벼락(감전된 요괴 화상 +2) → 물 칸이면 이어진 물 위 유닛 모두 감전, 마른 칸은 3턴 불바닥. 아군은 직접 맞지 않는다
+## 먹구름 c에 벼락: 휘몰아치는 구름(바깥 한 바퀴 요괴를 1칸 안으로) → 가운데 4(천벌 6) 피해와 둘레 8칸 2 피해 → 범위 요괴 감전(날벼락이면 가운데만, 젖은 요괴를 타고 번진다)
+## → 뇌진탕(감전된 요괴 취약 2턴) → 물 칸이면 이어진 물 위 유닛 모두 감전, 중심 3×3의 마른 칸은 3턴 불바닥과 화상 +1. 아군은 직접 맞지 않는다
 func _cloud_strike(c: Dictionary, a0: Act = null) -> void:
 	var w := by_id(int(c.owner))
 	var a := a0
@@ -2025,7 +2025,10 @@ func _cloud_strike(c: Dictionary, a0: Act = null) -> void:
 		_flush(a)
 	var mid := unit_at(ctr)
 	if mid != null and not mid.ally:
-		_wk_hit(a, mid, 4)
+		_wk_hit(a, mid, int(c.power))
+	# 즉시 낙뢰도 둘레에 피해를 준다. 먹구름 키우기는 감전 범위만 넓힌다.
+	for e in foes_on(ring(ctr, 1), ctr, false):
+		_wk_hit(a, e, 2)
 	var es := []
 	if c.center:
 		if mid != null and not mid.ally and mid.alive():
@@ -2034,12 +2037,9 @@ func _cloud_strike(c: Dictionary, a0: Act = null) -> void:
 		for e in foes():
 			if cheb(e.cell, ctr) <= r:
 				es.append(e)
+	var shocked := {}
 	for e in es:
-		_shock(e)
-	if c.fire:
-		for e in es:
-			if e.alive():
-				_burn(e, 2, int(c.tech))
+		_shock(e, shocked)
 	var cells := [ctr]
 	for k in range(1, r + 1):
 		cells.append_array(ring(ctr, k))
@@ -2049,32 +2049,39 @@ func _cloud_strike(c: Dictionary, a0: Act = null) -> void:
 			continue
 		if water_at(p):
 			if not zapped.has(p):
-				_zap_water(p, zapped)
-		else:
-			_set_fire(p, int(c.tech))
+				_zap_water(p, zapped, shocked)
+		elif cheb(p, ctr) <= 1:
+			_set_fire(p)
+			var target := unit_at(p)
+			if fire.has(p) and target != null and not target.ally:
+				_burn(target, 1, int(c.tech))
+	if c.frail:
+		for id in shocked:
+			_frail(by_id(id), FRAIL_T)
 	if a0 == null:
 		_flush(a)
 		act = null
 
 
 ## 감전(기절과 같다): 젖은 요괴면 상하좌우로 이어진 젖은 요괴에게 번진다
-func _shock(e: Unit) -> void:
+func _shock(e: Unit, shocked: Dictionary) -> void:
 	var q := [e]
-	var seen := {e.id: true}
 	while not q.is_empty():
 		var v: Unit = q.pop_front()
+		if shocked.has(v.id):
+			continue
+		shocked[v.id] = true
 		_stun(v, 1, "shock")
 		if v.wet <= 0:
 			continue
 		for d in D4:
 			var o := unit_at(v.cell + d)
-			if o != null and not o.ally and o.wet > 0 and not seen.has(o.id):
-				seen[o.id] = true
+			if o != null and not o.ally and o.wet > 0 and not shocked.has(o.id):
 				q.append(o)
 
 
 ## 벼락이 물에 닿으면: 이어진 물(상하좌우) 위의 유닛 모두(아군도) 감전
-func _zap_water(p: Vector2i, zapped: Dictionary) -> void:
+func _zap_water(p: Vector2i, zapped: Dictionary, shocked: Dictionary) -> void:
 	var q := [p]
 	zapped[p] = true
 	while not q.is_empty():
@@ -2082,6 +2089,8 @@ func _zap_water(p: Vector2i, zapped: Dictionary) -> void:
 		var o := unit_at(c)
 		if o != null:
 			_stun(o, 1, "shock")
+			if not o.ally:
+				shocked[o.id] = true
 		for d in D4:
 			var n: Vector2i = c + d
 			if not zapped.has(n) and water_at(n):
@@ -2187,7 +2196,7 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, a: Act = null, pull := false
 		a.shoved[t.id] = true
 	if wk and not t.ally:
 		if fire.has(t.cell) and _wk_pas(src, "furnace"):
-			_burn(t, FIRE_BURN, _tech_of(src))
+			_burn(t, 2, _tech_of(src))
 		if not pull and n < 4 and t.stunned() and _wk_pas(src, "slump") and (a == null or not a.newstun.has(t.id)):
 			n = 4
 		if a != null:
@@ -2505,15 +2514,14 @@ func _enter(u: Unit, c: Vector2i, walk: bool) -> void:
 			return
 		u.seen[c] = true
 	if fire.has(c):
-		_burn(u, FIRE_BURN, int(fire[c].tech))
+		_burn(u, FIRE_BURN)
 
 
-## 불바닥을 깐다(물·깊은 물·설 수 없는 칸에는 붙지 않는다). 같은 칸이면 턴을 새로, 기술은 높은 쪽
-func _set_fire(c: Vector2i, tech: int) -> void:
+## 불바닥을 깐다(물·깊은 물·설 수 없는 칸에는 붙지 않는다). 같은 칸이면 남은 턴을 갱신한다
+func _set_fire(c: Vector2i) -> void:
 	if water_at(c) or not map.fight_stand(c):
 		return
-	var t := maxi(tech, int(fire[c].tech)) if fire.has(c) else tech
-	fire[c] = {"t": FIRE_T, "tech": t}
+	fire[c] = {"t": FIRE_T}
 	events.append({"e": "fire", "at": c})
 
 
@@ -2544,7 +2552,7 @@ func _swim_to(e: Unit) -> Vector2i:
 ## 요괴가 쓰러졌다: 지닌 장비를 그 칸에 떨어뜨린다. 마지막 요괴였으면 last_drop(첫 승리 재료)도 그 곁에
 func _drop_loot(t: Unit) -> void:
 	if t.kind == "ember":
-		_set_fire(t.cell, 1)
+		_set_fire(t.cell)
 	if loot_of.has(t.id):
 		var it: Dictionary = loot_of[t.id]
 		loot_of.erase(t.id)
@@ -2946,9 +2954,9 @@ func _use_ability(e: Unit, ab: Dictionary) -> Unit:
 			if e.ability == "venom":
 				_poison(t, 2, true)
 			else:
-				_set_fire(t.cell, 1)
+				_set_fire(t.cell)
 				for d in D4:
-					_set_fire(t.cell + d, 1)
+					_set_fire(t.cell + d)
 			return t
 		"roll":
 			var f := e.cell
@@ -3011,7 +3019,7 @@ func _storm() -> void:
 			clouds.erase(c)
 
 
-## 쫓는 구름: 따라가는 요괴가 살아 있으면 구름 가운데를 그 요괴 칸으로
+## 천벌: 따라가는 요괴가 살아 있으면 구름 가운데를 그 요괴 칸으로
 func _follow_clouds() -> void:
 	for c in clouds:
 		var o := by_id(int(c.follow))
@@ -3054,7 +3062,7 @@ func _strike_foe(e: Unit, t: Unit) -> void:
 		_poison(t, 1)
 	if shot and e.feat == "fire":
 		_burn(t, 1)
-		_set_fire(t.cell, 1)
+		_set_fire(t.cell)
 	if t.is_clone():
 		if _owner_up(t, "hair", 1) == "B":   # 가시털: 분신을 친 요괴 출혈 +1(주인 기술)
 			_bleed(e, 1 + _tech_of(by_id(t.owner)) - 1)
@@ -3195,7 +3203,7 @@ func est_dmg(e: Unit, a: Unit, x: Vector2i) -> int:
 func _tile_risk(e: Unit, x: Vector2i) -> float:
 	var r := 0.0
 	if fire.has(x) and x != e.cell:
-		r += 3.0   # 불바닥에는 서지 않는다(밟으면 화상 2)
+		r += 3.0   # 불바닥에는 서지 않는다(밟으면 화상 1)
 	if e.reach_l > 1 and not pinned_at(e, e.cell):
 		for a in allies():
 			if man(a.cell, x) == 1:

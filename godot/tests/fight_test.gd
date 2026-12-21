@@ -551,13 +551,13 @@ func _feat_tests() -> void:
 
 	# 요괴는 불바닥에 서지 않고, 같은 걸음이면 불바닥을 덜 밟는 길로 간다
 	f = _fight(Board.new(), Vector2i(3, 3), [["grunt", Vector2i(3, 0)]])
-	f.fire[Vector2i(3, 2)] = {"t": 3, "tech": 1}
+	f.fire[Vector2i(3, 2)] = {"t": 3}
 	g = f.units[1]
 	f.hero().acted = true
 	f.end_player_turn()
 	check("요괴는 불바닥에 서서 치지 않는다", [g.cell != Vector2i(3, 2), g.burn, f.hero().hp], [true, 0, 30])
 	f = _fight(Board.new(), Vector2i(9, 6), [["grunt", Vector2i(0, 0)]])
-	f.fire[Vector2i(1, 0)] = {"t": 3, "tech": 1}
+	f.fire[Vector2i(1, 0)] = {"t": 3}
 	var m := f.bfs(f.units[1], Vector2i(0, 0), 5)
 	check("같은 걸음이면 불바닥을 피해 간다", Fight._path_of(m, Vector2i(1, 1)), [Vector2i(0, 1), Vector2i(1, 1)])
 

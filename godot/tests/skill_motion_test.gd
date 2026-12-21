@@ -28,6 +28,7 @@ func _run() -> void:
 		await _exercise(id)
 	for branch in ["AAA", "BBB"]:
 		await _exercise("swap", branch)
+		await _exercise("cloud", branch)
 	print("FAILS ", failures)
 	quit(failures)
 
