@@ -3055,7 +3055,7 @@ func shade_moved(s: HuntArt) -> void:
 		start_fight(s)
 
 
-## 찌르기 모션(FightView._pose + _lunge와 같다): 두 손으로 여의봉을 내민 자세(ROW_THRUST)로 d쪽으로 LUNGE픽셀
+## 찌르기 모션(FightView._stance + _lunge와 같다): 두 손으로 여의봉을 내민 자세(ROW_THRUST)로 d쪽으로 LUNGE픽셀
 ## 0.06초에 내밀었다 0.09초에 돌아오고, 그동안 여의봉이 앞 칸까지 늘어났다 줄어든다(StaffArt). 끝나면 서 있는 자세로
 func _thrust(d: Vector2i) -> void:
 	thrusting = true

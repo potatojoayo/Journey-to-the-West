@@ -141,6 +141,9 @@ class Unit:
 	var torn := 0             # 찢어진 상처(여의봉 바늘): 다음에 부딪힐 때 출혈 +torn
 	var weak := 0             # 약화 남은 턴
 	var frail := 0            # 취약(요괴): 남은 자기 차례 수. 받는 피해 25% 증가(올림)
+	var shield := 0           # 구름 다리: 전투 중 소진할 때까지 다음 피해를 흡수한다
+	var brittle_until := -1   # 굳은 몸: 이 라운드의 아군 차례까지 첫 충돌
+	var returned_turn := -1   # 돌아오는 여의봉을 쓴 라운드
 	var rock := false         # 손오공: 바위 둔갑(다음 아군 턴이 올 때까지 피해·밀림·끌림·기절 없음)
 	var life := 0             # 털 분신: 남은 턴(아군 턴이 새로 올 때마다 1 준다, 0이면 사라진다)
 	var owner := -1           # 털 분신: 부른 아군 id
@@ -164,7 +167,7 @@ class Unit:
 	func copy() -> Unit:
 		var u := Unit.new()
 		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
-				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "sage"]:
+				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "sage", "shield", "brittle_until", "returned_turn"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
 		u.sk = sk.duplicate()
@@ -203,6 +206,7 @@ var last_drop := {}           # 마지막으로 쓰러지는 요괴가 떨어뜨
 # 바닥과 판 위의 것(손오공 스킬이 만든다). 라운드가 끝날 때(요괴 차례 뒤) 남은 턴이 1씩 준다
 var fire := {}                # 불바닥: 칸 → {t: 남은 턴, tech: 깐 유닛의 기술}. 들어올 때마다 화상 +FIRE_BURN(+기술-1)
 var posts := {}               # 꽂힌 여의봉: 칸 → 남은 턴. 바위처럼 이동·화살을 막고 부딪힌다
+var winds: Array = []        # 되감는 바람: {at, turn, owner}
 var clouds: Array = []        # 먹구름: {at, r, tech, follow(따라갈 요괴 id, -1), stay(한 번 더), pull, fire} 요괴 차례가 끝나면 벼락
 
 
@@ -534,11 +538,12 @@ class Act:
 	var later: Array = []         # [대상, 피해, 뒷치기, 충돌]
 	var struck := {}              # 스킬이 직접 친 유닛 id(특성 밀기 후보, 분신 포함)
 	var shoved := {}              # 이 행동에서 손오공 쪽이 민(끈) 유닛 id
-	var tangled := {}             # 이번 행동에서 뒤엉킨 요괴
+	var weaken := {}              # 행동 뒤 약화를 걸 요괴
 	var crashed := {}             # 충돌 양쪽 모두 기록(땅울림 중복 방지)
 	var bumped := {}              # 밀려가다 부딪힌(움직인) 쪽 id
 	var keep := {}                # 특성으로 밀지 않을 유닛 id(그 스킬이 일부러 그 자리에 둔다)
 	var before := {}              # 요괴 id → [살았나, 기절했나, 체력] (행동을 시작할 때)
+	var exposed := {}            # 화안금정: 행동 직전 옆구리가 열린 요괴
 	var face0 := {}               # 요괴 id → 행동을 시작할 때 바라보던 쪽(뒷치기)
 	var newstun := {}             # 이 행동에서 새로 기절한 유닛 id(나가떨어지기는 이 요괴를 날리지 않는다)
 	var push_dir := {}            # 날려 보내기: 손오공 쪽이 민(부딪힌) 요괴 id → 방향
@@ -569,6 +574,8 @@ func _begin(u: Unit, id: String, skill := false) -> Act:
 		if not e.ally:
 			a.before[e.id] = [e.alive(), e.stunned(), e.hp]
 			a.face0[e.id] = e.face
+			if u.has_pas("eyes"):
+				a.exposed[e.id] = e.weak > 0 or e.frail > 0 or allies().any(func(k): return k.owner == u.id and man(k.cell, e.cell) == 1)
 	act = a
 	return a
 
@@ -590,6 +597,12 @@ func _tech_of(src: Unit) -> int:
 	return maxi(1, src.tech)
 
 
+func _back_hit(a: Act, t: Unit) -> bool:
+	var face: Vector2i = a.face0.get(t.id, t.face)
+	var d := a.u.cell - t.cell
+	return back_of(t.cell, face, a.u.cell) or (a.exposed.get(t.id, false) and d.x * face.x + d.y * face.y == 0)
+
+
 ## 스킬이 t를 직접 친다: base 피해(공격 점·부적·체력 절반 이하·전투 첫 스킬·이미 기절한 요괴(장비)·뒷치기 더함)를 모아 둔다.
 ## 분신은 피해 없이 맞기만 한다(특성 밀기 후보)
 func _strike(a: Act, t: Unit, base: int, bonus := 0) -> void:
@@ -599,7 +612,7 @@ func _strike(a: Act, t: Unit, base: int, bonus := 0) -> void:
 	if t.ally:
 		return
 	var u := a.u
-	var back := back_of(t.cell, a.face0.get(t.id, t.face), u.cell)
+	var back := _back_hit(a, t)
 	var n := base + bonus + u.f("dmg") + u.f("sd") + (u.f("vs") if a.before.has(t.id) and a.before[t.id][1] else 0) + (BACK if back else 0)
 	if a.skill:
 		if u.hp * 2 <= u.max_hp:
@@ -626,6 +639,11 @@ func _flush(a: Act) -> void:
 		if not t.ally and t.bleed > 0 and _wk_pas(a.u, "wound"):
 			n += 1
 		_hit(t, n, p[2], p[3])
+		var u := a.u
+		if p[2] and u.has_pas("return") and a.id != Skills.SIG and u.cool > 0 and u.returned_turn != turn:
+			u.returned_turn = turn
+			u.cool -= 1
+			events.append({"e":"return", "u":u.id})
 
 
 ## 특성 주체할 수 없는 힘: 스킬이 직접 친 것 가운데 이 행동에서 밀리지도 부딪히지도 않았고 그 스킬이 그 자리에 두지 않은 것을 1칸(먼 것부터)
@@ -654,7 +672,7 @@ func _end(a: Act) -> void:
 	if a.skill:
 		_force(a)
 	_flush(a)
-	_apply_tangle(a)
+	_apply_weak(a)
 	for id in a.frail:
 		var ft := by_id(id)
 		if ft != null:
@@ -757,7 +775,7 @@ func poke(u: Unit, t: Unit) -> bool:
 	var a := _begin(u, "poke")
 	var stun0 := t.stunned()
 	var d := away(u.cell, t.cell)
-	var back := back_of(t.cell, t.face, u.cell) and not t.ally
+	var back := not t.ally and _back_hit(a, t)
 	u.face = d
 	events.append({"e": "strike", "u": u.id, "t": t.id, "kind": "poke", "dir": d, "at": t.cell})
 	var n := 1
@@ -1038,6 +1056,24 @@ func skill_opts(u: Unit, id: String) -> Array:
 			for o in units:
 				if o.alive() and o != u and (not o.ally or (o.is_clone() and o.owner == u.id)) and man(u.cell, o.cell) <= 4:
 					out.append(o.cell)
+		"fly":
+			var reach_n := 5 if u.up(id, 1) == "B" else 4
+			for e in foes():
+				if man(u.cell, e.cell) <= reach_n and _fly_land(u, e) != u.cell:
+					out.append(e.cell)
+		"ride":
+			return leap_cells(u.cell, 7 if u.up(id, 1) == "B" else 5)
+		"bind":
+			var far := u.up(id, 1) == "A"
+			for e in foes():
+				if man(u.cell, e.cell) <= (7 if far else 5) and (far or los(u.cell, e.cell)):
+					out.append(e.cell)
+		"wind":
+			for dy in range(-4, 5):
+				for dx in range(-4, 5):
+					var c := u.cell + Vector2i(dx, dy)
+					if man(u.cell, c) <= 4 and on_board(c) and not shot_blocked(c) and los(u.cell, c):
+						out.append(c)
 		"cloud":
 			for dy in range(-5, 6):
 				for dx in range(-5, 6):
@@ -1090,6 +1126,41 @@ func skill_area(u: Unit, id: String, arg) -> Array:
 			for i in range(1, man(u.cell, arg) + 1):
 				out.append(u.cell + d * i)
 			return out
+		"fly":
+			var target := unit_at(arg)
+			if target == null:
+				return []
+			var cells := [arg, _fly_land(u, target)]
+			if u.up(id, 3) == "A":
+				for d in D4:
+					cells.append(arg + d)
+			return cells.filter(func(c): return on_board(c))
+		"bind":
+			var cells := [arg]
+			var near := _neighbors(arg, 2 if u.up(id, 3) == "A" else 1)
+			if not near.is_empty() and (u.up(id, 2) == "A" or u.up(id, 3) == "A"):
+				cells.append(near[0].cell)
+			return cells
+		"ride":
+			var cells := [arg]
+			for d in D4:
+				cells.append(arg + d)
+			if u.up(id, 1) == "A":
+				cells = [arg] + ring(arg, 1)
+			if u.up(id, 3) == "A":
+				cells.append_array(ring(arg, 2))
+			return cells.filter(func(c): return on_board(c))
+		"wind":
+			var axis := wind_axis(u, arg)
+			var cells := _wind_core(arg, axis)
+			if axis == Vector2i.ZERO:
+				cells.append_array(ring(arg, 2))
+			else:
+				var side := Vector2i(axis.y, -axis.x)
+				for c in cells.duplicate():
+					cells.append(c + side)
+					cells.append(c - side)
+			return cells.filter(func(c): return on_board(c))
 		"pull", "flurry", "throw", "swap":
 			return [arg]
 		"cloud":
@@ -1109,7 +1180,7 @@ func skill_target(u: Unit, id: String, arg) -> Unit:
 			return hs[0] if not hs.is_empty() else null
 		"ram":
 			return _fly_line(u, arg, 6).ram
-		"pull", "flurry", "throw", "swap":
+		"pull", "flurry", "throw", "swap", "fly", "bind":
 			return unit_at(arg)
 		"vault":
 			return unit_at(u.cell + away(arg, u.cell))
@@ -1156,6 +1227,14 @@ func use(u: Unit, id: String, arg) -> bool:
 			_do_rock(a)
 		"needle":
 			_do_needle(a, arg)
+		"fly":
+			_do_fly(a, unit_at(arg))
+		"ride":
+			_do_ride(a, arg)
+		"bind":
+			_do_bind(a, unit_at(arg))
+		"wind":
+			_do_wind(a, arg)
 		"cloud":
 			_do_cloud(a, arg)
 	_end(a)
@@ -1165,7 +1244,7 @@ func use(u: Unit, id: String, arg) -> bool:
 ## 바깥 고리를 먼저 처리해 안쪽에서 밀려 나온 적을 두 번 때리지 않는다.
 func _do_swing(a: Act, at: Vector2i) -> void:
 	var u := a.u
-	var heavy := u.up("swing", 1) == "B"
+	var heavy: bool = u.up("swing", 1) == "B"
 	var radius := 2 if u.up("swing", 3) == "A" else 1
 	var ev := {"e": "strike", "u": u.id, "t": -1, "kind": "swing", "dir": u.face, "at": at}
 	events.append(ev)
@@ -1205,7 +1284,7 @@ func _do_flurry(a: Act, e: Unit) -> void:
 		var vacant := e.cell if pull else u.cell
 		var old := e.cell
 		u.face = d
-		events.append({"e": "strike", "u": u.id, "t": e.id, "kind": "flurry", "dir": d, "at": old})
+		events.append({"e": "strike", "u": u.id, "t": e.id, "kind": "flurry", "dir": d, "at": old, "beat":i})
 		_strike(a, e, 2 if bonus else 1)
 		if pull:
 			var behind := unit_at(u.cell - d)
@@ -1380,8 +1459,7 @@ func _do_vault(a: Act, at: Vector2i) -> void:
 			if not moving.alive() or deep_at(moving.cell):
 				break
 			if not a.bumped.has(moving.id):
-				events.append({"e": "bump", "u": moving.id, "o": -1, "at": moving.cell, "n": bump_of(u), "slam": true})
-				_crash(moving, u, a)
+				_collision(moving, null, u, a, moving.cell, true)
 				break
 			next = unit_at(moving.cell + d)
 		if u.up("vault", 1) != "A" or next == null or next.ally or man(u.cell, next.cell) >= k:
@@ -1412,11 +1490,7 @@ func _bump_pair(a: Act, t: Unit, b: Unit, at: Vector2i, d: Vector2i) -> void:
 	a.bumped[t.id] = true
 	if b != null and not b.ally:
 		a.push_dir[b.id] = d
-	events.append({"e": "bump", "u": t.id, "o": b.id if b != null else -1, "at": at, "n": bump_of(a.u) + a.impact})
-	_crash(t, a.u, a)
-	if b != null:
-		_crash(b, a.u, a)
-		_tangle(a, t, b)
+	_collision(t, b, a.u, a, at)
 
 
 ## 근두운으로 d쪽 n칸: {path: 날아간 칸들, land: 내릴 칸(마지막 빈 땅), ram: 처음 만난 요괴}. 나무·바위·판 끝·아군·분신 앞에서 멈춘다
@@ -1631,7 +1705,7 @@ func _bounce(e: Unit, w: Unit, rock: bool) -> void:
 	if e.alive():
 		_push(e, away(w.cell, e.cell), n, w, a)
 	_flush(a)
-	_apply_tangle(a)
+	_apply_weak(a)
 	if rock and w.up("rock", 1) == "B" and e.alive() and not a.bumped.has(e.id):
 		_stun(e, a.stun_n)
 	act = null
@@ -1671,6 +1745,214 @@ func _do_needle(a: Act, d: Vector2i) -> void:
 		var k := man(u.cell, far.cell) - 1
 		if far.alive() and k > 0:
 			_push(far, -d, k, u, a)
+
+
+# 같은 거리의 자동 표적은 위, 왼쪽 순. 겨눔과 실제 행동이 같은 계산을 쓴다.
+static func _nearer(p: Vector2i, q: Vector2i, at: Vector2i) -> bool:
+	var dp := man(p, at)
+	var dq := man(q, at)
+	return dp < dq if dp != dq else (p.y < q.y if p.y != q.y else p.x < q.x)
+
+
+func _neighbors(at: Vector2i, radius := 1) -> Array:
+	var es := foes().filter(func(e): return e.cell != at and man(e.cell, at) <= radius)
+	es.sort_custom(func(x, y): return _nearer(x.cell, y.cell, at))
+	return es
+
+
+func _fly_land(u: Unit, e: Unit) -> Vector2i:
+	var back := e.cell - e.face
+	if free_at(back):
+		return back
+	if u.up("fly", 1) == "B":
+		var side := Vector2i(e.face.y, -e.face.x)
+		var choices := [back + side, back - side].filter(free_at)
+		choices.sort_custom(func(p, q): return _nearer(p, q, u.cell))
+		if not choices.is_empty():
+			return choices[0]
+	return u.cell # 착지 불가
+
+
+func _fly_home(u: Unit, start: Vector2i, decoy: Unit, how: String) -> void:
+	if free_at(start):
+		_leap(u, start, how)
+	elif decoy != null and decoy.alive() and decoy.cell == start:
+		var dest := u.cell
+		decoy.cell = dest
+		decoy.origin = dest
+		u.cell = start
+		events.append({"e":"swap", "u":u.id, "o":decoy.id, "from":dest, "to":start, "flight":how})
+		_enter(decoy, dest, false)
+		_enter(u, start, false)
+		_pick_at(u, [start])
+
+
+func _do_fly(a: Act, e: Unit) -> void:
+	var u := a.u
+	var start := u.cell
+	var bleeding := e.bleed > 0
+	_leap(u, _fly_land(u, e), "insect")
+	u.face = away(u.cell, e.cell)
+	events.append({"e":"strike", "kind":"fly", "u":u.id, "t":e.id, "at":e.cell, "dir":u.face})
+	_strike(a, e, 2)
+	a.keep[e.id] = true
+	_flush(a)
+	if bleeding and u.up("fly", 1) == "A":
+		_heal(u, _tech_of(u) + 1)
+	if was_stunned(a, e):
+		_bleed(e, 2, u)
+	var decoy: Unit
+	if u.up("fly", 2) == "A":
+		e.face = u.face
+		a.weaken[e.id] = e
+	elif u.up("fly", 2) == "B":
+		decoy = spawn_clone(u, start, true, true)
+	if u.up("fly", 3) == "A":
+		for other in _neighbors(e.cell):
+			if other.bleed > 0:
+				_strike(a, other, 2)
+				a.keep[other.id] = true
+			_bleed(other, 2, u)
+	elif u.up("fly", 3) == "B":
+		_fly_home(u, start, decoy, "insect")
+
+
+func _do_ride(a: Act, at: Vector2i) -> void:
+	var u := a.u
+	var start := u.cell
+	_leap(u, at, "ride")
+	var decoy: Unit
+	if u.up("ride", 2) == "A":
+		decoy = spawn_clone(u, start, true, true)
+	if u.up("ride", 3) == "A":
+		_gather_ring(a, at)
+	var targets := foes_on(ring(at, 1), at, false) if u.up("ride", 1) == "A" else _neighbors(at)
+	for e in targets:
+		var heavy: bool = u.up("ride", 2) == "B" and (was_stunned(a, e) or e.weak > 0)
+		_strike(a, e, 4 if heavy else 2)
+		a.keep[e.id] = true
+		a.weaken[e.id] = e
+	_flush(a)
+	if u.up("ride", 1) == "B" and man(start, at) >= 4:
+		u.shield += 2
+		events.append({"e":"shield", "u":u.id, "n":2})
+	if u.up("ride", 3) == "B":
+		_fly_home(u, start, decoy, "ride")
+
+
+func _bind_one(a: Act, e: Unit, face: Vector2i) -> void:
+	e.face = face
+	events.append({"e":"bind", "u":e.id, "at":e.cell, "dir":face})
+	if was_stunned(a, e):
+		_strike(a, e, 3)
+		a.keep[e.id] = true
+	else:
+		_stun(e)
+
+
+func _do_bind(a: Act, e: Unit) -> void:
+	var u := a.u
+	var face := away(e.cell, u.cell)
+	u.face = -face
+	_bind_one(a, e, face)
+	if u.up("bind", 1) == "B":
+		a.frail[e.id] = 3
+	var near := _neighbors(e.cell, 2)
+	if u.up("bind", 2) == "A" and not near.is_empty() and man(near[0].cell, e.cell) == 1:
+		near[0].face = face
+		a.weaken[near[0].id] = near[0]
+	elif u.up("bind", 2) == "B":
+		var bleeding := e.bleed > 0
+		_flush(a)
+		_bleed(e, 2, u)
+		if bleeding and e.alive():
+			_hit(e, frail_dmg(e.bleed) if e.frail > 0 else e.bleed, false, false, "bleed")
+			e.bleed -= 1
+	if u.up("bind", 3) == "A" and not near.is_empty():
+		_bind_one(a, near[0], face)
+	elif u.up("bind", 3) == "B":
+		e.brittle_until = turn + 1
+
+
+func _gather_ring(a: Act, at: Vector2i) -> void:
+	var outer := foes_on(ring(at, 2), at, false)
+	outer.sort_custom(func(x, y): return _nearer(x.cell, y.cell, at))
+	for e in outer:
+		_push(e, away8(e.cell, at), 1, a.u, a, true)
+	_flush(a)
+
+
+# 좁은 골짜기의 축은 중심이 자기 칸이면 가로. 기본 바람은 축 없이 사각형으로 처리한다.
+static func wind_axis(u: Unit, at: Vector2i) -> Vector2i:
+	if u.up("wind", 1) != "B":
+		return Vector2i.ZERO
+	return Vector2i.RIGHT if at == u.cell else away(u.cell, at)
+
+
+static func _wind_core(at: Vector2i, axis: Vector2i) -> Array:
+	if axis == Vector2i.ZERO:
+		return [at] + ring(at, 1)
+	return [at - 2*axis, at - axis, at, at + axis, at + 2*axis]
+
+
+func _wind_clone(at: Vector2i) -> Vector2i:
+	if free_at(at):
+		return at
+	var spots := leap_cells(at, 1)
+	var best := at
+	var dist := 1 << 30
+	for c in spots:
+		for e in foes():
+			if man(c, e.cell) < dist:
+				dist = man(c, e.cell)
+				best = c
+	return best
+
+
+func _do_wind(a: Act, at: Vector2i, repeat := false) -> void:
+	var u := a.u
+	var axis := wind_axis(u, at)
+	var core := _wind_core(at, axis)
+	if not repeat and u.up("wind", 3) == "A":
+		var spot := _wind_clone(at)
+		if free_at(spot):
+			spawn_clone(u, spot, true, true)
+	events.append({"e":"wind", "at":at, "axis":axis, "repeat":repeat})
+	if axis == Vector2i.ZERO:
+		_gather_ring(a, at)
+	else:
+		var side := Vector2i(axis.y, -axis.x)
+		var lines := []
+		for c in core:
+			lines.append(c + side)
+			lines.append(c - side)
+		var outer := foes_on(lines, at, false)
+		outer.sort_custom(func(x, y): return _nearer(x.cell, y.cell, at))
+		for e in outer:
+			_push(e, side if core.has(e.cell + side) else -side, 1, u, a, true)
+		_flush(a)
+	var inside := foes_on(core, at, false)
+	inside.sort_custom(func(x, y): return _nearer(x.cell, y.cell, at))
+	for e in inside:
+		if not repeat:
+			a.weaken[e.id] = e
+		if u.up("wind", 2) == "B" and not _neighbors(e.cell).is_empty():
+			if repeat:
+				a.later.append([e, 2, false, false])
+			else:
+				_strike(a, e, 2)
+				a.keep[e.id] = true
+	_flush(a)
+	if repeat:
+		_apply_weak(a)
+		return
+	if u.up("wind", 3) == "B":
+		for e in inside:
+			if e.alive():
+				_stun(e)
+				break
+	if u.up("wind", 1) == "A":
+		winds.append({"at":at, "turn":turn + 1, "owner":u.id})
 
 
 ## 벼락 부르기: 5칸 안 칸에 먹구름(3×3, 키우기 5×5). 요괴 차례가 끝나면 벼락(_cloud_strike). 마른하늘에 날벼락이면 바로
@@ -1935,22 +2217,41 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, a: Act = null, pull := false
 			a.bumped[t.id] = true
 			if wk and hit_u != null and not hit_u.ally:
 				a.push_dir[hit_u.id] = d
-		events.append({"e": "bump", "u": t.id, "o": hit_u.id if hit_u != null else -1, "at": t.cell + d, "n": bump_of(src) + (a.impact if a != null else 0)})   # n: 부딪힌 쪽마다 받을 충돌 피해
-		_crash(t, src, a)
-		if hit_u != null:
-			_crash(hit_u, src, a)
-			_tangle(a, t, hit_u)
+		_collision(t, hit_u, src, a, t.cell + d)
+
+
+func _collision(t: Unit, other: Unit, src: Unit, a: Act, at: Vector2i, slam := false) -> void:
+	var bonus := 0
+	for e in [t, other]:
+		if e != null and e.brittle_until >= turn:
+			e.brittle_until = -1
+			bonus += 3
+	var damage := bump_of(src) + (a.impact if a != null else 0) + bonus
+	var ev := {"e":"bump", "u":t.id, "o":other.id if other != null else -1, "at":at, "n":damage}
+	if slam:
+		ev.slam = true
+	events.append(ev)
+	_crash(t, src, a, bonus)
+	if other == null:
+		return
+	_crash(other, src, a, bonus)
+	_tangle(a, t, other)
+	if a != null and a.id == "wind" and a.u.up("wind", 2) == "A" and not t.ally and not other.ally:
+		for e in [t, other]:
+			if not a.rup_done.has(e.id):
+				a.rup_done[e.id] = true
+				_bleed(e, 2, src)
 
 
 ## 오공이 요괴 둘을 부딪히게 했을 때만. 이번에 건 약화가 같은 타격에 적용되지 않게 정산을 미룬다.
 func _tangle(a: Act, t: Unit, other: Unit) -> void:
 	if a != null and not t.ally and not other.ally and a.u.kind == "wukong" and a.u.has_pas("tangle"):
-		a.tangled[t.id] = t
-		a.tangled[other.id] = other
+		a.weaken[t.id] = t
+		a.weaken[other.id] = other
 
 
-func _apply_tangle(a: Act) -> void:
-	for e in a.tangled.values():
+func _apply_weak(a: Act) -> void:
+	for e in a.weaken.values():
 		if e.alive():
 			e.weak = maxi(e.weak, 2)
 			events.append({"e": "weak", "u": e.id, "n": e.weak})
@@ -1973,12 +2274,15 @@ static func fall_loss(hp: int) -> int:
 
 ## 부딪힘: 충돌 피해(민 쪽의 기술 + 장비 bump + 충돌 강화)와 기절(혼절시키기면 2턴). 아군이 민 요괴의 피해는 모아 둔다.
 ## 여의봉술로 일으킨 충돌에는 오공과 털 분신이 피해나 기절을 받지 않는다.
-func _crash(v: Unit, src: Unit, a: Act = null) -> void:
+func _crash(v: Unit, src: Unit, a: Act = null, bonus := 0) -> void:
+	if v.brittle_until >= turn:
+		bonus += 3
+		v.brittle_until = -1
 	if a != null:
-		if v.ally and a.id in [Skills.SIG, "vault", "swing", "flurry", "pull"]:
+		if v.ally and a.id in [Skills.SIG, "vault", "swing", "flurry", "pull", "wind", "ride"]:
 			return
 		a.crashed[v.id] = true
-	var n := bump_of(src) + (a.impact if a != null else 0)
+	var n := bump_of(src) + (a.impact if a != null else 0) + (0 if v.ally else bonus)
 	if a != null and src != null and src.ally and not v.ally:
 		a.later.append([v, n, false, true])
 	else:
@@ -2039,6 +2343,13 @@ func _hit(t: Unit, n: int, back: bool, crash := false, dot := "", pierce := fals
 		n = maxi(1, n - t.def)
 	if t.frail > 0 and not t.ally and dot == "":   # 취약(화상·출혈은 _dot_tick이 합쳐서 한 번)
 		n = frail_dmg(n)
+	if t.shield > 0:
+		var saved := mini(n, t.shield)
+		t.shield -= saved
+		n -= saved
+		events.append({"e":"shield", "u":t.id, "n":-saved})
+		if n == 0:
+			return
 	if n >= t.hp and t.f("last") > 0 and not t.lasted:   # 장비: 전투마다 한 번 쓰러질 피해를 체력 1로 버틴다
 		t.lasted = true
 		n = t.hp - 1
@@ -2273,6 +2584,9 @@ func end_player_turn() -> void:
 		return
 	events.clear()
 	phase = "foe"
+	for e in foes():
+		if e.brittle_until <= turn:
+			e.brittle_until = -1
 	for e in units.duplicate():
 		if e.ally or not e.alive():
 			continue
@@ -2654,6 +2968,15 @@ func _use_ability(e: Unit, ab: Dictionary) -> Unit:
 
 ## 요괴 차례 끝: 먹구름마다 벼락(벼락 부르기). 머무는 구름은 다음 요괴 차례 끝에 한 번 더
 func _storm() -> void:
+	for wind in winds.duplicate():
+		if turn >= wind.turn:
+			winds.erase(wind)
+			var a := Act.new()
+			a.u = by_id(wind.owner)
+			a.id = "wind"
+			act = a
+			_do_wind(a, wind.at, true)
+			act = null
 	for c in clouds.duplicate():
 		_cloud_strike(c)
 		c.left -= 1
@@ -3042,6 +3365,9 @@ func prepare_turn_one(h: Unit) -> void:
 	h.seen = {h.cell: true}
 	fire.clear()
 	posts.clear()
+	winds.clear()
+	h.shield = 0
+	h.returned_turn = -1
 	clouds.clear()
 	if h.has_pas("onehair") and not foes().is_empty():   # 털 한 가닥: 손오공 상하좌우 빈 칸 중 요괴 무리 쪽에 분신(3레벨 분신 +1이면 둘), 첫 턴부터 움직인다
 		var mid := Vector2.ZERO
@@ -3129,6 +3455,7 @@ func clone() -> Fight:
 	f.picked = picked.duplicate()
 	f.fire = fire.duplicate(true)
 	f.posts = posts.duplicate()
+	f.winds = winds.duplicate(true)
 	f.clouds = clouds.duplicate(true)
 	return f
 
@@ -3137,10 +3464,12 @@ func clone() -> Fight:
 ## who: 행동하는 아군 id(없으면 손오공). 손오공이 옮겨 갈 칸은 preview_hero에
 var preview_hero := Vector2i(-999, -999)
 var preview_path := []
+var preview_clones := []
 
 
 func preview(kind: String, arg, who := -1) -> Dictionary:
 	preview_path.clear()
+	preview_clones.clear()
 	preview_hero = Vector2i(-999, -999)
 	if kind == "hair":
 		return {}
@@ -3157,6 +3486,8 @@ func preview(kind: String, arg, who := -1) -> Dictionary:
 	var out := {}
 	for u in f.units:
 		var o := by_id(u.id)
+		if o == null and u.is_clone() and u.alive():
+			preview_clones.append(u.cell)
 		if o == null or o.ally or not o.alive():
 			continue
 		if u.hp != o.hp or u.cell != o.cell or (u.stun > 0 and o.stun == 0):

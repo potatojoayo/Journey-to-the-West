@@ -296,6 +296,9 @@ func _exit_tree() -> void:
 	room.flash_lights = []
 	if is_instance_valid(room.wk_sprite) and hero_tex != null:
 		room.wk_sprite.texture = hero_tex
+		room.wk_sprite.visible = true
+		room.wk_refl.visible = true
+		room.wk_sprite.position = Vector2.ZERO
 	for n in [marks, top, shine, word_layer] + hero_halo + wait_ring:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -439,6 +442,13 @@ static func skill_rows(id: String) -> Array:
 					r += "." if c.a < 0.5 else str(int(round(c.r * 7.0)))
 				rows.append(r)
 			_skill_icons[SKILL_ICON_ORDER[i]] = rows
+		_skill_icons["bind"] = [".77777.", ".75757.", ".76667.", ".77677.", ".76667.", ".75757.", "..555.."]
+		_skill_icons["ride"] = [".......", "...44..", "..4224.", ".424424", "4422242", "..222..", "22....."]
+		_skill_icons["wind"] = [".44444.", "4.....2", "..2222.", ".2...4.", "..442..", "...2...", "..2...."]
+		_skill_icons["fly"] = [".4...4.", "444.444", "24.7.42", "..757..", ".4.5.4.", "2..7..2", "......."]
+		_skill_icons["swap"] = ["....7..", ".77777.", "7...7..", "7.....2", "..2...2", ".22222.", "..2...."]
+		_skill_icons["rock"] = [".......", "..444..", ".44555.", ".455515", "4555115", "5511155", ".11111."]
+		_skill_icons["cloud"] = [".44442.", "4422222", "2227722", "..77...", ".77777.", "...77..", "..7...."]
 		_skill_icons["flurry"] = ["..7..7.", ".75.75.", "75.75.7", "5.75.75", "..5.75.", "....5..", "......."]
 		_skill_icons["pull"] = ["....77.", "...7..7", "......7", ".7...75", "755555.", ".7.....", "......."]
 		_skill_icons["vault"] = ["..777..", ".7...7.", "7....57", "7...555", ".......", ".55..7.", ".55.777"]
@@ -611,6 +621,9 @@ func flee() -> void:
 
 # ---------- 일 보여 주기 ----------
 func _play(evs: Array) -> void:
+	hit_kind = ""
+	hit_from = _body(fight.hero())
+	var casting := false
 	_dying = {}
 	_struck = {}
 	_evs = evs
@@ -755,7 +768,28 @@ func _play(evs: Array) -> void:
 			"endure":   # 장비 효과로 쓰러질 피해를 체력 1로 버틴다
 				word_layer.add(_head(u) + Vector2(0, -6), "버텼다!", "", 7)
 				await _wait(0.2)
-			"leap", "fly", "throw", "swap":   # 뛰어내리기 · 근두운 · 던져 놓기 · 자리 바꾸기(모션은 나중에: 지금은 곧게 옮긴다)
+			"wind", "bind":
+				if not casting and not ev.get("repeat", false):
+					casting = true
+					var dir := Fight.away(room.player_cell, ev.at)
+					var face: int = DIRS.find(dir) if DIRS.has(dir) else room.facing
+					_stance(1, face, Vector2.UP * 2)
+					await _wait(0.06)
+					_stance(RoomDesign.ROW_THRUST, face)
+					if ev.e == "bind":
+						top.motion.emit("hair", _staff_tip(), 0.14, room.foot(ev.at) - Vector2(0, 16), 1)
+						await _wait(0.11)
+					else:
+						top.motion.emit("sweep", _body(fight.hero()), 0.21, Vector2(DIRS[face]), -21)
+				if ev.e == "bind" and arts.has(u.id):
+					arts[u.id].facing = DIRS.find(ev.dir)
+				top.motion.emit(ev.e, room.foot(ev.at) - Vector2(0, 16), 0.35, Vector2(ev.get("axis", Vector2i.ZERO)))
+				await _wait(0.22)
+			"shield":
+				word_layer.add(_head(u), "보호막 %+d" % ev.n, "", 4)
+			"return":
+				word_layer.add(_head(u), "여의봉 대기 -1", "", 7)
+			"insect", "ride", "leap", "fly", "throw", "swap":
 				await _jump(u, ev)
 			"launch":   # 날려 보내기: 쓰러진 요괴가 날아간다
 				var la: FoeArt = arts.get(u.id)
@@ -765,9 +799,16 @@ func _play(evs: Array) -> void:
 					await tw.finished
 					la.cell = ev.to
 				word_layer.add(_head(u) + Vector2(0, -6), "날려 보내기!", "", 7)
-			"clone":   # 털 분신이 선다
+			"clone":   # 털 한 가닥이 날아가 터지는 자리에서 분신이 선다.
+				var landing: Vector2 = room.foot(ev.at) - Vector2(0, 14 + UP)
+				if hit_kind == "hair":
+					top.motion.emit("hair", _body(fight.hero()), 0.16, landing, 1)
+					await _wait(0.12)
+				top.motion.emit("puff", landing, 0.21, Vector2.ZERO, 7)
 				var ca2 := _foe_art(u)
-				ca2.drop = 1.0
+				ca2.cell = ev.at
+				ca2.position = room.foot(ev.at)
+				ca2.drop = 0.24
 				var tw := create_tween()
 				tw.tween_property(ca2, "drop", 0.0, INTRO_DROP_T)
 				await tw.finished
@@ -779,6 +820,9 @@ func _play(evs: Array) -> void:
 					va.vanish()
 				await _wait(0.1)
 			"rock":
+				top.motion.stone = true
+				top.dust(room.player.position, true)
+				_kick(Vector2.DOWN, 2)
 				word_layer.add(_head(u) + Vector2(0, -6), "바위 둔갑!", "", 5)
 				await _wait(0.2)
 			"bleed":
@@ -812,16 +856,24 @@ func _play(evs: Array) -> void:
 			"dry":
 				word_layer.add(_head(u) + Vector2(0, -6), "치익", "", 4)
 			"cloud":
+				top.motion.emit("cloud", room.foot(ev.at) - Vector2(0, 16), 0.45)
 				word_layer.add(room.foot(ev.at) + Vector2(0, -12 - UP), "먹구름", "", 2)
 				marks.queue_redraw()
 				await _wait(0.15)
-			"bolt":   # 벼락(모션은 나중에): 가운데 불꽃 · 화면 툭
+			"bolt":
+				var impact: Vector2 = room.foot(ev.at) - Vector2(0, 14 + UP)
+				top.motion.emit("bolt", impact, 0.29)
+				await _wait(0.05)
 				top.sparks.append({"p": room.foot(ev.at) + Vector2(0, -14 - UP), "t": 0.35})
 				word_layer.add(room.foot(ev.at) + Vector2(0, -12 - UP), "벼락!", "", 7)
 				_kick(Vector2.DOWN, 3.0)
 				marks.queue_redraw()
 				await _wait(0.2)
-			"fire", "fire_out", "post", "post_out", "cloud_move", "unrock", "stay":
+			"unrock":
+				top.motion.stone = false
+				top.motion.emit("puff", _body(u), 0.21, Vector2.ZERO, 5)
+				await _wait(0.10)
+			"fire", "fire_out", "post", "post_out", "cloud_move", "stay":
 				marks.queue_redraw()
 			"sage":
 				word_layer.add(_head(u) + Vector2(0, -6), "제천대성!", "", 7)
@@ -832,7 +884,11 @@ func _play(evs: Array) -> void:
 	if top.staff_on:
 		await top.staff_in()
 	if room.pose_row >= 0:
-		_pose(false)
+		room.wk_sprite.position = Vector2.ZERO
+		room.pose_row = -1
+		room.step_row = 0
+		room.facing = DIRS.find(fight.hero().face) if DIRS.has(fight.hero().face) else room.facing
+		room._show_frame()
 	_take_picks()
 	_sync()
 
@@ -851,6 +907,7 @@ func _sync() -> void:
 			continue
 		a.bleed = u.bleed
 		a.burn = u.burn
+		a.brittle = maxi(0, u.brittle_until - fight.turn + 1)
 		a.torn = u.torn
 		a.weak = u.weak
 		a.frail = u.frail
@@ -967,6 +1024,107 @@ func _walk_foe(u: Fight.Unit, path: Array) -> void:
 	await _wait(0.05)
 
 
+# 주인공 그림의 제자리·걸음·숨 내쉬기·봉 내밀기를 이어서 준비와 회수를 만든다.
+func _stance(row: int, facing: int, offset := Vector2.ZERO) -> void:
+	room.facing = facing
+	room.pose_row = row
+	room.step_row = row
+	room.wk_sprite.position = offset.round()
+	room._show_frame()
+
+
+func _staff_action(ev: Dictionary, d: Vector2i) -> void:
+	var face := DIRS.find(d)
+	var reach: bool = ev.kind == "stretch"
+	var v := Vector2(d)
+	_stance(RoomDesign.ROW_BREATH, face, -v * 4)
+	await _wait(0.07 if reach else 0.05)
+	_stance(RoomDesign.ROW_THRUST, face)
+	staff_dir = d
+	var start := _staff_tip()
+	var target := _staff_reach(start, ev.at)
+	if reach and ev.t < 0:
+		target = start + v * 32.0 * maxf(0.5, float(ev.len))
+	top.motion.emit("jab", hit_from, 0.14, v)
+	await top.staff_out(start, target)
+	if reach:
+		await _contact(ev)
+	else:
+		# 봉 끝으로 걸고, 끌려온 뒤의 박치기 피해는 dmg 사건에서 보여 준다.
+		top.bursts.append({"p":target, "t":0.0, "big":false})
+		_shake(fight.by_id(ev.t))
+		await _wait(0.05)
+
+
+func _hero_action(u: Fight.Unit, ev: Dictionary) -> void:
+	var d: Vector2i = ev.dir
+	var face: int = DIRS.find(d) if DIRS.has(d) else room.facing
+	var v := Vector2(DIRS[face])
+	var fx = top.motion
+	match ev.kind:
+		"stretch", "pull":
+			await _staff_action(ev, d)
+		"swing":
+			var r := 68 if u.up("swing", 3) == "A" else 38
+			_stance(RoomDesign.ROW_BREATH, face, -v*4)
+			await _wait(0.05)
+			fx.emit("sweep", hit_from, 0.30, v, -r)
+			for i in 4:
+				var dir := DIRS.find(Vector2i(v.rotated(PI * 0.5 * i).round()))
+				_stance(RoomDesign.ROW_THRUST, dir, Vector2(DIRS[dir]) * 2)
+				await _wait(0.055)
+			_stance(0, face)
+		"flurry":
+			var beat := int(ev.beat)
+			var side := v.orthogonal() * (1 if beat == 0 else -1)
+			_stance(1 if beat == 0 else 3, face, -v * 4 + side * 2)
+			await _wait(0.06 if beat == 2 else 0.035)
+			if beat < 2:
+				fx.emit("sweep", hit_from, 0.14, v, beat)
+			else:
+				fx.emit("jab", hit_from, 0.16, v)
+			_stance(RoomDesign.ROW_THRUST, face, v * (10 if beat == 2 else 6))
+			await _wait(0.045)
+			await _contact(ev)
+			_stance(0, face)
+		"vault":
+			_stance(RoomDesign.ROW_BREATH, face, Vector2.DOWN * 4)
+			await _wait(0.06)
+			_stance(RoomDesign.ROW_THRUST, face, v * 4)
+			await _contact(ev)
+			_stance(1, face)
+		"hair":
+			_stance(RoomDesign.ROW_BLINK, face, Vector2.DOWN * 2)
+			await _wait(0.08)
+			_stance(3, face, Vector2.UP * 4)
+			fx.emit("puff", hit_from - Vector2(0, 10), 0.24, Vector2.ZERO, 7)
+			await _wait(0.07)
+			_stance(0, face)
+		"swap":
+			_stance(1, face)
+			fx.emit("puff", hit_from, 0.22, Vector2.ZERO, 7)
+			await _wait(0.06)
+		"rock":
+			_stance(RoomDesign.ROW_BREATH, face, Vector2.DOWN * 4)
+			await _wait(0.08)
+			_stance(0, face)
+			fx.emit("puff", hit_from, 0.26, Vector2.ZERO, 5)
+		"cloud":
+			_stance(1, face, Vector2.UP * 4)
+			fx.emit("call", hit_from + Vector2(10, 2), 0.24)
+			await _wait(0.18)
+			_stance(0, face)
+		"fly":
+			_stance(RoomDesign.ROW_THRUST, face)
+			fx.emit("sweep", hit_from, 0.16, (Vector2(ev.at) - Vector2(room.player_cell)).normalized(), 0)
+			await _lunge(room.wk_sprite, d, ev)
+		_:
+			_stance(RoomDesign.ROW_THRUST, face)
+			if ev.kind == "poke":
+				fx.emit("jab", hit_from, 0.13, v)
+			await _lunge(room.wk_sprite, d, ev)
+
+
 func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 	var d: Vector2i = ev.dir
 	if ev.kind in ["flurry", "swing"]:
@@ -974,19 +1132,7 @@ func _strike(u: Fight.Unit, ev: Dictionary) -> void:
 	hit_kind = String(ev.kind) if u.ally else "foe"
 	hit_from = _body(u)
 	if u.ally and not u.is_clone():
-		if d != Vector2i.ZERO:
-			room.facing = DIRS.find(d)
-		_pose(true)   # 두 손으로 여의봉을 내민 자세(이 행동의 사건이 다 끝나면 _play가 푼다)
-		if ev.kind == "stretch":
-			staff_dir = DIRS[room.facing]
-			var from := _staff_tip()
-			var to: Vector2 = from + Vector2(staff_dir) * 32.0 * maxf(0.5, float(ev.len))
-			if ev.t >= 0:
-				to = _staff_reach(from, ev.at)
-			await top.staff_out(from, to)
-			await _contact(ev)
-		else:
-			await _lunge(room.wk_sprite, d, ev)
+		await _hero_action(u, ev)
 		return
 	var a: FoeArt = arts.get(u.id)
 	if a == null:
@@ -1088,13 +1234,6 @@ func _apply_dmg(i: int) -> void:
 		top.hero_flash = 0.24
 
 
-## 손오공 스킬 자세 켜기·끄기(끄면 다음 tick부터 서 있는 그림·숨쉬기)
-func _pose(on: bool) -> void:
-	room.pose_row = RoomDesign.ROW_THRUST if on else -1
-	room.step_row = RoomDesign.ROW_THRUST if on else 0
-	room._show_frame()
-
-
 ## 스킬 자세에서 여의봉 끝 금빛 도트의 왼쪽 위(월드, 그림 도트 격자 위)
 func _staff_tip() -> Vector2:
 	var ws: Sprite2D = room.wk_sprite
@@ -1123,9 +1262,11 @@ func _lunge(s: Node2D, d: Vector2i, ev := {}) -> void:
 func _slide(u: Fight.Unit, from: Vector2i, to: Vector2i) -> void:
 	var n := Fight.man(from, to)
 	if u.ally and not u.is_clone():
+		top.motion.flight = "slide"
 		var tw := create_tween()
 		tw.tween_property(room.player, "position", room.foot(to), SLIDE_T * n)
 		await tw.finished
+		top.motion.flight = ""
 		room.place_player(to)
 		return
 	var a: FoeArt = arts.get(u.id)
@@ -1194,9 +1335,25 @@ func _stomp(u: Fight.Unit) -> void:
 	await _wait(0.1)
 
 
-## 곧게 옮긴다(뛰어내리기 · 근두운 · 던지기 · 자리 바꾸기. 모션은 나중에): u는 from → to, 자리 바꾸기면 ev.o는 거꾸로
+## 날벌레와 근두운은 호를 따라 움직인다. 자리 바꾸기면 ev.o는 거꾸로 이동한다.
 func _jump(u: Fight.Unit, ev: Dictionary) -> void:
+	var flight: String = ev.get("flight", ev.e)
 	var movers := [[u, ev.to]]
+	var motion = top.motion
+	var lift := Vector2(0, 14 + UP)
+	var swap := flight == "swap"
+	if swap:
+		var p: Vector2 = room.foot(ev.from) - lift
+		var q: Vector2 = room.foot(ev.to) - lift
+		motion.emit("swap", p, 0.22, q, 1)
+		motion.emit("swap", q, 0.22, p, -1)
+		room.wk_sprite.hide()
+		if arts.has(ev.o):
+			arts[ev.o].hide()
+		motion.flight = "swap"
+		await _wait(0.17)
+		motion.emit("puff", q, 0.20, Vector2.ZERO, 7)
+		motion.emit("puff", p, 0.20, Vector2.ZERO, 2)
 	if String(ev.e) == "swap":
 		movers.append([fight.by_id(int(ev.o)), ev.from])
 	var tw := create_tween().set_parallel()
@@ -1205,10 +1362,43 @@ func _jump(u: Fight.Unit, ev: Dictionary) -> void:
 		if w == null:
 			continue
 		if w.ally and not w.is_clone():
-			tw.tween_property(room.player, "position", room.foot(mv[1]), 0.18)
+			motion.flight = flight
+			if flight in ["ride", "insect"]:
+				_stance(1, room.facing)
+				var start: Vector2 = room.player.position
+				var dst: Vector2 = room.foot(mv[1])
+				var last := [start]
+				var arc := func(t: float):
+					room.player.position = (start.lerp(dst, t) + Vector2.UP * 96 * t * (1.0 - t)).round()
+					if last[0].distance_to(room.player.position) >= 6:
+						motion.emit("wake", last[0] - (lift if flight == "insect" else Vector2(0, UP)), 0.12, Vector2.ZERO, 7 if flight == "insect" else 2)
+						last[0] = room.player.position
+				tw.tween_method(arc, 0.0, 1.0, 0.28)
+			else:
+				var time := 0.01 if swap else (0.08 if hit_kind == "flurry" else 0.18)
+				tw.tween_property(room.player, "position", room.foot(mv[1]), time)
 		elif arts.has(w.id):
-			tw.tween_property(arts[w.id], "position", room.foot(mv[1]), 0.18)
+			if flight == "throw" and hit_kind == "vault":
+				var src: Vector2 = room.foot(ev.from)
+				var dst: Vector2 = room.foot(ev.to)
+				var art: FoeArt = arts[w.id]
+				motion.emit("vault", src - lift, 0.24, dst - lift)
+				var toss := func(t: float):
+					art.position = (src.lerp(dst, t) + Vector2.UP * 160 * t * (1.0 - t)).round()
+					var dir := Fight.away(ev.from, ev.to)
+					_stance(RoomDesign.ROW_THRUST, DIRS.find(dir if t >= 0.5 else -dir), Vector2.UP * 4 * sin(PI*t))
+				tw.tween_method(toss, 0.0, 1.0, 0.24)
+			else:
+				tw.tween_property(arts[w.id], "position", room.foot(mv[1]), 0.01 if swap else 0.18)
 	await tw.finished
+	motion.flight = ""
+	if swap and arts.has(ev.o):
+		arts[ev.o].show()
+	if flight == "insect":
+		motion.emit("puff", room.foot(ev.to) - lift, 0.15, Vector2.ZERO, 7)
+	if flight == "ride":
+		top.dust(room.foot(ev.to), true)
+		_kick(Vector2.DOWN, 2.0)
 	for mv in movers:
 		var w: Fight.Unit = mv[0]
 		if w == null:
@@ -1251,7 +1441,8 @@ func _hero_walk(path: Array) -> void:
 
 
 func physics(delta: float) -> void:
-	room.tick(Vector2i.ZERO, delta)
+	if top.motion.flight.is_empty():   # 비행 중에는 보행 틱이 발 위치를 출발칸으로 되돌리지 않게 한다.
+		room.tick(Vector2i.ZERO, delta)
 	if ui_rise != _ui_rise_at and bar != null:   # 시작 장면: 스킬 칸·키 칸이 올라오는 동안 자리를 다시 잡는다
 		_ui_rise_at = ui_rise
 		bar.layout()
@@ -1284,7 +1475,7 @@ func physics(delta: float) -> void:
 	if busy or done != "":
 		return
 	if aim != "":
-		if aim == "vault" and not held.is_empty() and held_t >= HOLD_DELAY:
+		if aim in ["vault", "ride", "wind"] and not held.is_empty() and held_t >= HOLD_DELAY:
 			_pick_step(held.back())
 			held_t -= VAULT_REPEAT
 		return
@@ -1764,7 +1955,7 @@ func _confirm() -> void:
 ## (다시 Space를 누르면 그쪽에서 시작). 겨누지 않았으면 시작 칸으로
 func _cancel() -> void:
 	if aim != "":
-		if aim == "vault" and not held.is_empty():
+		if aim in ["vault", "ride", "wind"] and not held.is_empty():
 			held_t = -1.0e9   # 취소할 때 누르고 있던 방향으로 걸어 나가지 않는다
 		var u := me()
 		if aim == "wait":
@@ -1806,6 +1997,8 @@ func _refresh() -> void:
 			st += " · 출혈 %d" % o.bleed
 		if o.burn > 0:
 			st += " · 화상 %d" % o.burn
+		if o.brittle_until >= fight.turn:
+			st += " · 굳은 몸(첫 충돌 +3)"
 		if o.torn > 0:
 			st += " · 찢어진 상처 %d" % o.torn
 		if o.weak > 0:
@@ -2586,6 +2779,9 @@ class Marks extends Node2D:
 			draw_rect(Rect2(o + Vector2(14, 6), Vector2(4, 22)), RoomDesign.ix(0))
 			draw_rect(Rect2(o + Vector2(15, 8), Vector2(2, 20)), RoomDesign.ix(5))
 			draw_rect(Rect2(o + Vector2(15, 6), Vector2(2, 2)), RoomDesign.ix(7))
+		for wind in f.winds:
+			_corners(wind.at, 4, 6.0, 5.0)
+			FightView.pix_pattern(self, Vector2(wind.at) * 32 + Vector2(16, 24), FightView.skill_rows("wind"), 1.0)
 		for cl in f.clouds:   # 먹구름: 범위에 어두운 바탕 + 2번 경계
 			var cells := {}
 			for dy in range(-int(cl.r), int(cl.r) + 1):
@@ -2634,6 +2830,10 @@ class Marks extends Node2D:
 			var t: Fight.Unit = f.by_id(v.aim_t) if v.aim == "poke" else (f.skill_target(h, v.aim, v.aim_dir if dir_aim else v.aim_arg) if v.aim_arg != null or dir_aim else null)
 			if t != null:
 				_corners(t.cell, 4, 8.0, 0.0)
+			if v.aim in ["fly", "ride", "wind"]:
+				for c in f.preview_clones:
+					_corners(c, 3, 6.0, 6.0)
+					FightView.pix_pattern(self, Vector2(c) * 32 + Vector2(16, 16), FightView.skill_rows("hair"), 2, true, 0.8)
 			if v.hero_at != FightView.NO and v.hero_at != h.cell:   # 손오공이 옮겨 갈 칸
 				_corners(v.hero_at, 7, 8.0, 4.0)
 		for id in v.preview:
@@ -2843,6 +3043,7 @@ class Shine extends Node2D:
 
 class Top extends Node2D:
 	var view
+	var motion := preload("res://scripts/skill_motion.gd").new()
 	var bang := 0.0
 	var nums: Array = []          # {p, s, slot, t}
 	var sparks: Array = []        # {p, t}
@@ -2974,6 +3175,7 @@ class Top extends Node2D:
 		arrow_on = false
 
 	func _process(delta: float) -> void:
+		motion.tick(delta)
 		bang = maxf(0.0, bang - delta)
 		hero_flash = maxf(0.0, hero_flash - delta)
 		for n in nums:
@@ -3004,7 +3206,9 @@ class Top extends Node2D:
 		slashes = slashes.filter(func(sl): return sl.t < FightView.SLASH_T + FightView.SLASH_FADE)
 		if view != null and is_instance_valid(view.room.wk_sprite):
 			var ws: Sprite2D = view.room.wk_sprite
-			ws.visible = hero_white > 0.0 or int(hero_flash * 25) % 2 == 0
+			var transformed := motion.stone or motion.flight in ["insect", "swap"]
+			view.room.wk_refl.visible = not transformed and motion.flight != "ride"
+			ws.visible = not transformed and (hero_white > 0.0 or int(hero_flash * 25) % 2 == 0)
 			ws.texture = FightView.white_tex(view.hero_tex) if hero_white > 0.0 and view.hero_tex != null else view.hero_tex
 			var h: Fight.Unit = view.fight.hero()
 			for hl in view.hero_halo:
@@ -3021,6 +3225,7 @@ class Top extends Node2D:
 			return
 		var room = v.room
 		var hp: Vector2 = room.player.position
+		motion.draw(self, hp)
 		var head_top := hp.y + FightView.HEAD
 		if v.done == "":   # 손오공 체력 칸(요괴와 같은 규칙, 몫에 따라 색). 대기 방향을 고르는 동안은 고리 안쪽 화살 위로 올린다. 맞는 동안 줄어드는 몫은 파티 체력을 따른다(기절은 머리 위 고리: Halo)
 			var m: Dictionary = room.party[0]
@@ -3045,7 +3250,8 @@ class Top extends Node2D:
 			FightView.draw_badges(self, a.position, a.badges())
 		var wk: Fight.Unit = v.fight.hero()
 		if v.done == "" and hero_badge_a <= 0.0:   # 손오공 출혈 · 화상 · 바위 둔갑(기절 표시가 없을 때)
-			FightView.draw_badges(self, hp, [[FightView.icon_badge_rows(FightView.ROCK_ICON, 1 if wk.rock else 0, "5"), 1.0],
+			FightView.draw_badges(self, hp, [[FightView.icon_badge_rows(["44444", "42224", "42224", ".424.", "..4.."], wk.shield, "4"), 1.0],
+				[FightView.icon_badge_rows(FightView.ROCK_ICON, 1 if wk.rock else 0, "5"), 1.0],
 				[FightView.icon_badge_rows([".333.", "3.3.3", "33333", ".333.", ".3.3."], wk.poison, "3"), 1.0],
 				[FightView.icon_badge_rows(FightView.BLEED_ICON, wk.bleed, "6"), 1.0], [FightView.icon_badge_rows(FightView.BURN_ICON, wk.burn, "7"), 1.0]])
 		if staff_on:   # 늘어난 여의봉: 스킬 자세의 끝 도트에서 곧게, 그림과 같은 1도트 굵기(대 5번 · 끝 금빛 7번 · 양옆과 끝 둘레 0번)
@@ -3238,6 +3444,7 @@ class FoeArt extends Node2D:
 	var bleed := 0             # 출혈 · 화상 · 찢어진 상처(발밑 표시)
 	var burn := 0
 	var torn := 0
+	var brittle := 0
 	var weak := 0
 	var frail := 0             # 취약 남은 차례(발밑 표시)
 	var hero_tex: Texture2D    # 털 분신이면 손오공 그림(옅게)
@@ -3326,6 +3533,7 @@ class FoeArt extends Node2D:
 		return [[FightView.READY_ICON, ab_a], [FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a], [FightView.chase_badge_rows(chase_n), chase_a],
 			[FightView.icon_badge_rows(FightView.BLEED_ICON, bleed, "6"), on], [FightView.icon_badge_rows(FightView.BURN_ICON, burn, "7"), on],
 			[FightView.icon_badge_rows(FightView.TORN_ICON, torn, "6"), on], [FightView.icon_badge_rows(FightView.FRAIL_ICON, frail, "5"), on],
+			[FightView.icon_badge_rows(["77777", "7.7.7", "77777", "7.7.7", "77777"], brittle, "7"), on],
 			[FightView.icon_badge_rows(FightView.WEAK_ICON, weak, "4"), on]]
 
 	func _process(delta: float) -> void:

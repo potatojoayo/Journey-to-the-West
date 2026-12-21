@@ -514,7 +514,13 @@ static func reach(m: Dictionary, id: String) -> Array:
 				rings.call(1)
 		"hair":
 			diamond.call(3)
-		"swap":
+		"fly":
+			diamond.call(5 if Skills.up(m, id, 1) == "B" else 4)
+		"ride":
+			diamond.call(7 if Skills.up(m, id, 1) == "B" else 5)
+		"bind":
+			diamond.call(7 if Skills.up(m, id, 1) == "A" else 5)
+		"swap", "wind":
 			diamond.call(4)
 		"cloud":
 			diamond.call(5)

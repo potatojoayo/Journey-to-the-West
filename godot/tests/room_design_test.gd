@@ -1851,7 +1851,7 @@ func _gather_train(room) -> void:
 	_key(room, KEY_ESCAPE)
 	for k in [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_6]:
 		_key(room, k)
-	check("조합표 오른쪽과 숫자키로는 장착 창이 열리지 않는다", [room.ui.tr_slot, sel_o.call().id], [-1, "정신법"])
+	check("조합표 오른쪽과 숫자키로는 장착 창이 열리지 않는다", [room.ui.tr_slot, sel_o.call().id], [-1, "bind"])
 	for k in [KEY_LEFT, KEY_LEFT, KEY_ENTER, KEY_SPACE]:
 		_key(room, k)
 	check("연마 재료 없이도 상세의 장착 버튼에서 현재 위치로", [room.ui.tr_slot, room.ui.tr_ab], [0, -1])

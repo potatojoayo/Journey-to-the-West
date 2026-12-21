@@ -83,6 +83,8 @@ func _initialize() -> void:
 	_actives()
 	_actives2()
 	_passives()
+	_magic()
+	_magic_training()
 	_levelup()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -487,10 +489,10 @@ func _levelup() -> void:
 	_staff_preview()
 	var m := RoomDesign.new_member("wukong")
 	check("처음 배운 것: 고유 기술만 · 켠 액티브 없음 · 시작 깨달음 0(재료는 없다)", [m.sk, m.acts, m.on, m.pas, m.wis], [{"stretch": ""}, [], [], [], 0])
-	check("조합표: 액티브 열둘(주재료 셋 × 부재료 넷) · 패시브 열둘, 게임에 있는 것은 액티브 여덟 · 패시브 열",
+	check("조합표: 액티브 열둘(주재료 셋 × 부재료 넷) · 패시브 열둘, 모든 기술 습득 가능",
 		[Skills.grid_list().size(), Skills.PAS_COST.size(),
 		Skills.grid_list().filter(func(r): return Skills.DEFS.has(r[0])).size(), Skills.PAS_COST.filter(func(p): return Skills.PASSIVES.has(p[0])).size()],
-		[12, 12, 8, 10])
+		[12, 12, 12, 12])
 	var mats := {}
 	var pull := {"t": "new", "id": "pull"}
 	check("이리오너라는 현철 + 부적, 재료가 없으면 못 배운다(둘 모자람)", [Skills.cost_of(m, pull), Skills.check(m, mats, pull).state], [["iron", "seal"], "short"])
@@ -513,7 +515,7 @@ func _levelup() -> void:
 	check("화면의 경지 이름: 0~3 → 입문 · 소성 · 대성 · 극의(넘으면 끝 이름)", [Skills.tier(Skills.level(m, "pull")), Skills.tier(0), Skills.tier(1), Skills.tier(3), Skills.tier(9)], ["대성", "입문", "소성", "극의", "극의"])
 	var sig := {"t": "up", "id": "stretch"}
 	check("늘어나라 여의봉! 강화도 깨달음 1 + 현철 1·2·3", [Skills.main_of("stretch"), Skills.cost_of(m, sig)], ["iron", ["iron"]])
-	check("게임에 없는 칸은 준비 중(배울 수 없다)", [Skills.check(m, {"pill": 9, "seal": 9}, {"t": "new", "id": "정신법"}).state, Skills.train(m, {"pill": 9, "seal": 9}, {"t": "new", "id": "정신법"})], ["soon", false])
+	check("게임에 없는 칸은 준비 중(배울 수 없다)", [Skills.check(m, {"pill": 9, "seal": 9}, {"t": "new", "id": "unknown"}).state, Skills.train(m, {"pill": 9, "seal": 9}, {"t": "new", "id": "unknown"})], ["soon", false])
 	var mp := RoomDesign.new_member("wukong")
 	mp.wis = 9
 	var bag := {"iron": 9, "stone": 9, "pill": 9, "seal": 9, "feather": 9, "leaf": 9, "fang": 9}
@@ -553,3 +555,113 @@ func _levelup() -> void:
 	var w1: int = m.wis
 	RoomDesign.gain_xp(m, RoomDesign.xp_need(lv0))
 	check("레벨이 오르면 깨달음 +1(고르는 창은 없다)", [m.lv, m.wis, m.has("picks")], [lv0 + 1, w1 + 1, false])
+
+
+func _magic() -> void:
+	var start := Vector2i(1, 4)
+	var at := Vector2i(5, 4)
+	var right := at + Vector2i.RIGHT
+	var up := at + Vector2i.UP
+	var down := at + Vector2i.DOWN
+	var f := _fight(start, [["dummy", at], ["dummy", up]], {"fly":"AAA"}, ["return"], 12)
+	f.hero().hp = 20
+	f.hero().cool = 2
+	f.units[1].stun = 1
+	f.units[1].bleed = 1
+	f.units[2].bleed = 1
+	var preview := f.preview("fly", at)
+	check("날벌레 미리보기는 본판을 바꾸지 않는다", [f.preview_hero, preview[f.units[1].id].back, f.hero().hp, f.hero().cool], [right, true, 20, 2])
+	f.use(f.hero(), "fly", at)
+	check("모기·귓속 윙윙·벌 떼", [f.hero().hp, f.hero().cool, f.units[1].hp, f.units[1].face, f.units[1].weak, f.units[1].bleed, f.units[2].bleed, f.units[2].hp < 12], [22, 1, 9, Vector2i.LEFT, 2, 3, 3, true])
+	f = _fight(start, [["dummy", at]], {"fly":""}, [], 10, Board.new(14, 9, [right]))
+	check("등 뒤가 막히면 발동하지 않는다", [f.use(f.hero(), "fly", at), f.hero().acted, f.hero().cds], [false, false, {}])
+	f.hero().sk.fly = "BBB"
+	f.use(f.hero(), "fly", at)
+	check("나비 동률은 위부터 · 쏘고 빠지기 분신과 교환", [f.hero().cell, f.allies()[1].cell, f.units[1].hp], [start, right + Vector2i.UP, 7])
+
+	f = _fight(start, [["dummy", right], ["dummy", up + Vector2i.RIGHT]], {"ride":"BAB"}, [], 12)
+	f.use(f.hero(), "ride", at)
+	check("구름 다리·구름 꼬리·한 바퀴 돌아", [f.hero().cell, f.allies()[1].cell, f.hero().shield, f.units[1].hp, f.units[1].weak, f.units[2].hp], [start, at, 2, 10, 2, 12])
+	f._hit(f.hero(), 1, false)
+	f._hit(f.hero(), 3, false)
+	check("보호막은 남은 양만 차감", [f.hero().shield, f.hero().hp], [0,28])
+	f = _fight(start, [["dummy", at + Vector2i(2,2)]], {"ride":"ABA"}, [], 12)
+	f.units[1].weak = 1
+	f.use(f.hero(), "ride", at)
+	check("구름 골짜기 후 넓은 구름 · 천근 착지", [f.units[1].cell, f.units[1].hp, f.units[1].weak], [at + Vector2i.ONE, 8, 2])
+
+	f = _fight(start, [["dummy", at], ["dummy", down], ["dummy", up]], {"bind":""}, [], 12, Board.new(14, 9, [Vector2i(3,4)]))
+	check("정신법 시야 차단", f.skill_opts(f.hero(), "bind").has(at), false)
+	f.hero().sk.bind = "AAA"
+	f.units[1].stun = 1
+	f.use(f.hero(), "bind", at)
+	check("짧은 주문·기절 연장 없이 피해·나란히와 옮겨 붙는 주문", [f.units[1].hp, f.units[1].stun, f.units[2].stun, f.units[3].stun, f.units[3].face, f.units[3].weak], [9,1,0,1,Vector2i.LEFT,2])
+	f = _fight(start, [["dummy", at], ["dummy", right]], {"bind":"BBB"}, [], 20)
+	f.units[1].bleed = 1
+	f.use(f.hero(), "bind", at)
+	check("맥 짚기와 혈도 누르기", [f.units[1].hp, f.units[1].bleed, f.units[1].frail], [17,2,3])
+	f._push(f.units[1], Vector2i.RIGHT, 1, f.hero())
+	check("굳은 몸 첫 충돌은 양쪽 +3, 취약은 합산 후 적용", [f.units[1].hp, f.units[2].hp, f.units[1].brittle_until], [12,16,-1])
+	f._push(f.units[1], Vector2i.RIGHT, 1, f.hero())
+	check("두 번째 충돌은 기본 피해", f.units[2].hp, 15)
+
+	f = _fight(start, [["dummy", right], ["dummy", right + Vector2i.RIGHT]], {"wind":"AAA"}, [], 20)
+	f.use(f.hero(), "wind", at)
+	check("눈 속의 원숭이·모래바람·약화", [f.allies()[1].cell, f.units[1].bleed, f.units[2].bleed, f.units[1].weak, f.units[2].weak], [at,2,2,2,0])
+	f._storm()
+	check("시전 라운드에는 되감지 않는다", f.winds.size(), 1)
+	f.units[1].cell = Vector2i(10,4)
+	f.turn += 1
+	f.clouds.append({"at":right, "r":1, "owner":f.hero().id, "tech":1, "pull":false, "fire":false, "center":false, "left":1, "follow":-1})
+	var copy := f.clone()
+	copy._storm()
+	check("되감은 후 벼락, 원래 판과 독립", [copy.units[2].cell, copy.units[2].hp, copy.units[2].weak, copy.winds.size(), f.winds.size()], [right,15,0,0,1])
+	f = _fight(start, [["dummy", up], ["dummy", right + Vector2i.DOWN]], {"wind":"BBB"}, [], 12)
+	f.use(f.hero(), "wind", at)
+	check("좁은 골짜기·거센 바람·중심 기절", [f.units[1].cell, f.units[2].cell, f.units[1].weak, f.units[1].stun, f.units[2].stun, f.units[2].hp], [at,right,2,1,0,10])
+
+	for state in ["none", "weak", "frail", "clone", "front"]:
+		f = _fight(at, [["dummy", right, Vector2i.LEFT if state == "front" else Vector2i.UP]], {}, ["eyes","return"], 12)
+		f.hero().cool = 3
+		if state == "clone":
+			f.spawn_clone(f.hero(), right + Vector2i.UP)
+		elif state == "frail":
+			f.units[1].frail = 1
+		elif state != "none":
+			f.units[1].weak = 1
+		var side: bool = state in ["weak", "frail", "clone"]
+		check("화안금정 " + state, f.preview("poke", f.units[1].id)[f.units[1].id].back, side)
+		f.poke(f.hero(), f.units[1])
+		check("돌아오는 여의봉 " + state, f.hero().cool, 2 if side else 3)
+	f = _fight(at, [["dummy", right, Vector2i.RIGHT]], {"flurry":""}, ["return"], 30)
+	f.hero().cool = 3
+	f.use(f.hero(), "flurry", right)
+	check("난타 뒷치기는 세 번 맞혀도 한 라운드 한 번", [f.hero().cool, _ev(f).count("return")], [2,1])
+	f = _fight(at, [["dummy", right, Vector2i.RIGHT]], {}, ["return"], 30)
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("고유기로는 쿨타임을 줄이지 않는다", f.hero().cool, 3)
+
+
+func _magic_training() -> void:
+	for id in ["fly", "ride", "bind", "wind"]:
+		for branch in ["AAA","AAB","ABA","ABB","BAA","BAB","BBA","BBB"]:
+			var m := RoomDesign.new_member("wukong")
+			m.wis = 4
+			var bag := {Skills.main_of(id):7, "seal":1, "leaf":1, "feather":1, "fang":1}
+			var ok := Skills.train(m, bag, {"t":"new","id":id})
+			for choice in branch:
+				ok = ok and Skills.train(m, bag, {"t":"up","id":id}, choice)
+			var at := Vector2i(5,4)
+			var f := _fight(Vector2i(2,4), [["dummy", at], ["dummy", at + Vector2i.UP]], m.sk, [], 15)
+			var arg := at + Vector2i.LEFT if id == "ride" else at
+			var pr := f.preview(id, arg)
+			ok = ok and f.use(f.hero(), id, arg)
+			for key in pr:
+				ok = ok and f.by_id(key).hp == pr[key].hp and f.by_id(key).cell == pr[key].cell
+			check("습득·연마·미리보기·발동 " + id + branch, [ok, m.wis, bag[Skills.main_of(id)], f.hero().cell, f.hero().cds.get(id), FightView.skill_rows(id).size()], [true, 0, 0, f.preview_hero, Skills.DEFS[id].cd, 7])
+	var m := RoomDesign.new_member("wukong")
+	m.wis = 2
+	var bag := {"stone":1, "iron":1, "pill":2}
+	for id in ["eyes", "return"]:
+		check("패시브 습득 " + id, Skills.train(m, bag, {"t":"pas", "id":id}), true)
+	check("패시브 비용과 조합", [m.pas, m.wis, bag], [["eyes","return"], 0, {"stone":0, "iron":0, "pill":0}])
