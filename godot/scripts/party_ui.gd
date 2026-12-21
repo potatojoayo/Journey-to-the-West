@@ -123,6 +123,7 @@ var tr_slot := -1            # 장착 창의 위치(0~3). 닫혀 있으면 -1
 var tr_up := false           # 기술창: 오른쪽 상세에 초점(연마할 때 방향키로 A · B 선택)
 var tr_ab := 0               # 상세 선택: -1 장착 · 0 A · 1 B
 var foe_fight: Fight
+var reveal_left := 0.0
 var _tex := {}               # 얼굴 그림(팔레트 색으로 바꾼 것)
 
 
@@ -136,7 +137,16 @@ func _ready() -> void:
 	visible = false
 
 
+## 상자와 화로의 빛이 먼저 보이도록 창만 잠시 늦춰 그린다. 필드 입력은 이미 막혀 있다.
+func reveal_reward() -> void:
+	reveal_left = 0.38
+	modulate.a = 0.0
+
+
 func _process(delta: float) -> void:
+	if reveal_left > 0.0:
+		reveal_left = maxf(0.0, reveal_left - delta)
+		modulate.a = 1.0 - smoothstep(0.0, 0.16, reveal_left)
 	if drop_t > 0.0:
 		drop_t -= delta
 		if drop_t <= 0.0 and msg.begins_with("한 번 더"):
@@ -149,6 +159,8 @@ func is_open() -> bool:
 
 
 func _show(m: String) -> void:
+	reveal_left = 0.0
+	modulate.a = 1.0
 	tr_slot = -1
 	_face_hover = false
 	if mode in ["gain", "pick"] or full():
@@ -373,6 +385,8 @@ func _gain_open_bag() -> void:
 
 ## 세 창은 책갈피를 누르면 그 창으로. 보상 창은 키와 글을 함께 누를 수 있다
 func _gui_input(e: InputEvent) -> void:
+	if reveal_left > 0.0:
+		return
 	var click: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
 	if full() and (click or e is InputEventMouseMotion):
 		if not pick_who and not tr_up and swap < 0:
@@ -471,6 +485,11 @@ func handle(e: InputEvent) -> bool:
 		return e is InputEventMouseButton
 	if not e.pressed:
 		return true
+	if reveal_left > 0.0 and not e.echo:
+		reveal_left = 0.0
+		modulate.a = 1.0
+		if e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			return true   # 보이지 않는 카드가 바로 선택되지 않게 한다
 	var d := Vector2i.ZERO
 	for i in 4:
 		if e.is_action_pressed(room.DIR_ACTIONS[i], true) or e.keycode == room.DIR_KEYS[i]:
@@ -1035,7 +1054,7 @@ func _pick_action(key: Key) -> void:
 			sel = clampi(sel + (-1 if key == KEY_LEFT else 1), 0, pk.opts.size() - 1)
 			msg = ""
 		KEY_ESCAPE:
-			room.show_toast("두고 갔다" if pk.source == "field" else "나중에 다시 이용할 수 있다.")
+			room.bubbles.mutter("이건 두고 가자." if pk.source == "field" else "나중에 다시 오지 뭐.")
 			close()
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			if pk.source == "forge":
@@ -1043,6 +1062,7 @@ func _pick_action(key: Key) -> void:
 				if room.claim_lair_prize(slot):
 					close()
 					open_gain([room.party[0].eq[slot]], "제련 완료 · 착용 중")
+					room.interaction_light.burst(room.Lair.GIFT, true)
 				return
 			if room.bag.size() >= Items.BAG_N:
 				msg = "주머니가 가득 찼다(%d칸)" % Items.BAG_N
@@ -1053,7 +1073,7 @@ func _pick_action(key: Key) -> void:
 			else:
 				room.store_gear(pk.opts[sel])
 			var item_name: String = pk.opts[sel].name
-			room.show_toast("%s%s 주머니에 넣었다" % [item_name, Bubbles.josa(item_name, "을", "를")])
+			room.bubbles.mutter("%s%s 주머니에 쏙!" % [item_name, Bubbles.josa(item_name, "을", "를")])
 			close()
 
 

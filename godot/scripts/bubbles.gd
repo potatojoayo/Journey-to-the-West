@@ -32,7 +32,22 @@ const BG_A := 0.6            # 띠 바탕 불투명도
 
 var room                     # RoomDesign
 var hint := ""
+var thought := ""
+var thought_left := 0.0
 var talks: Array = []        # [{who: 말하는 쪽 이름, queue: [{rows, starts: 줄마다 들어오기 시작하는 때, life}](늘 하나), t: 묶음이 뜬 뒤 시간, node: Bubble}]
+
+
+## 획득 내역과 따로 관리해 같은 물건을 여러 번 눌러도 한 줄만 보인다.
+func mutter(text: String) -> void:
+	thought = text
+	thought_left = clampf(1.6 + PER_CHAR * text.length(), 2.2, 3.0)
+	queue_redraw()
+
+func dismiss() -> void:
+	thought = ""
+	thought_left = 0.0
+	queue_redraw()
+
 
 
 func _ready() -> void:
@@ -77,6 +92,7 @@ func _add(tk: Dictionary, rows: Array) -> void:
 
 ## 모두 거둔다(새 전투·새 던전)
 func clear() -> void:
+	dismiss()
 	for tk in talks:
 		if tk.node != null:
 			tk.node.queue_free()
@@ -111,30 +127,60 @@ static func josa(word: String, a: String, b: String) -> String:
 
 ## 한 번 하고 사라지는 말과 달리, 조작 안내는 실제로 쓸 수 있는 동안만 남긴다.
 func _draw() -> void:
-	if hint.is_empty():
+	if room.player == null or room.ui_blocking() or room.full_map.visible:
 		return
+	if not hint.is_empty():
+		_balloon(hint, true)
+	if not thought.is_empty() and room.fight_view == null:
+		_balloon(thought, false)
+
+
+func _balloon(text: String, action: bool) -> void:
 	var font := get_theme_default_font()
-	var w := ceilf(font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x) + 52
+	var dir: Vector2i = room.hint_direction() if action else Vector2i.ZERO
+	var key_w := 34 if dir == Vector2i.ZERO else 16
+	var w := ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x) + 18 + (key_w if action else 0)
 	var head: Vector2 = (room.player.get_global_transform_with_canvas() * Vector2(0, -HEAD)).round()
-	# 위를 볼 때 입구나 상자를 덮지 않게 말풍선을 한쪽으로 뺀다.
 	var side := 1 if head.x + w + 30 < get_viewport_rect().size.x else -1
 	if room.lair != null and room.player_cell.x < room.Lair.START.x and head.x > w + 30:
-		side = -1 # 왼쪽 상자 앞에서는 오른쪽 보상을 가리지 않는다.
+		side = -1
 	var x := head.x + 24 if side == 1 else head.x - 24 - w
 	var y := maxf(4, head.y - 24)
+	# 조작 안내가 함께 있을 때는 그 아래, 오공 얼굴 옆에 한 줄 더 놓는다.
+	if not action and not hint.is_empty():
+		y += 28
 	var ink: Color = room.pcol(0)
-	var edge: Color = room.pcol(7)
-	draw_rect(Rect2(x, y+2, w, 20), edge)
-	draw_rect(Rect2(x+2, y, w-4, 24), edge)
+	var edge: Color = room.pcol(7 if action else 4)
+	var fg: Color = room.pcol(4)
+	if not action:
+		var alpha := minf(1.0, thought_left / FADE_T)
+		ink.a = alpha
+		edge.a = alpha
+		fg.a = alpha
+	for dx in [0, w-2]:
+		draw_rect(Rect2(x+dx, y+2, 2, 20), edge)
+	for dy in [0, 22]:
+		draw_rect(Rect2(x+2, y+dy, w-4, 2), edge)
 	draw_rect(Rect2(x+2, y+2, w-4, 20), ink)
 	for i in 4:
 		draw_rect(Rect2(head.x + side * (23 - i*2) - 1, y+16+i*2, 2, 8-i*2), edge)
-	FightView.draw_key(self, Rect2(x+5, y+5, 34, 15), edge, "Space", font, 9, ink, false, 1)
+	if action:
+		FightView.draw_key(self, Rect2(x+5, y+5, key_w, 15), edge, "Space" if dir == Vector2i.ZERO else "", font, 9, ink, false, 1)
+		if dir != Vector2i.ZERO:
+			draw_rect(Rect2(x+12, y+8, 2, 8), ink)
+			for i in 4:
+				draw_rect(Rect2(x+12-i, y+11+dir.y*(3-i), 2+2*i, 1), ink)
 	var base := roundf(y + (24 + font.get_ascent(FONT_SIZE) - font.get_descent(FONT_SIZE)) / 2.0)
-	draw_string(font, Vector2(x+45, base), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, room.pcol(4))
+	draw_string(font, Vector2(x + (key_w + 11 if action else 9), base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, fg)
 
 
 func _process(delta: float) -> void:
+	if not thought.is_empty():
+		if not room.ui_blocking() and not room.full_map.visible:
+			thought_left -= delta
+		if thought_left <= 0.0:
+			dismiss()
+		queue_redraw()
 	var next: String = room.action_hint()
 	if not next.is_empty() or not hint.is_empty():
 		hint = next
@@ -167,7 +213,7 @@ func _process(delta: float) -> void:
 		var b: Bubble = tk.node
 		b.sync()
 		var w := b.width()
-		b.position = Vector2(clampf(roundf(tip.x - w / 2.0), 4.0 + SLIDE, vw - 4.0 - w), tip.y - ABOVE - (26 if tk.who == "lead" and not hint.is_empty() else 0))
+		b.position = Vector2(clampf(roundf(tip.x - w / 2.0), 4.0 + SLIDE, vw - 4.0 - w), tip.y - ABOVE - (26 if tk.who == "lead" and (not hint.is_empty() or not thought.is_empty()) else 0))
 		b.modulate.a = clampf((line.life - tk.t) / FADE_T, 0.0, 1.0)
 		b.layout(tk.t)
 

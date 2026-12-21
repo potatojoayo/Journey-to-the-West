@@ -10,6 +10,18 @@ var tex: Texture2D
 var active := {}
 var elapsed := 0.0
 var inside := false
+const BURST_T := 0.62
+var burst_time := BURST_T
+var burst_at := Vector2.ZERO
+var forging := false
+
+func burst(cell: Vector2i, forge := false) -> void:
+	burst_at = room.foot(cell) - Vector2(0, 12)
+	forging = forge
+	burst_time = 0.0
+	room.ui.reveal_reward()
+	queue_redraw()
+
 
 func _init(r) -> void:
 	room = r
@@ -54,6 +66,9 @@ func _process(delta: float) -> void:
 		if not room.gathered.has(room.room_pos):
 			for c in room.gather_sprites:
 				_mark(c, "gather")
+	if burst_time < BURST_T:
+		burst_time = minf(BURST_T, burst_time + delta)
+		queue_redraw()
 	if active.is_empty():
 		return
 	for c in active.keys():
@@ -78,6 +93,8 @@ func _light(pos: Vector2, radius: Vector2, color: Color, alpha: float) -> void:
 		draw_texture_rect(tex, Rect2(pos - radius, radius * 2.0), false, Color(color, alpha))
 
 func _draw() -> void:
+	if burst_time < BURST_T and room.fight_view == null:
+		_draw_burst()
 	for c in active:
 		var fx: Dictionary = active[c]
 		var kind: String = fx.kind
@@ -115,3 +132,38 @@ func _draw() -> void:
 			_light(tip, Vector2(9, 1.8), Color.WHITE, flash * a)
 			_light(tip, Vector2(1.8, 10), Color.WHITE, flash * a)
 			_light(tip, Vector2.ONE * 6, tint, flash * a)
+
+## 상자에서는 금빛이 위로 새고, 제련 성공 시엔 불똥이 양옆으로 튄다.
+func _draw_burst() -> void:
+	var t := burst_time / BURST_T
+	var p := burst_at
+	var tint := Color("ff6926") if forging else Color("ffcb46")
+	var flash := pow(1.0 - t, 4.0)
+	_light(p, Vector2.ONE * (46 + 65 * t), tint, flash * 1.15)
+	_light(p, Vector2(54, 6), Color("fff9ce"), flash * 1.8)
+	if forging:
+		draw_arc(p, 8 + 38 * sqrt(t), 0, TAU, 48, Color(tint, flash), 1.6, true)
+	else:
+		for i in range(-2, 3):
+			draw_set_transform(p, i * 0.29)
+			var h := (35.0 + 45 * t) * (1.0 if i % 2 == 0 else 0.7)
+			_light(Vector2(0, -h * 0.6), Vector2(6, h), Color("ffe695"), (1.0 - t) * 0.78)
+		draw_set_transform(Vector2.ZERO)
+	for i in 20:
+		var angle := i * 2.4
+		var u := clampf((t - 0.012 * (i % 5)) * (1.0 + 0.11 * (i % 4)), 0, 1)
+		if u <= 0 or u >= 1:
+			continue
+		# 첫 섬광 때 빨리 뻗고, 보상 창이 나타날 때는 속도가 줄어든다.
+		var travel := u * (2.0 - u)
+		var v := Vector2(cos(angle) * (74 if forging else 49), -29 - 48 * absf(sin(angle)))
+		var gravity := 85 if forging else 28
+		var at := p + v * travel + Vector2(0, gravity * travel * travel)
+		var alpha := 1.0 - smoothstep(0.35, 1.0, u)
+		_light(at, Vector2.ONE * 5.5, tint, alpha)
+		_light(at, Vector2.ONE * 2, Color("fff8bf"), alpha * 1.6)
+		if forging:
+			draw_line(at, at - (v + Vector2(0, 2 * gravity * travel)) * (0.14 * (1.0 - u)), Color(tint, alpha), 1.2, true)
+		elif i % 3 == 0:
+			_light(at, Vector2(1.5, 6), Color.WHITE, alpha)
+			_light(at, Vector2(5, 1.5), Color.WHITE, alpha)

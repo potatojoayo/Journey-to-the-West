@@ -75,11 +75,19 @@ const EVENTS := ["woman", "earthgod", "woodcutter", "buddha"]   # 사건: 길가
 const OBJ_INFO := {
 	merchant = "떠돌이 상인: 엽전으로 장비를 사고, 주머니의 장비를 판다",
 	shrine = "산신각: 체력 30% 회복, 또는 가진 기술 하나 연마(아직 없다)",
-	cave = "중간보스 굴: 가운데 문 앞에서 Space로 들어간다.",
+	cave = "중간보스 굴: 가운데 문으로 걸어 들어간다.",
 	woman = "길가의 여인: 밥을 지어 왔다며 바구니를 내민다(사건은 아직 없다)",
 	earthgod = "토지신: \"엽전 15닢만 주시면 이 산의 길을 일러 드리지요.\"(사건은 아직 없다)",
 	woodcutter = "묶인 나무꾼: 요괴들이 나무꾼을 나무에 묶어 두고 지킨다(사건은 아직 없다)",
 	buddha = "버려진 절: 부처님 상이 홀로 남았다. 시주함이 비어 있다(사건은 아직 없다)",
+}
+const OBJECT_THOUGHT := {
+	shrine = "산신각이군. 여기서 좀 쉬어 갈까?",
+	cave = "가운데 문으로 들어가야겠군.",
+	woman = "저 바구니에서 고소한 밥 냄새가 나는데?",
+	earthgod = "길값이 엽전 열다섯 닢? 이 영감이!",
+	woodcutter = "저런, 요괴들이 나무꾼을 묶어 놨잖아!",
+	buddha = "절은 텅 비고 부처님만 남으셨군.",
 }
 const LOOK_PEOPLE := ["merchant", "woman", "earthgod", "woodcutter"]   # 살펴보기 Shift + 방향키가 건너뛰는 사람(물건 중)
 const TOAST_T := 3.0           # 살펴보기 글이 떠 있는 시간(끝 0.5초에 사라진다)
@@ -189,7 +197,9 @@ var obj_cells := {}           # 방 안 물건 칸 → 종류(못 지나간다. 
 var obj_sprite: Sprite2D      # 이 방 물건 그림(없으면 null)
 var room_event := {}          # 사건방 자리 → 사건(EVENTS 하나, 방마다 다르다)
 var touched := NO_CELL        # 방향키를 누른 채 부딪힌 물건 칸(한 번 누름에 한 번만 살펴본다)
-var toast: Label              # 살펴보기 글(화면 아래 가운데)
+var toast: Label              # 전투 조작 안내
+var banner: Label             # 장소명과 챕터 결과
+var banner_left := 0.0
 var bubbles: Bubbles          # 캐릭터 머리 위 말풍선(전투가 끝나면 얻은 것을 말한다)
 var toast_t := 0.0
 var lantern_sprites: Array[Sprite2D] = []   # 석등 그림(불 켜짐·꺼짐을 바꾼다)
@@ -214,6 +224,7 @@ const LAIR_HINTS := {
 	"spring": "맑은 샘물이 흐르는 소리가 들린다.",
 	"forge": "쇠를 달구는 화로의 열기가 느껴진다.",
 }
+const LOOT_LEFT := "아직 챙길게 남아있군..."
 const LAIR_XP := 60
 const LAIR_COINS := 15
 var room_met := {}              # 정예와 한 번이라도 싸운 방(그 전에는 들판처럼 보인다)
@@ -458,6 +469,10 @@ func _process(delta: float) -> void:
 		scroll_full_map(v, delta)
 	if lair == null:
 		_reveal(delta)
+	if banner_left > 0.0:
+		banner_left = maxf(0.0, banner_left - delta)
+		banner.modulate.a = minf(1.0, banner_left / 0.4)
+		banner.visible = banner_left > 0.0 and not full_map.visible and not ui_blocking()
 	if toast_t > 0.0:
 		toast_t -= delta
 		toast.add_theme_color_override("font_color", pcol(4))
@@ -481,6 +496,7 @@ func cycle_palette() -> void:
 # ---------- 다시 짓기 ----------
 ## 같은 자리에서 다른 방(seed)으로 다시 짓는다
 func regenerate(seed_: int) -> void:
+	bubbles.dismiss()
 	hunt_arts.fill(null)  # 이전 방 그림은 아래에서 world와 함께 지운다
 	if hunt_cells.has(room_pos) and room_seeds.get(room_pos) != seed_:
 		hunt_cells[room_pos] = _fresh_cells()  # R로 지형을 바꾸면 새 길 밖에서 다시 고른다
@@ -1808,6 +1824,13 @@ func place_player(c: Vector2i) -> void:
 func _start_hop(d: Vector2i) -> bool:
 	facing = DIRS.find(d)
 	var to := player_cell + d
+	if fight_view == null and not sliding:
+		if lair != null and lair.cleared and player_cell == Lair.ENTRY and d == Vector2i.DOWN:
+			_leave_lair()
+			return false
+		if lair == null and d == Vector2i.UP and _at_gate():
+			_enter_lair()
+			return false
 	if obj_cells.has(to):
 		_touch_object(to)
 		return false
@@ -2075,9 +2098,6 @@ func _touch_object(c: Vector2i) -> void:
 		return
 	touched = c
 	var kind: String = obj_cells[c]
-	if kind == "cave" and c == player_cell + Vector2i.UP and foot(c) == obj_sprite.position:
-		show_toast(("흑풍동" if room_pos == boss_pos else "중간보스 굴") + " · " + _lair_info().lines.back())
-		return
 	if kind == "chest":
 		return
 	if kind == "merchant":
@@ -2086,7 +2106,7 @@ func _touch_object(c: Vector2i) -> void:
 		ui.open_shop(shops[room_pos])
 		_refresh_ui()
 		return
-	show_toast(OBJ_INFO[kind])
+	bubbles.mutter(OBJECT_THOUGHT[kind])
 
 
 ## 작은 함(어느 방에나 0~2개, 보스방엔 없다. 기획서 '곁가지'): 방 seed로 늘 같은 자리. 빈 땅(흙길·긴풀·물·계단 아님)에서 문마다 네 칸 넘게,
@@ -2258,7 +2278,7 @@ func _dirt_dist() -> Dictionary:
 ## 채집물을 줍는다: 부재료 1개를 재료 주머니에. 그 자리는 다시 생기지 않고 빈 흔적만 남는다
 func _gather(c: Vector2i) -> void:
 	if gathered.has(room_pos) or not gather_at.has(room_pos):
-		show_toast("이미 주웠다")
+		bubbles.mutter("이건 아까 챙겼지.")
 		return
 	var kind: String = gather_at[room_pos]
 	gathered[room_pos] = true
@@ -2278,9 +2298,25 @@ static func learn_hint() -> Array:
 	return [[["기술(K)", 7, true], "에서 새로 배울 수 있다"], "", 7]
 
 
-## 손오공이 바라보는 앞 칸에 아직 안 연 궤짝·작은 함이 있나(전투 중이면 없다)
+## 굴은 입구 가운데 한 칸에서 위로 걸어 들어간다.
 func _at_gate() -> bool:
-	return obj_cells.get(player_cell + Vector2i.UP) == "cave" and facing == 1 and obj_sprite != null and obj_sprite.position == foot(player_cell + Vector2i.UP)
+	return facing == 1 and _below_gate()
+
+
+func _below_gate() -> bool:
+	var gate := player_cell + Vector2i.UP
+	return obj_cells.get(gate) == "cave" and obj_sprite != null and obj_sprite.position == foot(gate)
+
+
+func _gate_hint() -> void:
+	if room_pos == boss_pos:
+		bubbles.mutter("흑풍대왕도 별수 없더군!" if final_cleared else "흑풍동이군. 곰 녀석, 딱 기다려라!")
+	else:
+		var state: Dictionary = room_lair[room_pos]
+		if state.claimed:
+			bubbles.mutter("여긴 다 챙겼지." if state.chest_taken else "참, 안에 보물상자를 두고 왔지!")
+		else:
+			bubbles.mutter({"wis":"킁킁… 선단 굽는 냄새로군!", "spring":"안에서 물소리가 들리는군.", "forge":"이 열기… 안에 화로가 있겠군!"}[state.prize])
 
 
 func _lair_camera() -> void:
@@ -2303,11 +2339,11 @@ func _enter_lair() -> void:
 	facing = 1
 	place_player(Lair.ENTRY)
 	_refresh_hud()
+	_banner(lair.data.title)
 	if lair.cleared:
-		show_toast(lair.data.title + (" · 이미 보상을 받았다" if lair.claimed and lair.chest_taken else " · 북쪽에서 보상을 확인하세요"))
+		bubbles.mutter("여긴 다 챙겼지." if lair.claimed and lair.chest_taken else LOOT_LEFT)
 	else:
 		entrance_pause = 0.2
-		show_toast(lair.data.title)
 
 
 func entering_lair() -> bool:
@@ -2328,6 +2364,9 @@ func _advance_entrance(delta: float) -> void:
 
 
 func _leave_lair() -> void:
+	bubbles.dismiss()
+	banner_left = 0.0
+	banner.hide()
 	var outside := lair.field_cell
 	lair.queue_free()
 	lair = null
@@ -2352,7 +2391,7 @@ func _use_lair() -> void:
 		set_look(true)
 		return
 	if not lair.available(c):
-		show_toast(lair.inspect(c).lines[0])
+		bubbles.mutter("빈 궤짝이군." if c == Lair.CHEST or c == Lair.ALTAR else "이건 아까 썼잖아.")
 		return
 	if lair.site == 3:
 		if _lair_equipment("흑풍산을 평정했다"):
@@ -2360,10 +2399,11 @@ func _use_lair() -> void:
 			lair.claimed = true
 	elif c == Lair.CHEST:
 		ui.open_pick("보물상자", "장비 셋 중 하나를 고른다", lair_chest_options(), "lair")
+		interaction_light.burst(c)
 	elif room_lair[room_pos].prize == "forge":
 		var opts := forge_options()
 		if opts.is_empty():
-			show_toast("일반 장비를 착용하고 다시 오자.")
+			bubbles.mutter("일반 장비를 하나 걸치고 와야겠군.")
 		else:
 			ui.open_pick("제련 화로", "착용 장비 하나를 희귀로 제련", opts, "forge")
 	else:
@@ -2379,11 +2419,12 @@ func store_gear(it: Dictionary) -> void:
 
 func _lair_equipment(title: String) -> bool:
 	if bag.size() >= Items.BAG_N:
-		show_toast("장비 주머니를 비우고 다시 열자.")
+		bubbles.mutter("장비 주머니부터 좀 비워야겠군.")
 		return false
 	var it := Items.make(loot_rng, "r")
 	store_gear(it)
 	ui.open_gain([it], title)
+	interaction_light.burst(Lair.ALTAR)
 	return true
 
 
@@ -2405,7 +2446,7 @@ func _front_action() -> String:
 		if c == Lair.ALTAR:
 			return "보물 받기"
 		return str(lair.gift[0]) + " 사용"
-	if _at_gate():
+	if _below_gate():
 		var cleared: bool = final_cleared if room_pos == boss_pos else room_lair[room_pos].cleared
 		return "굴 들어가기" if cleared else "굴 입장 · 전투 시작"
 	if obj_cells.get(c, "") == "chest" and room_todo.has(room_pos):
@@ -2423,11 +2464,17 @@ func action_hint() -> String:
 	return _front_action()
 
 
+func hint_direction() -> Vector2i:
+	if lair != null:
+		return Vector2i.DOWN if player_cell == Lair.ENTRY else Vector2i.ZERO
+	return Vector2i.UP if _below_gate() else Vector2i.ZERO
+
+
 ## Space: 바라보는 칸(손오공 앞)의 궤짝·작은 함을 연다. 없으면 아무 일도 없다
 func open_front() -> bool:
 	if entering_lair():
 		return false
-	if lair != null or _at_gate():
+	if lair != null or _below_gate():
 		if fight_view == null and hop_t < 0.0 and not sliding:
 			if lair != null:
 				_use_lair()
@@ -2449,13 +2496,14 @@ func open_front() -> bool:
 ## 붉은 궤짝을 연다(할 일 끝, 지도에서 흐리게): 장비 셋 중 하나를 가져가는 창. 주머니가 가득하면 열지 않고 둔다
 func _open_chest() -> void:
 	if not room_todo.has(room_pos):
-		show_toast("빈 궤짝이다")
+		bubbles.mutter("빈 궤짝이군.")
 	elif bag.size() >= Items.BAG_N:
-		show_toast("주머니가 가득 찼다(%d칸) · 비우고 다시 열자" % Items.BAG_N)
+		bubbles.mutter("주머니가 가득 찼군. 좀 비우고 오자.")
 	else:
 		room_todo.erase(room_pos)
 		obj_sprite.region_rect.position.x = OBJ_FRAME["chest_open"] * 32
 		ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", Items.chest_opts(loot_rng))
+		interaction_light.burst(obj_cells.find_key("chest"))
 		_refresh_ui()
 
 
@@ -2466,7 +2514,7 @@ func _box_key(c: Vector2i) -> Vector3i:
 func _open_box(c: Vector2i) -> void:
 	var key := _box_key(c)
 	if box_open.has(key):
-		show_toast("빈 함이다")
+		bubbles.mutter("쳇, 빈 함이잖아.")
 		return
 	var k := Items.small_box(loot_rng)
 	var got := {}   # 얻은 것 상자(떨어진 장비를 주웠을 때와 같은 창)에 띄울 것: {coin: 닢} 또는 {cons: 소모품}
@@ -2476,7 +2524,7 @@ func _open_box(c: Vector2i) -> void:
 		got = {"coin": n}
 	else:
 		if Items.count(items) >= Items.ITEM_N:
-			show_toast("소모품이 가득 찼다(%d개). 비우고 다시 와서 연다" % Items.ITEM_N)
+			bubbles.mutter("소모품이 가득 찼군. 좀 쓰고 오자.")
 			return
 		items[k] = int(items.get(k, 0)) + 1
 		unseen_items.append(k)
@@ -2487,6 +2535,19 @@ func _open_box(c: Vector2i) -> void:
 	if box_sprites.has(c):
 		box_sprites[c].region_rect.position.x = OBJ_FRAME["box_open"] * 32
 	_refresh_hud()
+
+
+func _banner(text: String, result := false) -> void:
+	banner.text = text
+	banner.anchor_top = 0.5 if result else 0.0
+	banner.anchor_bottom = banner.anchor_top
+	banner.offset_top = -15 if result else 18
+	banner.offset_bottom = banner.offset_top + 30
+	banner.add_theme_font_size_override("font_size", 18 if result else 14)
+	banner.add_theme_color_override("font_color", pcol(7 if result else 4))
+	banner_left = 2.5 if result else 1.8
+	banner.modulate.a = 1.0
+	banner.show()
 
 
 func show_toast(text: String) -> void:
@@ -2964,11 +3025,13 @@ func _landed() -> void:
 		return
 	steps += 1
 	room_steps += 1
+	if _below_gate():
+		_gate_hint()
 	if loot_here().has(player_cell):   # 떨어진 장비를 밟으면 줍는다(주머니가 가득 차면 그 자리에 둔다. 재료는 늘)
 		if bag.size() < Items.BAG_N or loot_here()[player_cell].has("mat"):
 			take_loot(loot_here()[player_cell], player_cell)
 		else:
-			bubbles.say("lead", [[["주머니가 가득 찼다… 장비는 그 자리에 둔다"], "", 6]])
+			bubbles.mutter("주머니가 가득 찼군. 일단 여기 두자.")
 	if not enc_on:
 		return
 	if hunt_cells.has(room_pos):
@@ -3324,7 +3387,7 @@ func _record_victory(says: Array) -> void:
 
 func _lair_info() -> Dictionary:
 	if room_pos == boss_pos:
-		return {"title":"흑풍동", "sub":"흑풍대왕", "slot":7, "lines":["흑풍산을 평정했다." if final_cleared else "곰 문지기 하나와 늑대 요괴 둘이 지킨다.", "가운데 문 앞에서 Space로 들어간다."]}
+		return {"title":"흑풍동", "sub":"흑풍대왕", "slot":7, "lines":["흑풍산을 평정했다." if final_cleared else "곰 문지기 하나와 늑대 요괴 둘이 지킨다.", "가운데 문으로 걸어 들어간다."]}
 	var state: Dictionary = room_lair[room_pos]
 	var site: Array = LAIR_SITES[state.site]
 	var detail: String = site[2]
@@ -3422,9 +3485,9 @@ func claim_lair_prize(slot := "") -> bool:
 		"spring":
 			var healed := Items.heal(m, roundi(Items.max_hp(m) * 0.4))
 			if healed == 0:
-				show_toast("체력이 가득 차 있다. 나중에 마시자.")
+				bubbles.mutter("아직 쌩쌩한데? 나중에 마시자.")
 				return false
-			show_toast("영천의 물을 마셨다. 체력 +%d" % healed)
+			bubbles.mutter("크으, 시원하다! 체력 +%d" % healed)
 		"forge":
 			if not Items.SLOTS.has(slot) or m.eq[slot] == null:
 				return false
@@ -3440,11 +3503,13 @@ func claim_lair_prize(slot := "") -> bool:
 
 ## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업. 장비는 요괴가 떨어뜨린 것을 주워서)이나 대가를 치르고 방으로 돌아간다.
 ## 얻은 것·잃은 것은 대표 캐릭터 머리 위에 줄마다 띠로 하나씩 쌓인다(엽전과 경험치 · 레벨 업 · 요기가 짙어짐. 장비는 주울 때 take_loot가).
-## 쓰러지면 새 던전이라 화면 아래 알림 글로.
+## 쓰러지면 새 던전으로 넘어가며 화면 중앙에 알린다.
 ## 장비: 경험치 +%(xp), 레벨업하면 회복(lv_heal), 끝나면 회복(rest, 이겨도 도망쳐도)
 func end_fight(how: String) -> void:
 	if fight_view == null:
 		return
+	toast_t = 0.0
+	toast.hide()
 	var f: Fight = fight_view.fight
 	var m: Dictionary = party[0]
 	var g := Items.fx(m)
@@ -3459,7 +3524,7 @@ func end_fight(how: String) -> void:
 		if how == "fled":
 			m.hp = maxi(1, m.hp - FLEE_HP)
 			_leave_lair()
-			show_toast("도망쳤다. 체력 -%d" % FLEE_HP)
+			bubbles.mutter("휴, 간신히 빠져나왔군. 체력 -%d" % FLEE_HP)
 		else:
 			lair.cleared = true
 			lair.queue_redraw()
@@ -3469,10 +3534,10 @@ func end_fight(how: String) -> void:
 				final_cleared = true
 				_record_victory(says)
 				bubbles.say("lead", says)
-				show_toast("흑풍산을 평정했다! 북쪽 보물을 확인하자.")
+				_banner("흑풍산을 평정했다!", true)
 			else:
 				win_lair()
-				show_toast("북쪽에 보물상자와 " + str(lair.gift[0]))
+			bubbles.mutter(LOOT_LEFT)
 		Items.heal(m, int(g.get("rest", 0)))
 		_refresh_hud()
 		return
@@ -3511,7 +3576,7 @@ func end_fight(how: String) -> void:
 		items.clear()
 		new_dungeon(randi() % 100000)
 		_refresh_hud()
-		show_toast("손오공이 쓰러졌다… 새 던전에서 다시 시작한다")
+		_banner("손오공이 쓰러졌다… 새 던전에서 다시 시작한다", true)
 		return
 	if how == "won":
 		_record_victory(says)
@@ -3912,7 +3977,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				enc_on = not enc_on
 				for s in shades():
 					s.visible = enc_on
-				show_toast("숨은 요괴: " + ("나온다" if enc_on else "안 나온다(방 둘러보기)"))
+				bubbles.mutter("이젠 요괴들이 덤벼들겠군." if enc_on else "요괴 걱정 없이 둘러볼까?")
 			KEY_B:
 				if in_map(player_cell) and hop_t < 0.0 and not full_map.visible:
 					start_fight()
@@ -4202,6 +4267,13 @@ func _build_hud() -> void:
 	toast.add_theme_constant_override("outline_size", 5)
 	toast.visible = false
 	layer.add_child(toast)
+	banner = Label.new()
+	banner.anchor_right = 1.0
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	banner.add_theme_constant_override("outline_size", 5)
+	banner.hide()
+	layer.add_child(banner)
 	bag_btn = HudButton.new()
 	bag_btn.room = self
 	layer.add_child(bag_btn)

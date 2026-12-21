@@ -745,7 +745,7 @@ func _run() -> void:
 		for q in fc:
 			for od4 in room.D4:
 				var n: Vector2i = q - od4
-				if not hit and room.walkable(n) and not fc.has(n):
+				if not hit and room.walkable(n) and not fc.has(n) and not (kind == "cave" and q == fc[0] and od4 == Vector2i.UP):
 					room.place_player(n)
 					room.touched = room.NO_CELL
 					room.toast_t = 0.0
@@ -757,17 +757,20 @@ func _run() -> void:
 						_key(room, KEY_SPACE)
 						ok = ok and not room.room_todo.has(op) and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32
 						ok = ok and room.ui.mode == "pick" and room.ui.picks[0].opts.size() == 3
+						ok = ok and room.ui.reveal_left > 0.0 and room.interaction_light.burst_time == 0.0
+						_key(room, KEY_ENTER)
+						ok = ok and room.ui.mode == "pick" and room.ui.modulate.a == 1.0
 						room.ui.close()
 						chest_room = op
 					elif kind == "merchant":   # 상인: 물건 여덟을 파는 창
 						ok = ok and room.ui.mode == "shop" and room.ui.stock.size() == Items.SHOP_N and room.shops.has(op)
 						room.ui.close()
 					else:
-						ok = ok and room.toast.visible and room.toast_t > 0.0
-						ok = ok and room.toast.text.begins_with(room.OBJ_INFO[kind].substr(0, 4)) and room.room_todo.has(op)
-					room.toast_t = 0.0
+						ok = ok and not room.bubbles.thought.is_empty() and room.toast_t == 0.0
+						ok = ok and (kind == "cave" or room.bubbles.thought == room.OBJECT_THOUGHT[kind]) and room.room_todo.has(op)
+					room.bubbles.dismiss()
 					room._start_hop(od4)   # 누른 채로는 다시 안 뜬다
-					ok = ok and room.toast_t == 0.0
+					ok = ok and room.bubbles.thought.is_empty() and room.toast_t == 0.0
 		if not (ok and hit):
 			obj_bad.append(kind)
 	var field_room: Variant = null
@@ -1736,6 +1739,11 @@ func _bubble_join(room) -> void:
 	b.say("lead", [[["다른 말"], "", 4]])
 	check("말풍선: 다 사라진 뒤에 말하면 새 묶음(앞 줄은 다시 뜨지 않는다)", [b.talks.size(), b.lines_of("lead"), b.talks[0].t, b.talks[0].queue[0].starts],
 		[1, ["다른 말"], 0.0, [0.0]])
+	b.mutter("이건 아까 챙겼지.")
+	b.mutter("쳇, 빈 함이잖아.")
+	check("혼잣말은 한 줄만 남고 획득 안내를 지우지 않는다", [b.thought, b.lines_of("lead")], ["쳇, 빈 함이잖아.", ["다른 말"]])
+	b._process(3.1)
+	check("혼잣말은 3초 안에 사라진다", b.thought, "")
 	b.clear()
 
 
@@ -1833,8 +1841,8 @@ func _gather_train(room) -> void:
 	_key(room, KEY_SPACE)
 	var got := [room.mats.get(kind, 0), room.gathered.has(gr), room.gather_sprites[gc].region_rect.position.x, room.can_open_front()]
 	_key(room, KEY_SPACE)
-	check("앞에서 Space로 줍는다: 부재료 1개 · 빈 흔적 그림 · 다시 누르면 '이미 주웠다'",
-		[front, got, room.toast.text], [true, [1, true, RoomDesign.gather_frame(kind, true) * 32.0, false], "이미 주웠다"])
+	check("앞에서 Space로 줍는다: 부재료 1개 · 빈 흔적 그림 · 다시 누르면 '이건 아까 챙겼지.'",
+		[front, got, room.bubbles.thought], [true, [1, true, RoomDesign.gather_frame(kind, true) * 32.0, false], "이건 아까 챙겼지."])
 	room.regenerate(room.seed_at(gr))
 	check("다시 와도 주운 채(다시 생기지 않는다)", [room.gather_sprites.size(), room.gather_sprites.values()[0].region_rect.position.x if room.gather_sprites.size() == 1 else -1.0],
 		[1, RoomDesign.gather_frame(kind, true) * 32.0])
@@ -2196,7 +2204,7 @@ func _inventory(room) -> void:
 	room.player_cell = lc2
 	room._landed()
 	check("떨어진 장비(필드): 주머니가 가득 차면 밟아도 그 자리에 남는다",
-		[here.has(lc2), room.bag.size(), room.bubbles.lines_of("lead").back().contains("가득")], [true, Items.BAG_N, true])
+		[here.has(lc2), room.bag.size(), room.bubbles.thought.contains("가득")], [true, Items.BAG_N, true])
 	# 떨어진 재료(첫 승리 주재료): 금빛 테두리 재료 기호 · 살펴보기 · 주머니가 가득해도 밟으면 재료 주머니에 · 기호 붙은 '얻었다!' 말풍선(상자는 안 뜬다)
 	here.erase(lc2)
 	room._sync_loot()
@@ -2261,7 +2269,7 @@ func _inventory(room) -> void:
 	room.room_todo[room.room_pos] = true
 	room.touched = room.NO_CELL
 	room._open_chest()   # 앞에서 Enter
-	var ch1 := [room.ui.mode, room.room_todo.has(room.room_pos), room.toast.text.contains("가득")]
+	var ch1 := [room.ui.mode, room.room_todo.has(room.room_pos), room.bubbles.thought.contains("가득")]
 	room.bag.pop_back()
 	room.party[0].eq.h = null
 	room.ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", Items.chest_opts(rng))
@@ -2269,7 +2277,7 @@ func _inventory(room) -> void:
 	_key(room, KEY_D)
 	var took: Dictionary = room.ui.picks[0].opts[1]
 	_key(room, KEY_SPACE)
-	ch1 += [room.ui.mode, room.bag.back() == took, room.bag.size(), room.party[0].eq.h, room.toast.text.contains("주머니에")]
+	ch1 += [room.ui.mode, room.bag.back() == took, room.bag.size(), room.party[0].eq.h, room.bubbles.thought.contains("주머니에")]
 	room.obj_cells = keep_obj
 	room.room_todo = keep_todo
 	room.touched = room.NO_CELL
@@ -2880,8 +2888,8 @@ func _inventory(room) -> void:
 	bx_gain.append(room.can_open_front())
 	_key(room, KEY_SPACE)
 	check("작은 함: 부딪히면 돌아서고 다른 쪽을 보면 열리지 않는다 · 앞에서 Space로 연다 · 소모품이 가득 차면 엽전만 받는다 · 다시 열면 빈 함",
-		[bx_ok, bx_bump, room.coins > c0, opened, bx_gain, bx_frame, room.toast.text, room.ui.mode],
-		[true, [false, true, true, false, false], true, true, ["gain", true, "작은 함을 열었다", false], room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다", ""])
+		[bx_ok, bx_bump, room.coins > c0, opened, bx_gain, bx_frame, room.bubbles.thought, room.ui.mode],
+		[true, [false, true, true, false, false], true, true, ["gain", true, "작은 함을 열었다", false], room.OBJ_FRAME["box_open"] * 32.0, "쳇, 빈 함이잖아.", ""])
 	# 작은 함의 소모품도 얻은 것 상자로: 주머니 열기면 그 소모품 줄에 커서
 	room.items = {"geumgang": 1, "herb": 2}
 	room.ui.open_gain([{"cons": "herb"}], "작은 함을 열었다")

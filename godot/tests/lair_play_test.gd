@@ -63,7 +63,8 @@ func run() -> void:
 		var before := [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins]
 		check(room.action_hint().contains("전투"), "입구 전투 예고")
 		await capture("gate"+str(3 if op == room.boss_pos else room.room_lair[op].site))
-		press_action(KEY_ENTER)
+		check(room.hint_direction() == Vector2i.UP, "입구 이동 화살표")
+		room._start_hop(Vector2i.UP)
 		var site: int = room.lair.site
 		print("굴 ", site)
 		await capture("room"+str(site))
@@ -75,7 +76,7 @@ func run() -> void:
 		check(room.lair == null and room.player_cell == outside and room.party[0].hp == hero_hp-3, "도망")
 		check(before == [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins], "바깥 상태 유지")
 		room.facing = 1
-		press_action()
+		room._start_hop(Vector2i.UP)
 		await approach()
 		var v: FightView = room.fight_view
 		var f: Fight = v.fight
@@ -134,6 +135,7 @@ func run() -> void:
 			check(room.action_hint() == "보물상자 열기" and room.can_open_front() and room.look_ok(room.Lair.CHEST), "굴 상자 접근")
 			press_action()
 			check(room.ui.mode == "pick" and room.ui.picks[0].opts.size() == 3, "상자 장비 셋")
+			check(room.interaction_light.burst_time == 0.0 and not room.interaction_light.forging, "굴 상자 개봉 빛")
 			var original: Array = room.ui.picks[0].opts.duplicate(true)
 			await capture("chest"+str(site))
 			press_action(KEY_ESCAPE)
@@ -157,6 +159,7 @@ func run() -> void:
 			check(not room.lair.claimed, "제련 취소")
 			press_action()
 			press_action(KEY_KP_ENTER)
+			check(room.interaction_light.burst_time == 0.0 and room.interaction_light.forging, "제련 성공 불꽃")
 			check(room.party[0].eq.w.rar == "r" and room.ui.mode == "gain", "장착한 채 제련 완료")
 			await capture("reforged")
 			Items.wear(room.party[0], "w", null)
@@ -167,9 +170,9 @@ func run() -> void:
 		room.facing = 1
 		press_action()
 		check(room.lair.cleared and room.lair.claimed and room.lair.chest_taken,"재방문")
-		check(room.action_hint() == "굴 나가기", "재방문 출구 안내")
+		check(room.action_hint() == "굴 나가기" and room.hint_direction() == Vector2i.DOWN, "재방문 출구 안내")
 		await capture("exit"+str(site))
-		press_action(KEY_KP_ENTER)
+		room._start_hop(Vector2i.DOWN)
 		check(room.lair == null and room.player_cell == outside, "계단 귀환")
 		room.party[0].hp = Items.max_hp(room.party[0])
 		await process_frame
