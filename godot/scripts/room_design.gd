@@ -3096,7 +3096,10 @@ func shade_in_front() -> bool:
 ## 바로 앞의 그림자를 맞히면(전투에서 요괴가 찌르기에 맞는 타격감 그대로, _shade_hit) 그림자는 흩어져 사라지고 싸우지 않는다.
 ## 그 그림자만 HUNT_WAIT걸음 뒤 다른 곳에 다시 나타난다(다른 그림자는 그대로 떠돈다)
 func swing() -> bool:
-	if swing_t > 0.0 or fight_view != null or starting_fight or not in_map(player_cell):
+	if swing_t > 0.0 or fight_view != null or starting_fight or sliding or lair != null:
+		return false
+	# 방 경계 밖에도 손오공이 걸어 다니는 숲길이 있다.
+	if not in_map(player_cell) and not walkable(player_cell):
 		return false
 	if hop_t >= 0.0:   # 뛰는 중: 내려앉으면 찌른다(뛰는 그림에 찌르는 여의봉만 따로 나오지 않게)
 		swing_wait = true
@@ -3884,7 +3887,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			set_zoom(zoom_i + 1)
 	elif event is InputEventKey and event.pressed and not event.echo and not sliding:
-		match event.keycode:
+		var key: Key = event.keycode
+		if key == KEY_NONE and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			key = event.physical_keycode
+		match key:
 			KEY_P:
 				cycle_palette()
 			KEY_R:

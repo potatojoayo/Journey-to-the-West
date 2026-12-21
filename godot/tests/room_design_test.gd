@@ -611,6 +611,21 @@ func _run() -> void:
 	# 문 밖 숲길은 걸을 수 있고(다섯 칸 너비, 둘레 두께까지), 그 너머는 못 간다
 	var dr: Vector2i = room.door_at(0)
 	check("문 밖 숲길을 걷는다", [room.walkable(dr + Vector2i(1, 0)), room.walkable(dr + Vector2i(room.BORDER, 2)), room.walkable(dr + Vector2i(room.BORDER + 1, 0)), room.walkable(dr + Vector2i(3, 3))], [true, true, false, false])
+	# 빈칸에서도 실제 뷰포트 입력으로 찌르기 자세와 여의봉이 함께 나온다.
+	for field_key in [KEY_SPACE, KEY_ENTER, KEY_NONE]:
+		room.place_player(dr if field_key == KEY_NONE else dr + Vector2i.RIGHT)
+		room.facing = room.DIRS.find(Vector2i.RIGHT)
+		var press := InputEventKey.new()
+		press.keycode = field_key
+		press.physical_keycode = KEY_SPACE if field_key == KEY_NONE else field_key
+		press.pressed = true
+		root.push_input(press)
+		press.pressed = false
+		root.push_input(press)
+		check("필드 빈칸 찌르기 %s (논리 키 %s)" % [room.player_cell, field_key],
+			[room.thrusting, room.step_row, room.world.get_children().any(func(n): return n is RoomDesign.StaffArt)],
+			[true, room.ROW_THRUST, true])
+		await create_timer(room.SWING_T + 0.05).timeout
 	# 숲길 끝에서 바깥으로 누르면 화면을 밀며 옆 방(1, 0)으로: 들어오는 문 숲길 끝 칸으로 한 칸 뛰어 들어온다
 	var seed0: int = room.room_seed
 	var t0: PackedByteArray = room.t.duplicate()
