@@ -195,6 +195,14 @@ func _actives() -> void:
 	check("넘기기: 반대편 4칸이 후보", [f.skill_opts(f.hero(), "vault").has(Vector2i(9, 4)), f.skill_opts(f.hero(), "vault").has(Vector2i(10, 4))], [true, false])
 	f.use(f.hero(), "vault", Vector2i(8, 4))
 	check("넘기기: 2 피해, (8,4)까지, 빈 칸이라도 패대기(충돌 1 + 기절)", [f.units[1].cell, f.units[1].hp, f.units[1].stun], [Vector2i(8, 4), 6, 1])
+	for upgrade in ["", "A"]:
+		for distance in [1, 3]:
+			var wall := Vector2i(5 + distance, 4)
+			f = _fight(Vector2i(5, 4), [["dummy", Vector2i(4, 4)]], {"vault": upgrade}, [], 9, Board.new(14, 9, [wall]))
+			var targets := f.skill_opts(f.hero(), "vault")
+			check("넘기기 %s: 첫 벽까지 선택" % upgrade, [targets.size(), targets.back()], [distance, wall])
+			check("넘기기: 벽 너머 사용 거부", f.use(f.hero(), "vault", wall + Vector2i.RIGHT), false)
+			check("넘기기: 벽 선택 시 충돌", [f.use(f.hero(), "vault", wall), f.units[1].stun, f.units[1].hp], [true, 1, 6])
 	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(4, 4)], ["dummy", Vector2i(7, 4)], ["dummy", Vector2i(6, 5)]], {"vault": "BAB"}, [], 9)
 	f.use(f.hero(), "vault", Vector2i(9, 4))
 	check("넘기기 1B 4 피해 · 막히면 거기서 부딪힘 · 2A 충격파 · 3B 여파(상하좌우 2 피해, 특성으로 밀린다)", [f.units[1].cell, f.units[1].hp, f.units[2].hp, f.units[2].stun, f.units[3].stun, f.units[3].hp, f.units[3].cell], [Vector2i(6, 4), 4, 6, 1, 1, 7, Vector2i(7, 6)])

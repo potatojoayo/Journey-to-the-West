@@ -991,8 +991,11 @@ func skill_opts(u: Unit, id: String) -> Array:
 					continue
 				for i in range(1, (6 if u.up("vault", 1) == "A" else 4) + 1):
 					var c: Vector2i = u.cell - d * i
-					if on_board(c):
-						out.append(c)
+					if not on_board(c):
+						break
+					out.append(c)
+					if _vault_wall(c):   # 첫 벽은 충돌 지점으로 고를 수 있다
+						break
 		"pull":   # 네 줄 2~5칸의 요괴(사이의 요괴 너머도). 나무·바위·아군·분신에서 멈춘다
 			for d in D4:
 				for i in range(1, PULL_LEN + 1):
@@ -1271,6 +1274,10 @@ func _do_stomp(a: Act, at: Vector2i) -> void:
 			events.append({"e": "stay", "u": u.id})
 
 
+func _vault_wall(c: Vector2i) -> bool:
+	return not stand_ok(c) and not deep_at(c) and not drop_at(c)
+
+
 ## 여의봉 넘기기: 붙은 요괴에 2 피해(묵직하게 4), 손오공 너머 반대편 고른 칸까지 날린다. 막히면 거기서, 빈 칸에 떨어져도 패대기로 부딪힌다.
 ## 충격파(떨어진 요괴 상하좌우 기절) · 내장파열 +3 · 혼절 · 여파(상하좌우 2 피해)
 func _do_vault(a: Act, at: Vector2i) -> void:
@@ -1292,7 +1299,7 @@ func _do_vault(a: Act, at: Vector2i) -> void:
 	var landed := true
 	if b != null:
 		_bump_pair(a, e, b, x1, d)
-	elif not on_board(x1) or (not stand_ok(x1) and not deep_at(x1) and not drop_at(x1)):
+	elif not on_board(x1) or _vault_wall(x1):
 		_bump_pair(a, e, null, x1, d)
 	else:
 		landed = _place(e, x1)
