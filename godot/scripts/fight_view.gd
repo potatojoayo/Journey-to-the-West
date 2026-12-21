@@ -14,7 +14,7 @@ extends Node2D
 ## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 1번 바탕 + 2번 경계, 마우스를 올린 칸은 4번 귀퉁이.
 ##   겨누면 이동 범위 대신 스킬이 닿는 칸을 붉은(6번) 칸 모양으로, 맞을 요괴에 4번 귀퉁이, 밀려날 길은 점선(4번),
 ##   설 자리에는 그 요괴가 반투명하게(멈춘 모습, 천천히 옅어졌다 짙어진다).
-##   위에는 들어갈 피해 숫자(쓰러지면 X), 기절할 요괴는 설 자리 머리 위에 옅은 고리(별 없이)
+##   위에는 들어갈 피해 숫자(쓰러지면 해골), 기절할 요괴는 설 자리 머리 위에 옅은 고리(별 없이)
 ## - 조작(손오공 차례): 방향키·WASD 그쪽으로 한 칸씩(이번 턴 시작 칸에서 3걸음 안), 누르고 있으면 계속 걷는다. 못 가는 쪽(요괴·나무·바위·
 ##   이동 범위 끝)이면 그쪽으로 돌아서기만 한다(요괴 쪽이어도 찌르지 않는다: 스킬은 숫자 키·스킬 칸으로만 고른다).
 ##   갈 수 있는 쪽을 보고 제자리에 서려면 대기에서 고른다: Space → 방향키·마우스로 바라볼 쪽(눈높이에 바닥과 나란한 고리 위 네 화살, 고른 쪽 밝게) → Space.
@@ -130,7 +130,15 @@ const BADGE_T := 0.25           # 발밑 기절 표시가 나타나고 사라지
 ## 피해 숫자: '부딪힘!'처럼 곧게 떠오르며(ease out) 절반부터 옅어져 NUM_T에 사라진다
 const NUM_T := 0.6
 const NUM_RISE := 16.0
-const KILL := ["6...6", ".6.6.", "..6..", ".6.6.", "6...6"]
+const KILL := [
+	".44444.",
+	"4444444",
+	"4004004",
+	"4004004",
+	"4440444",
+	".44444.",
+	".4.4.4.",
+]
 ## 눈높이 바닥과 나란한 화살(비스듬히 내려다본 납작한 모양, 가까울수록 크게): 아래(앞쪽, 넓게)·위(안쪽, 작게)·
 ## 왼·오른(안쪽 날개는 짧게, 앞쪽 날개는 길게)
 const CHEVRON := [["44....44", "..4444.."], [".44.", "4..4"], ["..44.", "44...", "..444"], [".44..", "...44", "444.."]]
@@ -2557,11 +2565,18 @@ class Marks extends Node2D:
 				var arg = v.aim_dir if dir_aim else (v.aim_sel + [v.aim_arg] if v.aim == "hair" else v.aim_arg)
 				for c in f.skill_area(h, v.aim, arg):
 					cells[c] = true
-			_area(cells, RoomDesign.ix(6, 0.3), RoomDesign.ix(6))
-			if not dir_aim:   # 고를 수 있는 칸: 작은 2번 귀퉁이, 고른 칸 4번, 이미 고른 분신 칸 금빛
+			if v.aim == "vault":   # 넘길 수 있는 나머지 칸도 붉은 격자로 표시하고, 선택한 경로는 진하게 유지
+				var landings := {}
 				for c in v.aim_opts:
-					if c != v.aim_arg and not v.aim_sel.has(c):
-						_corners(c, 2, 4.0, 6.0)
+					if not cells.has(c):
+						landings[c] = true
+				_area(landings, RoomDesign.ix(6, 0.18), RoomDesign.ix(6))
+			_area(cells, RoomDesign.ix(6, 0.3), RoomDesign.ix(6))
+			if not dir_aim:
+				if v.aim != "vault":
+					for c in v.aim_opts:
+						if c != v.aim_arg and not v.aim_sel.has(c):
+							_corners(c, 2, 4.0, 6.0)
 				for c in v.aim_sel:
 					_corners(c, 7, 8.0, 0.0)
 				if v.aim_arg != null:
@@ -3036,7 +3051,7 @@ class Top extends Node2D:
 		for n in nums:   # 절반부터 옅어진다
 			var k: float = n.t / FightView.NUM_T
 			FightView.pix_text(self, num_at(n.p, k), n.s, n.slot, 2.0, clampf(2.0 - 2.0 * k, 0.0, 1.0))
-		# 미리보기: 들어갈 피해(쓰러지면 X), 기절할 요괴는 옅은 고리
+		# 미리보기: 들어갈 피해(쓰러지면 해골), 기절할 요괴는 옅은 고리
 		for id in v.preview:
 			var u: Fight.Unit = v.fight.by_id(id)
 			var p: Dictionary = v.preview[id]
@@ -3045,7 +3060,7 @@ class Top extends Node2D:
 			var at: Vector2 = room.foot(p.cell) + Vector2(0, FightView.HEAD - FightView.hp_rise(u.max_hp) - 2)
 			var dmg: int = u.hp - int(p.hp)
 			if int(p.hp) <= 0:
-				FightView.pix_pattern(self, at, FightView.KILL, 2.0)
+				FightView.pix_pattern(self, at + Vector2.UP * 2, FightView.KILL, 2.0)
 			elif dmg > 0:
 				FightView.pix_text(self, at, str(dmg), 7, 2.0)
 			if p.stun and int(p.hp) > 0:   # 기절할 요괴: 설 자리 머리 위에 점을 하나 걸러 찍은 고리(별 없이)
