@@ -40,11 +40,12 @@ class Board:
 		return drop.has(p)
 
 
-## 시험 과녁: dummy는 바위 요괴의 체력(5)만 쓰고 특징(무겁다 · 방어)은 끈 요괴. 나머지는 make_foe 그대로
+## 시험 과녁: dummy는 체력 5에 방어와 기술이 없는 요괴. 나머지는 make_foe 그대로
 func _foe(kind: String, at: Vector2i) -> Fight.Unit:
 	var u := Fight.make_foe("rock" if kind == "dummy" else kind, at)
 	if kind == "dummy":
-		u.heavy = false
+		u.max_hp = 5
+		u.hp = u.max_hp
 		u.def = 0
 		u.ability = ""
 	return u
@@ -296,7 +297,7 @@ func _run() -> void:
 	_ability_tests()
 
 
-## 요괴 특징(흑풍산 요괴.html): 바위 요괴 무겁다 · 방어 1, 늑대 요괴 등을 노린다, 곰 문지기 후려치기, 여우 술사 여우불. 요괴는 불바닥을 피한다
+## 요괴 특징(흑풍산 요괴.html): 바위 요괴 방어 1, 늑대 요괴 등을 노린다, 곰 문지기 후려치기, 여우 술사 여우불. 요괴는 불바닥을 피한다
 ## 요괴 기술(흑풍산 요괴.html의 요괴 기술): 첫 차례에는 안 쓰고, 쓰면 두 차례 쉰다. 구르기 · 여우 구슬 · 덮치기 · 땅 구르기
 func _ability_tests() -> void:
 	# 쉼: 처음엔 1(첫 차례에 못 쓴다) → 자기 차례 끝에 0(준비)
@@ -410,27 +411,38 @@ func _ability_tests() -> void:
 
 
 func _feat_tests() -> void:
-	# 바위 요괴: 찌르기에 밀리지 않고(부딪힘도 없다) 피해 2-1. 다른 요괴를 박으면 충돌 피해는 그대로 1 · 기절
+	# 바위 요괴: 찌르기에 1칸 밀리고 피해 2-1. 다른 요괴를 박으면 충돌 피해는 그대로 1 · 기절
 	var f := _fight(Board.new(), Vector2i(2, 3), [["rock", Vector2i(3, 3)]])
 	var g: Fight.Unit = f.units[1]
 	f.poke(f.hero(), g)
-	check("바위 요괴: 찌르기에 안 밀리고 부딪히지도 않는다, 피해 1", [g.cell, g.hp, g.stun, _evs(f).has("bump")], [Vector2i(3, 3), 4, 0, false])
+	check("바위 요괴: 체력 4, 방어 1, 찌르기에 한 칸 밀리고 피해 1", [g.max_hp, g.def, g.cell, g.hp, g.stun], [4, 1, Vector2i(4, 3), 3, 0])
 	f = _fight(Board.new(), Vector2i(2, 3), [["grunt", Vector2i(3, 3)], ["rock", Vector2i(4, 3)]])
 	g = f.units[2]
 	f.poke(f.hero(), f.units[1])
-	check("바위 요괴에 박으면: 충돌 1은 그대로 · 기절, 밀리지 않는다", [g.hp, g.stun, g.cell], [4, 1, Vector2i(4, 3)])
+	check("바위 요괴에 박으면: 충돌 1은 그대로 · 기절, 밀리지 않는다", [g.hp, g.stun, g.cell], [3, 1, Vector2i(4, 3)])
 	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(5, 3)]])
 	g = f.units[1]
 	var hs := []
 	for k in [[3, ""], [1, ""], [1, "burn"]]:
 		f._hit(g, k[0], false, false, k[1])
 		hs.append(g.hp)
-	check("방어 1: 맞는 피해 -1(최소 1), 화상은 그대로", hs, [3, 2, 1])
+	check("방어 1: 맞는 피해 -1(최소 1), 화상은 그대로", hs, [2, 1, 0])
 	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(3, 3)], ["grunt", Vector2i(1, 6)]])
-	check("바위 요괴는 이리오너라 · 몸 바꾸기로 고를 수 없다", [f.skill_opts(f.hero(), "pull"), f.skill_opts(f.hero(), "swap")], [[Vector2i(1, 6)], [Vector2i(1, 6)]])
-	f = _fight(Board.new(), Vector2i(1, 3), [["rock", Vector2i(2, 3)], ["grunt", Vector2i(1, 4)]])
-	var vo: Array = f.skill_opts(f.hero(), "vault")
-	check("바위 요괴는 여의봉 넘기기로 고를 수 없다(붙은 졸개만)", [vo.is_empty(), vo.all(func(c): return c.x == 1 and c.y < 3)], [false, true])
+	var target := Vector2i(3, 3)
+	check("바위 요괴를 이리오너라 · 몸 바꾸기로 고를 수 있다", [f.skill_opts(f.hero(), "pull").has(target), f.skill_opts(f.hero(), "swap").has(target)], [true, true])
+	f.hero().sk["pull"] = ""
+	f.use(f.hero(), "pull", target)
+	check("바위 요괴를 바로 앞까지 끌어온다", f.units[1].cell, Vector2i(2, 3))
+	f = _fight(Board.new(), Vector2i(1, 3), [["rock", target]])
+	f.hero().sk["swap"] = ""
+	f.use(f.hero(), "swap", target)
+	check("바위 요괴와 자리를 바꾼다", [f.hero().cell, f.units[1].cell], [target, Vector2i(1, 3)])
+	f = _fight(Board.new(), Vector2i(2, 3), [["rock", target]])
+	var landing := Vector2i(1, 3)
+	check("바위 요괴를 여의봉 넘기기로 고를 수 있다", f.skill_opts(f.hero(), "vault").has(landing), true)
+	f.hero().sk["vault"] = ""
+	f.use(f.hero(), "vault", landing)
+	check("바위 요괴를 반대편으로 넘긴다", f.units[1].cell, landing)
 
 	# 늑대 요괴: 아군의 등 뒤(대각선 뒤까지)에서 치면 +1. 졸개는 아니다
 	f = _fight(Board.new(), Vector2i(4, 3), [["wolfkin", Vector2i(3, 3)], ["grunt", Vector2i(8, 6)]])

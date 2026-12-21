@@ -45,11 +45,12 @@ class Board:
 		return water.has(p) or deep.has(p)
 
 
-## 시험 과녁: dummy는 바위 요괴의 체력(5)만 쓰고 특징(무겁다 · 방어)은 끈 요괴. 나머지는 make_foe 그대로
+## 시험 과녁: dummy는 체력 5에 방어와 기술이 없는 요괴. 나머지는 make_foe 그대로
 func _foe(kind: String, at: Vector2i) -> Fight.Unit:
 	var u := Fight.make_foe("rock" if kind == "dummy" else kind, at)
 	if kind == "dummy":
-		u.heavy = false
+		u.max_hp = 5
+		u.hp = u.max_hp
 		u.def = 0
 		u.ability = ""
 	return u

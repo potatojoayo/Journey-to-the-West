@@ -21,8 +21,7 @@ extends RefCounted
 ##   기절해 있는 동안 다시 기절해도 늘지 않는다. 손오공은 다음 차례를 쉬고, 깨어난 차례에는 다시 기절하지 않는다
 ## - 요괴 차례: 칸마다 점수를 매겨(해치울 수 있는 아군·피해 큰 칸, 원거리 요괴는 붙지 않는 칸) 다가가 친다. 못 치면 다가가기만 한다.
 ##   요괴는 불바닥에 서지 않고, 같은 걸음이면 불바닥을 덜 밟는 길로 간다
-## - 요괴 특징(흑풍산 요괴.html): 무겁다(바위 요괴 heavy: 밀리거나 끌리지 않고 끌어오기·자리 바꾸기·넘기기로 고를 수 없다) ·
-##   방어(def: 요괴는 맞는 피해 -def, 충돌·화상·출혈은 그대로, 최소 1) · 등을 노린다(늑대 요괴 feat back: 아군의 등 뒤에서 치면 +1) ·
+## - 요괴 특징(흑풍산 요괴.html): 방어(바위 요괴 def: 요괴는 맞는 피해 -def, 충돌·화상·출혈은 그대로, 최소 1) · 등을 노린다(늑대 요괴 feat back: 아군의 등 뒤에서 치면 +1) ·
 ##   후려치기(곰 문지기 feat bash: 친 아군을 곰이 바라보는 쪽으로 먼저 1칸 민다) · 여우불(여우 술사 feat fire: 2칸에서 쏘아 화상 1, 그 칸 불바닥)
 ## - 요괴 기술(FOES의 ability, 흑풍산 요괴.html의 요괴 기술): 구르기(바위 요괴 roll: 곧은 줄로 최대 ROLL_MAX칸 굴러가 막은 아군을 친다) ·
 ##   여우 구슬(여우 술사 orb: 걸어간 뒤 2칸 안의 가장 다친 요괴를 2 회복, 자기는 못 고친다) · 덮치기(늑대 요괴 pounce: 걸어간 뒤 붙은 아군을 뛰어넘어
@@ -72,12 +71,12 @@ const ORB_HEAL := 2        # 여우 구슬 회복
 const ORB_RANGE := 2
 
 ## 잡요괴(M6 프로토타입 ENEMIES, 역할은 흑풍산 요괴.html). art = 요괴 그림 칸(yokai_walk.png의 atlas_order: 0 늑대 졸개 · 1 늑대 궁수 · 2 독사 ·
-## 3 여우 술사 · 4 곰 문지기 · 5 바위 요괴 · 6 잿불 요괴 · 7 늑대 요괴). heavy 무겁다 · def 방어 · feat 특징(back 등을 노린다 · bash 후려치기 · fire 여우불)
+## 3 여우 술사 · 4 곰 문지기 · 5 바위 요괴 · 6 잿불 요괴 · 7 늑대 요괴). def 방어 · feat 특징(back 등을 노린다 · bash 후려치기 · fire 여우불)
 ## ability 기술(roll 구르기 · orb 여우 구슬 · pounce 덮치기 · stomp 땅 구르기)
 const FOES := {
 	"grunt": {"name": "늑대 졸개", "hp": 3, "atk": 1, "move": 3, "range": 1, "art": 0},
 	"archer": {"name": "늑대 궁수", "hp": 2, "atk": 1, "move": 2, "range": 3, "art": 1},
-	"rock": {"name": "바위 요괴", "hp": 5, "atk": 2, "move": 2, "range": 1, "art": 5, "heavy": true, "def": 1, "ability": "roll"},
+	"rock": {"name": "바위 요괴", "hp": 4, "atk": 2, "move": 2, "range": 1, "art": 5, "def": 1, "ability": "roll"},
 	"fox": {"name": "여우 술사", "hp": 2, "atk": 1, "move": 4, "range": 2, "art": 3, "feat": "fire", "ability": "orb"},
 	"wolfkin": {"name": "늑대 요괴", "hp": 4, "atk": 3, "move": 4, "range": 1, "art": 7, "feat": "back", "ability": "pounce"},
 	"bearkin": {"name": "곰 문지기", "hp": 7, "atk": 3, "move": 2, "range": 1, "art": 4, "feat": "bash", "ability": "stomp"},
@@ -118,7 +117,6 @@ class Unit:
 	var wet := 0              # 젖음 남은 차례(이동 -1)
 	var soak := false         # 이번 차례를 깊은 물에서 시작했다(행동 못 하고 한 칸만)
 	var def := 0              # 방어: 아군은 요괴가 직접 친 피해 -def(est_dmg), 요괴는 맞는 피해 -def(충돌·화상·출혈은 그대로). 최소 1
-	var heavy := false        # 요괴: 무겁다(밀리거나 끌리지 않는다. 끌어오기·자리 바꾸기·넘기기로 고를 수 없다)
 	var feat := ""           # 요괴 특징: back 등을 노린다 · bash 후려치기 · fire 여우불(FOES)
 	var ability := ""        # 요괴 기술: roll 구르기 · orb 여우 구슬 · pounce 덮치기 · stomp 땅 구르기(FOES)
 	var ab_cd := 0            # 요괴 기술: 0이면 다음 자기 차례에 쓸 수 있다(자기 차례 끝마다 1 준다)
@@ -154,7 +152,7 @@ class Unit:
 
 	func copy() -> Unit:
 		var u := Unit.new()
-		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "heavy", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
+		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
 				"bleed", "burn", "torn", "frail", "rock", "life", "owner", "extra", "swapped", "sage"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
@@ -234,7 +232,6 @@ static func make_foe(kind: String, cell: Vector2i, elite := false) -> Unit:
 	u.atk = maxi(1, int(d.atk) + CH_ATK) + CH_UP
 	u.move = d.move
 	u.reach_l = d.range
-	u.heavy = bool(d.get("heavy", false))
 	u.def = int(d.get("def", 0))
 	u.feat = String(d.get("feat", ""))
 	u.ability = String(d.get("ability", ""))
@@ -979,7 +976,7 @@ func skill_opts(u: Unit, id: String) -> Array:
 		"vault":
 			for d in D4:
 				var e := unit_at(u.cell + d)
-				if e == null or e.ally or e.rock or e.heavy:
+				if e == null or e.ally or e.rock:
 					continue
 				for i in range(1, (6 if u.up("vault", 1) == "A" else 4) + 1):
 					var c: Vector2i = u.cell - d * i
@@ -996,14 +993,14 @@ func skill_opts(u: Unit, id: String) -> Array:
 						continue
 					if o.ally:
 						break
-					if i >= 2 and not o.heavy:   # 무거운 요괴는 고를 수 없다(그 너머 요괴는 끌려오다 부딪힌다)
+					if i >= 2:
 						out.append(c)
 		"throw":
 			for e in first_in_lines(u, 7, 2):
 				out.append(e.cell)
 		"swap":
 			for o in units:
-				if o.alive() and o != u and (not o.ally or (o.is_clone() and o.owner == u.id)) and not o.heavy and man(u.cell, o.cell) <= 4:
+				if o.alive() and o != u and (not o.ally or (o.is_clone() and o.owner == u.id)) and man(u.cell, o.cell) <= 4:
 					out.append(o.cell)
 		"cloud":
 			for dy in range(-5, 6):
@@ -1396,7 +1393,7 @@ func _do_pull(a: Act, e: Unit) -> void:
 		if man(u.cell, front.cell) <= 1 or u.up("pull", 1) != "A" or deep_at(front.cell):
 			break
 		var b := unit_at(front.cell - d)
-		if b == null or b.ally or b.heavy:
+		if b == null or b.ally:
 			break
 		tail.push_front(front)
 		front = b
@@ -1415,7 +1412,7 @@ func _do_pull(a: Act, e: Unit) -> void:
 
 ## t를 to까지 곧게 끌어 옮긴다(몰아오기의 뒤따르는 요괴: 부딪히지 않는다). 지나는 칸의 불바닥
 func _drag(t: Unit, to: Vector2i) -> void:
-	if not t.alive() or t.cell == to or t.heavy:
+	if not t.alive() or t.cell == to:
 		return
 	var f := t.cell
 	var step := away(f, to)
@@ -1758,9 +1755,9 @@ func allies_left() -> bool:
 ## 손오공 쪽이 밀다 손오공에게 막히면 그냥 멈춘다(분신에는 부딪힌다). 깊은 물이면 빠져 그 칸에 멈추고(sink, 젖음), 낭떠러지면 떨어져 쓰러진다.
 ## 지나는 칸마다 불바닥. 아군이 민 충돌 피해는 a.later에 모아 둔다. pull: 끌어오기(끈 쪽을 보고, 나가떨어지기 없음)
 ## 손오공 쪽이 밀면: 팔괘로 단련(불바닥 위에서 밀리기 시작하면 화상 +2), 나가떨어지기(행동 전부터 기절해 있던 요괴는 4칸), 날려 보내기 표시.
-## 무거운 요괴는 밀리지 않는다(부딪히지도 않는다). 손오공은 낭떠러지로 떨어지면 _fall_back: 밀리기 전 칸에 다시 서고 체력 절반을 잃는다
+## 손오공은 낭떠러지로 떨어지면 _fall_back: 밀리기 전 칸에 다시 서고 체력 절반을 잃는다
 func _push(t: Unit, d: Vector2i, n: int, src: Unit, a: Act = null, pull := false) -> void:
-	if t == null or not t.alive() or n <= 0 or t.rock or t.heavy or d == Vector2i.ZERO:
+	if t == null or not t.alive() or n <= 0 or t.rock or d == Vector2i.ZERO:
 		return
 	var wk := src != null and src.ally
 	if a != null and wk:
