@@ -4,7 +4,7 @@ extends Node2D
 ## - 방향키·WASD로 한 칸씩(누르고 있으면 이어서), 커서가 화면 가장자리로 가면 카메라가 따라간다
 ## - Shift + 방향키: 그쪽에서 가장 가까운 캐릭터로 건너뛴다(전투 중엔 살아 있는 유닛, 밖에서는 손오공과 사람). 누르고 있어도 한 번만
 ## - 전투 중에 요괴를 가리키면 그 요괴가 다음 차례에 닿는 곳(걸어서 칠 수 있는 칸)을 붉은 점선으로 두른다
-## - Space: 커서 아래 캐릭터를 자세히(아군 → 캐릭터 창, 요괴 → 요괴 정보). Tab·Esc로 돌아간다
+## - Space / Enter: 커서 아래 캐릭터를 자세히(아군 → 캐릭터 창, 요괴 → 요괴 정보). Tab·Esc로 돌아간다
 ## 방(RoomDesign)에 붙는 월드 그림(커서·닿는 곳)이고, 정보 칸(Panel)은 화면 위 층에 따로 붙인다
 
 const REPEAT_T := 0.22      # 누르고 있으면 이만큼 뒤부터
@@ -150,56 +150,121 @@ func _draw() -> void:
 		draw_rect(Rect2(p.x if sx > 0 else p.x - 2, p.y if sy > 0 else p.y - L, 2, L), gold)
 
 
-## 화면 아래 정보 칸 + 위 가운데 '살펴보기' + 오른쪽 아래 키 칸
+## 필드와 전투에서 같은 위치를 유지한다. 설명이 길면 위로 늘어난다.
 class InfoPanel extends Control:
-	const W_FIELD := 380
-	const H := 58
+	const WIDTH := 408
+	const ROW := 14
+	const KEYS := [["방향키", "이동"], ["Shift + 방향키", "인물 선택"], ["Tab", "닫기"]]
+	const TILES := {
+		"풀밭": [".......", "...3...", ".3.3..3", "..32.3.", "3.2322.", ".2121.2", "......."],
+		"들꽃": ["....4..", "...474.", ".3..4..", "..3.2.3", "3.2223.", ".2121..", "......."],
+		"나무": ["...3...", "..333..", ".33222.", "..232..", ".33322.", "3222221", "...5..."],
+		"대나무": [".3..2.3", "..3.23.", "3.2.3..", ".33.2.3", "..2.23.", "..2.3..", "..1.2.."],
+		"돌계단": ["..444..", "..111..", ".22222.", ".11111.", "2222222", "1111111", "......."],
+		"흙길": ["...55..", "....55.", "...55..", "..55..5", ".55....", ".555.5.", ".5555.."],
+		"물": [".......", "...4...", "..424.2", "22...2.", "...2...", ".22.222", "......."],
+		"바위": [".......", "..444..", ".42222.", ".22112.", "2211112", "1111111", "......."],
+		"낭떠러지": ["5555...", "115..7.", "151..7.", "11..777", "11...7.", "1......", "1......"],
+		"석등": ["...4...", ".44444.", "2222222", ".27772.", ".22222.", "...2...", ".22222."],
+		"굴 입구": ["..555..", ".55551.", "5511151", "51...11", "51...11", "51...11", "1.....1"],
+		"떠도는 그림자": [".......", "..111..", ".11111.", "1611161", "1161611", ".11111.", "......."],
+	}
+	const ALIAS := {"긴풀":"풀밭", "갈대":"풀밭", "깊은 물":"물", "절벽":"바위", "흑풍동":"굴 입구"}
+	const MAP_ICONS := {"어둠":"exploring", "작은 함":"treasure", "빈 함":"treasure", "붉은 궤짝":"treasure", "빈 궤짝":"treasure", "불바닥":"rest"}
 	var look
 	var info := {}
+	var bottom_rect := Rect2()
+	var above := false
+
+	# 넓게 보기나 방 끝에서도 커서가 안내에 가리지 않도록 필요한 동안만 위에 놓는다.
+	func _process(_delta: float) -> void:
+		if bottom_rect.size == Vector2.ZERO:
+			return
+		var trs: Transform2D = look.get_global_transform_with_canvas()
+		var cursor: Rect2 = trs * Rect2(Vector2(look.cell) * RoomDesign.CS, Vector2.ONE * RoomDesign.CS)
+		var overlap := bottom_rect.grow(4).intersects(cursor)
+		if overlap != above:
+			above = overlap
+			queue_redraw()
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 
+	func _picture(center: Vector2, accent: Color) -> void:
+		var room = look.room
+		var square := Rect2(center - Vector2(18, 18), Vector2(36, 36))
+		draw_rect(square, room.pcol(0))
+		PartyUI.draw_bracket(self, square, accent)
+		if info.has("hp"):
+			var tex: Texture2D = room.ui.foe_portrait(info.foe_art) if info.has("foe_art") else room.ui._portrait("wukong")
+			draw_texture_rect(tex, square.grow(-2), false)
+			return
+		var rows: Array
+		if info.has("mat"):
+			rows = PartyUI.mat_rows(info.mat)
+		elif info.has("equip"):
+			rows = PartyUI.icon_rows(info.equip)
+		else:
+			var tile: String = "굴 입구" if info.has("cave") else ALIAS.get(info.title, info.title)
+			rows = TILES.get(tile, RoomDesign.RoomMap.ICON[MAP_ICONS.get(tile, "event")])
+		if rows.is_empty():
+			rows = RoomDesign.RoomMap.ICON.event
+		PartyUI.icon(self, (center - Vector2(rows[0].length(), rows.size()) * 1.5).round(), rows, 3, room)
+
 	func _draw() -> void:
+		if info.is_empty():
+			return
 		var room = look.room
 		var vs := get_viewport_rect().size
 		var font := get_theme_default_font()
-		var bold := PartyUI.bold_font(font)
-		PartyUI.text(self, bold, Vector2(vs.x / 2, 22), "살펴보기", 12, room.pcol(7), 1)
-		var caps := [["방향키", "옮기기"]]
-		if info.get("open", false):
-			caps.append(["Space", "자세히"])
-		caps.append(["Tab", "돌아가기"])
-		var cw := PartyUI.caps_width(self, caps)
-		PartyUI.draw_caps(self, Vector2(vs.x - 6 - cw, vs.y - H - 4 + 8), caps, room)
-		var fighting: bool = room.fight_view != null
-		var w := mini(W_FIELD, int(vs.x - cw - 24)) if not fighting else int(vs.x - cw - 24)
-		var x := (vs.x - w) / 2.0 if not fighting else 6.0
-		if not fighting:
-			x = maxf(x, room.HUD_MARGIN + room.party_hud.size_d.x * room.MAP_SCALE + 8)
-			x = minf(x, vs.x - cw - 18 - w)
-		var r := Rect2(x, vs.y - H - 4, w, H)
-		FightView.draw_box(self, r, Color(room.pcol(0), 0.9), FightView.line_col(room))
-		if info.is_empty():
-			return
-		var tx := r.position.x + 10
-		var ty := r.position.y + 17
-		PartyUI.text(self, bold, Vector2(tx, ty), String(info.title), 12, room.pcol(int(info.get("slot", 4))))
-		var tw := bold.get_string_size(String(info.title), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var cream: Color = room.pcol(4)
+		var gold: Color = room.pcol(7)
+		var dim := FightView.head_col(room)
+		var base: Color = room.pcol(0).lerp(room.pcol(1), 0.25)
+		var edge: Color = base.lerp(room.pcol(2), 0.65)
+		PartyUI.text(self, font, Vector2(vs.x / 2, 22), "살펴보기", 12, gold, 1)
+		var cw := PartyUI.caps_width(self, KEYS)
+		var margin := maxf(cw + 16, room.HUD_MARGIN + room.party_hud.size_d.x * room.MAP_SCALE + 10)
+		var w := minf(WIDTH, vs.x - 2 * margin)
+		var body := []
+		var slots: Array = info.get("line_slots", [])
+		var lines: Array = info.get("lines", [])
+		for i in lines.size():
+			var col: Color = room.pcol(slots[i]) if i < slots.size() else dim
+			for line in PartyUI.wrap_text(font, lines[i], 10, w - 70):
+				body.append([line, col])
+		var hp: Array = info.get("hp", [])
+		var count := body.size() + int(not hp.is_empty())
+		var h := maxf(54, 31 + ROW * count)
+		bottom_rect = Rect2(roundf((vs.x - w) / 2), vs.y - h - 8, w, h)
+		var panel := bottom_rect
+		if above:
+			panel.position.y = 32
+		draw_rect(Rect2(panel.position + Vector2(2, 3), panel.size), Color(Color.BLACK, 0.5))
+		FightView.draw_box(self, panel, base, edge, 1)
+		var center := panel.get_center().round()
+		_picture(Vector2(panel.position.x + 27, center.y), gold)
+		var pos := Vector2(panel.position.x + 57, center.y + 4 - count * ROW / 2.0)
+		var title: String = info.title
+		var tint: Color = room.pcol(info.get("slot", 4))
+		PartyUI.text(self, font, pos, title, 12, tint.lerp(cream, 0.23))
 		if info.has("sub"):
-			PartyUI.text(self, font, Vector2(tx + tw + 8, ty), String(info.sub), 9, room.pcol(4).darkened(0.35))
-		var y := ty + 15
-		if info.has("hp"):
-			var hp: Array = info.hp
-			PartyUI.text(self, font, Vector2(tx, y), "체력", 9, room.pcol(4).darkened(0.35))
-			PartyUI.bar(self, Rect2(tx + 26, y - 6, 44, 4), float(hp[0]) / maxf(1.0, hp[1]), room.pcol(6), FightView.slot_col(room))
-			PartyUI.text(self, bold, Vector2(tx + 76, y), "%d/%d" % hp, 9, room.pcol(4))
-			PartyUI.text(self, font, Vector2(tx + 118, y), String(info.get("stats", "")), 9, room.pcol(4))
-			y += 13
-		var ls: Array = info.get("lines", [])
-		var sl: Array = info.get("line_slots", [])   # 줄마다 팔레트 번호(장비 효과 줄은 등급 색). 없는 줄은 크림
-		for j in ls.size():
-			var c: Color = room.pcol(int(sl[j])) if j < sl.size() else room.pcol(4)
-			PartyUI.text(self, font, Vector2(tx, y), String(ls[j]), 9, c.darkened(0.1 if not info.has("hp") else 0.35))
-			y += 13
+			var sep := pos + Vector2(font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 9, 0)
+			draw_rect(Rect2(sep - Vector2(0, 8), Vector2(1, 9)), edge)
+			PartyUI.text(self, font, sep + Vector2(9, 0), info.sub, 9, dim)
+		if info.get("open", false):
+			var label := "Space / Enter"
+			var key_w := PartyUI._cap_w(font, label)
+			var cap := Rect2(panel.end.x - 40 - key_w, pos.y - 12, key_w, PartyUI.KeyCapsH)
+			FightView.draw_key(self, cap, FightView.key_col(room), label, font, 9, room.pcol(0))
+			PartyUI.text(self, font, Vector2(cap.end.x + 6, pos.y), "상세", 9, cream)
+		if not hp.is_empty():
+			pos.y += ROW
+			PartyUI.bar(self, Rect2(pos.x, pos.y - 6, 54, 5), float(hp[0]) / maxf(1, hp[1]), room.pcol(6), FightView.slot_col(room))
+			PartyUI.text(self, font, pos + Vector2(61, 0), "%d/%d" % hp, 10, cream)
+			PartyUI.text(self, font, pos + Vector2(118, 0), info.stats, 10, cream)
+		for line in body:
+			pos.y += ROW
+			PartyUI.text(self, font, pos, line[0], 10, line[1])
+		PartyUI.draw_caps(self, Vector2(vs.x - cw - 10, vs.y - 49), KEYS, room)

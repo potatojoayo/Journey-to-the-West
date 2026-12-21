@@ -1,12 +1,11 @@
 class_name HudButton
 extends Control
 ## 화면 오른쪽 아래 구석의 버튼 줄(왼쪽 아래 파티 HUD와 짝). 오른쪽부터 주머니(밑에 I 키) 주머니 버튼 · 펼친 비급(밑에 K 키) 기술 버튼 · 머리와 어깨(밑에 C 키) 캐릭터 버튼 ·
-## 칸 모서리(밑에 Tab 키) 살펴보기 버튼 · 그 왼쪽에 Space 버튼(밑에 Space 키): 앞에 안 연 궤짝·작은 함·채집할 것이 있으면 '열기' 글, 아니면 공격 그림
-## (ATTACK_ICON 오른쪽 위로 뻗은 칼, 누가 걷든 같다). 그림은 art/glyph/hud_icons.png(9×9 칸, HudArt.icon_rows). 이웃 키 사이가 고르게(KEY_SEP) 띄운다(한 글자 키끼리는 그림 가운데 사이 PITCH, 넓은 Tab · Space 키는 그만큼 더). 누르면 키와 같다(RoomDesign.open_window: 창 · 살펴보기)
+## 칸 모서리(밑에 Tab 키) 살펴보기 버튼. 그림은 art/glyph/hud_icons.png(9×9 칸, HudArt.icon_rows). 이웃 키 사이가 고르게(KEY_SEP) 띄운다(한 글자 키끼리는 그림 가운데 사이 PITCH, 넓은 Tab 키는 그만큼 더). 누르면 키와 같다(RoomDesign.open_window: 창 · 살펴보기)
 ## - 그림은 HUD 그림(RoomDesign.HudArt "bag"·"char": 두 배 도트, 검은 테두리 + 부드러운 그늘, HUD_ALPHA 반투명)
 ## - 주머니: 새로 얻은 장비·소모품 수(room.new_items)는 주머니 오른쪽 위 붉은 둥근 칸에 크림 숫자. 늘면 주머니가 톡 튄다(POP). 주머니 창을 열면 0
 ## - 캐릭터: 남은 능력치 점(room.stat_pts(), 고비 레벨마다 하나)을 같은 뱃지로. 캐릭터 창에서 다 쓰면 없어진다
-## - 기술: 지금 배울 수 있는 것의 수(Skills.ready_count, 기술 탭 뱃지와 같다)를 금빛 뱃지에 검은 숫자로. 늘면 톡 튄다
+## - 기술: 지금 습득·연마할 수 있는 기술 수(Skills.ready_count, 0이면 숨김)를 금빛 뱃지에 검은 숫자로. 늘면 톡 튄다
 ## - 키는 그림 밑 가운데, 전투 키와 같은 모양(FightView.draw_key). 그림의 그늘은 키 밑에도 고르게 깔고(HudArt.solid),
 ##   세 겹으로 그린다: 그늘(_shade, z -2) < 그림(z -1) < 키(z 0). 옆 버튼 그늘이 그림이나 키를 덮어 한쪽만 어두워지지 않게
 ## - 마우스를 올리면 키가 눌린 크림색이 되고 그림이 또렷해진다(손가락 커서)
@@ -17,24 +16,20 @@ const KEY_H := 16.0
 const KEY_GAP := 4.0         # 그림 아래 끝과 키 사이(화면 픽셀, 도트 둘)
 const ICON_W := 9            # 주머니·사람·칸 모서리 그림 폭(도트): 키를 이 가운데에
 const PITCH := 34.0          # 한 글자 키 버튼끼리 그림 가운데 사이(화면 픽셀)
-const KEY_SEP := PITCH - KEY_W   # 이웃 키 사이(화면 픽셀): 넓은 키(Tab · Space)도 옆 키와 이만큼 띄운다
-const ORDER := ["bag", "train", "char", "look", "open"]   # 오른쪽부터
-const KEYS := {"bag": "I", "train": "K", "char": "C", "look": "Tab", "open": "Space"}
-const ART_W := {"bag": RoomDesign.HudArt.BAG_W, "train": RoomDesign.HudArt.BAG_W, "char": RoomDesign.HudArt.CHAR_W, "look": ICON_W, "open": ICON_W}   # 그림 자리(도트, 뱃지 몫까지)
-const OPEN_TEXT := "열기"     # Space 버튼: 앞에 열 것이 있으면 그림 대신 키 위에 이 글
-const ATTACK_TEXT := "공격"   # 열 것이 없으면: 공격(Space로 찔러 그림자를 쫓아낸다). 글은 그리지 않고 그림으로
-const ATTACK_ICON := "attack"   # 그 그림(HudArt.icon_rows: 오른쪽 위로 뻗은 칼, 누가 걷든 같다)
+const KEY_SEP := PITCH - KEY_W   # 이웃 키 사이(화면 픽셀): 넓은 키(Tab)도 옆 키와 이만큼 띄운다
+const ORDER := ["bag", "train", "char", "look"]   # 오른쪽부터
+const KEYS := {"bag": "I", "train": "K", "char": "C", "look": "Tab"}
+const ART_W := {"bag": RoomDesign.HudArt.BAG_W, "train": RoomDesign.HudArt.BAG_W, "char": RoomDesign.HudArt.CHAR_W, "look": ICON_W}   # 그림 자리(도트, 뱃지 몫까지)
 const POP := 1.35            # 새 아이템이 늘면 이만큼 커졌다가
 const POP_T := 0.3           # 이 시간에 제 크기로
 
 var room                     # RoomDesign
-var kind := "bag"            # bag 주머니 버튼 · train 기술 버튼 · char 캐릭터 버튼 · look 살펴보기 버튼 · open Space 버튼(공격 그림 또는 '열기' 글)
+var kind := "bag"            # bag 주머니 버튼 · train 기술 버튼 · char 캐릭터 버튼 · look 살펴보기 버튼
 var art                      # RoomDesign.HudArt(kind와 같은 그림)
 var hot := false             # 마우스가 올라 있다
-var text := OPEN_TEXT        # open 버튼의 글(열기 · 공격)
 var shown_n := 0             # 마지막으로 그린 새 아이템 수(늘었는지 보려고)
 var _tw: Tween
-var _shade: Control          # 그림의 그늘만(art.shade): 세 버튼 그림보다 아래에
+var _shade: Control          # 그림의 그늘만(art.shade): 네 버튼 그림보다 아래에
 
 
 func _ready() -> void:
@@ -70,18 +65,6 @@ func _on_visibility() -> void:
 	if not visible:
 		hot = false
 		_look()
-
-
-## Space 버튼 얼굴: 글(t) · 그림(ic, 비면 글을 키 위에). 바뀌었을 때만 다시 짓는다
-func set_face(t: String, ic: String) -> void:
-	if t == text and (art == null or art.act == ic):
-		return
-	text = t
-	if art != null:
-		art.act = ic
-		art.dots.clear()   # refresh가 다시 짓게
-		refresh()
-	queue_redraw()
 
 
 ## 키 폭(화면 픽셀): 한 글자 KEY_W, 긴 이름(Tab)은 글 + 좌우 4
@@ -148,7 +131,7 @@ static func center_of(k: String) -> float:
 	return c
 
 
-## 뱃지 수: 주머니 = 새 아이템 · 캐릭터 = 남은 능력치 점 · 기술 = 지금 배울 수 있는 것(손오공)
+## 뱃지 수: 주머니 = 새 아이템 · 캐릭터 = 남은 능력치 점 · 기술 = 지금 습득·연마할 수 있는 것(손오공)
 static func badge_n(rm, k: String) -> int:
 	match k:
 		"bag":
@@ -190,10 +173,4 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var r := Rect2(_key_x(kind), size.y - KEY_H, key_w(kind), KEY_H)
-	if kind == "open" and (art == null or art.act == ""):   # 그림이 없으면 그림 자리(키 위 가운데)에 글('열기')
-		var f := get_theme_default_font()
-		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		var cx := r.get_center().x
-		draw_string(f, Vector2(cx - tw / 2.0 + 1, r.position.y - KEY_GAP - 3 + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.8))
-		draw_string(f, Vector2(cx - tw / 2.0, r.position.y - KEY_GAP - 3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, room.pcol(4))
 	FightView.draw_key(self, r, room.pcol(4) if hot else FightView.key_col(room), KEYS[kind], get_theme_default_font(), 9, room.pcol(0), hot)

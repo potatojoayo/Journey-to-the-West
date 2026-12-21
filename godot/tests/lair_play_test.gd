@@ -84,7 +84,7 @@ func run() -> void:
 		var v: FightView = room.fight_view
 		var f: Fight = v.fight
 		var boss: Fight.Unit = f.units[1]
-		check(boss.kind == Fight.BOSSES[site] and f.foes().size() == 3,"보스 배치")
+		check(boss.kind == Fight.BOSSES[site] and f.foes().size() == 4,"보스 배치")
 		for action in 24:
 			if room.fight_view == null:
 				break
@@ -100,7 +100,9 @@ func run() -> void:
 					var stretch: bool = dist <= 4 and c + dir * dist == enemy.cell and f.stretch_ready(h) and f._first_foe(f.stretch_line(c, dir)) == enemy
 					var skill := "stretch" if stretch else ("poke" if dist == 1 else "")
 					var score := (1000.0 if skill != "" else 0.0) - dist * 2 - Fight.man(h.cell, c)
-					if enemy == boss:
+					if site == 3 and enemy.kind == "wolfkin":
+						score += 80 # 흑풍동에서는 먼저 달려오는 늑대부터 처리한다.
+					elif enemy == boss:
 						score += 50
 					if skill != "" and not f.stand_ok(enemy.cell + dir):
 						score += 20

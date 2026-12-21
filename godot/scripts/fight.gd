@@ -64,6 +64,7 @@ const POST_T := 2          # 꽂힌 여의봉 남은 턴
 const PULL_LEN := 5        # 이리오너라 사거리(2칸부터)
 const FRAIL_T := 2         # 넋 빼기 취약 턴
 const AB_START := 1        # 요괴 기술: 싸움 첫 차례에는 쓰지 않는다(ab_cd 시작값, 자기 차례 끝마다 1 준다)
+const WIND_PHASE_HP := 8
 const AB_CD := 3           # 쓰면 자기 차례 두 번을 쉰다(쓴 차례 끝에 2, 두 차례 뒤 0)
 const AB_MIN := 1.0        # 이보다 값이 작은 기술은 쓰지 않는다
 const ROLL_MAX := 5        # 구르기: 굴러가는 칸(2칸 이상 굴러갈 때만)
@@ -76,8 +77,8 @@ const ORB_RANGE := 2
 const BOSSES := ["wolf_lord", "white_snake", "elder", "black_bear"]
 const FOES := {
 	"wolf_lord": {"name":"능허자", "hp":10, "atk":3, "move":4, "range":1, "art":8, "ability":"moon"},
-	"white_snake": {"name":"백의수사", "hp":8, "atk":2, "move":2, "range":3, "art":9, "ability":"venom"},
-	"elder": {"name":"금지장로", "hp":8, "atk":2, "move":2, "range":2, "art":10, "ability":"ignite"},
+	"white_snake": {"name":"백의수사", "hp":10, "atk":2, "move":2, "range":3, "art":9, "ability":"venom"},
+	"elder": {"name":"금지장로", "hp":10, "atk":2, "move":2, "range":2, "art":10, "ability":"ignite"},
 	"black_bear": {"name":"흑풍대왕", "hp":16, "atk":3, "move":2, "range":1, "art":11, "def":1, "ability":"wind"},
 	"viper": {"name":"독사", "hp":2, "atk":1, "move":3, "range":1, "art":2},
 	"ember": {"name":"잿불 요괴", "hp":2, "atk":1, "move":2, "range":1, "art":6},
@@ -134,6 +135,7 @@ class Unit:
 	var stunned_one := false  # 이 전투에서 요괴를 기절시켰다
 	var lasted := false       # 쓰러질 피해를 버텼다(전투마다 한 번)
 	var poison := 0
+	var venom_turn := -1  # 독니 일섬으로 이동력이 줄어드는 아군 차례
 	var bleed := 0            # 출혈: 자기 차례가 시작될 때 bleed 피해, 1 준다
 	var burn := 0             # 화상: 출혈과 같다(출혈보다 먼저). 젖어 있으면 걸리지 않고 젖음만 마른다
 	var torn := 0             # 찢어진 상처(여의봉 바늘): 다음에 부딪힐 때 출혈 +torn
@@ -162,7 +164,7 @@ class Unit:
 	func copy() -> Unit:
 		var u := Unit.new()
 		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
-				"poison", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "sage"]:
+				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "sage"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
 		u.sk = sk.duplicate()
@@ -254,7 +256,12 @@ static func make_foe(kind: String, cell: Vector2i, elite := false) -> Unit:
 
 
 ## 요기 단계 st(1부터)의 무리 종류 목록. 근접 요괴가 하나도 없으면 마지막을 졸개로
-func pick_foes(st: int) -> Array:
+func pick_foes(st: int, chapter_stage := -1) -> Array:
+	# 요기 3단계 정예는 5단계 보상을 유지하되 곰 하나와 호위 넷만 배치한다.
+	if chapter_stage == 3 and st == 5:
+		var guard := "rock" if rng.randi_range(0, 1) == 0 else "wolfkin"
+		var escort := _shuffled(["grunt", "grunt", "grunt", "archer", "archer", guard])
+		return ["bearkin"] + escort.slice(0, 4)
 	var L: Dictionary = LEVELS[clampi(st, 1, 5) - 1]
 	var pool: Array = L.pool
 	var n: int = L.count + maxi(0, st - 5)
@@ -270,6 +277,14 @@ func pick_foes(st: int) -> Array:
 			if fox:
 				out[i] = others[rng.randi_range(0, others.size() - 1)]
 			fox = true
+	# 정예는 편성 단계가 +2여도 화면에 표시된 챕터 요기 기준. 여우 중복 교체까지 끝난 뒤 센다.
+	if (st if chapter_stage < 0 else chapter_stage) == 2:
+		var rocks := 0
+		for i in out.size():
+			if out[i] == "rock":
+				rocks += 1
+				if rocks > 2:
+					out[i] = "grunt"
 	if not out.any(func(t): return int(FOES[t].range) == 1):
 		out[out.size() - 1] = "grunt"
 	return out
@@ -319,9 +334,9 @@ func swim_cells(u: Unit, c: Vector2i) -> Array:
 	return out
 
 
-## 이번 차례 이동력: 젖어 있으면 -1, 장비(날쌘)는 첫 턴 +
+## 이번 차례 이동력: 젖음과 독니 일섬은 각각 -1, 장비(날쌘)는 첫 턴 +
 func move_of(u: Unit) -> int:
-	return maxi(0, u.move - (1 if u.wet > 0 else 0) + u.chase + (u.f("first_move") if turn == 1 else 0))
+	return maxi(0, u.move - int(u.wet > 0) - int(u.venom_turn == turn) + u.chase + (u.f("first_move") if turn == 1 else 0))
 
 
 func unit_at(p: Vector2i) -> Unit:
@@ -2030,9 +2045,10 @@ func _hit(t: Unit, n: int, back: bool, crash := false, dot := "", pierce := fals
 		events.append({"e": "endure", "u": t.id})
 		if n <= 0:
 			return
-	var turn_wind := t.kind == "black_bear" and t.hp > 8 and t.hp - n <= 8
+	var turn_wind := t.kind == "black_bear" and t.hp > WIND_PHASE_HP and t.hp - n <= WIND_PHASE_HP
 	t.hp = maxi(0, t.hp - n)
 	if turn_wind and t.alive():
+		t.ab_cd = 0  # 전환 시 바람만 준비한다. 기절과 행동 순서는 유지한다.
 		events.append({"e":"gust", "u":t.id})
 	events.append({"e": "dmg", "u": t.id, "n": n, "back": back, "crash": crash, "dot": dot})
 	if t.alive():
@@ -2383,7 +2399,7 @@ func _gust_area(e: Unit, d: Vector2i) -> Array:
 	var cells := []
 	var side := Vector2i(-d.y, d.x)
 	for j in [-1, 0, 1]:
-		for i in range(1, 6 if e.hp <= 8 else 4):
+		for i in range(1, 6 if e.hp <= WIND_PHASE_HP else 4):
 			var c: Vector2i = e.cell + side * j + d * i
 			if shot_blocked(c):
 				break
@@ -2417,20 +2433,26 @@ func _boss_plan(e: Unit) -> Dictionary:
 	return best
 
 
-func _poison(t: Unit, n: int) -> void:
+func _poison(t: Unit, n: int, slow := false) -> void:
 	if t.alive() and not t.rock:
 		t.poison += n
-		events.append({"e":"poison", "u":t.id, "n":n})
+		if slow:
+			t.venom_turn = turn + 1
+		events.append({"e":"poison", "u":t.id, "n":n, "slow":slow})
 
 
 func _cast_wind(e: Unit, ab: Dictionary) -> Unit:
+	var damage := 2
+	if e.hp <= WIND_PHASE_HP:
+		damage = 4
+		e.ab_cd = 2  # 시전 후 한 차례만 쉰다.
 	var targets := units.filter(func(u): return u.alive() and ab.cells.has(u.cell))
 	var d: Vector2i = ab.dir
 	targets.sort_custom(func(a,b): return Vector2(a.cell).dot(d) > Vector2(b.cell).dot(d))
 	var hit: Unit = null
 	for t in targets:
 		if t.ally:
-			_hit(t, maxi(1, 2 - t.def - t.f("ranged")), false)
+			_hit(t, maxi(1, damage - t.def - t.f("ranged")), false)
 			if not t.is_clone():
 				hit = t
 		_push(t, d, 2, e)
@@ -2581,11 +2603,11 @@ func _use_ability(e: Unit, ab: Dictionary) -> Unit:
 		"venom", "ignite":
 			_strike_foe(e, t)
 			if e.ability == "venom":
-				_poison(t, 2)
+				_poison(t, 2, true)
 			else:
-				var side := Vector2i(-e.face.y, e.face.x)
-				for k in [t.cell, t.cell + side, t.cell - side]:
-					_set_fire(k, 1)
+				_set_fire(t.cell, 1)
+				for d in D4:
+					_set_fire(t.cell + d, 1)
 			return t
 		"roll":
 			var f := e.cell

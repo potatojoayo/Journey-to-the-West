@@ -647,7 +647,7 @@ func _play(evs: Array) -> void:
 				word_layer.add(_head(u) + Vector2(0, -6), "바람이 거세진다!", "", 7)
 				await _wait(0.25)
 			"poison":
-				word_layer.add(_head(u) + Vector2(0, -6), "독 +%d" % ev.n, "", 3)
+				word_layer.add(_head(u) + Vector2(0, -6), "독 +%d" % ev.n + (" · 이동 -1" if ev.slow else ""), "", 3)
 				await _wait(0.1)
 			"orb":   # 여우 구슬: 금빛 구슬이 다친 요괴에게 날아간다(뒤따르는 heal이 초록 숫자)
 				word_layer.add(_head(u) + Vector2(0, -6), "여우 구슬!", "", 7)
@@ -1815,7 +1815,7 @@ func _refresh() -> void:
 		info.text = "%s  체력 %d/%d · 공격 %d%s · 이동 %d%s%s%s" % [o.name, o.hp, o.max_hp, o.atk, " · 방어 %d" % o.def if o.def > 0 else "", fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "",
 			" · %s 준비" % PartyUI.ABILITY_NAME.get(o.ability, "") if fight.ability_ready(o) else "", st]
 	elif o != null and o.is_clone() and not room.ui_blocking():
-		info.text = "털 분신  체력 %d/%d · 이동 %d · %d턴 남음%s" % [o.hp, o.max_hp, o.move, o.life, " · 움직였다" if o.acted else ""]
+		info.text = "털 분신  체력 %d/%d · 이동 %d · %d턴 남음%s" % [o.hp, o.max_hp, fight.move_of(o), o.life, " · 움직였다" if o.acted else ""]
 	elif fight.fire.has(hover) and not room.ui_blocking():
 		info.text = "불바닥 %d턴 · 들어오면 화상" % fight.fire[hover].t
 	elif fight.posts.has(hover) and not room.ui_blocking():

@@ -10,10 +10,10 @@ const CENTER := Vector2(ORIGIN * 32) + Vector2(144, 112)
 const BOARD_OFFSET := Vector2(72, 48) * 2
 const BG_ORIGIN := Vector2(ORIGIN * 32) - BOARD_OFFSET
 const ROOMS := [
-	{title="늑대굴", enemies=["wolf_lord","grunt","wolfkin"], at=[52,73,33], wall=[22,34,63,84,76,26], block="바위"},
-	{title="뱀굴", enemies=["white_snake","viper","grunt"], at=[72,24,85], wall=[32,64,36,86], wet=[42,43,73,74,45,46], block="석순"},
-	{title="관음원 지하 보물고", enemies=["elder","ember","rock"], at=[52,74,34], wall=[32,33,72,73,35,36,75,76], fire=[44,65], block="가사 선반"},
-	{title="흑풍동", enemies=["black_bear","bearkin","wolfkin"], at=[52,34,74], wall=[22,82,26,86], block="돌기둥"},
+	{title="늑대굴", enemies=["wolf_lord","grunt","wolfkin","archer"], at=[52,73,33,81], wall=[22,34,63,84,76,26], block="바위"},
+	{title="뱀굴", enemies=["white_snake","viper","grunt","archer"], at=[72,24,85,62], wall=[32,64,36,86], wet=[42,43,73,74,45,46], block="석순"},
+	{title="관음원 지하 보물고", enemies=["elder","ember","rock","bearkin"], at=[52,74,34,64], wall=[32,33,72,73,35,36,75,76], fire=[44,65], block="가사 선반"},
+	{title="흑풍동", enemies=["black_bear","bearkin","wolfkin","wolfkin"], at=[52,34,74,63], wall=[22,82,26,86], block="돌기둥"},
 ]
 const GIFTS := {wis=["선단 화로",0], spring=["영천",1], gear=["가사 궤짝",2], final=["흑풍대왕의 보물",2]}
 const BG := [
@@ -98,7 +98,7 @@ func inspect(c: Vector2i) -> Dictionary:
 		return {"title":gift[0], "lines":["이미 사용했다." if claimed else ("앞에서 Space로 사용한다." if cleared else "보스를 처치한 뒤 사용할 수 있다.")]}
 	if not fighting and not cleared and guard.has(c):
 		var e := Fight.make_foe(guard[c], c)
-		return {"title":e.name, "hp":[e.hp,e.max_hp], "stats":"공격 %d · 이동 %d" % [e.atk,e.move],
+		return {"foe_art":e.art, "title":e.name, "hp":[e.hp,e.max_hp], "stats":"공격 %d · 이동 %d" % [e.atk,e.move],
 			"lines":[PartyUI.ABILITY_DESC.get(e.ability, PartyUI.FOE_DESC[e.kind][0])]}
 	if walls.has(c):
 		return {"title":data.block,"lines":["이동과 사격을 막는다. 밀리면 부딪힌다."]}

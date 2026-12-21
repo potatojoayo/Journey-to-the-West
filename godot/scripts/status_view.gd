@@ -670,6 +670,9 @@ func _bag() -> void:
 		if not ui.pick_who:   # 전투 중에도 눌러 골라 볼 수는 있다
 			target(r, "bag", i)
 		var ty := r.position.y + 16
+		if ui.bag_row_new(row):
+			var label: String = room.bag[row[1]].name if row[0] == "gear" else Items.CONS[row[1]].name
+			_tag(x + 44 + _width(label), ty, "NEW", gold)
 		match row[0]:
 			"worn":
 				var wm: Dictionary = room.party[row[1]]

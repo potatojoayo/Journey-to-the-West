@@ -737,7 +737,7 @@ func _run() -> void:
 					var moved: bool = room._start_hop(od4)
 					hit = true
 					ok = ok and not moved and room.player_cell == n
-					if kind == "chest":   # 궤짝: 부딪히면 글 없이 돌아서기만(할 일 남음, 열기 버튼), 앞에서 Space로 열리고 장비 셋 중 하나를 가져가는 창
+					if kind == "chest":   # 궤짝: 부딪히면 글 없이 돌아서기만(할 일 남음), 앞에서 Space로 열리고 장비 셋 중 하나를 가져가는 창
 						ok = ok and room.room_todo.has(op) and room.ui.mode == "" and room.toast_t == 0.0 and room.can_open_front()
 						_key(room, KEY_SPACE)
 						ok = ok and not room.room_todo.has(op) and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME["chest_open"] * 32
@@ -1519,8 +1519,7 @@ func _encounters(room) -> void:
 		room.facing = room.DIRS.find(hd)   # 그림자를 등지고 섰다
 		var turned := [room._start_hop(-hd), room.player_cell == s1.cell + hd, room.facing == room.DIRS.find(-hd), room.fight_view == null]
 		check("그림자 쪽으로 누르면 걷지 않고 돌아서기만 한다(찔러 쫓아낼 수 있게)", turned, [false, true, true, true])
-		room._sync_open_btn()
-		var btn := [room.open_btn.visible, room.open_btn.text, room.shade_in_front()]
+		var in_front: bool = room.shade_in_front()
 		var wins0: int = room.chapter_wins
 		_key(room, KEY_SPACE)
 		var sts: Array = room.world.get_children().filter(func(n): return n is RoomDesign.StaffArt)
@@ -1528,9 +1527,9 @@ func _encounters(room) -> void:
 		if not sts.is_empty():
 			var st = sts[0]
 			reach_cell = Vector2i(((st.tip() + Vector2(-hd) * st.reach + Vector2(1, 1)) / room.CS).floor())
-		check("앞에 그림자가 와도 오른쪽 아래 Space 버튼은 공격 그림 · Space로 찌르면 여의봉이 앞 칸까지 늘어나고, 그 그림자만 흩어져 사라진다(싸우지 않는다, 10걸음 뒤 다른 곳에)",
-			btn + [reach_cell, room.fight_view == null, room.hunt_arts[0] == null, s1.fade >= 0.0, room.hunt_at[room.room_pos][0] - room.steps, room.hunt_cells[room.room_pos][0], room.chapter_wins, room.hunt_arts[1] != null],
-			[true, "공격", true, s1.cell, true, true, true, room.HUNT_WAIT, room.NO_CELL, wins0, true])
+		check("Space로 찌르면 여의봉이 앞 칸까지 늘어나고, 그 그림자만 흩어져 사라진다(싸우지 않는다, 10걸음 뒤 다른 곳에)",
+			[in_front, reach_cell, room.fight_view == null, room.hunt_arts[0] == null, s1.fade >= 0.0, room.hunt_at[room.room_pos][0] - room.steps, room.hunt_cells[room.room_pos][0], room.chapter_wins, room.hunt_arts[1] != null],
+			[true, s1.cell, true, true, true, room.HUNT_WAIT, room.NO_CELL, wins0, true])
 		var fxs: Array = []
 		var tw1 := 0.0
 		while fxs.is_empty() and tw1 < 0.5:
@@ -1805,13 +1804,12 @@ func _gather_train(room) -> void:
 	room.mats = {}
 	room.place_player(gc - gd)
 	room.facing = room.DIRS.find(gd)
-	room._sync_open_btn()
-	var front := [room.can_open_front(), room.open_btn.visible]
+	var front: bool = room.can_open_front()
 	_key(room, KEY_SPACE)
 	var got := [room.mats.get(kind, 0), room.gathered.has(gr), room.gather_sprites[gc].region_rect.position.x, room.can_open_front()]
 	_key(room, KEY_SPACE)
-	check("앞에서 Space(열기 버튼)로 줍는다: 부재료 1개 · 빈 흔적 그림 · 다시 누르면 '이미 주웠다'",
-		[front, got, room.toast.text], [[true, true], [1, true, RoomDesign.gather_frame(kind, true) * 32.0, false], "이미 주웠다"])
+	check("앞에서 Space로 줍는다: 부재료 1개 · 빈 흔적 그림 · 다시 누르면 '이미 주웠다'",
+		[front, got, room.toast.text], [true, [1, true, RoomDesign.gather_frame(kind, true) * 32.0, false], "이미 주웠다"])
 	room.regenerate(room.seed_at(gr))
 	check("다시 와도 주운 채(다시 생기지 않는다)", [room.gather_sprites.size(), room.gather_sprites.values()[0].region_rect.position.x if room.gather_sprites.size() == 1 else -1.0],
 		[1, RoomDesign.gather_frame(kind, true) * 32.0])
@@ -2101,7 +2099,7 @@ func _inventory(room) -> void:
 	room.party = [room.new_member("wukong")]
 	room.bag.clear()
 	room.items.clear()
-	room.new_items = 0
+	room.unseen_items.clear()
 	var keep_enc: int = room.enc_next
 	room.enc_next = -1   # 밟아도 숨은 요괴는 안 나오게
 	var here: Dictionary = room.loot_here()
@@ -2149,12 +2147,16 @@ func _inventory(room) -> void:
 	gain_click.position = room.ui._reward_btns[KEY_I].get_center()
 	room.ui._gui_input(gain_click)
 	var g_bag := [room.ui.mode, room.ui.idx, room.bag.size() - 1, room.new_items]
+	check("획득 창에서 주머니로 바로 가도 이번에 얻은 장비가 모두 표시된다",
+		[room.ui.bag_row_new(["gear", 0]), room.ui.bag_row_new(["gear", 1])], [true, true])
 	_key(room, KEY_ESCAPE)
 	here[lc] = {"s": "h", "rar": "m", "ch": "", "name": "두건 셋", "lines": ["h_move"]}
 	room._sync_loot()
 	room._landed()
 	_key(room, KEY_I)
 	var g_i := [room.ui.mode, room.ui.idx, room.bag.size() - 1]
+	check("다시 열었을 때는 그 뒤에 얻은 장비만 표시한다",
+		[room.ui.bag_row_new(["gear", 1]), room.ui.bag_row_new(["gear", 2])], [false, true])
 	_key(room, KEY_ESCAPE)
 	check("획득 창: 키 반복 무시 · 마우스가 주머니 위에 있어도 Space는 계속(걷지 않고 새 아이템 수 유지) · 클릭과 I는 방금 얻은 장비로",
 		[g_keys, g_close, g_bag, g_i], [["gain", true, true], ["", 1, true], ["bag", 1, 1, 0], ["bag", 2, 2]])
@@ -2172,8 +2174,21 @@ func _inventory(room) -> void:
 		[here.has(lc2), room.bag.size(), room.bubbles.lines_of("lead").back().contains("가득")], [true, Items.BAG_N, true])
 	# 떨어진 재료(첫 승리 주재료): 금빛 테두리 재료 기호 · 살펴보기 · 주머니가 가득해도 밟으면 재료 주머니에 · 기호 붙은 '얻었다!' 말풍선(상자는 안 뜬다)
 	here.erase(lc2)
-	here[lc2] = {"mat": "stone"}
 	room._sync_loot()
+	# 마지막 요괴의 장비와 재료는 판정이 끝난 뒤 한 물건씩 순서대로 보인다.
+	here[lc] = {"s": "w", "rar": "m"}
+	here[lc2] = {"mat": "stone"}
+	room.loot_fall(lc, lc)
+	var drop_order := [room.loot_nodes.has(lc), room.loot_nodes.has(lc2)]
+	room.loot_fall(lc, lc2)
+	var stone_art: RoomDesign.LootArt = room.loot_nodes[lc2]
+	drop_order += [stone_art.it.mat, stone_art.fall_t, stone_art.position == room.loot_nodes[lc].position]
+	stone_art._process(RoomDesign.LootArt.FALL_T)
+	here.erase(lc)
+	room._sync_loot()
+	room.loot_fall(lc, lc2)
+	check("장비와 함께 떨어진 재료는 자기 차례에만 나타나고 착지 뒤 다시 날아오지 않는다",
+		drop_order + [stone_art.fall_t, stone_art.position == room.foot(lc2) - Vector2(0, 1)], [true, false, "stone", 0.0, true, -1.0, true])
 	room.player_cell = lc
 	var mli: Dictionary = room.look_info(lc2)
 	room.player_cell = lc2
@@ -2236,6 +2251,9 @@ func _inventory(room) -> void:
 	check("궤짝: 주머니가 가득하면 열지 않는다(할 일 남음) · 열면 Space로 고른 것을 주머니에 가져간다(끼지 않는다)",
 		ch1, ["", true, true, "pick", "", true, Items.BAG_N, null, true])
 	# 궤짝에서도 획득 창과 같은 아래 키를 쓴다. 장비를 클릭하면 선택만, 가져가기를 눌러야 주머니에 들어간다
+	_key(room, KEY_I)
+	check("궤짝 장비도 새 물건이다", room.ui.bag_row_new(["gear", room.bag.size() - 1]), true)
+	_key(room, KEY_ESCAPE)
 	var saved_item = room.bag.pop_back()
 	var opts := [
 		{"s": "w", "rar": "r", "ch": "wukong", "name": "늑대 송곳니 흑풍동 소나무봉", "lines": ["w_kill", "w_stretch_cd"]},
@@ -2293,9 +2311,40 @@ func _inventory(room) -> void:
 	check("궤짝·상인: 칸과 효과 줄이 같으면 같은 장비(이름 바탕이 달라도) · 300번 뽑아 겹침 0",
 		[Items.same(sa, sb), dup], [true, 0])
 
+	# 같은 장비의 복사본과 원본을 구분한다. 소모품은 같은 종류가 쌓여도 한 줄이다.
+	var keep_bag: Array = room.bag
+	var keep_items: Dictionary = room.items
+	var keep_coins: int = room.coins
+	room.unseen_items.clear()
+	room.bag = [sa.duplicate(true)]
+	room.items = {"herb": 3}
+	room.coins = 999
+	room.ui.open_shop([sa, sb])
+	_key(room, KEY_ENTER)
+	_key(room, KEY_SPACE)
+	_key(room, KEY_DOWN)
+	_key(room, KEY_DOWN)
+	_key(room, KEY_ENTER)
+	_key(room, KEY_ESCAPE)
+	var fresh := [room.new_items, room.bag.size()]
+	room.unseen_items.append("herb")
+	_key(room, KEY_I)
+	fresh += [room.ui.bag_row_new(["gear", 0]), room.ui.bag_row_new(["gear", 1]), room.ui.bag_row_new(["cons", "herb"])]
+	_key(room, KEY_C)
+	_key(room, KEY_I)
+	fresh.append(room.ui.bag_row_new(["gear", 1]))
+	_key(room, KEY_ESCAPE)
+	_key(room, KEY_I)
+	fresh.append(room.ui.bag_row_new(["cons", "herb"]))
+	_key(room, KEY_ESCAPE)
+	check("상인 구매·판매 · 같은 장비 중 새것만 · 소모품 · 탭 전환 유지 · 닫고 다시 열면 해제", fresh, [1, 2, false, true, true, true, false])
+	room.bag = keep_bag
+	room.items = keep_items
+	room.coins = keep_coins
+
 	# 주머니 버튼(오른쪽 아래 구석): 새 아이템 수 뱃지 · 누르면 주머니 창(수는 0) · 창·살펴보기·전투 동안 숨는다
 	var bb: HudButton = room.bag_btn
-	room.new_items = 3
+	room.unseen_items = ["herb", "herb", "herb"]
 	room._refresh_hud()
 	var reds := func() -> int: return bb.art.dots.values().filter(func(i): return i == 6).size()
 	var vs: Vector2 = room.get_viewport().get_visible_rect().size
@@ -2311,7 +2360,7 @@ func _inventory(room) -> void:
 	var b_open := [room.ui.mode, room.new_items, bb.visible, reds.call()]
 	_key(room, KEY_ESCAPE)
 	var b_close := [room.ui.mode, bb.visible]
-	room.new_items = 1
+	room.unseen_items = ["herb"]
 	room._refresh_hud()
 	_key(room, KEY_I)
 	var b_key := [room.ui.mode, room.new_items]
@@ -2322,7 +2371,7 @@ func _inventory(room) -> void:
 		[b_open, b_close, b_key], [["bag", 0, false, 0], ["", true], ["bag", 0]])
 	# 캐릭터 버튼: 주머니 버튼 왼쪽([C 키][사람], 뱃지 없음) · 알림 글은 그 왼쪽까지 · 누르면 캐릭터 창(새 아이템 수는 그대로)
 	var cb: HudButton = room.char_btn
-	room.new_items = 2
+	room.unseen_items = ["herb", "herb"]
 	room._refresh_hud()
 	var cbr: Rect2 = cb.get_global_rect()
 	var c_now := [cb.visible, cb.kind, cb.art.dots.values().has(6), cbr.end.x < bb.get_global_rect().position.x, absf(cbr.end.y - bbr.end.y) < 1.0, room.toast.offset_right <= cb.offset_left - room.HUD_MARGIN]
@@ -2341,7 +2390,7 @@ func _inventory(room) -> void:
 	c_key.append(room.look == null)
 	_key(room, KEY_ESCAPE)
 	c_key.append(room.ui.mode)
-	room.new_items = 0
+	room.unseen_items.clear()
 	room._refresh_hud()
 	check("캐릭터 버튼: 주머니 버튼 왼쪽, 같은 아래 끝, 뱃지 없음, 알림 글은 그 왼쪽까지 · 누르면 캐릭터 창(새 아이템 수는 그대로, 버튼은 숨는다) · C로 열고 C로 닫는다 · Tab은 다음 창(주머니 → 캐릭터 → 기술, 살펴보기로 가지 않는다)",
 		[c_now, c_open, c_key], [[true, "char", false, true, true, true], ["char", 2, false], ["char", "", "char", "train", true, ""]])
@@ -2367,6 +2416,17 @@ func _inventory(room) -> void:
 	var t_open := [room.ui.mode, tb.visible]
 	_key(room, KEY_ESCAPE)
 	t_open.append(tb.visible)
+	m0.wis = 0
+	room._refresh_hud()
+	var available := [tb.shown_n, golds.call()]
+	m0.wis = 1
+	room.mats = {"iron":1}
+	room._refresh_hud()
+	available.append(tb.shown_n)
+	Skills.train(m0, room.mats, {"t":"up", "id":"stretch"}, "A")
+	room._refresh_hud()
+	available += [tb.shown_n, golds.call()]
+	check("기술 뱃지: 깨달음이 없으면 숨김 · 연마만 가능하면 1 · 소모 후 다시 숨김", available, [0, 0, 1, 0, 0])
 	m0.wis = keep_t[0]
 	room.mats = keep_t[1]
 	m0.sk = keep_t[2]
@@ -2389,8 +2449,9 @@ func _inventory(room) -> void:
 			if absf(b_x - a_end - HudButton.KEY_SEP) > 0.5 or absf(mid.call(b) - (b_x + HudButton.key_w(b.kind) / 2.0)) > 0.5:
 				return false
 		return true
+	check("필드 버튼은 Tab, C, K, I만 표시", HudButton.ORDER, ["bag", "train", "char", "look"])
 	var l_now := [lb.visible, lb.kind, lbr.end.x < cb.get_global_rect().position.x, absf(lbr.end.y - bbr.end.y) < 1.0,
-		key_gaps.call([room.open_btn, lb, cb, tb, bb]), absf(mid.call(bb) - mid.call(tb) - HudButton.PITCH) < 0.5, room.toast.offset_right <= room.open_btn.offset_left - room.HUD_MARGIN,
+		key_gaps.call([lb, cb, tb, bb]), absf(mid.call(bb) - mid.call(tb) - HudButton.PITCH) < 0.5, room.toast.offset_right <= lb.offset_left - room.HUD_MARGIN,
 		[bb.art.z_index, tb.art.z_index, cb.art.z_index, lb.art.z_index].all(func(z): return z < 0), lb.art.solid.end.y > room.HudArt.BAG_H,
 		[bb, tb, cb, lb].all(func(b): return not b.art.draw_shade and b._shade.z_index < b.art.z_index)]
 	lb._gui_input(click)
@@ -2403,7 +2464,7 @@ func _inventory(room) -> void:
 	check("오른쪽 아래 버튼 그림은 art/glyph/hud_icons.png에서 읽는다(9×9 칸 다섯: 칸 모서리 · 사람 · 펼친 비급 · 주머니 · 공격 칼, 주머니 끈은 크림 4)",
 		[icon_ok, "".join(room.HudArt.icon_rows("bag")).contains("4"), room.HudArt.icon_rows("train") != room.HudArt.icon_rows("bag")],
 		[[true, true, true, true, true], true, true])
-	check("살펴보기 버튼: 캐릭터 버튼 왼쪽, 같은 아래 끝, 다섯 키 사이가 고르게(한 글자 키끼리 그림 사이 PITCH, 그림은 키 가운데 위), 알림 글은 Space 버튼 왼쪽까지, 키 밑에도 그늘, 그늘 < 그림 < 키 순서로 그린다 · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아온다",
+	check("살펴보기 버튼: 캐릭터 버튼 왼쪽, 같은 아래 끝, 네 키 사이가 고르게(한 글자 키끼리 그림 사이 PITCH, 그림은 키 가운데 위), 알림 글은 Tab 버튼 왼쪽까지, 키 밑에도 그늘, 그늘 < 그림 < 키 순서로 그린다 · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아온다",
 		[l_now, l_open, l_back], [[true, "look", true, true, true, true, true, true, true, true], [true, false, false], [true, true]])
 
 	# 고비 레벨 능력치 점: Lv 5·10…마다 하나 · 캐릭터 버튼·캐릭터 탭 뱃지 · C로 열면 커서가 능력치 줄 · Space 두 번이면 +1
@@ -2770,13 +2831,12 @@ func _inventory(room) -> void:
 	room.toast_t = 0.0
 	room._start_hop(bx_d)
 	room._refresh_hud()
-	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast_t == 0.0, room.can_open_front(), room.open_btn.visible, room.open_btn.offset_right <= room.look_btn.offset_left, room.open_btn.text, room.open_btn.art.act, room.open_btn.art.dots.is_empty()]
+	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast_t == 0.0, room.can_open_front()]
 	room.items = {"herb": Items.ITEM_N}
 	var c0: int = room.coins
 	room.loot_rng.seed = 1
 	room.facing = room.DIRS.find(-bx_d)
-	room._sync_open_btn()
-	bx_bump += [room.can_open_front(), room.open_btn.visible, room.open_btn.text, room.open_btn.art.act, room.open_btn.art.dots.is_empty()]
+	bx_bump.append(room.can_open_front())
 	_key(room, KEY_SPACE)
 	bx_bump.append(room.box_open.has(room._box_key(bx_cell)))
 	room.facing = room.DIRS.find(bx_d)
@@ -2792,18 +2852,11 @@ func _inventory(room) -> void:
 	gain_click.position = room.ui._reward_btns[KEY_SPACE].get_center()
 	room.ui._gui_input(gain_click)
 	check("엽전 획득 창에는 계속만 표시하고 누르면 닫힌다", [coin_actions, room.ui.mode], [[KEY_SPACE], ""])
-	room._sync_open_btn()
-	bx_gain += [room.can_open_front(), room.open_btn.visible, room.open_btn.text]
-	var wid: String = room.party[0].id   # 걷는 동료가 사오정이어도 Space 버튼은 같은 공격 그림
-	room.party[0].id = "wujing"
-	room._sync_open_btn()
-	bx_gain += [room.open_btn.text, room.open_btn.art.act]
-	room.party[0].id = wid
-	room._sync_open_btn()
+	bx_gain.append(room.can_open_front())
 	_key(room, KEY_SPACE)
-	check("작은 함: 막히고 문은 이어진 채 · 부딪히면 글 없이 돌아서고 오른쪽 아래 Tab 왼쪽 Space 버튼이 '열기' (그림 없이 글) · 다른 쪽을 보면 공격 그림(오른쪽 위로 뻗은 칼, Space로 안 열림) · 앞에서 Space로 연다 · 소모품이 가득 차면 엽전만 받고 열림(얻은 것 상자에 엽전) · 연 함 앞에서는 공격 · 걷는 동료가 사오정이어도 같은 공격 그림 · 연 함 그림 · 다시 열면 빈 함",
+	check("작은 함: 부딪히면 돌아서고 다른 쪽을 보면 열리지 않는다 · 앞에서 Space로 연다 · 소모품이 가득 차면 엽전만 받는다 · 다시 열면 빈 함",
 		[bx_ok, bx_bump, room.coins > c0, opened, bx_gain, bx_frame, room.toast.text, room.ui.mode],
-		[true, [false, true, true, true, true, "열기", "", true, false, true, "공격", "attack", false, false], true, true, ["gain", true, "작은 함을 열었다", false, true, "공격", "공격", "attack"], room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다", ""])
+		[true, [false, true, true, false, false], true, true, ["gain", true, "작은 함을 열었다", false], room.OBJ_FRAME["box_open"] * 32.0, "빈 함이다", ""])
 	# 작은 함의 소모품도 얻은 것 상자로: 주머니 열기면 그 소모품 줄에 커서
 	room.items = {"geumgang": 1, "herb": 2}
 	room.ui.open_gain([{"cons": "herb"}], "작은 함을 열었다")
@@ -2893,7 +2946,7 @@ func _inventory(room) -> void:
 	check("전투 중에 주운 장비는 말풍선만 · 끝나면 '전투에서 장비 2개를 얻었다' 상자 · 닫으면 엽전·경험치 말풍선(레벨업 고르기 창은 없다)",
 		[fg_during, fg_end, fg_after], [["", 2, "싸움 쇠테봉을 얻었다!"], ["gain", 2, "전투에서 장비 2개를 얻었다", true, 2, false], ["", true, true]])
 	room.bag = room.bag.filter(func(it): return not String(it.name).begins_with("싸움 "))
-	room.new_items = 0
+	room.unseen_items.clear()
 	room.enc_on = false
 
 

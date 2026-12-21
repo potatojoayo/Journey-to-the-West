@@ -334,8 +334,10 @@ static func train_groups(m: Dictionary) -> Array:
 	return [["고유 기술", [{"t": "up", "id": SIG}]], ["액티브", acts], ["패시브", pas]]
 
 
-## 지금 배울 수 있는 것의 수(기술 탭 뱃지 · 말풍선 알림)
+## 필드·책갈피·알림 모두 지금 습득하거나 연마할 수 있는 기술만 센다. A/B는 한 기술이다.
 static func ready_count(m: Dictionary, mats: Dictionary) -> int:
+	if int(m.get("wis", 0)) <= 0 or mats.is_empty():
+		return 0
 	var n := 0
 	for g in train_groups(m):
 		for o in g[1]:

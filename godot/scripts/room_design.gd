@@ -203,9 +203,9 @@ var room_type := {}             # 방 자리 → 종류(start 시작방 · field
 var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다·정예를 못 잡았다·사건을 지나쳤다): 지도에서 밝게, 아니면 흐리게
 var room_lair := {}             # 방 → {site, prize, cleared}. 보상 사용 전까지 room_todo에 남긴다
 const LAIR_SITES := [
-	["늑대굴", "능허자", "바위 틈에 늑대 졸개와 늑대 요괴가 있다."],
-	["뱀굴", "백의수사", "물가에 독사와 늑대 졸개가 있다."],
-	["관음원 지하 보물고", "금지장로", "선반 사이에 잿불 요괴와 바위 요괴가 있다."],
+	["늑대굴", "능허자", "바위 틈에 늑대 졸개·늑대 요괴·늑대 궁수가 있다."],
+	["뱀굴", "백의수사", "물가에 독사·늑대 졸개·늑대 궁수가 있다."],
+	["관음원 지하 보물고", "금지장로", "선반 사이에 잿불 요괴·바위 요괴·곰 문지기가 있다."],
 ]
 const LAIR_HINTS := {
 	"wis": "안쪽에서 선단을 굽는 향기가 난다.",
@@ -255,7 +255,10 @@ var coins := 0                  # 엽전(파티 전체)
 var mats := {}                  # 재료 주머니(파티 공용, 소지품 칸을 안 쓴다): 재료 id → 개수(Skills.MAINS 주재료 · SUBS 부재료). 기술창(K)에서 깨달음과 함께 쓴다
 var bag: Array = []             # 장비 주머니(파티 공용, Items.BAG_N칸)
 var items := {}                 # 소모품 → 개수(모두 Items.ITEM_N개까지, 필드에서만 쓴다)
-var new_items := 0              # 주머니 창을 마지막으로 연 뒤 새로 얻은 장비·소모품 수(주머니 버튼 뱃지). 주머니 창을 열면 0
+var unseen_items: Array = []   # 주머니를 연 뒤 얻은 장비(원본 참조)와 소모품(종류별로 한 개당 한 줄)
+var new_items: int:
+	get:
+		return unseen_items.size()
 var ground_loot := {}           # 땅에 떨어진 장비: 방 자리 → {칸: 아이템 또는 재료 {mat: id}}. 전투에서 요괴가 떨어뜨리고, 밟으면 줍는다(안 주우면 그 방에 남는다)
 var loot_nodes := {}            # 지금 방의 떨어진 장비 그림: 칸 → LootArt
 var shops := {}                 # 상인방 자리 → 남은 물건(처음 말을 걸 때 정한다)
@@ -278,7 +281,7 @@ var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: 주�
 var train_btn: HudButton        # 그 왼쪽 기술 버튼: 펼친 비급 + 지금 배울 수 있는 수(금빛 뱃지), 그 밑에 K 키. 누르면 기술창
 var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: 사람, 그 밑에 C 키. 누르면 캐릭터 창
 var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 칸 모서리, 그 밑에 Tab 키. 누르면 살펴보기
-var open_btn: HudButton         # 그 왼쪽 Space 버튼: 앞에 열 것이 있으면 '열기' 글, 아니면 공격 그림(오른쪽 위로 뻗은 칼), 그 밑에 Space 키
+
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
@@ -461,24 +464,6 @@ func _process(delta: float) -> void:
 	if yogi > 0:
 		_update_lights()
 	swing_t = maxf(0.0, swing_t - delta)
-	_sync_open_btn()
-
-
-## Space 버튼은 다른 HUD 버튼이 보이면 늘 보인다: 앞에 안 연 궤짝·작은 함·채집할 것이 있으면 '열기' 글,
-## 아니면 공격 그림(오른쪽 위로 뻗은 칼, 누가 걷든 같다 HudButton.ATTACK_ICON. Space로 찔러 그림자를 쫓아낸다)
-func _sync_open_btn() -> void:
-	if open_btn == null:
-		return
-	var can_open := can_open_front()
-	var v: bool = bag_btn.visible
-	if open_btn.visible != v:
-		open_btn.visible = v
-	if v and lair != null:
-		open_btn.set_face("나가기" if player_cell == Lair.ENTRY else ("사용" if can_open else "조사"), "")
-	elif v and _at_gate():
-		open_btn.set_face("입장", "")
-	elif v:
-		open_btn.set_face(HudButton.OPEN_TEXT if can_open else HudButton.ATTACK_TEXT, "" if can_open else HudButton.ATTACK_ICON)
 
 
 func set_yogi(n: int) -> void:
@@ -1819,7 +1804,7 @@ func _start_hop(d: Vector2i) -> bool:
 	if obj_cells.has(to):
 		_touch_object(to)
 		return false
-	if box_sprites.has(to) or gather_sprites.has(to):   # 부딪히면 돌아서 보기만(열기·줍기는 Space, 오른쪽 아래 열기 버튼)
+	if box_sprites.has(to) or gather_sprites.has(to):   # 부딪히면 돌아서 보기만(열기·줍기는 Space 또는 Enter)
 		touched = to
 		return false
 	if shade_in_front():   # 떠도는 그림자 쪽: 걷지 않고 돌아서기만(Space로 찔러 쫓아낸다. 그림자가 들어오면 싸운다)
@@ -2352,13 +2337,18 @@ func _use_lair() -> void:
 	lair.queue_redraw()
 
 
+## 새로 얻은 장비만 기록한다. 착용을 해제한 장비는 제외한다.
+func store_gear(it: Dictionary) -> void:
+	bag.append(it)
+	unseen_items.append(it)
+
+
 func _lair_equipment(title: String) -> bool:
 	if bag.size() >= Items.BAG_N:
 		show_toast("장비 주머니를 비우고 다시 열자.")
 		return false
 	var it := Items.make(loot_rng, "r")
-	bag.append(it)
-	new_items += 1
+	store_gear(it)
 	ui.open_gain([it], title)
 	return true
 
@@ -2378,7 +2368,7 @@ func can_open_front() -> bool:
 	return box_sprites.has(c) and not box_open.has(_box_key(c))
 
 
-## Space(열기 버튼): 바라보는 칸(손오공 앞)의 궤짝·작은 함을 연다. 없으면 아무 일도 없다
+## Space: 바라보는 칸(손오공 앞)의 궤짝·작은 함을 연다. 없으면 아무 일도 없다
 func open_front() -> bool:
 	if lair != null or _at_gate():
 		if fight_view == null and hop_t < 0.0 and not sliding:
@@ -2432,7 +2422,7 @@ func _open_box(c: Vector2i) -> void:
 			show_toast("소모품이 가득 찼다(%d개). 비우고 다시 와서 연다" % Items.ITEM_N)
 			return
 		items[k] = int(items.get(k, 0)) + 1
-		new_items += 1
+		unseen_items.append(k)
 		got = {"cons": k}
 	if not ui.is_open():
 		ui.open_gain([got], "작은 함을 열었다")
@@ -2690,7 +2680,7 @@ const SHADE_BANG_GAP := 1.5   # 놓친 지 이만큼 지나야 다시 알아차�
 const SWING_T := 0.3      # Space 휘두르기 한 번(이 동안 다시 못 휘두른다)
 const ENC_DEAD := 16
 const ENC_QUIET := 40
-const ELITE_UP := 2       # 정예는 처음 이길 때까지 챕터 요기 +2단계짜리 무리
+const ELITE_UP := 2       # 정예 기본 편성·보상은 요기 +2단계. 3단계는 편성만 완화
 const FLEE_HP := 3        # 도망: 체력 -3(1 아래로는 안 내려간다), 경험치 없음
 const XP_RANDOM := 30     # 무리 처치 경험치(정예 ×1.5)
 const XP_YOGI := 25       # 요기 단계마다 경험치 +25%
@@ -3095,7 +3085,8 @@ func start_fight(shade: HuntArt = null) -> void:
 	if lair == null:
 		enc_next = -1
 	fight_elite = elite
-	fight_stage = chapter_stage() + (ELITE_UP if elite else 0)
+	var stage := chapter_stage()
+	fight_stage = stage + (ELITE_UP if elite else 0)
 	if elite:
 		room_met[room_pos] = true
 	held.clear()
@@ -3122,13 +3113,12 @@ func start_fight(shade: HuntArt = null) -> void:
 	h.face = DIRS[facing]
 	if lair != null:
 		lair.arm(f, h)
-		fight_view = FightView.new(self, f, Lair.AREA)
-		add_child(fight_view)
+		_mount_fight(f, Lair.AREA)
 		toast_t = 0.0
 		toast.hide()
 		_refresh_hud()
 		return
-	var kinds := shade.pack if shade != null and not elite else f.pick_foes(fight_stage)
+	var kinds := shade.pack if shade != null and not elite else f.pick_foes(fight_stage, stage)
 	fight_shade = shade.slot if shade != null else -1
 	for s in shades():
 		s.hide()
@@ -3147,9 +3137,14 @@ func start_fight(shade: HuntArt = null) -> void:
 	starting_fight = true
 	reveal_rect(area)
 	starting_fight = false
+	_mount_fight(f, area)
+	_refresh_hud()
+
+
+## 전투 생성과 화면 연출을 분리한다. 자동 진행 시험은 전투만 실행한다.
+func _mount_fight(f: Fight, area: Rect2i) -> void:
 	fight_view = FightView.new(self, f, area)
 	add_child(fight_view)
-	_refresh_hud()
 
 
 ## 부적(주머니 창에서 고른 동료 하나에게 붙어 다음 전투 하나): 금강 공격(직접 피해) +1 · 철갑 방어 +1 · 축지 이동 +1.
@@ -3203,19 +3198,28 @@ func _sync_loot() -> void:
 				loot_nodes[c].queue_free()
 			loot_nodes.erase(c)
 	for c in here:
-		if not loot_nodes.has(c) and world != null:
-			var a := LootArt.new()
-			a.it = here[c]
-			a.position = foot(c) - Vector2(0, 1)   # 같은 칸에 선 캐릭터보다 한 줄 뒤(발밑에 깔린다)
-			world.add_child(a)
-			loot_nodes[c] = a
+		_add_loot_art(c, here[c])
 
 
-## 요괴가 쓰러지며 장비를 떨어뜨린다: from 칸에서 at 칸으로 포물선을 그리며 날아가 떨어진다(at은 이미 땅 장비에 있다)
+func _add_loot_art(at: Vector2i, it: Dictionary) -> LootArt:
+	if loot_nodes.has(at) or world == null:
+		return null
+	var a := LootArt.new()
+	a.it = it
+	a.position = foot(at) - Vector2(0, 1)   # 같은 칸에 선 캐릭터보다 한 줄 뒤
+	world.add_child(a)
+	loot_nodes[at] = a
+	return a
+
+
+## 전투 판정은 모든 드롭을 미리 기록한다. 아직 연출 순서가 오지 않은 물건은 그리지 않는다.
 func loot_fall(from: Vector2i, at: Vector2i) -> void:
-	_sync_loot()
-	if loot_nodes.has(at):
-		loot_nodes[at].fall_from(foot(from) - Vector2(0, 1))
+	var here := loot_here()
+	if not here.has(at):
+		return
+	var art := _add_loot_art(at, here[at])
+	if art != null:
+		art.fall_from(foot(from) - Vector2(0, 1))
 
 
 ## 이 방에서 이기면 첫 승리(주재료를 떨어뜨린다): 아직 기습이 끝나지 않은 일반 · 정예 방(쉼터 · 두목 방은 아니다)
@@ -3238,8 +3242,7 @@ func take_loot(it: Dictionary, at: Vector2i) -> void:
 		bubbles.say("lead", says)
 		_refresh_hud()
 		return
-	bag.append(it)
-	new_items += 1
+	store_gear(it)
 	_sync_loot()
 	if fight_view == null and not ui.is_open():
 		ui.open_gain([it], "장비를 얻었다")
@@ -3262,11 +3265,11 @@ func _record_victory(says: Array) -> void:
 
 func _lair_info() -> Dictionary:
 	if room_pos == boss_pos:
-		return {"title":"흑풍동", "sub":"흑풍대왕", "slot":7, "lines":["흑풍산을 평정했다." if final_cleared else "곰 문지기와 늑대 요괴가 지킨다.", "가운데 문 앞에서 Space로 들어간다."]}
+		return {"title":"흑풍동", "sub":"흑풍대왕", "slot":7, "lines":["흑풍산을 평정했다." if final_cleared else "곰 문지기 하나와 늑대 요괴 둘이 지킨다.", "가운데 문 앞에서 Space로 들어간다."]}
 	var lair: Dictionary = room_lair[room_pos]
 	var site: Array = LAIR_SITES[lair.site]
 	var hint: String = LAIR_HINTS[lair.prize] if room_todo.has(room_pos) else "이미 보상을 받았다."
-	return {"title": site[0], "sub": site[1], "slot": 7, "line_slots": [4, 7],
+	return {"cave": true, "title": site[0], "sub": site[1], "slot": 7, "line_slots": [4, 7],
 		"lines": ["굴 안이 조용하다." if lair.cleared else site[2], hint]}
 
 
@@ -3384,7 +3387,7 @@ func end_fight(how: String) -> void:
 		_start_party()
 		coins = 0
 		bag.clear()
-		new_items = 0
+		unseen_items.clear()
 		items.clear()
 		new_dungeon(randi() % 100000)
 		_refresh_hud()
@@ -3831,10 +3834,6 @@ func open_window(kind: String) -> void:
 	if kind == "look":   # 살펴보기 버튼(Tab 키와 같다)
 		set_look(true)
 		return
-	if kind == "open":   # Space 버튼(열기 · 찌르기 따위, Space 키와 같다)
-		if fight_view == null and not open_front():
-			swing()
-		return
 	if kind == "bag":
 		ui.open_bag(0)
 	elif kind == "train":
@@ -3932,17 +3931,17 @@ func look_info(c: Vector2i) -> Dictionary:
 		return {"title": "어둠", "lines": ["아직 밝히지 않은 곳이다"]}
 	if loot_here().has(c) and loot_here()[c].has("mat"):
 		var mk: String = loot_here()[c].mat
-		return {"title": Skills.MAT_NAME[mk], "sub": "떨어진 재료 · 주재료", "slot": 7,
+		return {"mat": mk, "title": Skills.MAT_NAME[mk], "sub": "떨어진 재료 · 주재료", "slot": 7,
 			"lines": ["기술창(K)에서 깨달음과 함께 기술을 배우고 연마한다", "밟으면 줍는다"]}
 	if loot_here().has(c):
 		var it: Dictionary = loot_here()[c]
-		return {"title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
+		return {"equip": it.s, "title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
 			"slot": 7 if it.rar == "r" else 4, "lines": Items.lines_of(it) + ["밟으면 줍는다"],
 			"line_slots": Items.line_rars(it).map(func(r): return PartyUI.rar_slot(r))}
 	if gather_sprites.has(c):
 		var gk: String = gather_at.get(room_pos, "seal")
 		var left := not gathered.has(room_pos)
-		return {"title": GATHER_OBJ[gk], "sub": "채집 · %s" % Skills.MAT_NAME[gk], "slot": 5 if left else 4,
+		return {"mat": gk, "title": GATHER_OBJ[gk], "sub": "채집 · %s" % Skills.MAT_NAME[gk], "slot": 5 if left else 4,
 			"lines": [GATHER_LINE[gk] + ". 앞에서 Space로 줍는다" if left else "이미 주웠다. 다시 생기지 않는다"]}
 	if box_sprites.has(c):
 		var shut := not box_open.has(_box_key(c))
@@ -3996,6 +3995,9 @@ func _ground_info(c: Vector2i) -> Dictionary:
 	return {"title": "풀밭", "slot": 3, "lines": ["지나갈 수 있다"]}
 
 
+const LOOK_EFFECTS := {"bleed":"출혈", "burn":"화상", "torn":"찢어진 상처", "weak":"약화", "frail":"취약"}
+
+
 ## 전투 중 캐릭터 정보(커서 아래)
 func _unit_info(u: Fight.Unit, c: Vector2i) -> Dictionary:
 	var f: Fight = fight_view.fight
@@ -4013,12 +4015,18 @@ func _unit_info(u: Fight.Unit, c: Vector2i) -> Dictionary:
 		lines.append("젖음 %d: 이동 -1" % u.wet)
 	if u.chase > 0:
 		lines.append("추격 %d: 이동 +%d · 맞으면 풀린다" % [u.chase, u.chase])
+	var effects := PackedStringArray()
+	for id in LOOK_EFFECTS:
+		if u.get(id) > 0:
+			effects.append("%s %d" % [LOOK_EFFECTS[id], u.get(id)])
+	if not effects.is_empty():
+		lines.append(" · ".join(effects))
 	if u.ally:
 		return {"title": u.name, "sub": ground, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
 			"stats": "공격 %d · 방어 %d · 이동 %d" % [u.atk + u.f("dmg"), u.def, f.move_of(u)]}
 	lines.append("붉은 선: 다음 차례에 칠 수 있는 곳" if not f.threat(u).is_empty() else "다음 차례에 칠 수 있는 곳이 없다")
-	return {"title": u.name, "sub": ground, "slot": 6 if u.elite else 4, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
-		"stats": "공격 %d · 이동 %d · %s" % [u.atk, f.move_of(u), "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"]}
+	return {"foe_art": u.art, "title": u.name, "sub": ground, "slot": 6 if u.elite else 4, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
+		"stats": "공격 %d%s · 이동 %d · %s" % [u.atk, " · 방어 %d" % u.def if u.def else "", f.move_of(u), "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"]}
 
 
 # ---------- 화면 위 글 ----------
@@ -4084,11 +4092,6 @@ func _build_hud() -> void:
 	look_btn.room = self
 	look_btn.kind = "look"
 	layer.add_child(look_btn)
-	open_btn = HudButton.new()
-	open_btn.room = self
-	open_btn.kind = "open"
-	open_btn.visible = false
-	layer.add_child(open_btn)
 	bubbles = Bubbles.new()
 	bubbles.room = self
 	layer.add_child(bubbles)
@@ -4121,10 +4124,8 @@ func _refresh_hud() -> void:
 		train_btn.visible = bag_btn.visible
 		char_btn.visible = bag_btn.visible
 		look_btn.visible = bag_btn.visible
-		open_btn.refresh()
-		_sync_open_btn()
 		toast.offset_left = 0 if fighting else HUD_MARGIN + party_hud.size_d.x * MAP_SCALE + HUD_MARGIN
-		toast.offset_right = 0 if fighting else open_btn.offset_left - HUD_MARGIN   # Space 버튼(늘 보인다) 왼쪽까지
+		toast.offset_right = 0 if fighting else look_btn.offset_left - HUD_MARGIN
 		toast.offset_top = -34 - (FightView.BAR_UP + 4 if fighting else 0)
 		toast.offset_bottom = -14 - (FightView.BAR_UP + 4 if fighting else 0)
 	if full_map != null and full_map.visible:
@@ -4872,7 +4873,7 @@ class HudArt extends Control:
 	const TALISMAN := ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."]            # 부적(m = 표시 색)
 	const LOTUS := ["..m..", ".mmm.", "m.m.m", "mmmmm", ".mmm."]                                   # 절 축복·업보
 	# 오른쪽 아래 버튼 그림: art/glyph/hud_icons.png(Aseprite로 고친다). 9×9 칸 다섯을 가로로: 살펴보기 칸 모서리 · 캐릭터 사람 · 기술 펼친 비급 · 주머니 ·
-	# Space 버튼의 공격(오른쪽 위로 뻗은 칼: 날 · 코등이 · 자루 · 칼자루 끝, 누가 걷든 같다).
+	# 공격 그림(오른쪽 위로 뻗은 칼: 날 · 코등이 · 자루 · 칼자루 끝, 누가 걷든 같다).
 	# 다른 그림처럼 회색 8단 = 팔레트 번호(0 검정 · 36 짙은 그늘 · 73 그늘 · 109 빛 쪽 · 146 크림 · 182 흙 · 219 붉음 · 255 금빛), 투명 = 빈칸
 	# (둘레의 검은 테두리와 그늘은 저절로). 크림(4) 윗선과 그늘 색(2) 아랫선으로 형태를 잡고, 장면 팔레트를 따라 색이 바뀐다
 	const ICONS_PNG := "res://art/glyph/hud_icons.png"
@@ -4895,8 +4896,7 @@ class HudArt extends Control:
 	var solid := Rect2i()         # bag·char: 그림 밖이지만 그늘을 까는 칸(도트) = 그림 밑 키 자리. 키 밑 그늘이 고르게 짙어 윗면이 한 색
 	var pop := 1.0                # bag·char: 그림(도트·테두리)만 이만큼 키운다(그늘은 제자리). 축은 pop_c 도트
 	var pop_c := Vector2.ZERO
-	var draw_shade := true        # false면 그늘은 남이 그린다(HudButton: 세 버튼 그늘을 그림들보다 아래에)
-	var act := ""                 # open(Space 버튼): 그릴 그림(attack, icon_rows). 비면 그림 없이 키 그늘만('열기' 글은 버튼이 쓴다)
+	var draw_shade := true        # false면 그늘은 남이 그린다(HudButton: 네 버튼 그늘을 그림들보다 아래에)
 
 	func _init() -> void:
 		scale = Vector2.ONE * RoomDesign.MAP_SCALE
@@ -5043,9 +5043,6 @@ class HudArt extends Control:
 				_badge(room.stat_pts(), 8)   # 남은 능력치 점: 머리를 가리지 않게 머리 오른쪽 밖에
 			"look":
 				_pattern(0, BAG_Y, icon_rows("look"))
-			"open":
-				if act != "":
-					_pattern(0, BAG_Y, icon_rows(act))
 			"train":
 				_pattern(0, BAG_Y, icon_rows("train"))
 				_badge(HudButton.badge_n(room, "train"), 8, 7, 0)   # 지금 배울 수 있는 것: 금빛 칸에 검은 숫자(기술 탭 뱃지와 같다)
@@ -5063,7 +5060,7 @@ class HudArt extends Control:
 		_build_shade()
 		var k: int = RoomDesign.MAP_SCALE
 		var m: int = RoomDesign.HUD_MARGIN
-		if kind in ["bag", "train", "char", "look", "open"]:     # 부모(주머니·기술·캐릭터·살펴보기·Space 버튼) 안 at 자리
+		if kind in ["bag", "train", "char", "look"]:     # 부모(주머니·기술·캐릭터·살펴보기 버튼) 안 at 자리
 			anchor_left = 0.0
 			anchor_right = 0.0
 			anchor_top = 0.0

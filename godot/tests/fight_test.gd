@@ -213,6 +213,30 @@ func _run() -> void:
 		var ks := f.pick_foes(1)
 		ok = ok and ks.size() == 3 and ks.all(func(k): return k in ["grunt", "archer"]) and ks.has("grunt")
 	check("요기 1단계 무리", ok, true)
+	var normal := Fight.new(Board.new(), 2)
+	var elite := Fight.new(Board.new(), 2)
+	var later := Fight.new(Board.new(), 2)
+	var peaks := [0, 0, 0]
+	var sizes_ok := true
+	for i in 1000:
+		var n := normal.pick_foes(2)
+		var e := elite.pick_foes(2 + RoomDesign.ELITE_UP, 2)
+		var l := later.pick_foes(4)
+		sizes_ok = sizes_ok and n.size() == 4 and e.size() == 5 and e.count("fox") <= 1
+		peaks = [maxi(peaks[0], n.count("rock")), maxi(peaks[1], e.count("rock")), maxi(peaks[2], l.count("rock"))]
+	check("요기 2단계 일반·그림자와 정예는 바위 요괴 최대 둘, 4단계는 기존 편성 유지", [sizes_ok, peaks[0], peaks[1], peaks[2] > 2], [true, 2, 2, true])
+	var elite3 := Fight.new(Board.new(), 3)
+	var guard_types := {}
+	var balanced := true
+	for i in 1000:
+		var pack := elite3.pick_foes(3 + RoomDesign.ELITE_UP, 3)
+		balanced = balanced and pack.size() == 5 and pack.count("bearkin") == 1 and pack.count("archer") <= 2
+		balanced = balanced and pack.count("rock") + pack.count("wolfkin") <= 1
+		for kind in pack:
+			guard_types[kind] = true
+	check("요기 3단계 정예: 곰 하나와 호위 넷, 바위와 늑대 요괴 합쳐 최대 하나",
+		[balanced, guard_types.has("rock"), guard_types.has("wolfkin"), elite3.pick_foes(3, 3).size(), elite3.pick_foes(5, 5).size(), elite3.pick_foes(6, 4).size()],
+		[true, true, true, 4, 6, 7])
 	check("요기 5단계: 여섯, 곰 하나 / 폭주 +1", [f.pick_foes(5).size(), f.pick_foes(5)[0], f.pick_foes(7).size()], [6, "bearkin", 8])
 
 	# 깊은 물: 밀리면 부딪히지 않고 빠져 그 칸에 멈추고 젖는다(기절·충돌 없음, 직접 피해는 그대로)

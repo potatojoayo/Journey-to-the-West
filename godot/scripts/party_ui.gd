@@ -69,9 +69,9 @@ const NAMES := {"wukong": "손오공", "bajie": "저팔계", "wujing": "사오�
 const ABILITY_NAME := {"moon":"달 넘어 물기", "venom":"독니 일섬", "ignite":"가사 태우기", "wind":"검은 바람", "roll": "구르기", "orb": "여우 구슬", "pounce": "덮치기", "stomp": "땅 구르기"}
 const ABILITY_DESC := {
 	"moon":"직선 2~3칸 너머 빈칸으로 뛰어 피해 3과 출혈 1을 준다.",
-	"venom":"직선 2~5칸의 첫 상대에게 피해 2와 독 2를 준다.",
-	"ignite":"직선 4칸 안의 상대를 치고 양옆까지 3턴 불을 놓는다.",
-	"wind":"앞쪽 3줄을 2칸 민다. 피해 2. 체력 8 이하면 길이 3칸에서 5칸으로 늘어난다.",
+	"venom":"직선 2~5칸의 첫 상대에게 피해 2와 독 2. 다음 차례에 이동력 -1.",
+	"ignite":"직선 4칸 안의 상대를 치고 그 칸과 상하좌우에 3턴 불을 놓는다.",
+	"wind":"앞 3줄을 2칸 민다. 길이 3칸·피해 2. 체력 8 이하가 되면 즉시 준비. 이후 길이 5칸·피해 4, 한 차례만 쉰다.",
 	"roll": "곧은 줄로 최대 5칸 굴러가 막은 아군을 친다(2칸 넘게 굴러갈 때).",
 	"orb": "2칸 안에서 가장 다친 요괴를 체력 2 회복한다(자기는 못 고친다).",
 	"pounce": "붙은 아군을 뛰어넘어 그 너머 칸에 내려서며 친다.",
@@ -96,6 +96,7 @@ var room                     # RoomDesign
 var mode := ""               # "" 닫힘 · bag 주머니 · char 캐릭터 · train 기술 · pick · shop · foe · gain 얻은 장비
 var mi := 0                  # 주머니·캐릭터 창: 보고 있는(낄) 동료
 var shop_scroll := 0         # 상인 창 목록이 창보다 길면 위에서 이만큼(픽셀) 내려 보인다
+var _bag_new: Array = []     # 상태창을 닫을 때까지 표시할 새 물건
 var bag_scroll := 0          # 주머니 창 목록도 마찬가지
 var focus := "eq"            # 캐릭터 창: stat 능력치 넷 · eq 장비 칸 · skill 스킬 칸 · pas 패시브
 var idx := 0                 # 캐릭터 창: focus 안의 자리 · 주머니 창: 목록 줄(장비 다음 소모품) · 상인 창: 목록 줄
@@ -159,7 +160,11 @@ func _show(m: String) -> void:
 		mouse_default_cursor_shape = Control.CURSOR_ARROW
 	var from := -1.0   # 세 창을 새로 열면 두 칸이 화면 양쪽 밖에서(빠지던 중이면 그 자리에서) 제자리로
 	if m in TABS and not full():
+		_bag_new.clear()
 		from = slide if _out_mode != "" else 1.0
+	if m == "bag" and not room.unseen_items.is_empty():
+		_bag_new.append_array(room.unseen_items)
+		room.unseen_items.clear()
 	mode = m
 	if m != "":
 		_out_mode = ""
@@ -248,7 +253,6 @@ func read_only() -> bool:
 ## 주머니 창(새 아이템 뱃지는 이 창을 열면 지운다)
 ## tab: 커서를 책갈피에 둔 채 연다(책갈피에서 창을 바꿀 때)
 func open_bag(member := 0, tab := false) -> void:
-	room.new_items = 0
 	mi = clampi(member, 0, room.party.size() - 1)
 	idx = 0
 	bag_scroll = 0
@@ -567,6 +571,25 @@ func _order_at(it) -> int:
 	return -1
 
 
+## 같은 이름·효과의 장비라도 방금 얻은 실물만 표시한다. 소모품은 종류별로 한 줄이다.
+func bag_row_new(row: Array) -> bool:
+	match row[0]:
+		"gear":
+			var it: Dictionary = room.bag[row[1]]
+			return _bag_new.any(func(fresh): return is_same(fresh, it))
+		"cons":
+			return _bag_new.has(row[1])
+	return false
+
+
+## 주머니를 열기 전에 장비를 팔거나 캐릭터 창에서 바로 장착할 수도 있다.
+func _seen_gear(it: Dictionary) -> void:
+	for entries in [room.unseen_items, _bag_new]:
+		var i: int = entries.find_custom(func(fresh): return is_same(fresh, it))
+		if i >= 0:
+			entries.remove_at(i)
+
+
 func _bag_rows() -> Array:
 	var out := _worn_rows()
 	for i in room.bag.size():
@@ -777,6 +800,7 @@ func _swap_do() -> void:
 		msg = "%s을(를) 뺐다" % it.name
 	else:
 		var it: Dictionary = room.bag[bi]
+		_seen_gear(it)
 		var old = Items.wear(m, s, it)
 		if old != null:
 			room.bag[bi] = old
@@ -932,6 +956,7 @@ func _wear_pick() -> void:
 	var row: Array = _bag_rows()[idx]
 	var m: Dictionary = room.party[mi]
 	var it: Dictionary = room.bag[row[1]]
+	_seen_gear(it)
 	var old = Items.wear(m, it.s, it)
 	if old != null:
 		room.bag[row[1]] = old
@@ -1016,7 +1041,7 @@ func _pick_action(key: Key) -> void:
 			if room.bag.size() >= Items.BAG_N:
 				msg = "주머니가 가득 찼다(%d칸)" % Items.BAG_N
 				return
-			room.bag.append(pk.opts[sel])
+			room.store_gear(pk.opts[sel])
 			var item_name: String = pk.opts[sel].name
 			room.show_toast("%s%s 주머니에 넣었다" % [item_name, Bubbles.josa(item_name, "을", "를")])
 			close()
@@ -1063,10 +1088,11 @@ func _shop_key(e: InputEventKey, d: Vector2i) -> void:
 				else:   # 산 장비는 바로 끼지 않고 주머니에(끼는 건 주머니 창에서)
 					room.coins -= pr
 					stock.remove_at(row[1])
-					room.bag.append(it)
+					room.store_gear(it)
 					msg = "%s을(를) 사서 주머니에 넣었다" % it.name
 			else:
 				var it: Dictionary = room.bag[row[1]]
+				_seen_gear(it)
 				room.bag.remove_at(row[1])
 				room.coins += Items.sell_price(it)
 				msg = "%s을(를) 팔았다(엽전 +%d)" % [it.name, Items.sell_price(it)]
@@ -1156,12 +1182,16 @@ static func icon(ci: CanvasItem, at: Vector2, rows: Array, s: float, rm, mark :=
 
 
 func _bracket(r: Rect2, col: Color) -> void:
+	draw_bracket(self, r, col)
+
+
+static func draw_bracket(ci: CanvasItem, r: Rect2, col: Color) -> void:
 	var L := 7.0
 	for p in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
 		var sx: bool = p.x == r.position.x
 		var sy: bool = p.y == r.position.y
-		draw_rect(Rect2(p.x if sx else p.x - L, p.y if sy else p.y - 2, L, 2), col)
-		draw_rect(Rect2(p.x if sx else p.x - 2, p.y if sy else p.y - L, 2, L), col)
+		ci.draw_rect(Rect2(p.x if sx else p.x - L, p.y if sy else p.y - 2, L, 2), col)
+		ci.draw_rect(Rect2(p.x if sx else p.x - 2, p.y if sy else p.y - L, 2, L), col)
 
 
 func _box(r: Rect2) -> void:
@@ -2167,6 +2197,13 @@ func _draw_shop() -> void:
 	draw_caps(self, Vector2(rx, R.end.y - 38), [["방향키", "고르기"], ["Space", "팔기" if selling else "사기"], ["Esc", "닫기"]], room)
 
 
+func foe_portrait(art: int) -> Texture2D:
+	var key := "foe%d" % art
+	if not _tex.has(key):
+		_tex[key] = paletted(FightView.FoeArt.sheet(art), Rect2i((art % 8) * 64, 0, 16, 16), room)
+	return _tex[key]
+
+
 func _draw_foe() -> void:
 	if foe == null:
 		return
@@ -2180,10 +2217,7 @@ func _draw_foe() -> void:
 	_box(Rect2(o, Vector2(w, h)))
 	var pr := Rect2(o + Vector2(14, 14), Vector2(64, 64))
 	FightView.frame_round(self, pr, FightView.line_col(room, true), 1.0)
-	var key := "foe%d" % u.art
-	if not _tex.has(key):
-		_tex[key] = paletted(FightView.FoeArt.sheet(u.art), Rect2i((u.art % 8) * 64, 0, 16, 16), room)
-	draw_texture_rect(_tex[key], pr, false)
+	draw_texture_rect(foe_portrait(u.art), pr, false)
 	var x := o.x + 92
 	text(self, bold, Vector2(x, o.y + 32), u.name, 15, room.pcol(6) if u.elite else room.pcol(4))
 	text(self, font, Vector2(x, o.y + 52), "체력", 9, dim)
