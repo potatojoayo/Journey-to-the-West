@@ -119,8 +119,8 @@ var stock: Array = []        # 상인 물건(상인방마다 하나, 사면 빠�
 var foe = null               # 요괴 정보: Fight.Unit
 var tr_sel := 0              # 기술창: 고른 칸(_tr_slots 차례: 고유 기술 · 조합표 열둘 · 패시브 열둘 · 조합표 밖 액티브)
 var tr_slot := -1            # 장착 창의 위치(0~3). 닫혀 있으면 -1
-var tr_up := false           # 기술창: 오른쪽 상세에 초점(연마할 때 방향키로 갑 · 을 선택)
-var tr_ab := 0               # 상세 선택: -1 장착 · 0 갑(A) · 1 을(B)
+var tr_up := false           # 기술창: 오른쪽 상세에 초점(연마할 때 방향키로 A · B 선택)
+var tr_ab := 0               # 상세 선택: -1 장착 · 0 A · 1 B
 var foe_fight: Fight
 var _tex := {}               # 얼굴 그림(팔레트 색으로 바꾼 것)
 
@@ -1974,7 +1974,7 @@ func _train_key(e: InputEventKey, d: Vector2i) -> void:
 			var o: Dictionary = _tr_slots()[tr_sel].o
 			var m: Dictionary = room.party[mi]
 			if tr_toggles(m, o) and not read_only():
-				# -1은 장착 버튼, 0과 1은 연마 갑·을
+				# -1은 장착 버튼, 0과 1은 연마 A·B
 				if Skills.level(m, o.id) < 3 and Skills.main_of(o.id) != "":
 					tr_ab = clampi(tr_ab + d.x + d.y, -1, 1)
 			else:
@@ -2068,7 +2068,7 @@ func _train_ok() -> void:
 		msg = c.why
 		return
 	msg = ""
-	_train_take("AB"[tr_ab] if o.t == "up" else "")
+	_train_take(Skills.BRANCHES[tr_ab] if o.t == "up" else "")
 
 
 func _train_take(pick: String) -> void:

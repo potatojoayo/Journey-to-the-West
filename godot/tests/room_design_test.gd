@@ -1915,7 +1915,7 @@ func _gather_train(room) -> void:
 	nav += [room.ui.on_tab, sel_o.call().id, room.ui.mode]
 	check("기술창 이동: 이리오너라 ↓ 여의봉 넘기기 · 휘두르기 · 난타 · ↓ 패시브에서 가장 가까운 노려 찌르기 · ↑ 난타 · ↑↑↑↑ 고유 기술 · ↑ 그대로 · ← 책갈피 · → 고유 기술로",
 		nav, ["vault", "swing", "난타", "aimpoke", "난타", "stretch", false, false, true, false, "stretch", "train"])
-	# 연마 가지: 고유 기술에서 Space면 가지로(다음 경지 갑에 커서) · → 을 · ↑↓도 · Esc 돌아가기 · 다시 Space → → Space면 소성 을
+	# 연마 가지: 고유 기술에서 Space면 가지로(다음 경지 A에 커서) · → B · ↑↓도 · Esc 돌아가기 · 다시 Space → → Space면 소성 B
 	m.wis = 1
 	room.mats = {"iron": 1}
 	_key(room, KEY_SPACE)
@@ -1934,7 +1934,7 @@ func _gather_train(room) -> void:
 	_key(room, KEY_D)
 	_key(room, KEY_SPACE)
 	up += [room.ui.tr_up, m.sk.stretch, int(m.wis), room.mats, room.ui.msg.begins_with("늘어나라 여의봉! 소성: ")]
-	check("연마 가지: Space로 들어가 갑(A)에 커서 · → 을 · ↑(W) 갑 · ↓(S) 을 · ↑ 갑(가지에 머문다) · Esc는 가지만 나온다 · 다시 Space → Space면 소성 을(B)(깨달음 1 + 현철 1)",
+	check("연마 가지: Space로 들어가 A에 커서 · → B · ↑(W) A · ↓(S) B · ↑ A(가지에 머문다) · Esc는 가지만 나온다 · 다시 Space → Space면 소성 B(깨달음 1 + 현철 1)",
 		up, [true, 0, 1, 0, 1, 0, true, false, "train", false, "B", 0, {"iron": 0}, true])
 	var tabs := []
 	_key(room, KEY_TAB)
