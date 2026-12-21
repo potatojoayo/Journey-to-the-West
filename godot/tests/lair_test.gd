@@ -17,7 +17,7 @@ func run() -> void:
 		dg.gen_dungeon(n)
 		var prizes := dg.room_lair.values().map(func(d): return d.prize)
 		orders[str(prizes)] = true
-		check(prizes.size() == 3 and ["wis", "gear", "spring"].all(func(k): return prizes.has(k)), "세 굴 보상 중복")
+		check(prizes.size() == 3 and ["wis", "forge", "spring"].all(func(k): return prizes.has(k)), "세 굴 보상 중복")
 		var old := dg.room_lair.duplicate(true)
 		dg.gen_dungeon(n)
 		check(old == dg.room_lair, "같은 던전 보상 유지")
@@ -37,29 +37,41 @@ func run() -> void:
 		var prize: String = room.room_lair[p].prize
 		var c: Vector2i = room.obj_cells.keys()[0]
 		check(room.look_info(c).lines.back() == room.LAIR_HINTS[prize], "입구 힌트")
-		check(not room.claim_lair_prize(), "승리 전 사용 금지")
+		check(not room.claim_lair_prize() and room.lair_chest_options().is_empty() and not room.claim_lair_chest(0), "승리 전 사용 금지")
 		check(room.win_lair() and not room.win_lair(), "처치 보상 한 번")
-		check(room.bag.is_empty() or room.bag.size() == 1, "처치 장비 없음")
+		var before: int = room.bag.size()
+		var opts: Array = room.lair_chest_options().duplicate(true)
+		check(opts.size() == 3 and opts.all(func(it):return it.rar == opts[0].rar), "같은 등급의 장비 세 개")
+		check(not room.claim_lair_chest(3), "잘못된 선택")
+		while room.bag.size() < Items.BAG_N:
+			room.bag.append(Items.make(room.loot_rng, "r"))
+		check(not room.claim_lair_chest(0) and room.lair_chest_options() == opts, "가득 찬 주머니로 상자 보존")
 		var wis := int(m.wis)
 		if prize == "spring":
 			m.hp = Items.max_hp(m)
 			check(not room.claim_lair_prize() and room.room_todo.has(p), "체력이 가득하면 영천 유지")
 			m.hp = 1
-		if prize == "gear":
-			for i in Items.BAG_N:
-				room.bag.append(Items.make(room.loot_rng, "r"))
-			check(not room.claim_lair_prize() and room.room_todo.has(p), "주머니가 가득하면 궤짝 유지")
-			room.bag.clear()
-		room._enter_lair()
-		check(room.lair.cleared and not room.lair.claimed, "처치 후 미사용 보상 유지")
-		room._leave_lair()
-		check(room.claim_lair_prize() and not room.claim_lair_prize(), "물건 한 번")
+		var slot := ""
+		if prize == "forge":
+			check(room.forge_options().is_empty() and not room.claim_lair_prize("b"), "일반 장비 없으면 제련 보류")
+			Items.wear(m, "w", Items.make(room.loot_rng,"r","w"))
+			check(not room.claim_lair_prize("w"), "희귀 장비 재제련 금지")
+			Items.wear(m, "b", {"s":"b","rar":"m","name":"튼튼한 베옷","lines":["b_hp"],"ch":""})
+			check(room.forge_options() == [m.eq.b], "착용 일반 장비만 표시")
+			slot = "b"
+		check(room.claim_lair_prize(slot) and not room.claim_lair_prize(slot), "고유 보상 한 번")
 		match prize:
 			"wis": check(m.wis == wis + 1, "깨달음 1")
 			"spring": check(m.hp == 1 + roundi(Items.max_hp(m) * 0.4), "영천 40%")
-			"gear":
-				check(room.bag.size() == 1 and room.bag[0].rar == "r", "희귀 장비 한 개")
-				room.ui.close()
+			"forge":
+				check(m.eq.b.rar == "r" and m.eq.b.lines.size() == 2 and m.eq.b.lines[0] == "b_hp" and not m.eq.b.lines.has("b_hp6"), "제련 효과 보존과 충돌 방지")
+				check(Items.AFX[m.eq.b.lines[1]].r == "r" and room.bag.size() == Items.BAG_N, "희귀 전용 효과와 주머니 독립")
+		room.bag.resize(before)
+		room._enter_lair()
+		check(room.lair.cleared and room.lair.claimed and not room.lair.chest_taken and room.room_todo.has(p), "재방문 시 상자만 남음")
+		check(room.claim_lair_chest(2) and not room.claim_lair_chest(0), "상자 한 번")
+		check(room.bag.size() == before + 1 and room.bag.back() == opts[2] and room.unseen_items.has(opts[2]), "선택 장비 새 물건 표시")
+		room._leave_lair()
 		check(not room.room_todo.has(p) and room.look_info(c).lines.back() == "이미 보상을 받았다.", "조사 완료")
 		await process_frame
 	check(room.coins == 45 and room.chapter_wins == 3 and room.hunt_cells.is_empty(), "엽전과 승수, 바깥 전투 분리")

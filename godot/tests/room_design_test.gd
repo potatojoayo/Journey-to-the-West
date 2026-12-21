@@ -1740,14 +1740,14 @@ func _gather_spots(room) -> void:
 			var c: Vector2i = room.gather_sprites.keys()[0]
 			var dist: int = room._dirt_dist().get(c, 99)
 			var near: bool = (room.obj_cells.keys() + room.box_sprites.keys()).any(func(q): return Vector2(q).distance_to(Vector2(c)) < 3.0)
-			if dist < 3 or dist > 6 or near:
+			if dist < 2 or dist > 4 or near:
 				bad.append([sd, p, dist, near])
 	await process_frame
-	check("채집물 여섯 방마다 하나, 흙길에서 3~6칸 · 방 안 물건·작은 함과 세 칸 넘게 / 문이 하나인 방도 문에서 방 안으로 걸어 들어간다(문 앞에서 갇히지 않는다)",
+	check("채집물 여덟 방마다 하나, 흙길에서 2~4칸 · 방 안 물건·작은 함과 세 칸 넘게 / 문이 하나인 방도 문에서 방 안으로 걸어 들어간다(문 앞에서 갇히지 않는다)",
 		[bad, shut], [[], []])
 
 
-## 채집물(부재료)과 기술창(K): 던전마다 여섯 방(줄기 세 구간 · 곁가지 셋, 네 종류 모두), 앞에서 Space로 줍기, 깨달음과 재료로 배우기
+## 채집물(부재료)과 기술창(K): 던전마다 여덟 방(줄기 네 구간 · 곁가지 넷, 네 종류 모두), 앞에서 Space로 줍기, 깨달음과 재료로 배우기
 func _gather_train(room) -> void:
 	var gbad := {}
 	var dg = RoomDesign.new()
@@ -1755,15 +1755,17 @@ func _gather_train(room) -> void:
 		dg.gen_dungeon(sd * 7 + 3)
 		var g: Dictionary = dg.gather_at
 		var on_main := []
+		var main_kinds := {}
 		for c in g:
 			var k: int = dg.main_path.find(c)
 			if k >= 0:
-				on_main.append(k / 4)
+				on_main.append(-1 if k % 3 == 2 else k / 3)
+				main_kinds[g[c]] = true
 		on_main.sort()
 		var kinds := {}
 		for c in g:
 			kinds[g[c]] = int(kinds.get(g[c], 0)) + 1
-		var ok: bool = g.size() == 6 and on_main == [0, 1, 2] and dg.main_path.size() == 12 and not g.has(Vector2i.ZERO) and not g.has(dg.boss_pos) \
+		var ok: bool = g.size() == 8 and main_kinds.size() >= 3 and on_main == [0, 1, 2, 3] and dg.main_path.size() == 12 and not g.has(Vector2i.ZERO) and not g.has(dg.boss_pos) \
 			and kinds.size() == 4 and kinds.values().all(func(n): return n >= 1 and n <= 3)
 		if not ok:
 			gbad[sd] = [g, on_main]
@@ -1773,7 +1775,7 @@ func _gather_train(room) -> void:
 	dg.gen_dungeon(77)
 	same = g1 == dg.gather_at
 	dg.free()
-	check("채집물: 던전마다 여섯 방(줄기 1~4 · 5~8 · 9~12번째 방에 하나씩, 곁가지 셋, 시작방·보스방 없음), 부적·깃털·파초잎·독니 모두 1~3개, 같은 seed면 같은 방", [gbad, same], [{}, true])
+	check("채집물: 던전마다 여덟 방(줄기 1~2 · 4~5 · 7~8 · 10~11번째 방에 하나씩 최소 세 종류, 곁가지 넷, 시작방·보스방 없음), 부적·깃털·파초잎·독니 모두 1~3개, 같은 seed면 같은 방", [gbad, same], [{}, true])
 	# 채집물이 있는 방: 하나 놓이고(못 지나감, 걸어서 닿음) · 앞에서 Space로 줍고 · 다시 와도 빈 흔적
 	var keep: Vector2i = room.room_pos
 	var keep_doors: Array = room.doors.duplicate()

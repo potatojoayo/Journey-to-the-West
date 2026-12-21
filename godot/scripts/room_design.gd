@@ -127,10 +127,10 @@ const DG := 15                # 던전 격자(DG×DG, 시작방 (0, 0)이 가운
 const MAIN := 12              # 시작방에서 보스방까지 가장 짧게 가도 지나는 방 수(줄기)
 const SIDE_MIN := 6           # 곁가지 방 수
 const SIDE_MAX := 10
-const GATHER_MAIN := 3        # 채집물: 줄기 세 구간에 하나씩
-const GATHER_SIDE := 3        # 채집물: 곁가지에 셋
+const GATHER_MAIN := 4        # 본길 세 방마다 앞 두 방 중 하나
+const GATHER_SIDE := 4        # 곁가지 네 방
 const DOOR_REACH := 0.7       # 방 짓기: 첫 문에서 걸어서 닿아야 하는 빈 땅 몫(문 하나인 방이 문 앞에서 갇히지 않게)
-const GATHER_PATH_FIRST := 100.0   # 채집물 자리 점수: 흙길에서 3~6칸이면 더한다(지형 점수보다 늘 앞선다)
+const GATHER_PATH_FIRST := 100.0   # 채집물 자리 점수: 흙길에서 2~4칸이면 더한다(지형 점수보다 늘 앞선다)
 const GATHER_OBJ := {"seal": "비석", "feather": "새 둥지", "leaf": "파초 포기", "fang": "뱀 해골"}
 const GATHER_LINE := {"seal": "비석에 부적이 붙어 있다", "feather": "둥지에 깃털이 떨어져 있다", "leaf": "파초잎을 딸 수 있다", "fang": "해골에 독니가 남아 있다"}
 const VIS_ROOM := 1           # 그림 층(visibility_layer): 방 그림. 넘어갈 때 찍는 화면은 이것만 담는다
@@ -201,7 +201,7 @@ var room_pos := Vector2i.ZERO   # 세계 격자에서 이 방 자리(옆 방은 
 var visited := {}               # 가 본 방 자리(방 지도에 칸으로 남는다)
 var room_type := {}             # 방 자리 → 종류(start 시작방 · field 들판 · treasure 보물 · merchant 상인 · rest 쉼터 · event 사건 · elite 정예 · boss 보스). 없으면 들판
 var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다·정예를 못 잡았다·사건을 지나쳤다): 지도에서 밝게, 아니면 흐리게
-var room_lair := {}             # 방 → {site, prize, cleared}. 보상 사용 전까지 room_todo에 남긴다
+var room_lair := {}             # 방 → {site, prize, cleared, claimed, chest_taken, choices}. 두 보상을 모두 받으면 room_todo에서 지운다
 const LAIR_SITES := [
 	["늑대굴", "능허자", "바위 틈에 늑대 졸개·늑대 요괴·늑대 궁수가 있다."],
 	["뱀굴", "백의수사", "물가에 독사·늑대 졸개·늑대 궁수가 있다."],
@@ -210,7 +210,7 @@ const LAIR_SITES := [
 const LAIR_HINTS := {
 	"wis": "안쪽에서 선단을 굽는 향기가 난다.",
 	"spring": "맑은 샘물이 흐르는 소리가 들린다.",
-	"gear": "안쪽에서 궤짝의 금빛 장식이 반짝인다.",
+	"forge": "쇠를 달구는 화로의 열기가 느껴진다.",
 }
 const LAIR_XP := 60
 const LAIR_COINS := 15
@@ -265,7 +265,7 @@ var shops := {}                 # 상인방 자리 → 남은 물건(처음 말�
 var box_open := {}              # 연 작은 함: Vector3i(방 x, 방 y, 칸 번호)
 var box_sprites := {}           # 이 방 작은 함 칸 → 그림(못 지나간다. 앞에서 Space로 연다)
 var main_path: Array = []       # 줄기 방 자리(시작방 다음부터 보스방 앞까지 MAIN개, 차례대로)
-var gather_at := {}             # 채집물이 있는 방 자리 → 부재료(seal 비석 · feather 새 둥지 · leaf 파초 포기 · fang 뱀 해골). 던전마다 여섯 방
+var gather_at := {}             # 채집물이 있는 방 자리 → 부재료(seal 비석 · feather 새 둥지 · leaf 파초 포기 · fang 뱀 해골). 던전마다 여덟 방
 var gathered := {}              # 채집한 방(그 자리는 다시 생기지 않는다)
 var gather_sprites := {}        # 이 방 채집물 칸 → 그림(못 지나간다. 앞에서 Space로 줍는다)
 var loot_rng := RandomNumberGenerator.new()   # 장비·작은 함 굴리기
@@ -2138,7 +2138,7 @@ func _place_boxes() -> void:
 		extras += 1
 
 
-## 채집물(gather_at에 있는 방이면 하나): 방 seed로 늘 같은 자리. 빈 땅에서 흙길과 3~6칸 떨어진 곳을 먼저(그런 자리가 없을 때만 다른 곳),
+## 채집물(gather_at에 있는 방이면 하나): 방 seed로 늘 같은 자리. 빈 땅에서 흙길과 2~4칸 떨어진 곳을 먼저(그런 자리가 없을 때만 다른 곳),
 ## 그 안에서 종류마다 어울리는 땅을 먼저(_gather_fit). 문마다 네 칸 넘게, 손오공에게서 세 칸 넘게, 방 안 물건·작은 함과 세 칸 넘게,
 ## 놓아도 빈 땅이 갇히지 않고 걸어서 닿는 자리.
 ## 미니맵에는 없다. 주우면 빈 흔적 그림으로 남는다
@@ -2164,7 +2164,7 @@ func _place_gather() -> void:
 			if doors.any(func(d): return Vector2(door_in(d)).distance_to(Vector2(c)) < 4.0) or Vector2(player_cell).distance_to(Vector2(c)) < 3.0:
 				continue
 			var dist: int = dd.get(c, 99)
-			var score := _gather_fit(kind, c) + gr.randf() * 2.0 + (GATHER_PATH_FIRST if dist >= 3 and dist <= 6 else 0.0)
+			var score := _gather_fit(kind, c) + gr.randf() * 2.0 + (GATHER_PATH_FIRST if dist >= 2 and dist <= 4 else 0.0)
 			spots.append([-score, c])
 	spots.sort_custom(func(a, b): return a[0] < b[0])
 	var reach0 := _reach_count()
@@ -2284,7 +2284,8 @@ func _lair_camera() -> void:
 func _enter_lair() -> void:
 	var final := room_pos == boss_pos
 	var info: Dictionary = {"site":3, "prize":"final", "cleared":final_cleared} if final else room_lair[room_pos]
-	lair = Lair.new(info.site, info.prize, player_cell, info.cleared, final_claimed if final else not room_todo.has(room_pos))
+	lair = Lair.new(info.site, info.prize, player_cell, info.cleared, final_claimed if final else info.claimed)
+	lair.chest_taken = final or info.chest_taken
 	add_child(lair)
 	move_child(lair, world.get_index())
 	camera.limit_right = 100000
@@ -2297,7 +2298,7 @@ func _enter_lair() -> void:
 	_refresh_hud()
 	var guidance := "접근하면 전투 시작"
 	if lair.cleared:
-		guidance = "이미 보상을 받았다" if lair.claimed else "북쪽에서 보상을 확인하세요"
+		guidance = "이미 보상을 받았다" if lair.claimed and lair.chest_taken else "북쪽에서 보상을 확인하세요"
 	show_toast(lair.data.title + " · " + guidance)
 
 
@@ -2322,18 +2323,26 @@ func _use_lair() -> void:
 		_leave_lair()
 		return
 	var c: Vector2i = player_cell + DIRS[facing]
-	if c != Lair.ALTAR:
+	if c not in lair.reward_cells():
 		set_look(true)
 		return
-	if not lair.cleared or lair.claimed:
+	if not lair.available(c):
 		show_toast(lair.inspect(c).lines[0])
 		return
 	if lair.site == 3:
 		if _lair_equipment("흑풍산을 평정했다"):
 			final_claimed = true
 			lair.claimed = true
-	elif claim_lair_prize():
-		lair.claimed = true
+	elif c == Lair.CHEST:
+		ui.open_pick("보물상자", "장비 셋 중 하나를 고른다", lair_chest_options(), "lair")
+	elif room_lair[room_pos].prize == "forge":
+		var opts := forge_options()
+		if opts.is_empty():
+			show_toast("일반 장비를 착용하고 다시 오자.")
+		else:
+			ui.open_pick("제련 화로", "착용 장비 하나를 희귀로 제련", opts, "forge")
+	else:
+		claim_lair_prize()
 	lair.queue_redraw()
 
 
@@ -2357,7 +2366,7 @@ func can_open_front() -> bool:
 	if fight_view != null:
 		return false
 	if lair != null:
-		return player_cell == Lair.ENTRY or (player_cell + DIRS[facing] == Lair.ALTAR and lair.cleared and not lair.claimed)
+		return player_cell == Lair.ENTRY or lair.available(player_cell + DIRS[facing])
 	if _at_gate():
 		return true
 	var c: Vector2i = player_cell + DIRS[facing]
@@ -2516,7 +2525,7 @@ func _try_dungeon(r: RandomNumberGenerator) -> bool:
 		var c: Variant = _pick_room(r, band[0], band[1], false)
 		if c == null:
 			return false
-		room_lair[c] = {"site": room_lair.size(), "cleared": false}
+		room_lair[c] = {"site": room_lair.size(), "cleared": false, "claimed": false, "chest_taken": false}
 		room_todo[c] = true
 	for i in 2:
 		var c: Variant = _pick_room(r, 3, 999, false)
@@ -2556,32 +2565,38 @@ func _add_room(p: Vector2i, from: Vector2i) -> void:
 	links[_edge_key(from, D4.find(p - from))] = true
 
 
-## 채집물 여섯(깨달음과 스킬 조합.html '흑풍산 부재료 분포'): 줄기를 네 방씩 세 구간으로 나눠 구간마다 한 방,
-## 곁가지(줄기 밖, 시작방·보스방 말고)에서 세 방. 종류는 넷을 하나씩 넣고 둘을 더 뽑아 섞는다(한 종류는 1~3개). 같은 seed면 같은 방
+## 본길 1~2, 4~5, 7~8, 10~11번 방에서 하나씩, 곁가지 네 방에서 하나씩 채집한다.
 func _pick_gather_rooms(seed_: int) -> void:
 	gather_at.clear()
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_ * 31 + 7
 	var rooms := []
-	var seg := maxi(1, main_path.size() / GATHER_MAIN)
 	for k in GATHER_MAIN:
-		var part: Array = main_path.slice(k * seg, mini(main_path.size(), (k + 1) * seg))
-		if not part.is_empty():
-			rooms.append(part[r.randi_range(0, part.size() - 1)])
+		rooms.append(main_path[k * 3 + r.randi_range(0, 1)])
 	var side: Array = room_dist.keys().filter(func(c): return not main_path.has(c) and c != Vector2i.ZERO and c != boss_pos)
 	side.sort()
 	for k in GATHER_SIDE:
 		if side.is_empty():
 			break
 		rooms.append(side.pop_at(r.randi_range(0, side.size() - 1)))
-	var kinds: Array = Skills.SUBS.duplicate()
+	# 세 종류를 본길에 먼저 배정하고 남은 한 종류는 곁가지에 배정한다.
+	var pool := Skills.SUBS.duplicate()
+	var kinds := []
+	for i in 3:
+		kinds.append(pool.pop_at(r.randi_range(0, pool.size() - 1)))
+	kinds.append(Skills.SUBS[r.randi_range(0, Skills.SUBS.size() - 1)])
+	kinds.append(pool.pop_back())
 	while kinds.size() < rooms.size():
-		kinds.append(Skills.SUBS[r.randi_range(0, Skills.SUBS.size() - 1)])
-	for i in range(kinds.size() - 1, 0, -1):
-		var j := r.randi_range(0, i)
-		var tmp: String = kinds[i]
-		kinds[i] = kinds[j]
-		kinds[j] = tmp
+		var options := Skills.SUBS.filter(func(id): return kinds.count(id) < 3)
+		kinds.append(options[r.randi_range(0, options.size() - 1)])
+	# 본길과 곁가지를 따로 섞어 중복 재료가 나오는 순서를 고정하지 않는다.
+	for start in [0, GATHER_MAIN]:
+		var end: int = GATHER_MAIN if start == 0 else kinds.size()
+		for i in range(end - 1, start, -1):
+			var j := r.randi_range(start, i)
+			var tmp: String = kinds[i]
+			kinds[i] = kinds[j]
+			kinds[j] = tmp
 	for i in rooms.size():
 		gather_at[rooms[i]] = kinds[i]
 
@@ -2900,8 +2915,10 @@ func _landed() -> void:
 	if lair != null:
 		if lair.in_sight(player_cell):
 			start_fight()
-		elif player_cell + Vector2i.UP == Lair.ALTAR and not lair.fighting:
-			show_toast(lair.inspect(Lair.ALTAR).lines[0])
+		elif player_cell + Vector2i.UP in lair.reward_cells() and not lair.fighting:
+			var c := player_cell + Vector2i.UP
+			var info := lair.inspect(c)
+			show_toast(str(info.title) + " · " + ("앞에서 Space" if lair.available(c) else str(info.lines[0])))
 		return
 	if fight_view != null or sliding or not in_map(player_cell):
 		return
@@ -3266,11 +3283,18 @@ func _record_victory(says: Array) -> void:
 func _lair_info() -> Dictionary:
 	if room_pos == boss_pos:
 		return {"title":"흑풍동", "sub":"흑풍대왕", "slot":7, "lines":["흑풍산을 평정했다." if final_cleared else "곰 문지기 하나와 늑대 요괴 둘이 지킨다.", "가운데 문 앞에서 Space로 들어간다."]}
-	var lair: Dictionary = room_lair[room_pos]
-	var site: Array = LAIR_SITES[lair.site]
-	var hint: String = LAIR_HINTS[lair.prize] if room_todo.has(room_pos) else "이미 보상을 받았다."
+	var state: Dictionary = room_lair[room_pos]
+	var site: Array = LAIR_SITES[state.site]
+	var detail: String = site[2]
+	var hint: String = LAIR_HINTS[state.prize]
+	if state.cleared:
+		detail = "굴 안이 조용하다."
+		if state.claimed:
+			hint = "이미 보상을 받았다." if state.chest_taken else "보물상자가 남아 있다."
+		elif not state.chest_taken:
+			detail = "보물상자가 남아 있다."
 	return {"cave": true, "title": site[0], "sub": site[1], "slot": 7, "line_slots": [4, 7],
-		"lines": ["굴 안이 조용하다." if lair.cleared else site[2], hint]}
+		"lines": [detail, hint]}
 
 
 ## 굴 전투의 승리 처리 전용. 바깥 들판의 첫 승리와 그림자 상태에는 손대지 않는다.
@@ -3295,12 +3319,61 @@ func win_lair() -> bool:
 	return true
 
 
-## 굴 안 물건을 조사할 때 한 번만 사용한다. 체력이 가득 차면 영천을 남긴다.
-func claim_lair_prize() -> bool:
-	if not room_lair.has(room_pos) or not room_lair[room_pos].cleared or not room_todo.has(room_pos):
+## 상자와 고유 보상은 각각 한 번. 보상 난수를 분리해 다시 열거나 순서를 바꿔도 결과가 같다.
+func _lair_rng(salt: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = cell_hash(room_pos.x, room_pos.y, world_seed + salt)
+	return r
+
+
+func lair_chest_options() -> Array:
+	var state: Dictionary = room_lair.get(room_pos, {})
+	if state.is_empty() or not state.cleared or state.chest_taken:
+		return []
+	if not state.has("choices"):
+		state.choices = Items.chest_opts(_lair_rng(701))
+	return state.choices
+
+
+func _mark_lair_taken(key: String) -> void:
+	var state: Dictionary = room_lair[room_pos]
+	state[key] = true
+	if state.claimed and state.chest_taken:
+		room_todo.erase(room_pos)
+	if lair != null:
+		lair.claimed = state.claimed
+		lair.chest_taken = state.chest_taken
+		lair.queue_redraw()
+	_refresh_hud()
+
+
+func claim_lair_chest(index: int) -> bool:
+	var opts := lair_chest_options()
+	if index < 0 or index >= opts.size() or bag.size() >= Items.BAG_N:
+		return false
+	store_gear(opts[index])
+	_mark_lair_taken("chest_taken")
+	return true
+
+
+func forge_options() -> Array:
+	var opts := []
+	var state: Dictionary = room_lair.get(room_pos, {})
+	if state.is_empty() or not state.cleared or state.claimed or state.prize != "forge":
+		return opts
+	for slot in Items.SLOTS:
+		var it = party[0].eq[slot]
+		if it != null and it.rar == "m":
+			opts.append(it)
+	return opts
+
+
+func claim_lair_prize(slot := "") -> bool:
+	var state: Dictionary = room_lair.get(room_pos, {})
+	if state.is_empty() or not state.cleared or state.claimed:
 		return false
 	var m: Dictionary = party[0]
-	match room_lair[room_pos].prize:
+	match state.prize:
 		"wis":
 			m.wis += 1
 			bubbles.say("lead", [[[["깨달음 +1", 7, true, "mat:wis"]], "", 7]])
@@ -3310,11 +3383,16 @@ func claim_lair_prize() -> bool:
 				show_toast("체력이 가득 차 있다. 나중에 마시자.")
 				return false
 			show_toast("영천의 물을 마셨다. 체력 +%d" % healed)
-		"gear":
-			if not _lair_equipment("가사 궤짝에서 장비를 얻었다"):
+		"forge":
+			if not Items.SLOTS.has(slot) or m.eq[slot] == null:
 				return false
-	room_todo.erase(room_pos)
-	_refresh_hud()
+			var improved := Items.reforge(m.eq[slot], _lair_rng(702))
+			if improved.is_empty():
+				return false
+			Items.wear(m, slot, improved)
+		_:
+			return false
+	_mark_lair_taken("claimed")
 	return true
 
 
@@ -3352,7 +3430,7 @@ func end_fight(how: String) -> void:
 				show_toast("흑풍산을 평정했다! 북쪽 보물을 확인하자.")
 			else:
 				win_lair()
-				show_toast("북쪽에 " + str(lair.gift[0]) + " · 앞에서 Space")
+				show_toast("북쪽에 보물상자와 " + str(lair.gift[0]) + " · 앞에서 Space")
 		Items.heal(m, int(g.get("rest", 0)))
 		_refresh_hud()
 		return
@@ -3861,7 +3939,7 @@ func look_people() -> Array:
 		return fight_view.fight.units.filter(func(u): return u.alive()).map(func(u): return u.cell)
 	var out := [player_cell]
 	if lair != null:
-		return out + ([Lair.ALTAR] if lair.cleared else lair.guard.keys())
+		return out + (lair.reward_cells() if lair.cleared else lair.guard.keys())
 	for s in shades():   # 떠도는 그림자(어둠 속에서도 붉은 눈은 보인다)
 		if s.visible:
 			out.append(s.cell)
@@ -3879,7 +3957,7 @@ func look_people() -> Array:
 
 func look_ok(c: Vector2i) -> bool:
 	if lair != null:
-		return lair.fight_in(c) or c in [Lair.ENTRY, Lair.ALTAR]
+		return lair.fight_in(c) or c == Lair.ENTRY or c in lair.reward_cells()
 	return in_map(c)
 
 

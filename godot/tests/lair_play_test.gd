@@ -131,20 +131,48 @@ func run() -> void:
 		await process_frame
 		check(room.lair.cleared and room.fight_view == null,"승리")
 		await capture("won"+str(site))
-		room.place_player(room.Lair.ALTAR+Vector2i.DOWN)
 		room.facing = 1
+		if site != 3:
+			room.place_player(room.Lair.CHEST + Vector2i.DOWN)
+			check(room.can_open_front() and room.look_ok(room.Lair.CHEST), "굴 상자 접근")
+			press_action()
+			check(room.ui.mode == "pick" and room.ui.picks[0].opts.size() == 3, "상자 장비 셋")
+			var original: Array = room.ui.picks[0].opts.duplicate(true)
+			await capture("chest"+str(site))
+			press_action(KEY_ESCAPE)
+			check(not room.lair.chest_taken, "취소하면 상자 유지")
+			press_action(KEY_ENTER)
+			check(room.ui.picks[0].opts == original, "다시 열어도 장비 고정")
+			press_action(KEY_RIGHT)
+			press_action(KEY_ENTER)
+			check(room.bag.back() == original[1] and room.lair.chest_taken and not room.lair.claimed, "선택 장비만 지급")
+			check(not room.can_open_front() and room.room_todo.has(op), "고유 보상은 남아 있다")
+		var forge: bool = site != 3 and room.room_lair[op].prize == "forge"
+		if forge:
+			Items.wear(room.party[0], "w", Items.make(room.loot_rng, "m", "w"))
+		room.place_player((room.Lair.ALTAR if site == 3 else room.Lair.GIFT) + Vector2i.DOWN)
 		room.party[0].hp = 10
 		press_action()
+		if forge:
+			check(room.ui.mode == "pick", "제련 장비 고르기")
+			await capture("forge")
+			press_action(KEY_ESCAPE)
+			check(not room.lair.claimed, "제련 취소")
+			press_action()
+			press_action(KEY_KP_ENTER)
+			check(room.party[0].eq.w.rar == "r" and room.ui.mode == "gain", "장착한 채 제련 완료")
+			await capture("reforged")
+			Items.wear(room.party[0], "w", null)
 		check(room.lair.claimed,"보상 사용")
 		if room.ui.is_open():
 			room.ui.close()
 		room._leave_lair()
 		room.facing = 1
 		press_action()
-		check(room.lair.cleared and room.lair.claimed,"재방문")
+		check(room.lair.cleared and room.lair.claimed and room.lair.chest_taken,"재방문")
 		room._leave_lair()
 		room.party[0].hp = Items.max_hp(room.party[0])
 		await process_frame
-	check(room.chapter_wins == 4 and room.coins == 45 and room.bag.size() == 2, "승수 및 보상")
+	check(room.chapter_wins == 4 and room.coins == 45 and room.bag.size() == 4, "승수 및 보상")
 	print("FAILS ",fails)
 	quit(fails)

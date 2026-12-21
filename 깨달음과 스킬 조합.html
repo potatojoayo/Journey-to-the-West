@@ -139,7 +139,7 @@ summary{cursor:pointer;color:var(--dim)}
 .routes{margin:16px 0 12px}
 .routes .panel{display:flex;flex-direction:column}
 .routes .panel p{flex:1}
-.routes ol{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0;list-style:none;margin:12px 0 0}
+.routes ol{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0;list-style:none;margin:12px 0 0}
 .routes li{background:var(--bg);border-radius:6px;text-align:center;padding:10px 2px;font-weight:650}
 .routes li small{font-size:13px}
 .routes [data-item]::before{content:"";display:block;width:48px;height:48px;margin:7px auto 5px;image-rendering:pixelated;background-size:400% 200%;background-image:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAAAXNSR0IArs4c6QAABP5JREFUaIHtWD9om0cUf18JGWwttjppcpHxZEXRZFzVwkMXQ4mEDUIYmkF48eQqQRTRZkpSkQq3eKmhFh5SMEKQYEHASwah0DiejPk0BZuGDpoiZ4icocvr4L7z+9539/2xm+KQ/uDD1t29d/d+7927dweICGG/wfMbeB65i34bdhY37OyF5+br/wQMeDM4wjeDI0zUqpioVZHaT3az+FfiJzjZzSIfL3976aQvqHy9m8N6N4cLY6sAAMDXExZy/S4CaHGZ9SZk1puqPVGrYjSVxOHplnXVvgXD0y3LpNSkk7dx3V7y9W4utLGSaHIkAIBc/xUpyBfW22o4FMcWCxBNJbG/f2Dx9uHplgW7WeSkcJ30f2a9CZ3lvGvBXvKEhbFVePTqtq/hXv1Egl0+m8dCREcnAMC93hOtgu9jXwHAKTGSBL8FceMz602wyxVfefI+Gb+2M6X6pLyf8TSvS14miMkff8Djt4c4eH7D8W1/8zmOXr8WOAEdvz1E+khn2CS3YWcdOmh9pvlGr19TH59f9nEd2iR41b4Fx/f76jsvRiJxi3ue70UJnuTkvqfQT9Sq6Bc5714ewbuXRzA+M6/axmfmVbuE8RQY/S7q+BsGFI6JWhV52I9E4pbOADL40avbsDS5bZEs9VPo2+WKRSeCJGkkErcOnz2GoYm4apOJfGgiDrHFgmP7OJIgx0U8T5N3lvNqv9vlCrRKacz+/LvWg2s7U2CXK1aiVsWVOacebjiNPUUOiTDC4bPH7mT7zzp08I2AMES0SmlsldLKM507N+Fe74lqL7YHwPsJZDwAwMrcnlH/2s6UYyxPihyd5bxrC3SW89oTSBEgQ+r4fj9w+LdKaTzZzWKxPYDM3YcwPjMPva0GFH49cHwAAMX2QMmQPA/Jpcltiwxb25mClbk9qHdzyLeBlJEgb4/PzCsiTBGgjkGAs3334osXroFPm6+h2B5Af//AqnfdodcqpTFz9yF07txUbWQ07cvN2QgAAHyZ/xR0Zz53wtLktsVDnrYB9ZmMp/wzEom7jknd8WshIpBBJGxiiwojUw0QTSXxz1/G4GnztTKUQG1Eos74hbFVx9wrc3sO473qAGmsjgDZBsAiIJpKYmyx4Kr+TJDZlMBDm8KdPA8AYEqC8og7TYZ72uJHdxwmalWkAk0XoQSyk+QtRFSNEn5keEVCmPFBZL10SJkHv30G3379hxrrtR5HDvgYYTwGPxYYCyFeiQW9/HyIcBFgqtVpH30IROhsMDlRWweQgAmXlQSvlyJuD1+/4xgMM9llIyHIM5mOhCuygc5TeXWkau59Gn72YuP/WKIDN1Ae66aI9jwFhibijuvl+wT3YNho5KB7PzeYHBrqPYCU/RfgxpP3OQm8n16pZcjb5YoVWyw4HNbbajiI0EWx8RjkAueB7vHU6z2AsrSMhP7+gUXvBDRO9W81XHPoKlo+h4QnAQDhoiCaSiLV/ZuzEW0ob2pICFpn8MuYTndvqwH8PkNkeJ1ojldhYjpsEiTD6fJjIo3r8IoGbpw0gs+vizIpz+FbBwS5EVKYykxNLz4UAcX2QBEht9LmbER7K5S5gJzB56U+0/pMpJj6LER0eF8K6cjwuwVSNPBrMEWHSV63x8kZZLypmJHzy1ug6bcigDr/jfcAnge40URKUO/o1sMNkXpktMhtwNu07wGBrBa4rO8Bcuz/7wEe+Bu0iWdtv0MtnwAAAABJRU5ErkJggg==')}
@@ -481,61 +481,64 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
  </section>
  <section id="boss">
   <div class="eyebrow">08　/　흑풍산 중간보스</div>
-  <h2>세 굴에 하나씩, 매번 다른 자리</h2>
-  <p><strong>처치 즉시</strong>　경험치 60, 엽전 15닢, 현철·선석·금단 중 무작위 1개를 받는다. 장비는 기본 지급하지 않는다. 굴 바깥의 첫 승리와 별개로 승수는 1 오른다.</p>
-  <p class="note"><b>입구에서 살펴보기</b>　챕터를 만들 때 늑대굴·뱀굴·관음원 지하 보물고에 다음 물건을 중복 없이 하나씩 섞어 놓는다. 보스와 전장은 그대로다. 입구에서 보스와 단서를 확인하고 도전할지 정한다. 도망치거나 돌아와도 배치는 유지된다.</p>
+  <h2>굴마다 보물상자 하나와 고유 보상 하나</h2>
+  <p><strong>처치 즉시</strong>　경험치 60, 엽전 15닢, 현철·선석·금단 중 무작위 1개를 받는다. 굴 바깥의 첫 승리와 별개로 승수는 1 오른다.</p>
+  <p><strong>북쪽 왼편 보물상자</strong>　일반 75%, 희귀 25%로 등급을 한 번 뽑고 같은 등급의 장비 세 개 중 하나를 고른다. 선택한 장비는 주머니에 들어간다. 취소하거나 주머니가 가득 차면 나중에 같은 후보를 다시 볼 수 있다.</p>
+  <p class="note"><b>오른편 고유 보상</b>　챕터를 만들 때 늑대굴·뱀굴·관음원 지하 보물고에 다음 물건을 중복 없이 하나씩 섞어 놓는다. 보스와 전장은 그대로다. 입구에서 보스와 단서를 확인하고 도전할지 정한다. 도망치거나 돌아와도 배치는 유지된다.</p>
   <div class="rules lairs">
    <article class="panel"><h3>선단 화로</h3><small>안쪽에서 선단을 굽는 향기가 난다.</small><strong>깨달음 1</strong><p>화로에 남은 선단을 먹는다. 깨달음은 아껴 둘 수 있다.</p></article>
    <article class="panel"><h3>영천</h3><small>맑은 샘물이 흐르는 소리가 들린다.</small><strong>최대 체력의 40% 회복</strong><p>반올림하고 최대 체력까지만 채운다. 체력이 가득 차면 소모하지 않는다.</p></article>
-   <article class="panel"><h3>가사 궤짝</h3><small>안쪽에서 궤짝의 금빛 장식이 반짝인다.</small><strong>희귀 이상 장비 1개</strong><p>열면 한 점을 바로 받는다. 현재 구현된 최고 등급은 희귀다.</p></article>
+   <article class="panel"><h3>제련 화로</h3><small>쇠를 달구는 화로의 열기가 느껴진다.</small><strong>착용한 일반 장비 하나를 희귀로</strong><p>이름과 기존 효과를 유지하고 충돌하지 않는 희귀 전용 효과를 무작위로 하나 더한다. 착용 상태는 유지된다. 제련할 장비가 없으면 나중에 돌아올 수 있다.</p></article>
   </div>
-  <div class="callout"><b>세 굴을 모두 공략하면</b>　경험치 180, 엽전 45닢, 무작위 주재료 총 3개를 받는다. 주재료는 같은 종류가 반복될 수 있다. 각 물건은 승리 후 한 번 쓴다. 나중에 돌아와도 되며 사용 전까지 지도에 할 일이 남는다.</div>
+  <div class="callout"><b>세 굴을 모두 공략하면</b>　경험치 180, 엽전 45닢, 무작위 주재료 총 3개를 받고 보물상자 세 개와 고유 보상 세 가지를 이용할 수 있다. 주재료는 같은 종류가 반복될 수 있다. 각 물건은 승리 후 한 번 쓴다. 나중에 돌아와도 되며 사용 전까지 지도에 할 일이 남는다.</div>
   <p class="note"><b>보류</b>　물건마다 두 가지 사용법을 두는 안은 이번에 적용하지 않는다. 각 물건은 위의 효과 하나만 갖는다.</p>
  </section>
 </div>
 <div class="page">
  <section id="distribution">
   <div class="eyebrow">09　/　흑풍산 부재료 분포</div>
-  <h2>본길에 3개, 곁가지에 3개 <span class="tag">시험안</span></h2>
-  <p>흑풍산의 방 20~24개 중 시작방과 보스방을 제외하고 <em>서로 다른 여섯 방에 채집물을 하나씩</em> 놓는다. 본길을 따라가며 세 개를 찾을 수 있고, 곁가지까지 둘러보면 세 개를 더 얻을 수 있다.</p>
+  <h2>본길에 4개, 곁가지에 4개 <span class="tag">시험안</span></h2>
+  <p>흑풍산의 방 20~24개 중 시작방과 보스방을 제외하고 <em>서로 다른 여덟 방에 채집물을 하나씩</em> 놓는다. 본길에서 네 개를 찾고 곁가지에서 네 개를 더 얻을 수 있다.</p>
   <div class="two routes" id="routeExample">
    <article class="panel">
     <h3>본길 · 12개 방</h3>
-    <p>본길을 네 방씩 세 구간으로 나누고 각 구간에서 한 방을 무작위로 고른다.</p>
+    <p>본길을 세 방씩 나누고 각 구간의 앞 두 방 중 한 곳을 무작위로 고른다.</p>
     <ol aria-label="본길 배치 예시">
-     <li><small>1~4번째 방</small><span data-item="seal">부적</span></li>
-     <li><small>5~8번째 방</small><span data-item="feather">깃털</span></li>
-     <li><small>9~12번째 방</small><span data-item="leaf">파초잎</span></li>
+     <li><small>1~2번째 방</small><span data-item="seal">부적</span></li>
+     <li><small>4~5번째 방</small><span data-item="feather">깃털</span></li>
+     <li><small>7~8번째 방</small><span data-item="leaf">파초잎</span></li>
+     <li><small>10~11번째 방</small><span data-item="fang">독니</span></li>
     </ol>
    </article>
    <article class="panel">
     <h3>곁가지 · 6~10개 방</h3>
-    <p>곁가지에서 세 방을 무작위로 고른다. 본길보다 채집물이 더 자주 보인다.</p>
+    <p>곁가지에서 네 방을 무작위로 고른다. 본길보다 채집물이 더 자주 보인다.</p>
     <ol aria-label="곁가지 배치 예시">
      <li><small>곁방 A</small><span data-item="leaf">파초잎</span></li>
      <li><small>곁방 B</small><span data-item="fang">독니</span></li>
      <li><small>곁방 C</small><span data-item="seal">부적</span></li>
+     <li><small>곁방 D</small><span data-item="feather">깃털</span></li>
     </ol>
    </article>
   </div>
-  <div class="row"><h3>네 종류를 하나씩 보장하고 두 개를 더 뽑는다</h3><button id="shuffle" type="button" aria-controls="routeExample placements" hidden>배치 예시 바꾸기</button></div>
-  <p>부적·깃털·파초잎·독니를 하나씩 넣고, 같은 종류가 두 번 나올 수 있게 두 개를 더 뽑는다. 여섯 개를 섞어 정해 둔 여섯 방에 하나씩 놓는다. 한 종류는 최소 1개, 최대 3개까지 나온다.</p>
+  <div class="row"><h3>본길에서 최소 세 종류, 전체에서 네 종류</h3><button id="shuffle" type="button" aria-controls="routeExample placements" hidden>배치 예시 바꾸기</button></div>
+  <p>본길에는 서로 다른 세 종류와 무작위 한 개를 놓는다. 곁가지에는 나머지 한 종류와 무작위 세 개를 놓는다. 종류별 총수는 1~3개로 제한하고 두 경로 안에서 각각 섞는다.</p>
   <table class="spots" id="placements" aria-label="부재료별 채집 위치와 예시 수량">
    <thead><tr><th scope="col">부재료 · 채집물</th><th scope="col">우선 배치할 지형</th><th scope="col">예시 수량</th></tr></thead>
    <tbody>
     <tr><th scope="row">부적 · 비석</th><td>바위 옆, 절벽 아래</td><td data-total="seal">2개</td></tr>
-    <tr><th scope="row">깃털 · 새 둥지</th><td>나무가 빽빽한 숲 가장자리</td><td data-total="feather">1개</td></tr>
+    <tr><th scope="row">깃털 · 새 둥지</th><td>나무가 빽빽한 숲 가장자리</td><td data-total="feather">2개</td></tr>
     <tr><th scope="row">파초잎 · 파초 포기</th><td>물가, 긴 풀이 자란 곳</td><td data-total="leaf">2개</td></tr>
-    <tr><th scope="row">독니 · 뱀 해골</th><td>바위틈, 막다른 숲길</td><td data-total="fang">1개</td></tr>
+    <tr><th scope="row">독니 · 뱀 해골</th><td>바위틈, 막다른 숲길</td><td data-total="fang">2개</td></tr>
    </tbody>
   </table>
-  <p class="note"><b>발견과 채집</b>　흙길에서 3~6칸 떨어진 곳을 우선한다. 걸어서 닿을 수 있고 상자나 다른 물건과 충분히 떨어진 자리에 놓는다. 미니맵에는 표시하지 않는다. 채집하면 금빛 반짝임이 사라지고 빈 둥지처럼 채집한 흔적만 남는다. 재료는 다시 생기지 않는다.</p>
-  <div class="callout"><b>4챕터 동안 필드에서 최대 24개</b>　챕터마다 6개씩 놓고 남은 부재료를 다음 챕터로 가져간다고 가정한다. 오공 혼자 액티브 4개를 배우면 4개, 부재료를 쓰는 일반 패시브 6종을 모두 배우면 12개가 들어 총 16개가 필요하다. 강화에는 부재료가 들지 않는다.</div>
+  <p class="note"><b>발견과 채집</b>　흙길에서 2~4칸 떨어진 곳을 우선한다. 걸어서 닿을 수 있고 상자나 다른 물건과 충분히 떨어진 자리에 놓는다. 미니맵에는 표시하지 않는다. 채집하면 금빛 반짝임이 사라지고 빈 둥지처럼 채집한 흔적만 남는다. 재료는 다시 생기지 않는다.</p>
+  <div class="callout"><b>4챕터 동안 필드에서 최대 32개</b>　챕터마다 8개씩 놓고 남은 부재료를 다음 챕터로 가져간다고 가정한다. 오공 혼자 액티브 4개를 배우면 4개, 부재료를 쓰는 일반 패시브 6종을 모두 배우면 12개가 들어 총 16개가 필요하다. 강화에는 부재료가 들지 않는다.</div>
  </section>
  <section id="open">
   <h3>다음 플레이 테스트에서 확인할 것</h3>
   <ul class="check">
-   <li><strong>게임에 넣은 것</strong>　기술창(K), 시작 깨달음 0, 첫 승리 주재료, 채집물 여섯. 조합표에서 게임에 있는 액티브 여덟과 패시브 열 개만 배울 수 있고 효과는 지금 게임 그대로다. 정신법·근두운·회오리바람·날벌레 둔갑과 화안금정·돌아오는 여의봉은 준비 중이다. 늘어나라 여의봉! 강화는 깨달음 1 + 현철 1·2·3. 칸이 찬 뒤 액티브를 바꾸면 뺀 기술에 쓴 깨달음·재료는 돌아오지 않는다. 굴 입구를 살펴보면 보상 단서가 나온다. 중간보스를 쓰러뜨리면 기본 보상은 즉시 받고, 굴 북쪽의 물건은 나중에 돌아와서도 쓸 수 있다. 쉼터 강화는 준비 중이다.</li>
+   <li><strong>게임에 넣은 것</strong>　기술창(K), 시작 깨달음 0, 첫 승리 주재료, 채집물 여덟. 조합표에서 게임에 있는 액티브 여덟과 패시브 열 개만 배울 수 있고 효과는 지금 게임 그대로다. 정신법·근두운·회오리바람·날벌레 둔갑과 화안금정·돌아오는 여의봉은 준비 중이다. 늘어나라 여의봉! 강화는 깨달음 1 + 현철 1·2·3. 칸이 찬 뒤 액티브를 바꾸면 뺀 기술에 쓴 깨달음·재료는 돌아오지 않는다. 굴 입구를 살펴보면 보상 단서가 나온다. 중간보스를 쓰러뜨리면 기본 보상은 즉시 받고, 굴 북쪽의 물건은 나중에 돌아와서도 쓸 수 있다. 쉼터 강화는 준비 중이다.</li>
    <li><strong>부재료 수급</strong>　본길과 곁가지에서 실제로 주운 수량, 사용한 수량, 챕터가 끝날 때 종류별로 남은 수량을 기록한다. 동료 합류 후에도 후반에 부재료가 지나치게 남으면 챕터별 배치 수를 조절한다.</li>
    <li><strong>재료 편중</strong>　한 챕터에서 주력 액티브 하나를 3강까지 키우는 것을 목표로 한다. 중간보스 처치 수에 따라 주재료 부족으로 성장이 막히는 빈도와 첫 3강 시점을 비교한다.</li>
    <li><strong>선택 전투의 부담</strong>　깨달음을 얻기 위해 그림자 사냥을 반복하게 되는지, 중간보스 셋을 모두 잡아야만 보스전에 도전할 만한지 살핀다.</li>
@@ -556,12 +559,21 @@ const materials = {iron:'현철',stone:'선석',pill:'금단',seal:'부적',feat
 const totals = [...document.querySelectorAll('#placements [data-total]')];
 const kinds = totals.map(cell => cell.dataset.total);
 byId('shuffle').onclick = () => {
- const items = [...kinds];
- for(let i=0;i<2;i++) items.push(kinds[Math.floor(Math.random()*kinds.length)]);
- for(let i=items.length-1;i>0;i--){
-  const j=Math.floor(Math.random()*(i+1));
-  [items[i],items[j]]=[items[j],items[i]];
+ const draw = pool => pool[Math.floor(Math.random()*pool.length)];
+ const shuffle = pool => {
+  for(let i=pool.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));
+   [pool[i],pool[j]]=[pool[j],pool[i]];
+  }
+  return pool;
+ };
+ const main = shuffle([...kinds]);
+ const side = [main.pop()];
+ main.push(draw(kinds));
+ while(side.length<4){
+  side.push(draw(kinds.filter(k=>main.concat(side).filter(id=>id===k).length<3)));
  }
+ const items = shuffle(main).concat(shuffle(side));
  document.querySelectorAll('#routeExample [data-item]').forEach((cell,i) => {
   cell.dataset.item=items[i];
   cell.textContent=materials[items[i]];

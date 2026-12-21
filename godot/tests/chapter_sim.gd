@@ -1,10 +1,21 @@
 extends SceneTree
-## godot --headless --path godot --script res://tests/chapter_sim.gd -- 1 10 open
+## godot --headless --path godot --script res://tests/chapter_sim.gd -- 1 100 open active
 ## 새 게임에서 주 경로를 따라간다. open: 현재 습득 가능한 기술, base: 기본 공격과 고유기만.
 ## caves: open과 같되 주 경로에 있는 중간보스 굴에 들어간다. 결과는 한 판마다 JSON 한 줄.
+## 네 번째 인수는 active(새 액티브), passive(패시브), upgrade(연마), balanced(기존 기본값).
+## 우선 항목을 살 수 없으면 기존 공통 순위로 소비한다. 마지막에 선택 시드 목록을 붙일 수 있다.
 class SimRoom extends RoomDesign:
 	func _build_ground() -> void:
 		pass # 지형 데이터 생성 이후 물 반사 등 렌더링만 생략
+
+	func _build_props() -> void:
+		# 이동과 채집물 배치에 쓰는 정보만 유지하고 나무·안개·조명 그림은 생략한다.
+		world = Node2D.new()
+		add_child(world)
+		loot_nodes.clear()
+		_sync_loot()
+		_place_reeds()
+		_place_flowers()
 
 	func place_player(c:Vector2i) -> void:
 		player_cell=c
@@ -16,8 +27,11 @@ class SimRoom extends RoomDesign:
 
 const PRIORITY := ["swing","flurry","momentum","pull","vault","hardpoke","onehair","iron","rock","cloud","hair","tangle","aimpoke","sage","stretch","swap","furnace","hitrun","wound"]
 const BRANCH := {"swing":"BAA","flurry":"ABA","vault":"ABB","pull":"AAB","stretch":"AAA","hair":"BAA","rock":"AAA","cloud":"AAA","swap":"AAA"}
+const FOCUS := {"active":"new", "passive":"pas", "upgrade":"up", "balanced":""}
+
 var room: RoomDesign
 var m: Dictionary
+var build := "balanced"
 var mode: String
 var logbook: Array
 var outcome: String
@@ -31,12 +45,21 @@ func _run():
 	var first := 1 if args.is_empty() else int(args[0])
 	var count := 1 if args.size()<2 else int(args[1])
 	mode = "open" if args.size()<3 else args[2]
-	if mode not in ["open","base","caves"] or count<1:
-		push_error("usage: first_seed count open|base|caves [seed,seed,...]")
+	var filter_arg := 3
+	if args.size() > 3 and FOCUS.has(args[3]):
+		build = args[3]
+		filter_arg += 1
+	var seeds := args[filter_arg].split(",") if args.size() > filter_arg else PackedStringArray()
+	var valid := mode in ["open", "base", "caves"] and count > 0 and args.size() <= filter_arg + 1
+	for selected in seeds:
+		if not selected.is_valid_int() or int(selected) < first or int(selected) >= first + count:
+			valid = false
+	if not valid:
+		push_error("usage: first_seed count open|base|caves [active|passive|upgrade|balanced] [seed,seed,...]")
 		quit(1)
 		return
 	for id in range(first,first+count):
-		if args.size()>3 and not args[3].split(",").has(str(id)):
+		if not seeds.is_empty() and not seeds.has(str(id)):
 			continue
 		room = SimRoom.new()
 		room.dungeon_seed = id
@@ -49,7 +72,15 @@ func _run():
 		logbook = []
 		outcome = "route_error"
 		play()
-		print("RUN ",JSON.stringify({"seed":id,"mode":mode,"outcome":outcome,"depth":depth,"hp":maxi(0, logbook.back().out) if not logbook.is_empty() else m.hp,"lv":m.lv,"wis":m.wis,"sk":m.sk,"pas":m.pas,"wins":room.chapter_wins,"fights":logbook}))
+		var result := {
+			"seed":id, "mode":mode, "build":build,
+			"gathered":room.gathered.keys().map(func(c):return room.gather_at[c]),
+			"outcome":outcome, "depth":depth,
+			"hp":maxi(0, logbook.back().out) if not logbook.is_empty() else m.hp,
+			"lv":m.lv, "wis":m.wis, "sk":m.sk, "pas":m.pas,
+			"wins":room.chapter_wins, "fights":logbook
+		}
+		print("RUN ",JSON.stringify(result))
 		if room.fight_view!=null:
 			room.fight_view.free()
 		room.free()
@@ -84,6 +115,8 @@ func prepare():
 					weight -= 6 + Skills.level(m,o.id)
 				if o.t=="new" and Skills.on_full(m):
 					continue
+				if o.t == FOCUS[build]:
+					weight += 100
 				if weight>best:
 					best=weight
 					pick=o
@@ -198,10 +231,38 @@ func play():
 			if room.final_cleared:
 				outcome="won"
 				return
-			room.claim_lair_prize()
+			collect_rewards()
 			close_dialog()
 			room._leave_lair()
 			prepare()
+
+# 상자를 먼저 열고 현재 장비보다 개선 폭이 가장 큰 장비를 고른다.
+# 착용 후 제련할 때는 효과를 미리 보지 않고 평소 장비 평가 점수를 쓴다.
+func collect_rewards() -> void:
+	var report: Dictionary = logbook.back()
+	var opts := room.lair_chest_options()
+	var chosen := -1
+	var best := -100
+	for i in opts.size():
+		var it: Dictionary = opts[i]
+		var old = m.eq[it.s]
+		var gain := value(it) - (0 if old == null else value(old))
+		if gain > best:
+			best = gain
+			chosen = i
+	if room.claim_lair_chest(chosen):
+		report.chest = opts[chosen].lines.duplicate()
+	prepare()
+	report.prize = room.room_lair[room.room_pos].prize
+	var slot := ""
+	best = -1
+	for it in room.forge_options():
+		if value(it) > best:
+			slot = it.s
+			best = value(it)
+	report.claimed = room.claim_lair_prize(slot)
+	if report.claimed and slot != "":
+		report.reforged = m.eq[slot].lines.duplicate()
 
 func battle()->bool:
 	var f:Fight=room.fight_view.fight

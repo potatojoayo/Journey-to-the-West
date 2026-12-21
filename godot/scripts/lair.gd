@@ -4,7 +4,9 @@ extends Node2D
 const ORIGIN := Vector2i(100, 100)
 const AREA := Rect2i(ORIGIN, Vector2i(9, 7))
 const ENTRY := ORIGIN + Vector2i(4, 7)
-const ALTAR := ORIGIN + Vector2i(4, -1)
+const ALTAR := ORIGIN + Vector2i(4, -1) # 흑풍대왕 보물
+const CHEST := ALTAR + Vector2i.LEFT
+const GIFT := ALTAR + Vector2i.RIGHT
 const CENTER := Vector2(ORIGIN * 32) + Vector2(144, 112)
 # paint.js의 배경 안에서 전장 첫 칸은 (72, 48)에서 시작한다.
 const BOARD_OFFSET := Vector2(72, 48) * 2
@@ -15,7 +17,7 @@ const ROOMS := [
 	{title="관음원 지하 보물고", enemies=["elder","ember","rock","bearkin"], at=[52,74,34,64], wall=[32,33,72,73,35,36,75,76], fire=[44,65], block="가사 선반"},
 	{title="흑풍동", enemies=["black_bear","bearkin","wolfkin","wolfkin"], at=[52,34,74,63], wall=[22,82,26,86], block="돌기둥"},
 ]
-const GIFTS := {wis=["선단 화로",0], spring=["영천",1], gear=["가사 궤짝",2], final=["흑풍대왕의 보물",2]}
+const GIFTS := {wis=["선단 화로",0], spring=["영천",1], forge=["제련 화로",0], final=["흑풍대왕의 보물",2]}
 const BG := [
 	preload("res://art/lairs/room0.png"), preload("res://art/lairs/room1.png"),
 	preload("res://art/lairs/room2.png"), preload("res://art/lairs/room3.png")]
@@ -29,6 +31,7 @@ var fires := {}
 var gift: Array
 var cleared := false
 var claimed := false
+var chest_taken := false
 var fighting := false
 var elapsed := 0.0
 
@@ -41,6 +44,7 @@ func _init(index: int, prize: String, outside: Vector2i, defeated: bool, used: b
 	field_cell = outside
 	cleared = defeated
 	claimed = used
+	chest_taken = site == 3
 	gift = GIFTS[prize]
 	for i in data.enemies.size():
 		guard[cell(data.at[i])] = data.enemies[i]
@@ -93,9 +97,27 @@ func arm(f: Fight, h: Fight.Unit) -> void:
 	f.events.clear()
 	queue_redraw()
 
+func reward_cells() -> Array:
+	return [ALTAR] if site == 3 else [CHEST, GIFT]
+
+
+func available(c: Vector2i) -> bool:
+	return cleared and c in reward_cells() and not (chest_taken if c == CHEST else claimed)
+
+
 func inspect(c: Vector2i) -> Dictionary:
-	if c == ALTAR:
-		return {"title":gift[0], "lines":["이미 사용했다." if claimed else ("앞에서 Space로 사용한다." if cleared else "보스를 처치한 뒤 사용할 수 있다.")]}
+	if c in reward_cells():
+		var title := "보물상자" if c == CHEST else str(gift[0])
+		var line := "앞에서 Space로 사용한다."
+		if c == CHEST:
+			line = "장비 셋 중 하나를 고른다."
+		elif gift == GIFTS.forge:
+			line = "착용 중인 일반 장비 하나를 희귀로 제련한다."
+		if not cleared:
+			line = "보스를 처치한 뒤 사용할 수 있다."
+		elif not available(c):
+			line = "이미 사용했다."
+		return {"title":title, "lines":[line]}
 	if not fighting and not cleared and guard.has(c):
 		var e := Fight.make_foe(guard[c], c)
 		return {"foe_art":e.art, "title":e.name, "hp":[e.hp,e.max_hp], "stats":"공격 %d · 이동 %d" % [e.atk,e.move],
@@ -110,21 +132,27 @@ func inspect(c: Vector2i) -> Dictionary:
 
 func _process(delta: float) -> void:
 	elapsed += delta
-	if not fighting and not claimed:
+	if not fighting and (not claimed or not chest_taken):
 		queue_redraw()
 
 func _draw() -> void:
 	var origin := BG_ORIGIN
 	draw_rect(Rect2(CENTER - Vector2(2048,2048),Vector2(4096,4096)),Color("080a0b"))
 	draw_texture_rect(BG[site],Rect2(origin, Vector2(576,384)),false)
-	var frame: int = gift[1]
-	if claimed and frame == 2:
-		frame = 3
-	draw_texture_rect_region(preload("res://art/lairs/prizes.png"),Rect2(origin + Vector2(256,32), Vector2(64,64)),Rect2(frame*32,0,32,32),Color("686868") if claimed else Color.WHITE)
+	for c in reward_cells():
+		var spent := chest_taken if c == CHEST else claimed
+		var frame: int = 2 if c == CHEST else gift[1]
+		if spent and frame == 2:
+			frame = 3
+		var tint := Color("686868") if spent else Color.WHITE
+		if c == GIFT and gift == GIFTS.forge:
+			tint *= Color("ff9260")
+		var pos := Vector2(c * 32) - Vector2(16, 32)
+		draw_texture_rect_region(preload("res://art/lairs/prizes.png"),Rect2(pos, Vector2(64,64)),Rect2(frame*32,0,32,32),tint)
+		if not fighting and available(c):
+			_marker(c)
 	if fighting:
 		return
-	if cleared and not claimed:
-		_marker(ALTAR)
 	if not cleared:
 		for c in fires:
 			var pt := Vector2(c * 32)

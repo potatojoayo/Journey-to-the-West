@@ -118,6 +118,23 @@ static func make(rng: RandomNumberGenerator, rar: String, slot := "", ch := "wuk
 	return {"s": s, "rar": rar, "ch": ch if s == "w" else "", "name": name, "lines": lines}
 
 
+## 착용 장비의 기존 이름과 효과를 남기고 충돌하지 않는 희귀 전용 효과를 더한다.
+static func reforge(it: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	if it.rar != "m":
+		return {}
+	var pool := []
+	for k in AFX:
+		var a: Dictionary = AFX[k]
+		if a.s == it.s and a.r == "r" and _for(a, it.ch) and not _clash(it.lines[0], k):
+			pool.append(k)
+	if pool.is_empty():
+		return {}
+	var result := it.duplicate(true)
+	result.rar = "r"
+	result.lines.append(pool[rng.randi_range(0, pool.size() - 1)])
+	return result
+
+
 static func _for(a: Dictionary, ch: String) -> bool:
 	return not a.has("ch") or a.ch == ch
 

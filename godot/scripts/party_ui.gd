@@ -108,7 +108,7 @@ var pick_who := false        # 주머니 창: 동료 고르기 작은 창이 떠
 var status_view := preload("res://scripts/status_view.gd").new()
 var msg := ""                # 창 아래 알림(못 한 까닭·한 일)
 var drop_t := 0.0
-var picks: Array = []        # 장비 고르기 차례: {title, sub, opts}
+var picks: Array = []        # 장비 고르기 차례: {title, sub, opts, source(필드·굴·제련)}
 var _pick_cards: Array[Rect2] = []
 var _pick_hover := -1        # 마우스를 올린 칸. 실제 선택(sel)은 클릭할 때 바뀐다
 var gains: Array = []        # 얻은 것 상자(gain): 얻은 장비들(이미 주머니에 들어 있다) · 작은 함이면 {coin: 닢} 또는 {cons: 소모품} 하나
@@ -440,10 +440,10 @@ func _gui_input(e: InputEvent) -> void:
 
 
 ## 장비 고르기 창(차례가 있으면 뒤에 선다): 하나를 골라 주머니에 가져간다(끼는 것은 주머니 창에서). 주머니에 자리가 있을 때만 연다
-func open_pick(title: String, sub: String, opts: Array) -> void:
+func open_pick(title: String, sub: String, opts: Array, source := "field") -> void:
 	if opts.is_empty():
 		return
-	picks.append({"title": title, "sub": sub, "opts": opts})
+	picks.append({"title": title, "sub": sub, "opts": opts, "source":source})
 	if mode != "pick":
 		sel = 0
 		_show("pick")
@@ -1035,13 +1035,23 @@ func _pick_action(key: Key) -> void:
 			sel = clampi(sel + (-1 if key == KEY_LEFT else 1), 0, pk.opts.size() - 1)
 			msg = ""
 		KEY_ESCAPE:
-			room.show_toast("두고 갔다")
+			room.show_toast("두고 갔다" if pk.source == "field" else "나중에 다시 이용할 수 있다.")
 			close()
-		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:   # 가져가기(주머니에). 바로 끼지는 않는다
+		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
+			if pk.source == "forge":
+				var slot: String = pk.opts[sel].s
+				if room.claim_lair_prize(slot):
+					close()
+					open_gain([room.party[0].eq[slot]], "제련 완료 · 착용 중")
+				return
 			if room.bag.size() >= Items.BAG_N:
 				msg = "주머니가 가득 찼다(%d칸)" % Items.BAG_N
 				return
-			room.store_gear(pk.opts[sel])
+			if pk.source == "lair":
+				if not room.claim_lair_chest(sel):
+					return
+			else:
+				room.store_gear(pk.opts[sel])
 			var item_name: String = pk.opts[sel].name
 			room.show_toast("%s%s 주머니에 넣었다" % [item_name, Bubbles.josa(item_name, "을", "를")])
 			close()
@@ -1717,7 +1727,10 @@ func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, 
 		text(self, font, o + Vector2(39, 20), equip_title, 10, room.pcol(4))
 	elif mode == "pick":
 		var pk: Dictionary = picks[0]
-		icon(self, o + Vector2(15, 9), RoomDesign.RoomMap.ICON.treasure, 2, room)
+		var symbol: Array = RoomDesign.RoomMap.ICON.treasure
+		if pk.source == "forge":
+			symbol = ["...6...", "..67.6.", ".67776.", ".67476.", "7777777", ".22222.", ".2...2."]
+		icon(self, o + Vector2(15, 9), symbol, 2, room)
 		text(self, font, o + Vector2(37, 20), pk.title, 10, room.pcol(4))
 		var split := 51 + font.get_string_size(pk.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 		draw_rect(Rect2(o.x + split, o.y + 12, 1, 10), edge)
@@ -1725,7 +1738,7 @@ func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, 
 	else:
 		icon(self, o + Vector2(15, 12), ["..m..", ".mmm.", "mm4mm", ".mmm.", "..m.."], 2, room, accent_slot)
 		text(self, font, o + Vector2(32, 20), gain_title, 10, room.pcol(4))
-	if not coin and equip_title == "":
+	if not coin and equip_title == "" and capacity != "":
 		var tw := font.get_string_size(capacity, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 		icon(self, o + Vector2(w - 30 - tw, 12), RoomDesign.HudArt.icon_rows("bag"), 1, room)
 	text(self, font, o + Vector2(w - 16, 20), capacity, 10, FightView.head_col(room), 2)
@@ -1814,7 +1827,8 @@ func _draw_pick() -> void:
 	var effect_y := sub_y + 26
 	var height := effect_y + line_n * 15 + 32
 	var capacity := "장비 %d/%d" % [room.bag.size(), Items.BAG_N]
-	var body := _reward_panel(width, height + 24, capacity, 7 if opts[0].rar == "r" else 2)
+	var forging: bool = picks[0].source == "forge"
+	var body := _reward_panel(width, height + 24, "" if forging else capacity, 7 if forging or opts[0].rar == "r" else 2)
 	_pick_cards.clear()
 	for i in opts.size():
 		var r := Rect2(body + Vector2((width - cards_w) / 2 + i * (PICK_W + PICK_GAP), 12), Vector2(PICK_W, height))
@@ -1844,6 +1858,9 @@ func _draw_pick() -> void:
 		var current = wearer.eq.get(it.s) if wearer != null else null
 		var hint: Color = FightView.head_col(room)
 		draw_rect(Rect2(r.position.x + 14, r.end.y - 32, PICK_W - 28, 1), Color(hint, 0.23))
+		if forging:
+			text(self, font, Vector2(cx, r.end.y - 12), "기존 효과 유지 · 무작위 희귀 효과 +1", 10, room.pcol(7), 1)
+			continue
 		text(self, font, Vector2(r.position.x + 14, r.end.y - 12), "착용 중", 10, hint)
 		text(self, font, Vector2(r.end.x - 14, r.end.y - 12), current.name if current != null else "없음", 10, hint, 2)
 
@@ -1852,8 +1869,8 @@ func _draw_pick() -> void:
 func _pick_controls(foot: Rect2) -> void:
 	var many: bool = picks[0].opts.size() > 1
 	var w := floorf(foot.size.x / (3 if many else 2))
-	_reward_button(Rect2(foot.position, Vector2(w, foot.size.y)), KEY_ESCAPE, "Esc", "두고 가기")
-	_reward_button(Rect2(foot.end.x - w, foot.position.y, w, foot.size.y), KEY_SPACE, "Space", "가져가기")
+	_reward_button(Rect2(foot.position, Vector2(w, foot.size.y)), KEY_ESCAPE, "Esc", "두고 가기" if picks[0].source == "field" else "나중에")
+	_reward_button(Rect2(foot.end.x - w, foot.position.y, w, foot.size.y), KEY_SPACE, "Space", "제련하기" if picks[0].source == "forge" else "가져가기")
 	draw_rect(Rect2(foot.position.x + w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
 	if many:
 		var c := foot.get_center()
