@@ -26,11 +26,13 @@ func _run() -> void:
 		ids.append(row[0])
 	for id in ids:
 		await _exercise(id)
+	for branch in ["AAA", "BBB"]:
+		await _exercise("swap", branch)
 	print("FAILS ", failures)
 	quit(failures)
 
 
-func _exercise(id: String) -> void:
+func _exercise(id: String, branch := "") -> void:
 	var at := Lair.cell(55)
 	room.facing = 3
 	room.place_player(at)
@@ -39,7 +41,7 @@ func _exercise(id: String) -> void:
 	hero.face = Vector2i.RIGHT
 	hero.sk = {"stretch":""}
 	if id != "poke":
-		hero.sk[id] = ""
+		hero.sk[id] = branch
 	var target := Lair.cell(65) if id in ["poke","swing","flurry","vault","rock"] else Lair.cell(85)
 	var foe := f.add_unit(Fight.make_foe("grunt", target))
 	foe.face = Vector2i.LEFT
@@ -63,7 +65,7 @@ func _exercise(id: String) -> void:
 		"vault":Lair.cell(25), "ride":Lair.cell(75), "wind":Lair.cell(65)}.get(id, target)
 	var used := f.poke(hero, foe) if id == "poke" else f.use(hero, id, arg)
 	await v._play(f.events.duplicate())
-	if id == "rock" or id == "cloud":
+	if id in ["rock", "cloud"] or hero.rock:
 		f.end_player_turn()
 		await v._play(f.events.duplicate())
 	await create_timer(0.55).timeout
@@ -75,7 +77,7 @@ func _exercise(id: String) -> void:
 			ok = ok and v.arts.has(e.id) and v.arts[e.id].position == room.foot(e.cell) and v.arts[e.id].visible and v.arts[e.id].sprite.visible
 	if not ok:
 		failures += 1
-	print("OK " if ok else "FAIL ", id)
+	print("OK " if ok else "FAIL ", id, branch)
 	room.fight_view = null
 	v.queue_free()
 	await process_frame

@@ -479,6 +479,8 @@ func _player_turn() -> void:
 	preview = {}
 	var h := fight.hero()
 	cur = h.id
+	if h.repeat_swap == fight.turn and fight.skill_ready(h, "swap"):
+		room.show_toast("천변만화! 이번 턴에 몸 바꾸기를 한 번 더 쓸 수 있다")
 	if h.acted:   # 기절해서 이번 턴을 쉰다(움직일 털 분신이 있으면 분신 차례)
 		room.show_toast("손오공이 기절해 이번 턴을 쉰다")
 		_refresh()
@@ -849,9 +851,12 @@ func _play(evs: Array) -> void:
 			"frail_out":
 				if arts.has(u.id):
 					arts[u.id].frail = u.frail
+			"trick":
+				word_layer.add(_head(u) + Vector2(0, -6), "눈속임!", "", 7)
 			"quick":
-				word_layer.add(_head(u) + Vector2(0, -6), "단숨에!", "", 7)
-				room.show_toast("단숨에: 아직 행동이 남았다")
+				var quick_name := "신출귀몰" if ev.kind == "swap" else "단숨에"
+				word_layer.add(_head(u) + Vector2(0, -6), quick_name + "!", "", 7)
+				room.show_toast(quick_name + "! 아직 행동이 남았다")
 				await _wait(0.2)
 			"dry":
 				word_layer.add(_head(u) + Vector2(0, -6), "치익", "", 4)
@@ -1101,6 +1106,16 @@ func _hero_action(u: Fight.Unit, ev: Dictionary) -> void:
 			await _wait(0.07)
 			_stance(0, face)
 		"swap":
+			if ev.get("drop", false):
+				_stance(RoomDesign.ROW_BREATH, face, Vector2.DOWN * 4)
+				await _wait(0.07)
+				top.dust(room.player.position, false)
+				_stance(1, face)
+				var rise := create_tween()
+				rise.tween_property(room.wk_sprite, "position:y", -SWAP_HEIGHT, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				await rise.finished
+				await _wait(0.05)
+				return
 			_stance(1, face)
 			fx.emit("puff", hit_from, 0.22, Vector2.ZERO, 7)
 			await _wait(0.06)
@@ -1335,8 +1350,38 @@ func _stomp(u: Fight.Unit) -> void:
 	await _wait(0.1)
 
 
+const SWAP_HEIGHT := 64.0
+
+
+## 오공이 정점에 닿은 순간 교환한다. 그림자는 출발지에 두고 대상만 잠깐 허공에 매단다.
+func _drop_swap(ev: Dictionary) -> void:
+	var art: FoeArt = arts[ev.o]
+	var floor_at: Vector2 = room.foot(ev.from)
+	var apex: Vector2 = floor_at - Vector2(0, 14 + UP + SWAP_HEIGHT)
+	var landing: Vector2 = room.foot(ev.to) - Vector2(0, 14 + UP)
+	top.motion.emit("puff", apex, 0.21, Vector2.ZERO, 7)
+	top.motion.emit("puff", landing, 0.21, Vector2.ZERO, 2)
+	room.place_player(ev.to)
+	_stance(0, room.facing)
+	art.cell = ev.from
+	art.position = floor_at
+	art.lift = SWAP_HEIGHT / RoomDesign.K
+	art.wobble = 0.16
+	await _wait(0.16)
+	var fall := create_tween()
+	fall.tween_property(art, "lift", 0.0, 0.19).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await fall.finished
+	top.dust(floor_at, true)
+	top.motion.emit("landing", floor_at - Vector2(0, UP), 0.23)
+	_kick(Vector2.DOWN, 3.0)
+	await _wait(0.05)
+
+
 ## 날벌레와 근두운은 호를 따라 움직인다. 자리 바꾸기면 ev.o는 거꾸로 이동한다.
 func _jump(u: Fight.Unit, ev: Dictionary) -> void:
+	if ev.get("drop", false) and arts.has(ev.o):
+		await _drop_swap(ev)
+		return
 	var flight: String = ev.get("flight", ev.e)
 	var movers := [[u, ev.to]]
 	var motion = top.motion

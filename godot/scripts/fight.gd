@@ -151,6 +151,9 @@ class Unit:
 	var pas: Array = []       # 손오공: 패시브 id
 	var cds := {}             # 손오공: 액티브 id → 남은 쿨타임(고유 기술은 cool)
 	var extra := 0            # 치고 빠지기: 행동 뒤에 더 걸을 수 있는 칸
+	var trick_target := -1    # 눈속임에 걸린 요괴가 이번 차례에 먼저 노릴 유닛
+	var repeat_swap := -1     # 천변만화로 다시 쓸 수 있는 턴
+	var swap_steps := -1      # 신출귀몰로 옮긴 뒤 남은 이동 거리
 	var swapped := false      # 털 분신 자리 바꾸기: 이번 아군 차례에 썼다
 	var sage := false         # 제천대성: 이 전투에서 썼다
 	var seen := {}            # 이번 차례에 걸어 들어간 칸(불바닥 화상은 한 번만)
@@ -167,7 +170,7 @@ class Unit:
 	func copy() -> Unit:
 		var u := Unit.new()
 		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
-				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "sage", "shield", "brittle_until", "returned_turn"]:
+				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "sage", "shield", "brittle_until", "returned_turn", "trick_target", "repeat_swap", "swap_steps"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
 		u.sk = sk.duplicate()
@@ -455,7 +458,8 @@ func reach(u: Unit) -> Dictionary:
 		for c in swim_cells(u, u.origin):
 			out[c] = 1
 		return out
-	var m := bfs(u, u.origin, u.extra if u.extra > 0 else move_of(u))
+	var steps := u.swap_steps if u.swap_steps >= 0 else move_of(u)
+	var m := bfs(u, u.origin, u.extra if u.extra > 0 else steps)
 	for c in m:
 		var o := unit_at(c)
 		if o == null or o == u:
@@ -696,8 +700,8 @@ func _end(a: Act) -> void:
 	_after_hit(u, a.before)
 	if hits >= 2 and u.has_pas("momentum"):   # 기세: 둘이면 체력 기술+1, 하나 더 맞힐 때마다 +1
 		_heal(u, _tech_of(u) + hits - 1)
-	if a.id == "pull" and u.up("pull", 3) == "B":   # 단숨에: 이동처럼 써서 행동이 남는다(걸음도 그대로)
-		events.append({"e": "quick", "u": u.id})
+	if (a.id == "pull" and u.up("pull", 3) == "B") or (a.id == "swap" and u.up("swap", 3) == "A"):
+		events.append({"e": "quick", "u": u.id, "kind": a.id})
 		_check_end()
 		return
 	var again := ""
@@ -861,7 +865,7 @@ func stretch_cd(u: Unit) -> int:
 
 
 ## '손에 익다'(쿨타임 -1)가 있는 스킬과 그 레벨·글자
-const KNACK := {"throw": "A", "swap": "A", "rock": "A"}
+const KNACK := {"throw": "A", "rock": "A"}
 
 
 ## 스킬 쿨타임: 바탕(Skills.DEFS) · 고유 기술은 장비 stretch_cd 줄(2 아래로는 안 내려간다) · 3레벨 손에 익다 -1(최소 1)
@@ -877,6 +881,8 @@ static func skill_cd(id: String, ups: String, fx := {}) -> int:
 # ---------- 손오공 액티브(Skills.DEFS · 손오공 스킬.html, 규칙은 M6 프로토타입 wn_*) ----------
 ## 배운 액티브의 남은 쿨타임(고유 기술은 cool)
 func cd_left(u: Unit, id: String) -> int:
+	if id == "swap" and u.repeat_swap == turn:
+		return 0
 	return u.cool if id == Skills.SIG else int(u.cds.get(id, 0))
 
 
@@ -1161,7 +1167,13 @@ func skill_area(u: Unit, id: String, arg) -> Array:
 					cells.append(c + side)
 					cells.append(c - side)
 			return cells.filter(func(c): return on_board(c))
-		"pull", "flurry", "throw", "swap":
+		"swap":
+			var area := [arg]
+			if u.up(id, 1) != "":
+				area.append_array(ring(u.cell, 1))
+				area.append(u.cell)
+			return area.filter(func(c): return on_board(c))
+		"pull", "flurry", "throw":
 			return [arg]
 		"cloud":
 			var r := 2 if u.up("cloud", 1) == "A" else 1
@@ -1641,36 +1653,51 @@ func _do_throw(a: Act, e: Unit) -> void:
 		_leap(u, at - d, "fly")
 
 
-## 몸 바꾸기: 4칸 안 요괴·털 분신과 자리를 바꾼다(사이가 막혀도). 요괴는 기절. 바꾸며 치기 2 · 내던지기 1칸 · 흩어 놓기(둘레 8칸 1칸씩) · 정수리 깨기 4 · 혼절
+## 몸 바꾸기: 바뀐 대상에게 먼저 효과를 적용한 뒤 도착지에서 변신한다.
 func _do_swap(a: Act, o: Unit) -> void:
 	var u := a.u
-	var was := was_stunned(a, o)
-	if u.up("swap", 3) == "B":
-		a.stun_n = 2
-	events.append({"e": "strike", "u": u.id, "t": o.id, "kind": "swap", "dir": u.face, "at": o.cell})
-	var f := u.cell
-	var c := o.cell
-	u.cell = c
-	o.cell = f
-	events.append({"e": "swap", "u": u.id, "o": o.id, "from": f, "to": c})
-	_enter(o, f, false)
-	_enter(u, c, false)
-	_pick_at(u, [c])
-	if not o.ally:
-		a.keep[o.id] = true
-		var dm := (2 if u.up("swap", 1) == "A" else 0) + (4 if u.up("swap", 2) == "B" and was else 0)
-		if dm > 0:
-			_strike(a, o, dm)
-		_stun(o, a.stun_n)
-		if u.up("swap", 1) == "B":
-			_push(o, away(u.cell, o.cell), 1, u, a)
+	var start := u.cell
+	var dest := o.cell
+	var drop := u.up("swap", 1) == "B"
+	if u.up("swap", 3) == "A":
+		u.swap_steps = maxi(0, move_of(u) - int(reach(u).get(start, 0)))
+		u.origin = dest
+	elif u.up("swap", 3) == "B":
+		u.repeat_swap = -1 if u.repeat_swap == turn else turn + 1
+	events.append({"e":"strike", "u":u.id, "t":o.id, "kind":"swap", "dir":u.face, "at":dest, "drop":drop})
+	u.cell = dest
+	o.cell = start
+	events.append({"e":"swap", "u":u.id, "o":o.id, "from":start, "to":dest, "drop":drop})
+	_enter(o, start, false)
+	_enter(u, dest, false)
+	_pick_at(u, [dest])
+	if o.ally:
+		o.origin = start
 	else:
-		o.origin = o.cell
-	if u.up("swap", 2) == "A":
-		var ring1 := ring(u.cell, 1)
-		for e in foes_on(ring1, u.cell):
-			if e != o:
-				_push(e, away8(u.cell, e.cell), 1, u, a)
+		a.keep[o.id] = true
+		_strike(a, o, 2)
+		if not drop:
+			_stun(o)
+	if drop:
+		if not o.ally:
+			_crash(o, u, a, 1)
+		for e in foes_on(ring(start, 1), start, false):
+			_crash(e, u, a)
+	_flush(a)
+	if u.up("swap", 1) == "A" and o.alive():
+		for e in foes_on(ring(start, 1), start, false):
+			e.trick_target = o.id
+			events.append({"e":"trick", "u":e.id, "t":o.id})
+	if not u.alive():
+		return
+	match u.up("swap", 2):
+		"A":
+			var cells := ring(dest, 1).filter(func(c): return free_at(c))
+			cells.sort_custom(func(x, y): return _nearer(x, y, dest))
+			for i in mini(hair_need(u), cells.size()):
+				spawn_clone(u, cells[i])
+		"B":
+			_do_rock(a)
 
 
 ## 바위 둔갑: 다음 아군 턴까지 피해·밀림·기절 없음, 친 요괴는 그 차례 끝에 튕겨 낸다(_rock_back). 굴러 내리기(둔갑하며 둘레 8칸 1칸씩)
@@ -2620,7 +2647,7 @@ func end_player_turn() -> void:
 			_ab_tick(e)
 			continue
 		var plan := plan_of(e)
-		var ab := ability_plan(e)
+		var ab := {} if plan.get("tricked", false) else ability_plan(e)
 		if not ab.is_empty() and e.kind not in BOSSES and float(ab.v) <= _plan_val(e, plan):
 			ab = {}
 		var tg: Unit = null
@@ -3037,6 +3064,8 @@ func _strike_foe(e: Unit, t: Unit) -> void:
 
 ## 새 아군 턴: 분신은 남은 턴이 다하면 사라진다, 바위 둔갑이 풀린다, 쿨타임 -1, 화상·출혈, 기절이면 쉰다
 func _new_round() -> void:
+	for e in foes():
+		e.trick_target = -1
 	turn += 1
 	phase = "player"
 	for a in allies():
@@ -3059,6 +3088,7 @@ func _new_round() -> void:
 		a.acted = false
 		a.extra = 0
 		a.swapped = false
+		a.swap_steps = -1
 		a.origin = a.cell
 		a.seen = {a.cell: true}
 		a.soak = in_deep(a)
@@ -3157,7 +3187,7 @@ func est_dmg(e: Unit, a: Unit, x: Vector2i) -> int:
 		d = maxi(1, d / 2)
 	if e.feat == "back" and back_of(a.cell, a.face, x):   # 등을 노린다
 		d += BACK
-	if not a.is_clone():
+	if a.ally and not a.is_clone():
 		d -= a.def + (a.f("ranged") if shot else 0)
 	return maxi(1, d)
 
@@ -3213,6 +3243,14 @@ func _trait_val(e: Unit, x: Vector2i, a: Unit) -> float:
 
 ## 요괴 e의 이번 차례: {path: 걸을 칸들(지금 칸 빼고), target: 칠 아군(없으면 null)}
 func plan_of(e: Unit) -> Dictionary:
+	# 눈속임은 이번 차례에 닿는 대상만 우선한다. 이미 쓰러졌거나 길이 막혔으면 원래 행동을 한다.
+	if e.trick_target >= 0:
+		var target := by_id(e.trick_target)
+		if target != null and target.alive() and target != e:
+			var paths := bfs(e, e.cell, move_of(e))
+			for c in paths:
+				if (c == e.cell or unit_at(c) == null) and can_hit(e, c, target.cell):
+					return {"path":_path_of(paths, c), "target":target, "tricked":true}
 	var al := allies()
 	if al.is_empty():
 		return {"path": [], "target": null}
@@ -3362,6 +3400,8 @@ func prepare_turn_one(h: Unit) -> void:
 	h.origin = h.cell
 	h.cool = 0
 	h.cds = {}
+	h.repeat_swap = -1
+	h.swap_steps = -1
 	h.seen = {h.cell: true}
 	fire.clear()
 	posts.clear()

@@ -166,5 +166,11 @@ func draw(ci: CanvasItem, foot: Vector2) -> void:
 						if q != Vector2.ZERO:
 							off = q * (j - 4.5) * 14 + q.orthogonal() * (i - 1) * 32 * (1.0 - t)
 						_dot(ci, p + off, 4 if j < 4 else 2, 4 if j < 3 else 2, 1.0 - t*t)
+			"landing":
+				for i in 24:
+					var ray := Vector2.from_angle(TAU * i / 24.0)
+					ray.y *= 0.55
+					var radius := 5 + 38 * (1.0 - (1.0 - t) * (1.0 - t))
+					_line(ci, p + ray * radius, p + ray * (radius + 6 - 4*t), 7 if i % 3 else 5, 2, 1.0 - t)
 			"wake":
 				_dot(ci, p + Vector2.UP * t * 5, fx.index, 4 if t < 0.45 else 2, 1 - t)

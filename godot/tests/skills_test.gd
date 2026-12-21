@@ -338,13 +338,7 @@ func _actives2() -> void:
 	f.use(f.hero(), "throw", Vector2i(5, 4))
 	check("던지기 1A 묵직한 봉 2 피해 · 2B 봉 따라가기", [f.units[1].hp, f.hero().cell], [7, Vector2i(4, 4)])
 
-	# 몸 바꾸기
-	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(3, 6)]], {"swap": ""}, [], 9)
-	f.use(f.hero(), "swap", Vector2i(3, 6))
-	check("몸 바꾸기: 자리를 바꾸고 바뀐 요괴는 기절", [f.hero().cell, f.units[1].cell, f.units[1].stun, f.units[1].hp], [Vector2i(3, 6), Vector2i(1, 4), 1, 9])
-	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(4, 4)], ["dummy", Vector2i(5, 4)]], {"swap": "AA"}, [], 9)
-	f.use(f.hero(), "swap", Vector2i(4, 4))
-	check("몸 바꾸기 1A 바꾸며 치기 2(등 뒤라 +1) · 2A 흩어 놓기", [f.units[1].hp, f.units[2].cell], [6, Vector2i(6, 4)])
+	_swap()
 
 	# 바위 둔갑
 	f = _fight(Vector2i(5, 4), [["grunt", Vector2i(6, 4)]], {"rock": "A"})
@@ -665,3 +659,49 @@ func _magic_training() -> void:
 	for id in ["eyes", "return"]:
 		check("패시브 습득 " + id, Skills.train(m, bag, {"t":"pas", "id":id}), true)
 	check("패시브 비용과 조합", [m.pas, m.wis, bag], [["eyes","return"], 0, {"stone":0, "iron":0, "pill":0}])
+
+func _swap() -> void:
+	var start := Vector2i(3, 4)
+	var dest := Vector2i(7, 4)
+	var near := start + Vector2i.UP
+	var f := _fight(start, [["dummy", dest, Vector2i.RIGHT], ["grunt", near]], {"swap":"A"}, [], 12)
+	f.use(f.hero(), "swap", dest)
+	var foe: Fight.Unit = f.units[1]
+	var fooled: Fight.Unit = f.units[2]
+	check("몸 바꾸기: 대상에게 2 피해와 기절", [f.hero().cell, foe.cell, foe.hp, foe.stun], [dest, start, 10, 1])
+	check("눈속임: 인접 요괴가 교환된 대상을 우선한다", f.plan_of(fooled).target == foe, true)
+	f.end_player_turn()
+	check("눈속임: 이번 요괴 차례에만 아군을 공격한다", [foe.hp < 10, fooled.trick_target, f.hero().hp], [true, -1, 30])
+
+	f = _fight(start, [["dummy", dest, Vector2i.RIGHT], ["dummy", near]], {"swap":"B"}, [], 12)
+	var pre := f.preview("swap", dest)
+	f.use(f.hero(), "swap", dest)
+	check("곤두박질: 타격 2와 충돌 2, 주변 충돌 1 및 미리보기", [f.units[1].hp, f.units[2].hp, pre[1].hp, pre[2].hp, f.units[2].stun], [8, 11, 8, 11, 1])
+	f = _fight(start, [["dummy", near]], {"swap":"BA", "hair":"ABA"}, [], 12)
+	var decoy := f.spawn_clone(f.hero(), dest)
+	f.hero().cds.hair = 3
+	f.use(f.hero(), "swap", dest)
+	check("곤두박질: 떨어진 분신은 무사하고 주변만 충돌", [decoy.cell, decoy.hp, f.units[1].hp], [start, 5, 11])
+	var copies := f.allies().filter(func(k): return k.is_clone() and k != decoy)
+	check("분신백변: 분신술 1A·3A 적용, 독립 쿨타임", [copies.size(), copies.all(func(k): return k.life == 3 and k.acted), f.hero().cds.hair], [3, true, 3])
+
+	f = _fight(start, [["dummy", dest], ["dummy", dest + Vector2i.RIGHT]], {"swap":"AB", "rock":"AA"}, [], 12)
+	f.hero().cds.rock = 2
+	f.use(f.hero(), "swap", dest)
+	check("석원숭이: 도착지에서 굴러 내리기, 원래 쿨타임 유지", [f.hero().rock, f.units[2].cell, f.hero().cds.rock], [true, dest + Vector2i.RIGHT * 2, 2])
+	f.end_player_turn()
+	check("석원숭이: 가시 바위 반격 후 해제", [f.hero().hp, f.units[2].hp, f.hero().rock], [30, 10, false])
+
+	f = _fight(start, [["dummy", dest]], {"swap":"AAA"}, [], 18)
+	f.move_to(f.hero(), start + Vector2i.RIGHT)
+	f.use(f.hero(), "swap", dest)
+	check("신출귀몰: 이동 잔여량과 행동을 보존하고 쿨타임은 3", [f.can_act(f.hero()), f.hero().origin, f.hero().swap_steps, f.cd_left(f.hero(), "swap"), f.allies().size()], [true, dest, f.move_of(f.hero()) - 1, 3, 3])
+	f = _fight(start, [["dummy", dest]], {"swap":"BBB"}, [], 25)
+	f.use(f.hero(), "swap", dest)
+	check("천변만화: 바위 둔갑 미습득 시에도 발동", [f.hero().rock, f.cd_left(f.hero(), "swap")], [true, 3])
+	f.end_player_turn()
+	var skipped := f.clone()
+	check("천변만화: 다음 턴에 한 번 더", [f.skill_ready(f.hero(), "swap"), f.use(f.hero(), "swap", start), f.cd_left(f.hero(), "swap")], [true, true, 3])
+	f.end_player_turn()
+	skipped.end_player_turn()
+	check("천변만화: 재시전 시 쿨타임 새로 시작, 안 쓰면 원래 쿨타임 유지", [f.cd_left(f.hero(), "swap"), skipped.cd_left(skipped.hero(), "swap")], [2, 1])
