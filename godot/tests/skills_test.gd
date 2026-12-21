@@ -385,7 +385,25 @@ func _passives() -> void:
 
 
 # ---------- 깨달음과 재료(기술창) ----------
+func _staff_training() -> void:
+	var room := RoomDesign.new()
+	room.staff_training = true
+	for branch in ["A", "B"]:
+		room._start_party()
+		var m: Dictionary = room.party[0]
+		check("여의봉 시험 시작", [m.sk, m.wis, room.mats], [{"stretch": ""}, 11, {"iron": 20, "seal": 1, "feather": 1}])
+		for id in ["pull", "vault", "stretch"]:
+			if id != "stretch":
+				check(id + " 습득", Skills.train(m, room.mats, {"t":"new", "id":id}), true)
+			for stage in range(1, 4):
+				var ok := Skills.train(m, room.mats, {"t":"up", "id":id}, branch)
+				check(id + " " + branch + str(stage), [ok, Skills.level(m, id)], [true, stage])
+		check("세 기술 극의까지 모두 사용", [m.wis, room.mats], [0, {"iron":0, "seal":0, "feather":0}])
+	room.free()
+
+
 func _levelup() -> void:
+	_staff_training()
 	var m := RoomDesign.new_member("wukong")
 	check("처음 배운 것: 고유 기술만 · 켠 액티브 없음 · 시작 깨달음 0(재료는 없다)", [m.sk, m.acts, m.on, m.pas, m.wis], [{"stretch": ""}, [], [], [], 0])
 	check("조합표: 액티브 열둘(주재료 셋 × 부재료 넷) · 패시브 열둘, 게임에 있는 것은 액티브 일곱 · 패시브 아홉",
@@ -434,10 +452,16 @@ func _levelup() -> void:
 	var learned5 := Skills.train(mp, bag, swap)
 	check("액티브는 수 제한 없이 배운다: 다섯째는 배우되 켤 칸이 다 차 꺼 둔다(아무것도 빠지지 않는다)",
 		[learned5, mp.acts, Skills.on_list(mp), Skills.is_on(mp, "swap"), mp.sk.has("swing"), mp.wis], [true, ["swing", "hair", "rock", "vault", "swap"], ["swing", "hair", "rock", "vault"], false, true, w0 - 1])
-	var tg := [Skills.toggle(mp, "swap"), Skills.toggle(mp, "hair"), Skills.on_list(mp), Skills.toggle(mp, "swap"), Skills.on_list(mp),
-		Skills.toggle(mp, "stretch"), Skills.toggle(mp, "pull"), mp.acts.size()]
-	check("켜고 끄기(기술창 Enter): 다 찼으면 full · 끄면 뒤 칸이 당겨지고 · 켜면 맨 뒤 칸에 · 고유 기술 · 안 배운 것은 못 한다 · 배운 것은 그대로",
-		tg, ["full", "off", ["swing", "rock", "vault"], "on", ["swing", "rock", "vault", "swap"], "", "", 5])
+	Skills.bind_slot(mp, "hair", 1)
+	check("현재 기술을 다시 골라도 유지", Skills.bindings(mp)[1], "hair")
+	Skills.bind_slot(mp, "", 1)
+	check("해제해도 다른 단축키 유지", Skills.bindings(mp), ["swing", "", "rock", "vault"])
+	Skills.bind_slot(mp, "swap", 1)
+	Skills.bind_slot(mp, "vault", 0)
+	check("빈 칸 배치와 맞교환", Skills.bindings(mp), ["vault", "swap", "rock", "swing"])
+	Skills.bind_slot(mp, "hair", 3)
+	check("비활성 기술로 교체해도 기존 기술 보존", [Skills.bindings(mp), Skills.has(mp, "swing")], [["vault", "swap", "rock", "hair"], true])
+	check("고유 기술과 미습득 기술 배치 금지", [Skills.bind_slot(mp, "stretch", 0), Skills.bind_slot(mp, "pull", 0)], [false, false])
 	var old := {"sk": {"stretch": "", "swing": "", "hair": "", "rock": "", "vault": "", "swap": ""}, "acts": ["swing", "hair", "rock", "vault", "swap"]}
 	Skills.start(old)
 	check("켠 목록이 없던 파티원은 배운 차례로 넷까지 켠다", Skills.on_list(old), ["swing", "hair", "rock", "vault"])

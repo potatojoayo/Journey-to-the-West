@@ -366,18 +366,29 @@ static func on_full(m: Dictionary) -> bool:
 	return on_list(m).size() >= ACTIVE_SLOTS
 
 
-## 배운 액티브를 켜고 끈다. "on" 켰다(맨 뒤 칸에) · "off" 껐다(뒤 칸이 당겨진다) · "full" 켤 칸이 다 찼다 · "" 배운 액티브가 아니다
-static func toggle(m: Dictionary, id: String) -> String:
+## 단축키 3~6 순서. 중간 빈 칸은 ""로 남겨 다른 기술의 키를 유지한다.
+static func bindings(m: Dictionary) -> Array:
+	return (m.get("on", []) as Array).map(func(id): return id if has(m, id) else "")
+
+
+## 빈 문자열은 해제. 이미 장착한 기술은 이동하거나 대상 칸과 맞바꾼다.
+static func bind_slot(m: Dictionary, id: String, slot: int) -> bool:
 	start(m)
-	if id == SIG or not (m.acts as Array).has(id):
-		return ""
-	if (m.on as Array).has(id):
-		m.on.erase(id)
-		return "off"
-	if on_full(m):
-		return "full"
-	m.on.append(id)
-	return "on"
+	if slot < 0 or slot >= ACTIVE_SLOTS:
+		return false
+	if id != "" and (id == SIG or not m.acts.has(id) or not has(m, id)):
+		return false
+	var keys := bindings(m)
+	while keys.size() <= slot:
+		keys.append("")
+	var prev := keys.find(id) if id != "" else -1
+	if prev >= 0:
+		keys[prev] = keys[slot]
+	keys[slot] = id
+	while not keys.is_empty() and keys.back() == "":
+		keys.pop_back()
+	m.on = keys
+	return true
 
 
 ## 후보 하나를 배운다. pick = 강화면 "A"|"B". 새 액티브는 수 제한 없이 배우고, 켤 칸이 남았으면 바로 켠다
@@ -391,7 +402,8 @@ static func learn(m: Dictionary, o: Dictionary, pick := "") -> bool:
 			m.acts.append(id)
 			m.sk[id] = ""
 			if not on_full(m):
-				m.on.append(id)
+				var free := bindings(m).find("")
+				bind_slot(m, id, free if free >= 0 else m.on.size())
 		"up":
 			if not has(m, id) or level(m, id) >= 3 or not pick in ["A", "B"]:
 				return false

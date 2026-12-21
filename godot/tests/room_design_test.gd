@@ -64,6 +64,7 @@ func _fi(room, c: Vector2i) -> int:   # 탐색 어둠: 칸 가운데 반 칸 번
 
 func _run() -> void:
 	var room = load("res://scenes/room_design.tscn").instantiate()
+	room.staff_training = false  # 일반 시작 자원으로 검증
 	room.dungeon_seed = 85   # 시험용 던전: 첫 방 문이 오른쪽·왼쪽·아래(첫 방은 room_seed 7 그대로)
 	room.enc_on = false      # 걷기·방 시험 중에는 숨은 요괴가 나오지 않게(숨은 요괴는 맨 끝에서 따로 본다)
 	root.add_child(room)
@@ -1840,20 +1841,35 @@ func _gather_train(room) -> void:
 	var learned := [m.acts, m.on, int(m.wis), room.mats, room.ui.msg, sel_o.call()]
 	_key(room, KEY_SPACE)   # 이제 깨달음도 현철도 없다: 이리오너라(배운 기술 · 강화) 칸에서 Space면 까닭만
 	var why: String = room.ui.msg
-	_key(room, KEY_ENTER)   # 켜고 끄기: 배운 액티브 칸에서 Enter
-	var tog := [m.on.duplicate(), room.ui.msg]
 	_key(room, KEY_ENTER)
-	tog += [m.on.duplicate(), room.ui.msg]
-	_key(room, KEY_W)   # 고유 기술 칸에서 Enter는 Space와 같다(강화: 까닭만)
-	_key(room, KEY_ENTER)
-	tog += [m.on.duplicate(), room.ui.msg]
-	_key(room, KEY_S)
+	var tog := [room.ui.tr_up, m.on.duplicate()]
+	_key(room, KEY_ESCAPE)
+	for k in [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_6]:
+		_key(room, k)
+	check("조합표 오른쪽과 숫자키로는 장착 창이 열리지 않는다", [room.ui.tr_slot, sel_o.call().id], [-1, "정신법"])
+	for k in [KEY_LEFT, KEY_LEFT, KEY_ENTER, KEY_SPACE]:
+		_key(room, k)
+	check("연마 재료 없이도 상세의 장착 버튼에서 현재 위치로", [room.ui.tr_slot, room.ui.tr_ab], [0, -1])
+	_key(room, KEY_RIGHT)
+	_key(room, KEY_ESCAPE)
+	check("장착 취소는 원래 기술 상세로", [room.ui.tr_slot, room.ui.tr_up, m.on], [-1, true, ["pull"]])
+	for k in [KEY_ENTER, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_SPACE]:
+		_key(room, k)
+	tog += [room.ui.tr_up, m.on.duplicate(), room.ui._skills(m)[5].id]
+	_key(room, KEY_SPACE)
+	_key(room, KEY_SPACE)
+	tog.append(m.on.duplicate())
+	_key(room, KEY_SPACE)
+	check("미장착 기술은 첫 빈 칸에서 시작", room.ui.tr_slot, 0)
+	_key(room, KEY_SPACE)
+	tog.append(m.on.duplicate())
+	_key(room, KEY_ESCAPE)
 	check("기술창(K): 고유 기술 ↓ 이리오너라 → 바위 둔갑 ← 이리오너라 · Space로 배우고 다시 누르면 까닭",
 		[opened, below_sig, at_rock, at_pull, learned, why],
 		[["train", {"t": "up", "id": "stretch"}, 2], {"t": "new", "id": "pull"}, {"t": "new", "id": "rock"}, {"t": "new", "id": "pull"},
 		[["pull"], ["pull"], 0, {"iron": 0, "seal": 0}, "이리오너라를 배웠다 · 전투 3번 키", {"t": "up", "id": "pull"}], "재료가 모자란다: 현철 1"])
-	check("기술창 Enter: 배운 액티브를 끄고(전투에서 못 쓴다) 다시 켠다(전투 3번 키) · 고유 기술 칸에서는 Space와 같다",
-		tog, [[], "이리오너라를 껐다 · 전투에서 못 쓴다", ["pull"], "이리오너라를 켰다 · 전투 3번 키", ["pull"], "재료가 모자란다: 현철 1"])
+	check("기술 상세에서 위치 이동 · 해제 · 재장착",
+		tog, [true, ["pull"], true, ["", "", "", "pull"], "pull", [], ["pull"]])
 	# 재료 · 깨달음 기호: mat_icons.png에서 여덟(주재료 셋 · 부재료 넷 · 깨달음), 7×7, 모두 다르고 비어 있지 않다
 	var mat_ok := []
 	var mat_seen := {}

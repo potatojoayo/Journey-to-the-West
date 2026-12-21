@@ -13,8 +13,8 @@ extends Control
 ##   아래 패시브 열두 칸(3줄 × 4, 이름 밑에 드는 재료 기호와 상태). 배운 칸은 밝은 바탕, 지금 배울 수 있으면 청록 '배우기' · '익히기',
 ##   연마(강화)할 수 있으면 금빛 '연마', 모자라면 '재료 부족' · '깨달음 부족', 켠 액티브는 전투 키 번호.
 ##   오른쪽은 고른 기술의 머리(경지 · 꺼짐) · 지금 효과와 범위 그림 · 이룬 경지 · 다음 경지 두 갈래와 드는 것(재료 기호와 함께) · 전투 단축키 3~6.
-##   Space로 배우거나 연마 고르기(방향키로 갑 · 을, Space로 올린다). 액티브는 수 제한 없이 배우고 넷까지 켠다(배운 액티브에서 Enter 켜기 · 끄기,
-##   다른 칸의 Enter는 Space와 같다. 켤 칸이 남았으면 배울 때 바로 켠다). 꺼도 경지는 남는다
+##   Space로 배우거나 연마 고르기(방향키로 갑 · 을, Space로 올린다). Enter로 상세를 연다.
+##   배운 액티브의 상세에서 장착 버튼을 누르면 위치를 고르는 창이 열린다.
 ## - bag 주머니(I): 왼쪽은 착용 중(낀 동료 얼굴) · 보관 장비(20칸) · 소모품 세 묶음. 오른쪽은 고른 것: 보관 장비면 끼면 바뀌는 능력치 ·
 ##   얻는 효과 · 잃는 효과. 낄 수 있는 동료가 한 명이면 Space로 바로 끼고, 여럿이면 · 소모품 · 낀 장비는 동료 고르기 창(_who_dialog)을 거친다.
 ##   X 두 번 버리기(낀 장비는 빼고 나서). 낀 것은 늘 맨 위, 끼고 빼면 커서가 그 장비를 따라간다
@@ -118,8 +118,9 @@ var sel := 0
 var stock: Array = []        # 상인 물건(상인방마다 하나, 사면 빠진다)
 var foe = null               # 요괴 정보: Fight.Unit
 var tr_sel := 0              # 기술창: 고른 칸(_tr_slots 차례: 고유 기술 · 조합표 열둘 · 패시브 열둘 · 조합표 밖 액티브)
-var tr_up := false           # 기술창: 배운 기술의 다음 경지 갑 · 을(A · B)을 고르는 중(오른쪽 가지에서 방향키)
-var tr_ab := 0               # 그때 고른 쪽: 0 갑(A) · 1 을(B)
+var tr_slot := -1            # 장착 창의 위치(0~3). 닫혀 있으면 -1
+var tr_up := false           # 기술창: 오른쪽 상세에 초점(연마할 때 방향키로 갑 · 을 선택)
+var tr_ab := 0               # 상세 선택: -1 장착 · 0 갑(A) · 1 을(B)
 var foe_fight: Fight
 var _tex := {}               # 얼굴 그림(팔레트 색으로 바꾼 것)
 
@@ -147,6 +148,7 @@ func is_open() -> bool:
 
 
 func _show(m: String) -> void:
+	tr_slot = -1
 	_face_hover = false
 	if mode in ["gain", "pick"] or full():
 		status_view.targets.clear()
@@ -309,6 +311,7 @@ func _tab_cur() -> String:
 
 ## 얼굴을 고르면 현재 쪽을 유지한다. 나머지 책갈피는 해당 쪽을 연다.
 func _tab_go(k: String) -> void:
+	tr_slot = -1
 	if k == "face":
 		on_tab = true
 		tab_key = k
@@ -677,9 +680,9 @@ func _skills(m: Dictionary) -> Array:
 		{"id": "poke", "name": "찌르기", "kind": "기본 공격", "lv": 0, "cd": 0, "desc": "붙은 요괴 하나에게 %d 피해를 주고 %d칸 민다." % [st.atk, 2 if Skills.has_pas(m, "hardpoke") else 1], "up": []},
 		skill_row(m, Skills.SIG, g),
 	]
-	var acts: Array = Skills.on_list(m)   # 켠 액티브(전투 스킬 칸 3~6)
+	var acts: Array = Skills.bindings(m)   # 켠 액티브(전투 스킬 칸 3~6)
 	for i in ACTIVE_N:
-		out.append(skill_row(m, acts[i], g) if i < acts.size() else null)
+		out.append(skill_row(m, acts[i], g) if i < acts.size() and acts[i] != "" else null)
 	return out
 
 
@@ -1291,6 +1294,8 @@ func _draw_mode() -> void:
 	if full():
 		status_view.draw(self)
 		_tabs()
+		if mode == "train" and tr_slot >= 0:
+			status_view.binding_dialog()
 		if pick_who:
 			_who_dialog()
 		return
@@ -1666,7 +1671,7 @@ func _gain_list(capacity: String) -> void:
 
 
 ## 획득 창과 궤짝 창은 모서리, 보유량, 아래 단축키 줄을 함께 쓴다
-func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, coin := false) -> Vector2:
+func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, coin := false, equip_title := "") -> Vector2:
 	var font := get_theme_default_font()
 	var accent: Color = room.pcol(accent_slot)
 	var size_px := Vector2(w, REWARD_TOP + body_h + REWARD_FOOT)
@@ -1677,7 +1682,10 @@ func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, 
 	draw_rect(Rect2(o + Vector2(3, 4), size_px), Color(Color.BLACK, 0.45))
 	FightView.draw_box(self, box, base, edge, 1)
 	_bracket(box, accent)
-	if mode == "pick":
+	if equip_title != "":
+		icon(self, o + Vector2(15, 10), RoomDesign.HudArt.icon_rows("train"), 2, room)
+		text(self, font, o + Vector2(39, 20), equip_title, 10, room.pcol(4))
+	elif mode == "pick":
 		var pk: Dictionary = picks[0]
 		icon(self, o + Vector2(15, 9), RoomDesign.RoomMap.ICON.treasure, 2, room)
 		text(self, font, o + Vector2(37, 20), pk.title, 10, room.pcol(4))
@@ -1687,7 +1695,7 @@ func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, 
 	else:
 		icon(self, o + Vector2(15, 12), ["..m..", ".mmm.", "mm4mm", ".mmm.", "..m.."], 2, room, accent_slot)
 		text(self, font, o + Vector2(32, 20), gain_title, 10, room.pcol(4))
-	if not coin:
+	if not coin and equip_title == "":
 		var tw := font.get_string_size(capacity, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 		icon(self, o + Vector2(w - 30 - tw, 12), RoomDesign.HudArt.icon_rows("bag"), 1, room)
 	text(self, font, o + Vector2(w - 16, 20), capacity, 10, FightView.head_col(room), 2)
@@ -1696,6 +1704,8 @@ func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, 
 	var foot := Rect2(o.x + 2, box.end.y - REWARD_FOOT, w - 4, REWARD_FOOT - 2)
 	draw_rect(foot, base.lerp(room.pcol(1), 0.52))
 	_reward_btns.clear()
+	if equip_title != "":
+		return o + Vector2(0, REWARD_TOP)
 	if mode == "pick":
 		_pick_controls(foot)
 	elif coin:
@@ -1949,17 +1959,34 @@ static func tr_move(slots: Array, from: int, d: Vector2i) -> int:
 
 
 func _train_key(e: InputEventKey, d: Vector2i) -> void:
-	var m: Dictionary = room.party[mi]
-	if tr_up:   # 연마 가지: ←→ · ↑↓ 갑 · 을(위아래로 놓였다), Space 올리기, Esc 돌아가기
+	if tr_slot >= 0:
+		if d.x != 0:
+			tr_slot = clampi(tr_slot + d.x, 0, Skills.ACTIVE_SLOTS - 1)
+		elif not e.echo:
+			match e.keycode:
+				KEY_ESCAPE, KEY_BACKSPACE:
+					tr_slot = -1
+				KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
+					_confirm_binding()
+		return
+	if tr_up:
 		if d != Vector2i.ZERO:
-			tr_ab = 0 if d.x < 0 or d.y < 0 else 1
-		elif d.y == 0 and not e.echo:
+			var o: Dictionary = _tr_slots()[tr_sel].o
+			var m: Dictionary = room.party[mi]
+			if tr_toggles(m, o) and not read_only():
+				# -1은 장착 버튼, 0과 1은 연마 갑·을
+				if Skills.level(m, o.id) < 3 and Skills.main_of(o.id) != "":
+					tr_ab = clampi(tr_ab + d.x + d.y, -1, 1)
+			else:
+				tr_ab = 0 if d.x < 0 or d.y < 0 else 1
+			msg = ""
+		elif not e.echo:
 			match e.keycode:
 				KEY_ESCAPE, KEY_BACKSPACE:
 					tr_up = false
 					msg = ""
 				KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-					_train_take("AB"[tr_ab])
+					_train_ok()
 		return
 	if _tab_key(e, d):
 		return
@@ -1989,11 +2016,10 @@ func _train_key(e: InputEventKey, d: Vector2i) -> void:
 			_member(-1 if e.keycode == KEY_Q else 1)
 		KEY_SPACE:
 			_train_ok()
-		KEY_ENTER, KEY_KP_ENTER:   # 배운 액티브 칸이면 켜기 · 끄기, 아니면 Space와 같다
-			if tr_toggles(m, slots[tr_sel].o):
-				_train_toggle()
-			else:
-				_train_ok()
+		KEY_ENTER, KEY_KP_ENTER:
+			tr_up = true
+			tr_ab = -1 if tr_toggles(room.party[mi], slots[tr_sel].o) and not read_only() else 0
+			msg = ""
 
 
 ## 기술창 칸이 켜고 끌 수 있는 것(배운 액티브: 조합표 칸 · 조합표 밖 칸)인가
@@ -2001,29 +2027,39 @@ static func tr_toggles(m: Dictionary, o: Dictionary) -> bool:
 	return String(o.t) == "up" and String(o.id) != Skills.SIG and (m.get("acts", []) as Array).has(o.id)
 
 
-## Enter: 고른 배운 액티브를 켜고 끈다(넷까지, 전투에서는 켠 것만 스킬 칸 3~6에)
-func _train_toggle() -> void:
-	if read_only():
-		msg = "전투 중에는 볼 수만 있다"
-		return
+func _open_binding() -> void:
 	var m: Dictionary = room.party[mi]
 	var o: Dictionary = _tr_slots()[tr_sel].o
-	if not tr_toggles(m, o):
-		msg = "켜고 끄는 것은 배운 액티브만"
+	if read_only() or not tr_toggles(m, o):
 		return
-	var nm: String = Skills.DEFS[o.id].name
-	match Skills.toggle(m, o.id):
-		"on":
-			msg = "%s%s 켰다 · 전투 %d번 키" % [nm, Bubbles.josa(nm, "을", "를"), 3 + Skills.on_list(m).find(o.id)]
-		"off":
-			msg = "%s%s 껐다 · 전투에서 못 쓴다" % [nm, Bubbles.josa(nm, "을", "를")]
-		"full":
-			msg = "켠 액티브가 다 찼다(%d/%d) · 먼저 하나를 끈다" % [Skills.ACTIVE_SLOTS, Skills.ACTIVE_SLOTS]
-	room._refresh_hud()
+	tr_up = true
+	tr_ab = -1
+	msg = ""
+	var keys := Skills.bindings(m)
+	tr_slot = keys.find(o.id)
+	if tr_slot < 0:
+		tr_slot = keys.find("")
+	if tr_slot < 0:
+		tr_slot = keys.size() if keys.size() < Skills.ACTIVE_SLOTS else 0
+
+
+func _confirm_binding() -> void:
+	var m: Dictionary = room.party[mi]
+	var o: Dictionary = _tr_slots()[tr_sel].o
+	if read_only() or tr_slot < 0 or not tr_toggles(m, o):
+		return
+	var remove := Skills.bindings(m).find(o.id) == tr_slot
+	if Skills.bind_slot(m, "" if remove else o.id, tr_slot):
+		msg = "%s · %d번 %s" % [Skills.DEFS[o.id].name, tr_slot + 3, "장착 해제" if remove else "장착"]
+		tr_slot = -1
+		room._refresh_hud()
 
 
 ## Space: 고른 칸을 배운다(못 하면 까닭을 알림 칸에). 배운 기술이면 강화 가지로
 func _train_ok() -> void:
+	if tr_up and tr_ab == -1:
+		_open_binding()
+		return
 	if read_only():
 		msg = "전투 중에는 볼 수만 있다"
 		return
@@ -2038,8 +2074,11 @@ func _train_ok() -> void:
 		"new":
 			_train_take("")
 		"up":
-			tr_up = true
-			tr_ab = 0
+			if tr_up:
+				_train_take("AB"[tr_ab])
+			else:
+				tr_up = true
+				tr_ab = 0
 		"pas":
 			_train_take("")
 
@@ -2055,7 +2094,7 @@ func _train_take(pick: String) -> void:
 		"new":
 			var nm: String = Skills.DEFS[o.id].name
 			var on := Skills.is_on(m, o.id)
-			msg = "%s%s 배웠다" % [nm, Bubbles.josa(nm, "을", "를")] + (" · 전투 %d번 키" % (3 + Skills.on_list(m).find(o.id)) if on else " · 켤 칸이 다 차 꺼 두었다(Enter)")
+			msg = "%s%s 배웠다" % [nm, Bubbles.josa(nm, "을", "를")] + (" · 전투 %d번 키" % (3 + Skills.bindings(m).find(o.id)) if on else " · 상세에서 장착 가능")
 		"up":
 			var l: Array = Skills.up_lines(m, o.id).back()
 			msg = "%s %s: %s" % [Skills.DEFS[o.id].name, Skills.tier(Skills.level(m, o.id)), l[0]]

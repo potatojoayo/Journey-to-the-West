@@ -143,6 +143,7 @@ const KILL := [
 ## 왼·오른(안쪽 날개는 짧게, 앞쪽 날개는 길게)
 const CHEVRON := [["44....44", "..4444.."], [".44.", "4..4"], ["..44.", "44...", "..444"], [".44..", "...44", "444.."]]
 const HOLD_DELAY := 0.22      # 방향키를 이만큼 넘게 누르고 있어야 계속 걷는다(짧게 누르면 한 칸)
+const VAULT_REPEAT := 0.09    # 착지점 선택 중 첫 대기 이후 한 칸씩 이동하는 간격
 const UP := RoomDesign.STAND_UP * 2   # 캐릭터를 발 자리에서 올려 그린 만큼(픽셀): 머리 위 표시·여의봉·화살도 같이 올린다
 const HEAD := -38 - UP        # 머리 위 체력 칸 맨 아래 줄(발 자리에서)
 const BAR_H := 64             # 스킬 칸 줄 높이(픽셀): 칸 44 + 키 16 + 틈
@@ -1267,7 +1268,12 @@ func physics(delta: float) -> void:
 		elif not on and held.has(d):
 			held.erase(d)
 	held_t = held_t + delta if not held.is_empty() else 0.0
-	if busy or aim != "" or done != "":
+	if busy or done != "":
+		return
+	if aim != "":
+		if aim == "vault" and not held.is_empty() and held_t >= HOLD_DELAY:
+			_pick_step(held.back())
+			held_t -= VAULT_REPEAT
 		return
 	var nxt := queued
 	queued = Vector2i.ZERO
@@ -1313,6 +1319,8 @@ func handle(event: InputEvent) -> bool:
 		return false
 	var d := _key_dir(event)
 	if d != Vector2i.ZERO:
+		if aim == "vault":
+			held.erase(d)   # 빠르게 다시 눌러도 새 입력부터 반복 시간을 센다
 		if not held.has(d):   # 이 누름은 여기서 한 칸 걸었다: physics가 새 누름으로 다시 세지 않게
 			held.append(d)
 			held_t = 0.0
@@ -1363,13 +1371,12 @@ func can_act() -> bool:
 	return not busy and done == ""
 
 
-## 스킬 칸에 놓인 것: 1 찌르기 · 2 고유 기술 · 3~6 켠 액티브(기술창에서 켠 차례, Skills.on_list)
+## 스킬 칸에 놓인 것: 1 찌르기 · 2 고유 기술 · 3~6 켠 액티브(기술창에서 지정한 번호)
 func slot_ids() -> Array:
 	var out := ["poke", "stretch"]
 	var h := fight.hero()
-	for id in Skills.on_list(room.party[0]):
-		if h.sk.has(id) and out.size() < 2 + Skills.ACTIVE_SLOTS:
-			out.append(id)
+	for id in Skills.bindings(room.party[0]):
+		out.append(id if h.sk.has(id) else "")
 	return out
 
 
@@ -1378,7 +1385,7 @@ func use_skill(i: int) -> void:
 	if not can_act():
 		return
 	var ids := slot_ids()
-	if i >= ids.size():
+	if i >= ids.size() or ids[i] == "":
 		return
 	match String(ids[i]):
 		"poke":
@@ -1744,6 +1751,8 @@ func _confirm() -> void:
 ## (다시 Space를 누르면 그쪽에서 시작). 겨누지 않았으면 시작 칸으로
 func _cancel() -> void:
 	if aim != "":
+		if aim == "vault" and not held.is_empty():
+			held_t = -1.0e9   # 취소할 때 누르고 있던 방향으로 걸어 나가지 않는다
 		var u := me()
 		if aim == "wait":
 			u.face = aim_dir
@@ -2293,7 +2302,8 @@ class SkillBar extends Control:
 	## 칸 i에 그릴 것(배운 스킬이 없으면 null): id · name · kind · desc · cd · left · lv
 	func slot(i: int):
 		var v = view
-		if i >= v.slot_ids().size():
+		var ids: Array = v.slot_ids()
+		if i >= ids.size() or ids[i] == "":
 			return null
 		var s: Dictionary = v.skill_info(i)
 		s.kind = "기본 공격" if i == 0 else ("고유 기술" if i == 1 else "액티브")
@@ -2324,7 +2334,7 @@ class SkillBar extends Control:
 		var v = view
 		var ids: Array = v.slot_ids()
 		for i in ids.size():
-			if v.aim == ids[i]:
+			if v.aim != "" and v.aim == ids[i]:
 				return i
 		return hot if hot >= 0 and slot(hot) != null else -1
 

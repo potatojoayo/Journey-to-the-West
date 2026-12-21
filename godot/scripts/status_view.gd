@@ -62,6 +62,9 @@ func point(owner: PartyUI, at: Vector2, click: bool) -> bool:
 		owner.msg = ""
 		match hit[1]:
 			"train": owner.tr_sel = i
+			"binding": owner._open_binding()
+			"position": owner.tr_slot = i
+			"learn": owner._train_ok()
 			"branch":
 				owner.tr_up = true
 				owner.tr_ab = i
@@ -310,7 +313,7 @@ func _character() -> void:
 		if _row(r, "skill", i):
 			if sk == null:
 				_heading("%d번 빈 칸" % (i + 1), "액티브", fg, false)
-				_paragraph(right.position.x, 136, right.size.x, "기술 창(K)에서 배운 기술을 켠다. 최대 네 개까지 켤 수 있고, 끄더라도 배운 기술과 경지는 남는다.", soft)
+				_paragraph(right.position.x, 136, right.size.x, "기술 창(K)에서 배운 액티브 기술의 상세를 열고 전투 기술 장착을 고른다.", soft)
 			else:
 				_character_skill(sk)
 		var y := r.position.y + 15
@@ -456,7 +459,7 @@ func _effects(x: float, y: float, w: float, it: Dictionary, color: Color, mark :
 	return y
 
 
-## 작은 금빛 딱지(이름 옆 '1강' · '꺼짐'). 다음 x
+## 작은 금빛 딱지(이름 옆 '1강' · '미장착'). 다음 x
 func _tag(x: float, y: float, s: String, color: Color) -> float:
 	var w := _width(s) + 14
 	ui.draw_rect(Rect2(x, y - 13, w, 18), base.lerp(color, 0.16))
@@ -860,7 +863,7 @@ func _cell(s: Dictionary, i: int) -> void:
 		name_col = mint
 	elif not owned:
 		name_col = soft
-	var key := 3 + Skills.on_list(m).find(id) if PartyUI.tr_toggles(m, o) and Skills.is_on(m, id) else 0
+	var key := 3 + Skills.bindings(m).find(id) if PartyUI.tr_toggles(m, o) and Skills.is_on(m, id) else 0
 	match String(s.kind):
 		"sig":
 			var rows := FightView.skill_rows(id)
@@ -966,10 +969,12 @@ func _skill_detail(o: Dictionary) -> void:
 	_heading(nm, "", fg if real else dim)
 	var tx := x + 64 + _width(nm, 20) + 10
 	var toggles := PartyUI.tr_toggles(m, o)
+	var slot := Skills.bindings(m).find(id) if toggles else -1
+	var equip_label := "위치 변경 · 해제" if slot >= 0 else "전투 기술 장착"
 	if t == "up":
 		tx = _tag(tx, 84, Skills.tier(lv), gold if lv > 0 else soft)
-	if toggles and not Skills.is_on(m, id):
-		tx = _tag(tx, 84, "꺼짐", soft)
+	if toggles:
+		tx = _tag(tx, 84, "%d번 장착 중" % (slot + 3) if slot >= 0 else "미장착", mint if slot >= 0 else soft)
 	if t == "pas" and Skills.has_pas(m, id):
 		_tag(tx, 84, "익힘", mint)
 	var sub := ""
@@ -997,7 +1002,7 @@ func _skill_detail(o: Dictionary) -> void:
 	else:
 		desc = "개편안 2의 기술로, 아직 게임에 넣지 않았다."
 	# 아래 강화 갈래가 들어갈 자리를 먼저 잡고, 설명은 남는 줄만큼
-	var need := 0.0
+	var need := 30.0 if toggles else 0.0
 	var next_up := t == "up" and Skills.DEFS.has(id) and Skills.main_of(id) != "" and lv < 3
 	if next_up:
 		var u: Array = Skills.DEFS[id].up[lv]
@@ -1006,7 +1011,7 @@ func _skill_detail(o: Dictionary) -> void:
 			need += 18 + PartyUI.wrap_text(font, u[k * 2 + 1], 10, w - 30).size() * 14 + 8
 	elif t != "up" and st != "done":
 		need += 56
-	need += Skills.level(m, id) * 34 if t == "up" else 0.0
+	need += (18 if next_up else lv * 34) if t == "up" and lv > 0 else 0
 	var lines := PartyUI.wrap_text(font, desc, 10, tw)
 	var room_lines := maxi(2, int((limit - need - 133 + 15) / 15))
 	var y := 133.0
@@ -1016,8 +1021,24 @@ func _skill_detail(o: Dictionary) -> void:
 			s = s.left(maxi(0, s.length() - 1)) + "…"
 		_text(x, y, s, fg if real else dim)
 		y += 15
+	var equip_focus := ui.tr_up and ui.tr_ab == -1
+	if toggles or (t == "new" and real and not next_up):
+		var enabled := not ui.read_only() and (toggles or st == "ok")
+		var r := Rect2(x, y, tw if y < reach_end else w, 24)
+		if enabled:
+			target(r, "binding" if toggles else "learn", 0)
+		FightView.draw_box(ui, r, jade if enabled else base, mint if enabled else edge, 1)
+		if equip_focus or (ui.tr_up and t == "new"):
+			ui._bracket(r, gold)
+		_text(r.get_center().x, y + 16, equip_label if toggles else "배우기", fg if enabled else dim, 1)
+		y += 29
 	if t == "up" and Skills.DEFS.has(id):
-		y = _chosen_ups(x, y + 7, tw if y < reach_end else w, id, limit)
+		if next_up and lv > 0:
+			var choices := Skills.up_lines(m, id).map(func(line): return line[0])
+			_text(x, y + 11, " · ".join(choices), soft)
+			y += 18
+		elif not next_up:
+			y = _chosen_ups(x, y + 7, tw if y < reach_end else w, id, limit)
 	if not cells.is_empty():   # 아래 소제목 줄은 범위 그림 밑에서
 		y = maxf(y, reach_end + 4)
 	if next_up:
@@ -1026,7 +1047,8 @@ func _skill_detail(o: Dictionary) -> void:
 		y += 22
 		var u: Array = Skills.DEFS[id].up[lv]
 		for k in 2:
-			var row := Rect2(x - 4, y, w + 8, 18 + PartyUI.wrap_text(font, u[k * 2 + 1], 10, w - 30).size() * 14 + 4)
+			var compact := y + (2 - k) * 40 > keys_top - 12
+			var row := Rect2(x - 4, y, w + 8, 18 + PartyUI.wrap_text(font, u[k * 2 + 1], 10, w - 30).size() * 14 + (0 if compact else 4))
 			if ui.tr_up and ui.tr_ab == k:
 				_select(row)
 			if ui.tr_up:
@@ -1035,7 +1057,7 @@ func _skill_detail(o: Dictionary) -> void:
 			ui.draw_rect(box, base.lerp(jade, 0.74) if not (ui.tr_up and ui.tr_ab == k) else room.pcol(2))
 			_text(box.get_center().x, y + 17, Skills.BRANCHES[k], fg, 1)
 			_text(x + 30, y + 17, u[k * 2], gold if ui.tr_up and ui.tr_ab == k else fg)
-			_paragraph(x + 30, y + 33, w - 30, u[k * 2 + 1], soft, 14)
+			_paragraph(x + 30, y + (30 if compact else 33), w - 30, u[k * 2 + 1], soft, 14)
 			y = row.end.y + 4
 	elif t != "up" and st != "done":
 		var cost := Skills.cost_of(m, o)
@@ -1043,15 +1065,17 @@ func _skill_detail(o: Dictionary) -> void:
 			_cost_rule(x, y + 14, w, "익히기" if t == "pas" else "배우기", cost)
 		if st != "ok" and c.why != "":
 			_paragraph(x, y + 40, w, c.why, loss if st != "soon" else dim)
-	elif st == "done" and t == "up" and lv >= 3:
-		_text(x, y + 14, "극의에 이르렀다.", soft)
+	if ui.tr_up and not next_up and not toggles and not (t == "new" and real):
+		ui._bracket(Rect2(x - 5, 57, w + 10, keys_top - 78), fg)
 	_battle_keys(keys_top, id)
-	if ui.tr_up:
+	if equip_focus:
+		primary = equip_label
+	elif ui.tr_up and st == "ok" and t == "up":
 		primary = "연마"
 	elif st == "ok":
 		primary = {"new": "배우기", "up": "연마 고르기", "pas": "익히기"}[t]
-	if toggles and not ui.tr_up:
-		secondary = [KEY_ENTER, "Enter", "끄기" if Skills.is_on(m, id) else "켜기"]
+	if not ui.tr_up:
+		secondary = [KEY_ENTER, "Enter", "상세"]
 
 
 ## 드는 것: [기호 이름, 이름과 수, 수만, 모자란가] 줄들. 깨달음 1 다음 재료(주재료 · 부재료 차례)
@@ -1092,18 +1116,53 @@ func _cost_rule(x: float, y: float, w: float, title: String, cost: Array) -> voi
 		cx += _width(p[col])
 
 
-## 전투 단축키 3~6: 켠 액티브 차례. 고른 기술의 칸은 밝게
+## 기술창 아래 네 칸은 현재 장착 상태만 보여 준다.
 func _battle_keys(y: float, id: String) -> void:
-	var x := right.position.x
 	var w := right.size.x
-	var on := Skills.on_list(m)
-	_rule(x, y, w, "전투 단축키  %d/%d" % [on.size(), Skills.ACTIVE_SLOTS], "기술을 꺼도 경지는 남는다.")
-	var bw := (w + 8 - 3 * 6) / 4.0
+	var keys := Skills.bindings(m)
+	_rule(right.position.x, y, w, "전투 기술  %d/%d" % [Skills.on_list(m).size(), Skills.ACTIVE_SLOTS])
+	_draw_positions(Vector2(right.position.x - 4, y + 12), w + 8, 38, keys, id, false)
+
+
+func _draw_positions(at: Vector2, w: float, h: float, keys: Array, id: String, dialog: bool) -> void:
+	var bw := (w - 6 * (Skills.ACTIVE_SLOTS - 1)) / Skills.ACTIVE_SLOTS
 	for i in Skills.ACTIVE_SLOTS:
-		var r := Rect2(roundf(x - 4 + i * (bw + 6)), y + 12, floorf(bw), 38)
-		var has := i < on.size()
-		var mine: bool = not ui.on_tab and has and on[i] == id
-		FightView.draw_box(ui, r, jade if mine else base, room.pcol(2) if mine else edge, 1)
-		FightView.draw_key(ui, Rect2(r.get_center().x - 9, r.position.y + 4, 18, 14), fg if mine else soft, str(3 + i), font, 9, ink)
-		var nm: String = Skills.DEFS[on[i]].name if has else "빈 칸"
-		_text(r.get_center().x, r.end.y - 5, nm, fg if has else dim, 1)
+		var r := Rect2(roundf(at.x + i * (bw + 6)), at.y, floorf(bw), h)
+		var skill: String = keys[i] if i < keys.size() else ""
+		var selected := ui.tr_slot == i if dialog else (not ui.on_tab and skill == id)
+		if dialog:
+			target(r, "position", i)
+		FightView.draw_box(ui, r, jade if selected else base, room.pcol(2) if selected else edge, 1)
+		if selected and dialog:
+			ui._bracket(r, gold)
+		_key(r.get_center().x - 9, r.position.y + (9 if dialog else 3), str(3 + i), gold if selected else soft)
+		var nm: String = Skills.DEFS[skill].name if skill != "" else "빈 칸"
+		_text(r.get_center().x, r.end.y - (10 if dialog else 5), nm, fg if skill != "" else dim, 1)
+
+
+func binding_dialog() -> void:
+	targets.clear()
+	ui.draw_rect(Rect2(Vector2.ZERO, ui._vs()), Color(ink, 0.78))
+	var id: String = ui._tr_slots()[ui.tr_sel].o.id
+	var keys := Skills.bindings(m)
+	var prev := keys.find(id)
+	var slot := ui.tr_slot
+	var other: String = keys[slot] if slot < keys.size() else ""
+	var action := "장착"
+	var note := "%d번에 장착합니다." % (slot + 3)
+	if slot == prev:
+		action = "해제"
+		note = "현재 위치를 선택하면 장착이 해제됩니다."
+	elif other != "":
+		action = "교환" if prev >= 0 else "교체"
+		note = "%s%s 자리를 바꿉니다." % [Skills.DEFS[other].name, Bubbles.josa(Skills.DEFS[other].name, "과", "와")] if prev >= 0 else "%s 대신 장착합니다." % Skills.DEFS[other].name
+	elif prev >= 0:
+		action = "이동"
+		note = "%d번에서 %d번으로 옮깁니다." % [prev + 3, slot + 3]
+	var w := 416.0
+	var h := 126.0
+	var at := ui._reward_panel(w, h, "전투 기술", 7, false, Skills.DEFS[id].name + " 장착")
+	_text(at.x + w / 2, at.y + 24, "장착할 위치를 선택하세요.", fg, 1)
+	_draw_positions(at + Vector2(16, 36), w - 32, 54, keys, id, true)
+	_text(at.x + w / 2, at.y + 111, note, gold if slot == prev else soft, 1)
+	buttons(Rect2(at + Vector2(2, h), Vector2(w - 4, PartyUI.REWARD_FOOT - 2)), [[KEY_ESCAPE, "Esc", "취소"], [KEY_NONE, "← →", "선택"], [KEY_SPACE, "Space", action]])
