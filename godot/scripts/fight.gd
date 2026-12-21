@@ -39,7 +39,7 @@ extends RefCounted
 ##   kill_cd(첫 처치에 쿨타임 -) · deep(첫 기절은 한 턴 더) · two_stun(한 행동에 둘 이상 기절이면 회복) · open(시작 때 가장 가까운 요괴 기절) ·
 ##   first_move(첫 턴 이동 +) · ranged(쏜 피해 -) · last(한 번 체력 1로 버틴다) · sd(능력치 점 공격: 스킬 직접 피해 +)
 ## - 손오공 스킬(Skills · 손오공 스킬.html, 규칙은 M6 프로토타입 wn_*): u.sk(스킬 id → 고른 강화 글자 "A"·"AB"…) · u.pas(패시브 id).
-##   use(u, id, arg)가 액티브 열둘을 부른다(arg: skill_opts의 하나 — 방향 · 칸, 털 분신은 칸 배열). 쿨타임은 맞힌 것이 없어도 돈다(u.cds,
+##   use(u, id, arg)가 액티브 열둘을 부른다(arg: skill_opts의 하나 — 방향 · 칸, 분신술은 칸 배열). 쿨타임은 맞힌 것이 없어도 돈다(u.cds,
 ##   고유 기술은 u.cool).
 ##   먼저 밀고 때리기: 밀기·충돌·기절은 그때, 직접 피해와 요괴가 받는 충돌 피해는 Act.later에 모았다가 행동 끝(_flush)에.
 ##   특성 주체할 수 없는 힘(_force): 스킬에 맞고 밀리지도 부딪히지도 않은(keep도 아닌) 요괴는 1칸 밀린다 — 방향 스킬은 그 방향, 아니면 손오공 반대쪽 8방향.
@@ -804,7 +804,7 @@ func _aim_dir(t: Unit, f: Vector2i) -> Vector2i:
 	return f
 
 
-## 분신 o의 주인이 고른 털 분신 강화(레벨 lv)
+## 분신 o의 주인이 고른 분신술 강화(레벨 lv)
 func _owner_up(o: Unit, id: String, lv: int) -> String:
 	var w := by_id(o.owner) if o.is_clone() else o
 	return w.up(id, lv) if w != null else ""
@@ -1083,12 +1083,12 @@ func skill_opts(u: Unit, id: String) -> Array:
 	return out
 
 
-## 털 분신: 한 번에 세울 분신 수(찌르기 -1, 분신 +1)
+## 분신술: 한 번에 세울 분신 수(찌르기 -1, 분신 +1)
 func hair_need(u: Unit) -> int:
 	return 2 - (1 if u.up("hair", 2) == "A" else 0) + (1 if u.up("hair", 3) == "A" else 0)
 
 
-## 겨눈 스킬이 닿는 칸(붉은 표시): arg는 skill_opts의 하나(털 분신은 고른 칸들)
+## 겨눈 스킬이 닿는 칸(붉은 표시): arg는 skill_opts의 하나(분신술은 고른 칸들)
 func skill_area(u: Unit, id: String, arg) -> Array:
 	match id:
 		Skills.SIG:
@@ -1187,7 +1187,7 @@ func skill_target(u: Unit, id: String, arg) -> Unit:
 	return null
 
 
-## 스킬을 쓴다(쿨타임은 맞힌 것이 없어도 돈다). arg: skill_opts의 하나(털 분신은 칸 배열)
+## 스킬을 쓴다(쿨타임은 맞힌 것이 없어도 돈다). arg: skill_opts의 하나(분신술은 칸 배열)
 func use(u: Unit, id: String, arg) -> bool:
 	if id == Skills.SIG:
 		return stretch(u, arg)
@@ -1320,7 +1320,7 @@ func _do_flurry(a: Act, e: Unit) -> void:
 			break
 
 
-## 털 분신: 고른 빈 칸마다 분신(손오공 최대 체력의 1/4, 다음 턴이 지나면 사라진다, 이번 차례에는 못 움직인다)
+## 분신술: 고른 빈 칸마다 분신(손오공 최대 체력의 1/4, 다음 턴이 지나면 사라진다, 이번 차례에는 못 움직인다)
 func _do_hair(a: Act, cs: Array) -> void:
 	events.append({"e": "strike", "u": a.u.id, "t": -1, "kind": "hair", "dir": a.u.face, "at": a.u.cell})
 	for c in cs:
@@ -1328,7 +1328,7 @@ func _do_hair(a: Act, cs: Array) -> void:
 			spawn_clone(a.u, c, true)
 
 
-## 털 분신 하나를 c에 세운다(acted: 이번 아군 차례에는 못 움직인다). plain: 다른 기술이 세운 분신(털 분신 강화의 오래 버티기를 받지 않는다)
+## 털 분신 하나를 c에 세운다(acted: 이번 아군 차례에는 못 움직인다). plain: 다른 기술이 세운 분신(분신술 강화의 오래 버티기를 받지 않는다)
 func spawn_clone(w: Unit, c: Vector2i, acted := true, plain := false) -> Unit:
 	var k := Unit.new()
 	k.ally = true

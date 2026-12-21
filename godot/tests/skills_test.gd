@@ -180,29 +180,29 @@ func _actives() -> void:
 	f.use(f.hero(), "swing", center)
 	check("큰 원 바깥부터 · 깨진 균형 한 번씩", [f.units[1].cell.x, f.units[2].cell.x, f.units[1].hp, f.units[2].hp], [8,9,5,5])
 
-	# 털 분신
+	# 분신술
 	f = _fight(Vector2i(5, 4), [["grunt", Vector2i(9, 4)]], {"hair": ""})
-	check("털 분신: 둘을 세운다", f.use(f.hero(), "hair", [Vector2i(6, 4), Vector2i(5, 5)]), true)
+	check("분신술: 둘을 세운다", f.use(f.hero(), "hair", [Vector2i(6, 4), Vector2i(5, 5)]), true)
 	var cl: Array = f.allies().filter(func(u): return u.is_clone())
-	check("털 분신: 체력 7(30/4) · 이번 차례엔 못 움직임 · 2턴", [cl.size(), cl[0].hp, cl[0].acted, cl[0].life], [2, 7, true, 2])
+	check("분신술: 체력 7(30/4) · 이번 차례엔 못 움직임 · 2턴", [cl.size(), cl[0].hp, cl[0].acted, cl[0].life], [2, 7, true, 2])
 	f.end_player_turn()
-	check("털 분신: 요괴는 분신을 먼저 친다", cl[0].hp < 7 or cl[1].hp < 7, true)
-	check("털 분신: 다음 아군 차례에 움직일 수 있다(이동 2)", [cl[0].acted if cl[0].alive() else false, f.reach(cl[0]).values().max() if cl[0].alive() else 2], [false, 2])
+	check("분신술: 요괴는 분신을 먼저 친다", cl[0].hp < 7 or cl[1].hp < 7, true)
+	check("분신술: 다음 아군 차례에 움직일 수 있다(이동 2)", [cl[0].acted if cl[0].alive() else false, f.reach(cl[0]).values().max() if cl[0].alive() else 2], [false, 2])
 	f.wait(f.hero())
 	for k in cl:
 		if k.alive():
 			f.wait(k)
 	f.end_player_turn()
-	check("털 분신: 두 번째 아군 차례가 오기 전에 사라진다", cl.filter(func(k): return k.alive()).size(), 0)
+	check("분신술: 두 번째 아군 차례가 오기 전에 사라진다", cl.filter(func(k): return k.alive()).size(), 0)
 	f = _fight(Vector2i(5, 4), [["grunt", Vector2i(9, 4)]], {"hair": "AAA"})
-	check("털 분신 2A·3A: 2-1+1 = 둘, 1A 3턴", [f.hair_need(f.hero()), f.use(f.hero(), "hair", [Vector2i(6, 4)]), f.allies()[1].life], [2, true, 3])
+	check("분신술 2A·3A: 2-1+1 = 둘, 1A 3턴", [f.hair_need(f.hero()), f.use(f.hero(), "hair", [Vector2i(6, 4)]), f.allies()[1].life], [2, true, 3])
 	var k1: Fight.Unit = f.allies()[1]
 	f.end_player_turn()
 	f.wait(f.hero())
 	var g: Fight.Unit = f.units[1]
 	if f.man(k1.cell, g.cell) != 1:
 		g.cell = k1.cell + Vector2i.RIGHT
-	check("털 분신 2A 찌르기: 피해 없이 1칸, 부딪히면 충돌은 그대로", [f.poke(k1, g), g.cell, g.hp], [true, k1.cell + Vector2i.RIGHT * 2, 3])
+	check("분신술 2A 찌르기: 피해 없이 1칸, 부딪히면 충돌은 그대로", [f.poke(k1, g), g.cell, g.hp], [true, k1.cell + Vector2i.RIGHT * 2, 3])
 
 	# 장대 내려꽂기
 	f = _fight(Vector2i(2, 4), [["dummy", Vector2i(6, 4)], ["dummy", Vector2i(7, 4)], ["dummy", Vector2i(3, 4)]], {"slam": ""}, [], 9)

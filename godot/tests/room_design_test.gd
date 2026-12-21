@@ -2979,7 +2979,7 @@ func _skill_view(room) -> void:
 	var sw := [fv.aim, fv.aim_arg == h.cell, fv.keys.caps.map(func(c): return c[0] + " " + c[1])]
 	_key(room, KEY_ESCAPE)
 	sw.append(fv.aim)
-	check("스킬 칸: 1 찌르기 · 2 고유 기술 · 3~5 켠 액티브(휘두르기 · 털 분신 · 바위 둔갑, 액티브 Lv1 쿨 3, 꺼 둔 여의봉 넘기기는 칸에도 전투 유닛에도 없다) · 6 빈 칸 → 3 휘두르기는 손오공 칸을 골라 둔 채 겨눔(Space 확정 · Esc 취소)",
+	check("스킬 칸: 1 찌르기 · 2 고유 기술 · 3~5 켠 액티브(휘두르기 · 분신술 · 바위 둔갑, 액티브 Lv1 쿨 3, 꺼 둔 여의봉 넘기기는 칸에도 전투 유닛에도 없다) · 6 빈 칸 → 3 휘두르기는 손오공 칸을 골라 둔 채 겨눔(Space 확정 · Esc 취소)",
 		[bar, sw], [[["poke", "stretch", "swing", "hair", "rock"], "휘두르기", "액티브", 1, 3, null, false], ["swing", true, ["Space 확정", "Esc 취소"], ""]])
 	var hp_rk: int = h.hp
 	_key(room, KEY_5)
@@ -2998,7 +2998,7 @@ func _skill_view(room) -> void:
 	_key(room, KEY_SPACE)
 	await _wait_idle(fv)
 	var cl: Array = f.allies().filter(func(u): return u.is_clone())
-	check("4 털 분신: 칸을 하나씩 고른다(Space 세우기) → 둘을 고르면 선다(분신 그림은 손오공 그림, 체력 1/4)",
+	check("4 분신술: 칸을 하나씩 고른다(Space 세우기) → 둘을 고르면 선다(분신 그림은 손오공 그림, 체력 1/4)",
 		[hair_aim, one, cl.size(), cl.all(func(k): return fv.arts.has(k.id) and fv.arts[k.id].hero_tex != null), cl[0].max_hp if cl.size() > 0 else 0],
 		[["hair", true, ["Space 세우기", "Esc 취소"]], [1, 1], 2, true, h.max_hp / 4])
 	t = 0.0

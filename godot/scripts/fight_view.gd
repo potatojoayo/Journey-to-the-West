@@ -26,7 +26,7 @@ extends Node2D
 ## - 액티브(3~6, Skills.DEFS의 aim): 방향 스킬(바늘 · 근두운 박치기)은 늘어나라 여의봉!처럼 방향을 고르고, 나머지는 칸을 고른다 —
 ##   고를 수 있는 칸에 작은 2번 귀퉁이, 고른 칸 4번 귀퉁이, 닿는 칸은 붉게, 손오공이 옮겨 갈 칸은 금빛 귀퉁이. 방향키는 그쪽 가장 가까운
 ##   고를 칸으로, 마우스는 그 칸으로, Space·클릭 확정. 자기 자리 스킬(휘두르기 · 발구르기 · 바위 둔갑)은 처음부터 손오공 칸을 골라 둔다.
-##   털 분신은 칸을 하나씩 고르고(금빛), 다 고르거나 고른 칸을 다시 누르면 세운다. 모션은 아직 없다(뛰기·던지기는 곧게 옮긴다)
+##   분신술은 칸을 하나씩 고르고(금빛), 다 고르거나 고른 칸을 다시 누르면 세운다. 모션은 아직 없다(뛰기·던지기는 곧게 옮긴다)
 ## - 털 분신: 손오공 그림을 옅게(FoeArt.hero_tex). 손오공이 행동하면 아직 안 움직인 분신 차례(조작 중인 분신에 금빛 귀퉁이):
 ##   방향키 2칸 · Space 대기 · 1 찌르기(2레벨 찌르기) · X 다음 아군 · E 남은 아군 모두 대기하고 턴 끝 · R 분신과 자리 바꾸기(2레벨 자리 바꾸기)
 ## - 발밑 표시: 기절 ★ · 젖음 · 추격 >> · 출혈(핏방울) · 화상(불꽃) · 찢어진 상처, 손오공은 바위 둔갑도. 바닥에 불바닥 · 꽂힌 봉 · 먹구름
@@ -151,7 +151,7 @@ const BAR_H := 64             # 스킬 칸 줄 높이(픽셀): 칸 44 + 키 16 +
 const BAR_UP := BAR_H + 8     # 전투 동안 알림 글을 이만큼 올린다(스킬 칸 위로)
 ## 스킬 칸(1 기본 공격 · 2 고유 기술 · 3번부터 배운 액티브). 설명은 두 줄, %d는 skill_info가 채운다
 ## 스킬 기호(7×7 도트): art/glyph/skill_icons.png(SKILL_ICON_ORDER 차례로 가로로 7칸씩, 회색 8단계 = 팔레트 번호, 투명 = 빈 도트).
-## 아직 없는 액티브(휘두르기 · 털 분신 · 장대 내려꽂기 · 발구르기, 기획서 1·2단계)의 기호도 미리 그려 둔다
+## 아직 없는 액티브(휘두르기 · 분신술 · 장대 내려꽂기 · 발구르기, 기획서 1·2단계)의 기호도 미리 그려 둔다
 const SKILL_ICONS_PNG := "res://art/glyph/skill_icons.png"
 const SKILL_ICON_ORDER := ["poke", "stretch", "swing", "clone", "plant", "stomp"]
 static var _skill_icons := {}
@@ -177,7 +177,7 @@ var aim := ""                  # "" · poke · wait(대기: 바라볼 쪽을 고
 var cur := -1                  # 지금 조작하는 아군 id(손오공 · 털 분신). me()
 var aim_opts: Array = []       # 겨눈 스킬이 고를 수 있는 것(방향 스킬은 방향, 아니면 칸: Fight.skill_opts)
 var aim_arg = null             # 칸을 고르는 스킬이 지금 고른 칸
-var aim_sel: Array = []        # 털 분신: 이미 고른 칸들
+var aim_sel: Array = []        # 분신술: 이미 고른 칸들
 var hero_at := NO              # 미리보기에서 손오공이 옮겨 갈 칸(Fight.preview_hero)
 var face0 := 0                 # 겨누기 전에 보던 쪽(스킬 겨눔을 취소하면 돌아간다. 대기 방향 고르기는 취소해도 고른 쪽 그대로)
 var aim_t := -1                # 찌르기가 맞힐 요괴 id(겨눈 쪽에 붙은 요괴, 없으면 -1)
@@ -1865,7 +1865,7 @@ func _toggle_poke() -> void:
 		return
 	var h := me()
 	if h.is_clone() and fight._owner_up(h, "hair", 2) != "A":
-		room.show_toast("털 분신은 찌르지 못한다(털 분신 2레벨 찌르기)")
+		room.show_toast("털 분신은 찌르지 못한다(분신술 2레벨 찌르기)")
 		return
 	if not fight.can_act(h):
 		room.show_toast("이제는 걷기만 한다(Space로 끝)" if h.extra > 0 else "이번 턴에는 더 못 친다")
@@ -1909,7 +1909,7 @@ func _toggle_stretch() -> void:
 
 func _confirm() -> void:
 	var h := me()
-	if aim == "hair":   # 털 분신: 칸을 하나씩 고른다. 다 골랐거나(고를 칸이 모자라도) 고른 칸을 다시 누르면 세운다
+	if aim == "hair":   # 분신술: 칸을 하나씩 고른다. 다 골랐거나(고를 칸이 모자라도) 고른 칸을 다시 누르면 세운다
 		var cs := aim_sel.duplicate()
 		var again := cs.has(aim_arg)
 		if not again:
