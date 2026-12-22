@@ -2027,10 +2027,7 @@ func _confirm() -> void:
 				_after_act()
 			return
 		aim_sel = cs
-		for c in aim_opts:   # 다음 칸으로
-			if not aim_sel.has(c):
-				_set_pick("hair", c)
-				break
+		_refresh()   # 선택 표시만 갱신하고 같은 칸에서 다음 위치를 고른다.
 		return
 	if aim != "" and aim not in ["poke", "wait"]:
 		var arg = aim_dir if is_dir_aim(aim) else aim_arg
@@ -2967,7 +2964,7 @@ class Marks extends Node2D:
 						if c != v.aim_arg and not v.aim_sel.has(c) and not friendly.has(c):
 							_corners(c, 2, 4.0, 6.0)
 				for c in v.aim_sel:
-					_corners(c, 7, 8.0, 0.0)
+					_corners(c, 7, 8.0, 4.0 if c == v.aim_arg else 0.0)
 				if v.aim_arg != null:
 					_corners(v.aim_arg, 4, 8.0, 0.0)
 			var t: Fight.Unit = f.by_id(v.aim_t) if v.aim == "poke" else (f.skill_target(h, v.aim, v.aim_dir if dir_aim else v.aim_arg) if v.aim_arg != null or dir_aim else null)

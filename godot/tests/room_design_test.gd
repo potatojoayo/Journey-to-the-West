@@ -3037,9 +3037,16 @@ func _skill_view(room) -> void:
 		[rk, h.hp == hp_rk, h.rock, int(h.cds.rock), sb.slot(4).left], [[true, 4, true], true, false, 3, 3])
 	_key(room, KEY_4)
 	var hair_aim := [fv.aim, fv.aim_opts.size() > 1, fv.keys.caps.map(func(c): return c[0] + " " + c[1])]
+	var first_pick: Vector2i = fv.aim_arg
 	_key(room, KEY_SPACE)
 	var one := [fv.aim_sel.size(), f.allies().size()]
-	_key(room, KEY_SPACE)
+	check("분신술 첫 칸 선택 후 커서 유지", [fv.aim_arg, fv.aim_sel], [first_pick, [first_pick]])
+	for key in [KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_DOWN]:
+		_key(room, key)
+		if fv.aim_arg != first_pick:
+			break
+	check("분신술 방향키로 두 번째 칸 이동", fv.aim_arg != first_pick, true)
+	_key(room, KEY_ENTER)
 	await _wait_idle(fv)
 	var cl: Array = f.allies().filter(func(u): return u.is_clone())
 	check("4 분신술: 칸을 하나씩 고른다(Space 세우기) → 둘을 고르면 선다(분신 그림은 손오공 그림, 체력 1/6)",
