@@ -28,7 +28,7 @@ func press_action(key: Key = KEY_SPACE) -> void:
 	e.keycode = key
 	room._unhandled_input(e)
 
-func approach() -> void:
+func approach(skip := false) -> void:
 	check(room.entering_lair() and room.action_hint() == "", "자동 이동 시작")
 	press_action(KEY_ESCAPE)
 	press_action(KEY_TAB)
@@ -37,9 +37,16 @@ func approach() -> void:
 	while room.fight_view == null:
 		await physics_frame
 	check(room.player_cell == room.Lair.START and room.fight_view.fight.hero().cell == room.Lair.START, "중앙 착지 후 개전")
-	room.fight_view.intro_skip = true
-	while room.fight_view.busy:
+	var view: FightView = room.fight_view
+	view.intro_skip = skip
+	var steady := true
+	while view.busy:
+		for enemy in view.fight.foes():
+			var art = view.arts.get(enemy.id)
+			if art == null or not art.sprite.is_visible_in_tree() or art.drop != 0.0 or art.position != room.foot(enemy.cell) or room.lair.guard.get(enemy.cell) != enemy.kind:
+				steady = false
 		await process_frame
+	check(steady, "굴 전투 시작 내내 보스와 졸개가 원래 자리에 서 있다")
 
 func run() -> void:
 	room = load("res://scenes/room_design.tscn").instantiate()
@@ -63,8 +70,9 @@ func run() -> void:
 		var before := [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins]
 		check(room.action_hint().contains("전투"), "입구 전투 예고")
 		await capture("gate"+str(3 if op == room.boss_pos else room.room_lair[op].site))
-		check(room.hint_direction() == Vector2i.UP, "입구 이동 화살표")
 		room._start_hop(Vector2i.UP)
+		check(room.lair == null and room.player_cell == outside, "방향키만으로 입장하지 않는다")
+		press_action()
 		var site: int = room.lair.site
 		print("굴 ", site)
 		await capture("room"+str(site))
@@ -76,8 +84,8 @@ func run() -> void:
 		check(room.lair == null and room.player_cell == outside and room.party[0].hp == hero_hp-3, "도망")
 		check(before == [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins], "바깥 상태 유지")
 		room.facing = 1
-		room._start_hop(Vector2i.UP)
-		await approach()
+		press_action(KEY_ENTER)
+		await approach(true)
 		var v: FightView = room.fight_view
 		var f: Fight = v.fight
 		var boss: Fight.Unit = f.units[1]
@@ -170,9 +178,11 @@ func run() -> void:
 		room.facing = 1
 		press_action()
 		check(room.lair.cleared and room.lair.claimed and room.lair.chest_taken,"재방문")
-		check(room.action_hint() == "굴 나가기" and room.hint_direction() == Vector2i.DOWN, "재방문 출구 안내")
+		check(room.action_hint() == "굴 나가기", "재방문 출구 안내")
 		await capture("exit"+str(site))
 		room._start_hop(Vector2i.DOWN)
+		check(room.lair != null and room.player_cell == room.Lair.ENTRY, "방향키만으로 나가지 않는다")
+		press_action(KEY_SPACE if site == 0 else KEY_KP_ENTER)
 		check(room.lair == null and room.player_cell == outside, "계단 귀환")
 		room.party[0].hp = Items.max_hp(room.party[0])
 		await process_frame

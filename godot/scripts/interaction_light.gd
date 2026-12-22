@@ -2,7 +2,7 @@ extends Node2D
 ## 상호작용할 수 있는 물건에만 더하기 합성으로 빛을 얹는다. 탐색 어둠(z 5) 아래.
 const Lair := preload("res://scripts/lair.gd")
 const COLORS := {
-	"chest": Color("ffbf42"), "box": Color("ffeac2"), "gather": Color("bdff75"),
+	"chest": Color("ffbf42"), "box": Color("ffeac2"), "gather": Color("c699ff"),
 	"forge": Color("ff7025"), "wis": Color("ffb858"), "spring": Color("57ffeb"), "exit": Color("ffefc9")
 }
 var room
@@ -83,7 +83,8 @@ func _mark(c: Vector2i, kind: String) -> void:
 		return
 	var dist := Vector2(room.player_cell).distance_to(Vector2(c))
 	var focus: bool = room.player_cell == c if kind == "exit" else room.player_cell + room.DIRS[room.facing] == c
-	var intensity := 0.54 + 0.46 * (1.0 - smoothstep(1.0, 4.0, dist))
+	var far_alpha := 0.88 if kind == "gather" else 0.54
+	var intensity := lerpf(1.0, far_alpha, smoothstep(1.0, 4.0, dist))
 	if not active.has(c) or active[c].kind != kind:
 		active[c] = {"kind":kind, "alpha":0.0, "target":0.0}
 	active[c].target = 1.22 if focus else intensity
@@ -113,7 +114,16 @@ func _draw() -> void:
 		if hot:
 			a *= 1.0 + 0.13 * sin(t * 12) + 0.06 * sin(t * 23)
 		_light(p, Vector2.ONE * (26 if small else 39), tint, a * (0.24 if small else 0.32))
-		if kind == "chest" or small:
+		if kind == "gather":
+			# 풀숲 위에 떠 있는 별빛은 반짝임 사이에도 사라지지 않는다.
+			var pulse := 0.5 + 0.5 * sin(t * 3.4)
+			var star := p - Vector2(0, 25 + 2 * sin(t * 2.1))
+			_light(p + Vector2(0, 8), Vector2(24, 6), tint, a * 0.72)
+			_light(p - Vector2(0, 11), Vector2(10, 32), tint, a * 0.42)
+			_light(star, Vector2.ONE * (13 + pulse * 5), tint, a * 0.95)
+			_light(star, Vector2(7 + pulse * 5, 1.8), Color.WHITE, a * 1.55)
+			_light(star, Vector2(1.8, 10 + pulse * 6), Color.WHITE, a * 1.55)
+		elif kind == "chest" or small:
 			_light(p + Vector2(0, 2), Vector2(13 if small else 19, 4), tint, a * (0.36 if small else 0.58))
 		elif hot or kind == "spring":
 			_light(p - Vector2(0, 6), Vector2(13, 9), tint, a * 0.9)
@@ -126,7 +136,7 @@ func _draw() -> void:
 			var strength := maxf(0.0, a - (0.46 if i >= 3 else 0.0)) * sin(PI * u)
 			_light(point, Vector2.ONE * 4.6, tint, strength * 0.68)
 			_light(point, Vector2.ONE * 1.9, tint.lightened(0.5), strength * 1.6)
-		if not hot:
+		if not hot and kind != "gather":
 			var flash := maxf(0.0, 1.0 - absf(fposmod(t, 3.8) - 1.9) * 3.0)
 			var tip := p + Vector2(6, -6 if small else -10)
 			_light(tip, Vector2(9, 1.8), Color.WHITE, flash * a)

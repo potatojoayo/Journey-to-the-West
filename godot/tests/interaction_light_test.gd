@@ -40,6 +40,8 @@ func run() -> void:
 			room.player_cell = c + Vector2i.DOWN * 5
 			fx._process(1.0)
 			var far: float = fx.active[c].alpha
+			if kind == "gather":
+				check(far >= 0.85, "멀리서도 채집물의 별빛 유지")
 			room.player_cell = c + Vector2i.DOWN
 			room.facing = room.DIRS.find(Vector2i.UP)
 			fx._process(1.0)
@@ -48,7 +50,7 @@ func run() -> void:
 			match kind:
 				"chest": room.room_todo.erase(p)
 				"box": room.box_open[room._box_key(c)] = true
-				"gather": room.gathered[p] = true
+				"gather": room.open_front()
 			fx._process(0.1)
 			check(fx.active[c].alpha > 0.0 and fx.active[c].alpha < near and fx.active[c].target == 0.0, kind + " 사용 뒤 감쇠")
 			fx._process(1.0)

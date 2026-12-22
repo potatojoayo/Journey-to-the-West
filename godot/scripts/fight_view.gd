@@ -50,7 +50,7 @@ const STOP_BUMP := 0.04         # 밀려 부딪힐 때
 const KICK_T := 0.12            # 화면 툭이 돌아오는 시간
 ## 전투 시작 장면(_intro, 2초 남짓. Space·Enter·Esc·클릭이면 건너뛰고, 방향키는 장면을 끊지 않는다): ① 번쩍 · 머리 위 큰 '!' · 화면 툭 · 멈칫 → ② 위아래 검은 띠가 들어오고
 ## 손오공에게서 칸 물결이 퍼진다(판 끝을 넘어 RING_OUT걸음 더 가며 옅어져 사라진다) → ③ 이름 띠(요괴 수 · 이름)가 오른쪽에서 들어와 읽히고 왼쪽으로 빠진다 →
-## ④ 요괴가 하나씩 높이서 떨어져 쿵(먼지 · 화면 툭, 정예는 멈칫까지) → ⑤ 띠가 걷히고 스킬 칸·키 칸이 아래에서 올라온다
+## ④ 필드에서만 요괴가 하나씩 높이서 떨어져 쿵(먼지 · 화면 툭, 정예는 멈칫까지) → ⑤ 띠가 걷히고 스킬 칸·키 칸이 아래에서 올라온다
 const INTRO_BARS := 40.0        # 위아래 검은 띠 높이(픽셀). 안쪽 가장자리에 회색 선
 const INTRO_FLASH_T := 0.16     # 번쩍이 사그라드는 시간(진짜 시간: 멈칫 동안에도 사그라든다)
 const INTRO_STOP := 0.1         # 조우 순간 멈칫
@@ -193,7 +193,7 @@ var shine: Shine               # 더하기 빛(섬광·불티 빛무리·여의�
 var word_layer: Words          # 떠오르는 글('부딪힘!')
 var _dying := {}               # 보여 주는 중인 사건들에서 쓰러질 쪽 id(닿는 순간 세기를 정하려고)
 var _evs: Array = []            # 지금 보여 주는 일(_play)
-var _done := {}                # 그 가운데 이미 보인 피해 사건 번호(닿거나 부딪힌 순간에 앞당겨 보인 것)
+var _done := {}                # 닿거나 칸을 밟은 순간에 앞당겨 보인 사건 번호
 var _at := 0                   # 지금 보여 주는 사건 번호
 var _struck := {}              # 이 행동에서 이미 타격감(닿음·부딪힘)을 보인 쪽 id: 그 뒤 피해 사건은 숫자·깜빡임만
 var hover := NO
@@ -319,18 +319,24 @@ func _intro() -> void:
 	keys.layout()
 	var foes := fight.foes()
 	var elite := foes.any(func(u): return u.elite)
-	# ① 조우 순간: 번쩍 · 머리 위 큰 '!' · 화면 툭 · 멈칫
-	intro_fx.flash = 1.0
+	# 굴에서는 전투 직전까지 같은 칸에 있던 요괴를 첫 프레임부터 이어 그린다.
+	var in_lair: bool = room.lair != null and fight.map == room.lair
 	intro_fx.elite = elite
 	intro_fx.title = "정예 요괴가 나타났다!" if elite else "요괴 %d마리가 나타났다!" % foes.size()
 	if foes[0].kind in Fight.BOSSES:
 		intro_fx.title = foes[0].name
 	intro_fx.sub = foe_names(foes)
-	_itw(intro_fx, "flash", 0.0, INTRO_FLASH_T).set_ease(Tween.EASE_OUT)
-	_intro_tw[-1].set_ignore_time_scale(true)
-	top.bang = INTRO_BANG_T
-	_kick(Vector2.DOWN, 3.0)
-	await _hit_stop(INTRO_STOP)
+	if in_lair:
+		for u in foes:
+			_foe_art(u)
+	else:
+		# ① 필드 기습: 번쩍 · 머리 위 큰 '!' · 화면 툭 · 멈칫
+		intro_fx.flash = 1.0
+		_itw(intro_fx, "flash", 0.0, INTRO_FLASH_T).set_ease(Tween.EASE_OUT)
+		_intro_tw[-1].set_ignore_time_scale(true)
+		top.bang = INTRO_BANG_T
+		_kick(Vector2.DOWN, 3.0)
+		await _hit_stop(INTRO_STOP)
 	# ② 위아래 검은 띠 · 손오공에게서 칸 물결
 	_itw(intro_fx, "bars", 1.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	ring = 0.0
@@ -344,20 +350,21 @@ func _intro() -> void:
 	_itw(intro_fx, "slide", -1.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_itw(intro_fx, "band", 0.0, 0.12).set_delay(0.04)
 	await _iwait(0.16)
-	# ④ 요괴가 하나씩 높이서 떨어져 쿵(먼지 · 화면 툭, 정예는 멈칫까지)
-	for u in foes:
-		var a := _foe_art(u)
-		a.drop = 1.0
-		_itw(a, "drop", 0.0, INTRO_DROP_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		await _iwait(INTRO_DROP_T)
-		if intro_skip:
-			continue
-		top.dust(room.foot(u.cell), u.elite)
-		_kick(Vector2.DOWN, 4.0 if u.elite else 2.0)
-		if u.elite:
-			await _hit_stop(0.06)
-		await _iwait(0.06)
-	await _iwait(0.15)
+	if not in_lair:
+		# ④ 요괴가 하나씩 높이서 떨어져 쿵(먼지 · 화면 툭, 정예는 멈칫까지)
+		for u in foes:
+			var a := _foe_art(u)
+			a.drop = 1.0
+			_itw(a, "drop", 0.0, INTRO_DROP_T).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await _iwait(INTRO_DROP_T)
+			if intro_skip:
+				continue
+			top.dust(room.foot(u.cell), u.elite)
+			_kick(Vector2.DOWN, 4.0 if u.elite else 2.0)
+			if u.elite:
+				await _hit_stop(0.06)
+			await _iwait(0.06)
+		await _iwait(0.15)
 	# ⑤ 띠가 걷히고 스킬 칸·키 칸이 아래에서 올라온다
 	_itw(intro_fx, "bars", 0.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_itw(self, "ui_rise", 0.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -636,6 +643,8 @@ func _play(evs: Array) -> void:
 	for i in evs.size():
 		_at = i
 		var ev: Dictionary = evs[i]
+		if _done.has(i) and ev.get("step") != null:
+			continue
 		var u: Fight.Unit = fight.by_id(int(ev.get("u", -1)))
 		if String(ev.e) in ["roll", "orb", "pounce", "stomp", "boss_cast"] and arts.has(u.id):
 			arts[u.id].ab_on = false   # 기술을 쓰는 순간 발밑 준비 표시가 사라진다
@@ -643,7 +652,7 @@ func _play(evs: Array) -> void:
 			top.staff_in()   # 닿고 밀어낸 데까지 늘어났으면 서지 않고 곧바로 줄어든다(부딪힘·쓰러짐과 함께)
 		match String(ev.e):
 			"move":
-				await _walk_foe(u, ev.path)
+				await _walk_foe(u, ev.path, _floor_steps(evs, i + 1, u.id))
 			"strike":
 				await _strike(u, ev)
 			"slide":
@@ -1016,7 +1025,34 @@ func _shake(u: Fight.Unit) -> void:
 		arts[u.id].wobble = 0.2
 
 
-func _walk_foe(u: Fight.Unit, path: Array) -> void:
+## 규칙은 이동을 먼저 끝낸 뒤 사건을 넘긴다. 실제로 화상이 쌓이거나 젖음이 마른 칸만 이동에 맞춰 보여 준다.
+func _floor_steps(events: Array, start: int, uid: int) -> Dictionary:
+	var steps := {}
+	for i in range(start, events.size()):
+		var ev: Dictionary = events[i]
+		if ev.get("u") != uid:
+			break
+		if ev.e in ["pick", "sink"]:
+			continue
+		if ev.get("step") == null:
+			break
+		steps[ev.step] = ev
+		if start > 0:   # _play가 따로 재생하지 않도록 한다. 직접 걷기는 이동 사건 없이 0부터 시작한다.
+			_done[i] = true
+	return steps
+
+
+func _show_step(ev: Dictionary) -> void:
+	var head: Vector2 = room.foot(ev.step) + Vector2(0, -42 - UP)
+	if ev.e == "dry":
+		word_layer.add(head, "치익", "", 4)
+		return
+	word_layer.add(head, "화상 +%d" % ev.n, "", 7)
+	if arts.has(ev.u):
+		arts[ev.u].burn = ev.total
+
+
+func _walk_foe(u: Fight.Unit, path: Array, steps: Dictionary) -> void:
 	var a: FoeArt = arts.get(u.id)
 	if a == null:
 		return
@@ -1026,6 +1062,8 @@ func _walk_foe(u: Fight.Unit, path: Array) -> void:
 		a.deep = fight.deep_at(path[i])   # 물 밖으로 나오면 뛰는 동안 몸이 올라온다
 		await a.hop(room.foot(path[i - 1]), room.foot(path[i]))
 		a.cell = path[i]
+		if steps.has(a.cell):
+			_show_step(steps[a.cell])
 	await _wait(0.05)
 
 
@@ -1274,12 +1312,21 @@ func _lunge(s: Node2D, d: Vector2i, ev := {}) -> void:
 		await tw.finished
 
 
+## 밀림은 등속, 구르기는 가속이므로 칸에 도착할 시간을 각각 계산한다.
+func _slide_steps(tw: Tween, u: Fight.Unit, from: Vector2i, to: Vector2i, duration: float, rolling := false) -> void:
+	var steps := _floor_steps(_evs, _at + 1, u.id)
+	for c in steps:
+		var ratio := float(Fight.man(from, c)) / Fight.man(from, to)
+		tw.parallel().tween_callback(_show_step.bind(steps[c])).set_delay(duration * (sqrt(ratio) if rolling else ratio))
+
+
 func _slide(u: Fight.Unit, from: Vector2i, to: Vector2i) -> void:
 	var n := Fight.man(from, to)
 	if u.ally and not u.is_clone():
 		top.motion.flight = "slide"
 		var tw := create_tween()
 		tw.tween_property(room.player, "position", room.foot(to), SLIDE_T * n)
+		_slide_steps(tw, u, from, to, SLIDE_T * n)
 		await tw.finished
 		top.motion.flight = ""
 		room.place_player(to)
@@ -1289,6 +1336,7 @@ func _slide(u: Fight.Unit, from: Vector2i, to: Vector2i) -> void:
 		return
 	var tw2 := create_tween()
 	tw2.tween_property(a, "position", room.foot(to), SLIDE_T * n)
+	_slide_steps(tw2, u, from, to, SLIDE_T * n)
 	if top.staff_on:
 		top.staff_follow(_staff_reach(top.staff_from, to), SLIDE_T * n)
 	await tw2.finished
@@ -1310,6 +1358,7 @@ func _roll(u: Fight.Unit, ev: Dictionary) -> void:
 	a.wobble = ROLL_T * n + 0.05
 	var tw := create_tween()
 	tw.tween_property(a, "position", room.foot(ev.to), ROLL_T * n).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_slide_steps(tw, u, ev.from, ev.to, ROLL_T * n, true)
 	await tw.finished
 	a.cell = ev.to
 	a.wobble = 0.0
@@ -1478,10 +1527,14 @@ func _hero_fall(c: Vector2i) -> void:
 
 
 # ---------- 손오공 걷기 ----------
-func _hero_walk(path: Array) -> void:
+func _hero_walk(path: Array, steps: Dictionary) -> void:
 	for c in path:
 		room._start_hop(c - room.player_cell)
-		while room.hop_t >= 0.0 or room.land_t > 0.0:
+		while room.hop_t >= 0.0:
+			await get_tree().process_frame
+		if steps.has(c):
+			_show_step(steps[c])
+		while room.land_t > 0.0:
 			await get_tree().process_frame
 
 
@@ -1870,12 +1923,16 @@ func _move_hero(to: Vector2i) -> void:
 	var from := h.cell
 	busy = true
 	walking = true
-	fight.move_to(h, to)
+	if not fight.move_to(h, to):
+		walking = false
+		busy = false
+		return
+	var steps := _floor_steps(fight.events, 0, h.id)
 	_refresh()
 	if h.is_clone():
-		await _walk_foe(h, [from] + path)
+		await _walk_foe(h, [from] + path, steps)
 	else:
-		await _hero_walk(path)
+		await _hero_walk(path, steps)
 	_take_picks()
 	walking = false
 	busy = false
@@ -2878,6 +2935,22 @@ class Marks extends Node2D:
 			if v.aim == "flurry":
 				for c in f.preview_path:
 					cells[c] = true
+			# 분신을 세우거나 아군이 이동할 칸은 공격 범위와 구별한다.
+			var friendly := {}
+			var chosen := {}
+			if v.aim in ["hair", "ride", "swap", "rock"]:
+				for c in v.aim_opts:
+					if v.aim == "swap":
+						var target := f.unit_at(c)
+						if target == null or not target.ally:
+							continue
+					if c == v.aim_arg or v.aim_sel.has(c):
+						chosen[c] = true
+						cells.erase(c)
+					elif not cells.has(c):
+						friendly[c] = true
+				_area(friendly, RoomDesign.ix(3, 0.30), RoomDesign.ix(3))
+				_area(chosen, RoomDesign.ix(3, 0.55), RoomDesign.ix(3))
 			if v.aim == "vault":   # 넘길 수 있는 나머지 칸도 붉은 격자로 표시하고, 선택한 경로는 진하게 유지
 				var landings := {}
 				for c in v.aim_opts:
@@ -2891,7 +2964,7 @@ class Marks extends Node2D:
 			if not dir_aim:
 				if v.aim != "vault":
 					for c in v.aim_opts:
-						if c != v.aim_arg and not v.aim_sel.has(c):
+						if c != v.aim_arg and not v.aim_sel.has(c) and not friendly.has(c):
 							_corners(c, 2, 4.0, 6.0)
 				for c in v.aim_sel:
 					_corners(c, 7, 8.0, 0.0)

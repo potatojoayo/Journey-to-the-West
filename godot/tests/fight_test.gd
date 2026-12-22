@@ -426,6 +426,9 @@ func _ability_tests() -> void:
 	check("땅 구르기: 둘레를 한꺼번에 민다(손오공은 낭떠러지, 털 분신은 벽에 부딪혀 충돌 1)",
 		[_evs(f).has("stomp"), h.cell, h.hp, cl.cell, cl.max_hp - cl.hp, _evs(f).has("bump")], [true, Vector2i(4, 4), 15, Vector2i(2, 2), 1, true])
 
+	check("벽에 부딪힌 분신은 기절하지 않고 기절 연출도 없다",
+		[cl.stunned(), f.events.any(func(ev): return ev.e == "stun" and ev.u == cl.id)], [false, false])
+
 	# 무리에 여우 술사는 하나만
 	f = Fight.new(Board.new(), 7)
 	var foxes := 0

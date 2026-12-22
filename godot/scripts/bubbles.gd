@@ -99,6 +99,14 @@ func clear() -> void:
 	talks.clear()
 
 
+## 표시 대기 중인 줄도 포함하되 이미 사라진 묶음은 제외한다.
+func has_live_row(who: String, row: Array) -> bool:
+	for tk in talks:
+		if tk.who == who and tk.t < tk.queue[0].life:
+			return tk.queue[0].rows.has(row)
+	return false
+
+
 ## who가 지금 말하고 있거나 할 말의 줄들(글만, 순서대로 이어서. 테스트용)
 func lines_of(who: String) -> Array:
 	var out := []
@@ -137,9 +145,7 @@ func _draw() -> void:
 
 func _balloon(text: String, action: bool) -> void:
 	var font := get_theme_default_font()
-	var dir: Vector2i = room.hint_direction() if action else Vector2i.ZERO
-	var key_w := 34 if dir == Vector2i.ZERO else 16
-	var w := ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x) + 18 + (key_w if action else 0)
+	var w := ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x) + (52 if action else 18)
 	var head: Vector2 = (room.player.get_global_transform_with_canvas() * Vector2(0, -HEAD)).round()
 	var side := 1 if head.x + w + 30 < get_viewport_rect().size.x else -1
 	if room.lair != null and room.player_cell.x < room.Lair.START.x and head.x > w + 30:
@@ -165,13 +171,9 @@ func _balloon(text: String, action: bool) -> void:
 	for i in 4:
 		draw_rect(Rect2(head.x + side * (23 - i*2) - 1, y+16+i*2, 2, 8-i*2), edge)
 	if action:
-		FightView.draw_key(self, Rect2(x+5, y+5, key_w, 15), edge, "Space" if dir == Vector2i.ZERO else "", font, 9, ink, false, 1)
-		if dir != Vector2i.ZERO:
-			draw_rect(Rect2(x+12, y+8, 2, 8), ink)
-			for i in 4:
-				draw_rect(Rect2(x+12-i, y+11+dir.y*(3-i), 2+2*i, 1), ink)
+		FightView.draw_key(self, Rect2(x+5, y+5, 34, 15), edge, "Space", font, 9, ink, false, 1)
 	var base := roundf(y + (24 + font.get_ascent(FONT_SIZE) - font.get_descent(FONT_SIZE)) / 2.0)
-	draw_string(font, Vector2(x + (key_w + 11 if action else 9), base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, fg)
+	draw_string(font, Vector2(x + (45 if action else 9), base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, fg)
 
 
 func _process(delta: float) -> void:

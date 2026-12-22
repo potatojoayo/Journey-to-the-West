@@ -28,7 +28,7 @@ extends RefCounted
 ##   그 너머 칸에 내려서며 친다) · 땅 구르기(곰 문지기 stomp: 걸어간 뒤 둘레 8칸 아군을 모두 1칸 밀어낸다). 무엇을 어디에 쓸지는 예고하지 않고
 ##   쓸 수 있는지만 보인다(ab_cd 0). 싸움 첫 차례에는 쓰지 않고(AB_START), 쓰면 자기 차례 두 번을 쉰다(AB_CD). 기술을 쓴 차례에는 평소 공격을 하지 않는다.
 ##   기술 값이 평소 수보다 크고 AB_MIN 이상일 때만 쓴다. 무리에 여우 술사는 하나만
-## - 손오공은 충돌에 기절하지 않는다(충돌 피해는 받는다). 아래 변 낭떠러지로 밀리면 떨어져 지금 체력의 절반을 잃고 밀리기 전 칸에 다시 선다(털 분신은 요괴처럼 쓰러진다)
+## - 손오공과 분신은 충돌에 기절하지 않는다(충돌 피해는 받는다). 아래 변 낭떠러지로 밀리면 떨어져 지금 체력의 절반을 잃고 밀리기 전 칸에 다시 선다(털 분신은 요괴처럼 쓰러진다)
 ## - 추격(상태, 발밑에 붉은 >> 와 숫자): 제 차례에 아무도 못 친 요괴는 추격 +1, 추격 n이면 이동 +n. 턴마다 쌓일 수 있는 데까지만(chase_cap:
 ##   첫 턴 0 · 둘째 턴부터 1 · 넷째 턴부터 2, CHASE_AT).
 ##   치면 0으로, 피해를 받으면 모두 사라진다. 기절해 쉬거나 깊은 물에 있는 차례는 그대로. 원거리 요괴는 사거리에서 쏘고, 아군이 둘레 8칸에 붙어 있으면 못 쏘며 상하좌우로 붙은 아군만
@@ -2323,7 +2323,7 @@ func _crash(v: Unit, src: Unit, a: Act = null, bonus := 0) -> void:
 		a.later.append([v, n, false, true])
 	else:
 		_hit(v, n, false, true)
-	if not (v.ally and not v.is_clone()):
+	if not v.ally:
 		_stun(v, a.stun_n if a != null else 1)
 	if not v.ally and v.alive() and src != null and src.ally:
 		if a != null and a.rupture > 0 and not a.rup_done.has(v.id):
@@ -2452,16 +2452,16 @@ func _bleed(u: Unit, n: int, src: Unit = null) -> void:
 
 
 ## 화상 +n(아군이 걸면 기술-1만큼 더). 젖어 있으면 걸리지 않고 젖음만 마른다. 팔괘로 단련이면 걸리지 않는다
-func _burn(u: Unit, n: int, src_tech := 1) -> void:
+func _burn(u: Unit, n: int, src_tech := 1, step = null) -> void:
 	if not u.alive() or n <= 0 or u.rock or u.has_pas("furnace"):
 		return
 	if u.wet > 0:
 		u.wet = 0
-		events.append({"e": "dry", "u": u.id})
+		events.append({"e": "dry", "u": u.id, "step": step})
 		return
 	n += maxi(0, src_tech - 1)
 	u.burn += n
-	events.append({"e": "burn", "u": u.id, "n": n})
+	events.append({"e": "burn", "u": u.id, "n": n, "step": step, "total": u.burn})
 
 
 ## 차례가 시작될 때: 화상 · 출혈 차례로 쌓인 만큼 피해, 1씩 준다. 살아 있으면 true
@@ -2514,7 +2514,7 @@ func _enter(u: Unit, c: Vector2i, walk: bool) -> void:
 			return
 		u.seen[c] = true
 	if fire.has(c):
-		_burn(u, FIRE_BURN)
+		_burn(u, FIRE_BURN, 1, c)
 
 
 ## 불바닥을 깐다(물·깊은 물·설 수 없는 칸에는 붙지 않는다). 같은 칸이면 남은 턴을 갱신한다

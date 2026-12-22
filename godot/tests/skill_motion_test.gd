@@ -29,6 +29,7 @@ func _run() -> void:
 	for branch in ["AAA", "BBB"]:
 		await _exercise("swap", branch)
 		await _exercise("cloud", branch)
+	await _burn_steps()
 	print("FAILS ", failures)
 	quit(failures)
 
@@ -82,3 +83,52 @@ func _exercise(id: String, branch := "") -> void:
 	room.fight_view = null
 	v.queue_free()
 	await process_frame
+
+## 두 칸을 한 번에 걸어도 각 불바닥 위에서 한 번만 뜨고, 이동이 끝난 뒤 다시 뜨지 않는다.
+func _burn_steps() -> void:
+	var start := Lair.cell(45)
+	room.place_player(start)
+	var f := Fight.new(room.lair, 1)
+	var hero := f.add_unit(Fight.make_hero(30, 30, start))
+	var foe := f.add_unit(Fight.make_foe("grunt", Lair.cell(95)))
+	f.prepare_turn_one(hero)
+	for code in [55, 65, 75, 85, 95]:
+		f._set_fire(Lair.cell(code))
+	room._mount_fight(f, Lair.AREA)
+	var v := room.fight_view
+	v.intro_skip = true
+	while v.busy:
+		await process_frame
+	await v._move_hero(Lair.cell(65))
+	_check_words(v, "오공 연속 이동", [55, 65], ["화상 +1", "화상 +1"])
+	await v._move_hero(Lair.cell(55))
+	_check_words(v, "같은 턴에 밟은 칸 재방문", [], [])
+	v.busy = true
+	foe.wet = 1
+	f.events.clear()
+	f._walk_path(foe, [Lair.cell(85), Lair.cell(75)])
+	await v._play(f.events.duplicate())
+	_check_words(v, "젖은 요괴 이동", [85, 75], ["치익", "화상 +1"])
+	f.events.clear()
+	f._push(foe, Vector2i.RIGHT, 2, hero)
+	await v._play(f.events.duplicate())
+	_check_words(v, "요괴 두 칸 밀림", [85, 95], ["화상 +1", "화상 +1"])
+	var decoy := f.spawn_clone(hero, Lair.cell(65), false)
+	v._foe_art(decoy)
+	v.cur = decoy.id
+	await v._move_hero(Lair.cell(85))
+	_check_words(v, "분신 연속 이동", [75, 85], ["화상 +1", "화상 +1"])
+	room.fight_view = null
+	v.queue_free()
+	await process_frame
+
+
+func _check_words(v: FightView, label: String, cells: Array, expected: Array) -> void:
+	var words := v.word_layer.words
+	var ok := words.map(func(w): return w.s) == expected
+	for i in mini(cells.size(), words.size()):
+		ok = ok and words[i].p.x == room.foot(Lair.cell(cells[i])).x
+	if not ok:
+		failures += 1
+	print("OK " if ok else "FAIL ", label, " ", words)
+	words.clear()

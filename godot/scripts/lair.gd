@@ -151,7 +151,9 @@ func _draw() -> void:
 			var src := Rect2i((art % 8)*64,0,16,16)
 			if not portraits.has(art):
 				portraits[art] = PartyUI.paletted(tex,src,get_parent())
-			draw_texture_rect(portraits[art],Rect2(Vector2(c*32)+Vector2(0,-6),Vector2(32,32)),false)
+			# 전투용 FoeArt와 발 위치 및 원본 도트 기준점을 맞춘다.
+			var pos: Vector2 = get_parent().foot(c) - Vector2(16, 30 + FightView.UP)
+			draw_texture_rect(portraits[art], Rect2(pos, Vector2(32,32)), false)
 		_marker(cell(data.at[0]))
 
 var portraits := {}

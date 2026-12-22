@@ -745,7 +745,7 @@ func _run() -> void:
 		for q in fc:
 			for od4 in room.D4:
 				var n: Vector2i = q - od4
-				if not hit and room.walkable(n) and not fc.has(n) and not (kind == "cave" and q == fc[0] and od4 == Vector2i.UP):
+				if not hit and room.walkable(n) and not fc.has(n):
 					room.place_player(n)
 					room.touched = room.NO_CELL
 					room.toast_t = 0.0
@@ -2971,11 +2971,24 @@ func _inventory(room) -> void:
 	room.take_loot({"s": "h", "rar": "m", "ch": "", "name": "싸움 두건", "lines": ["h_move"]}, h.cell)
 	room.take_loot({"s": "w", "rar": "r", "ch": "", "name": "싸움 쇠테봉", "lines": ["w_atk"]}, h.cell)
 	var fg_during := [room.ui.mode, room.fight_gains.size(), room.bubbles.lines_of("lead").back()]
+	var old_mats: Dictionary = room.mats
+	room.mats = {}
+	for mat in Skills.MAINS + Skills.SUBS:
+		room.mats[mat] = 5
+	room.party[0].wis += 1
+	var hint := Bubbles.text_of(RoomDesign.learn_hint()[0])
+	room.take_loot({"mat":"stone"}, h.cell)
+	check("전투 중 재료의 기술 안내는 정산까지 미룬다", room.bubbles.lines_of("lead").count(hint), 0)
 	room.end_fight("won")
 	var has_coin := func() -> bool: return room.bubbles.lines_of("lead").any(func(l): return l.contains("엽전"))
 	var fg_end := [room.ui.mode, room.ui.gains.size(), room.ui.gain_title, room.gain_says.size() > 0, room.bag.size() - bag0, has_coin.call()]
 	_key(room, KEY_ESCAPE)
 	var fg_after := [room.ui.mode, room.gain_says.is_empty(), has_coin.call()]
+	var before_pickup: int = room.bubbles.lines_of("lead").count(hint)
+	room.take_loot({"mat":"iron"}, h.cell)
+	check("장비 창을 닫고 바로 재료를 주워도 기술 안내는 한 번", [before_pickup, room.bubbles.lines_of("lead").count(hint)], [1, 1])
+	room.mats = old_mats
+	room.party[0].wis -= 1
 	check("전투 중에 주운 장비는 말풍선만 · 끝나면 '전투에서 장비 2개를 얻었다' 상자 · 닫으면 엽전·경험치 말풍선(레벨업 고르기 창은 없다)",
 		[fg_during, fg_end, fg_after], [["", 2, "싸움 쇠테봉을 얻었다!"], ["gain", 2, "전투에서 장비 2개를 얻었다", true, 2, false], ["", true, true]])
 	room.bag = room.bag.filter(func(it): return not String(it.name).begins_with("싸움 "))
