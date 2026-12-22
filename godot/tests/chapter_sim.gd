@@ -337,7 +337,7 @@ func act(f:Fight,h:Fight.Unit)->String:
 				continue
 			if id=="stretch":
 				for d in Fight.D4:
-					if not f.stretch_hits(h,d).is_empty():
+					if f.stretch_target(h,d) != null:
 						opts.append([id,d])
 			elif id=="cloud":
 				if near<=5:

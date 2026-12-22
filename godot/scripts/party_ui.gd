@@ -122,7 +122,7 @@ var foe = null               # 요괴 정보: Fight.Unit
 var tr_sel := 0              # 기술창: 고른 칸(_tr_slots 차례: 고유 기술 · 조합표 열둘 · 패시브 열둘 · 조합표 밖 액티브)
 var tr_slot := -1            # 장착 창의 위치(0~3). 닫혀 있으면 -1
 var tr_up := false           # 기술창: 오른쪽 상세에 초점(연마할 때 방향키로 A · B 선택)
-var tr_ab := 0               # 상세 선택: -1 장착 · 0 A · 1 B
+var tr_ab := 0               # 상세 선택: -1 장착·배우기, 0~5 소성 A·B → 대성 A·B → 극의 A·B
 var foe_fight: Fight
 var reveal_left := 0.0
 var _tex := {}               # 얼굴 그림(팔레트 색으로 바꾼 것)
@@ -2056,12 +2056,17 @@ func _train_key(e: InputEventKey, d: Vector2i) -> void:
 		if d != Vector2i.ZERO:
 			var o: Dictionary = _tr_slots()[tr_sel].o
 			var m: Dictionary = room.party[mi]
-			if tr_toggles(m, o) and not read_only():
-				# -1은 장착 버튼, 0과 1은 연마 A·B
-				if Skills.level(m, o.id) < 3 and Skills.main_of(o.id) != "":
-					tr_ab = clampi(tr_ab + d.x + d.y, -1, 1)
-			else:
-				tr_ab = 0 if d.x < 0 or d.y < 0 else 1
+			if o.t != "pas" and Skills.main_of(o.id) != "":
+				var action: bool = not read_only() and o.id != Skills.SIG
+				if tr_ab < 0:
+					if d.y > 0:
+						tr_ab = 0
+				elif d.x != 0:
+					tr_ab = tr_ab - tr_ab % 2 + (1 if d.x > 0 else 0)
+				elif d.y < 0 and tr_ab < 2 and action:
+					tr_ab = -1
+				elif tr_ab + d.y * 2 in range(6):
+					tr_ab += d.y * 2
 			msg = ""
 		elif not e.echo:
 			match e.keycode:
@@ -2099,7 +2104,10 @@ func _train_key(e: InputEventKey, d: Vector2i) -> void:
 			_member(-1 if e.keycode == KEY_Q else 1)
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			tr_up = true
-			tr_ab = -1 if tr_toggles(room.party[mi], slots[tr_sel].o) and not read_only() else 0
+			var o: Dictionary = slots[tr_sel].o
+			tr_ab = 0
+			if o.t != "pas" and Skills.main_of(o.id) != "":
+				tr_ab = -1 if o.id != Skills.SIG and not read_only() else tree_default(room.party[mi], o.id)
 			msg = ""
 
 
@@ -2136,22 +2144,35 @@ func _confirm_binding() -> void:
 		room._refresh_hud()
 
 
-## 상세에서 선택한 동작을 확정한다.
+## 다음 연마의 A부터, 극의라면 실제로 배운 마지막 갈래부터 보여 준다.
+static func tree_default(m: Dictionary, id: String) -> int:
+	var lv := Skills.level(m, id)
+	return lv * 2 if lv < 3 else (5 if Skills.up(m, id, 3) == "B" else 4)
+
+
 func _train_ok() -> void:
-	if tr_up and tr_ab == -1:
-		_open_binding()
-		return
 	if read_only():
 		msg = "전투 중에는 볼 수만 있다"
 		return
 	var m: Dictionary = room.party[mi]
 	var o: Dictionary = _tr_slots()[tr_sel].o
+	if o.t == "up":
+		if tr_ab == -1:
+			_open_binding()
+			return
+		var lv := Skills.level(m, o.id)
+		if tr_ab / 2 != lv:
+			msg = "이미 연마한 단계다" if tr_ab / 2 < lv else Skills.tier(lv + 1) + "부터 연마해야 한다"
+			return
+	elif o.t == "new" and tr_ab >= 0:
+		msg = "기술을 먼저 배워야 한다"
+		return
 	var c := Skills.check(m, room.mats, o)
 	if String(c.state) != "ok":
 		msg = c.why
 		return
 	msg = ""
-	_train_take(Skills.BRANCHES[tr_ab] if o.t == "up" else "")
+	_train_take(Skills.BRANCHES[tr_ab % 2] if o.t == "up" else "")
 
 
 func _train_take(pick: String) -> void:

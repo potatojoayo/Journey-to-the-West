@@ -1945,7 +1945,7 @@ func _gather_train(room) -> void:
 	nav += [room.ui.on_tab, sel_o.call().id, room.ui.mode]
 	check("기술창 이동: 이리오너라 ↓ 여의봉 넘기기 · 휘두르기 · 난타 · ↓ 패시브에서 가장 가까운 노려 찌르기 · ↑ 난타 · ↑↑↑↑ 고유 기술 · ↑ 그대로 · ← 책갈피 · → 고유 기술로",
 		nav, ["vault", "swing", "flurry", "aimpoke", "flurry", "stretch", false, false, true, false, "stretch", "train"])
-	# 연마 가지: 고유 기술에서 Space면 가지로(다음 경지 A에 커서) · → B · ↑↓도 · Esc 돌아가기 · 다시 Space → → Space면 소성 B
+	# 연마 가지: 고유 기술에서 Space면 가지로(다음 경지 A에 커서) · → B · ↑↓ 경지 이동 · Esc 돌아가기 · 다시 Space → → Space면 소성 B
 	m.wis = 1
 	room.mats = {"iron": 1}
 	_key(room, KEY_SPACE)
@@ -1956,6 +1956,10 @@ func _gather_train(room) -> void:
 	up.append(room.ui.tr_ab)
 	_key(room, KEY_S)
 	up.append(room.ui.tr_ab)
+	_key(room, KEY_DOWN)
+	_key(room, KEY_ENTER)
+	check("극의 미리보기에서 연마를 눌러도 재료를 쓰지 않는다", [room.ui.tr_ab, m.sk.stretch, m.wis, room.mats], [5, "", 1, {"iron":1}])
+	_key(room, KEY_UP)
 	_key(room, KEY_UP)
 	up += [room.ui.tr_ab, room.ui.tr_up]
 	_key(room, KEY_ESCAPE)
@@ -1964,8 +1968,8 @@ func _gather_train(room) -> void:
 	_key(room, KEY_D)
 	_key(room, KEY_SPACE)
 	up += [room.ui.tr_up, m.sk.stretch, int(m.wis), room.mats, room.ui.msg.begins_with("늘어나라 여의봉! 소성: ")]
-	check("연마 가지: Space로 들어가 A에 커서 · → B · ↑(W) A · ↓(S) B · ↑ A(가지에 머문다) · Esc는 가지만 나온다 · 다시 Space → Space면 소성 B(깨달음 1 + 현철 1)",
-		up, [true, 0, 1, 0, 1, 0, true, false, "train", false, "B", 0, {"iron": 0}, true])
+	check("연마 가지: Space로 들어가 A에 커서 · → B · ↑(W) 소성 B 유지 · ↓(S) 대성 B · ↑ 소성 B · Esc는 가지만 나온다 · 다시 Space → Space면 소성 B(깨달음 1 + 현철 1)",
+		up, [true, 0, 1, 1, 3, 1, true, false, "train", false, "B", 0, {"iron": 0}, true])
 	var tabs := []
 	_key(room, KEY_TAB)
 	tabs.append(room.ui.mode)
@@ -2752,8 +2756,8 @@ func _inventory(room) -> void:
 	sv_t.sk = {"stretch": "B", "swing": "ABA", "rock": "BA", "pull": ""}
 	for id in ["swing", "stretch", "rock"]:
 		sv_r.append(room.ui.status_view.reach(sv_t, id).size())
-	check("상태창: 아래 키 줄 왼쪽 칸 Esc · Tab, 오른쪽 칸 Space / Enter 상세 하나 · 조합표 칸을 누르면 고른다 · 주머니 줄을 누르면 고른다 / 범위 칸 수(휘두르기 8 · 여의봉 4 · 이리오너라 4 · 바위 0 → 큰 바퀴 24 · 굵은 봉 9 · 바위 8)",
-		[sv_keys, sv_r], [[true, true, true, true, 0, "train", 1, "bag"], [8, 4, 4, 0, 24, 9, 8]])
+	check("상태창: 아래 키 줄 왼쪽 칸 Esc · Tab, 오른쪽 칸 Space / Enter 상세 하나 · 조합표 칸을 누르면 고른다 · 주머니 줄을 누르면 고른다 / 범위 칸 수(휘두르기 8 · 여의봉 4 · 이리오너라 4 · 바위 0 → 큰 바퀴 24 · 천근봉 4 · 바위 8)",
+		[sv_keys, sv_r], [[true, true, true, true, 0, "train", 1, "bag"], [8, 4, 4, 0, 24, 4, 8]])
 	# 주머니 창 소모품도 쓸 동료를 고른다: 체력이 가득한 동료는 건너뛰고, 고른 동료 하나만 낫는다 · 모두 못 쓰면 까닭만
 	room.bag.clear()
 	room.items.clear()

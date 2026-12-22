@@ -97,10 +97,24 @@ func _sig() -> void:
 	f.stretch(f.hero(), Vector2i.RIGHT)
 	check("늘리기 1A 늘어나라!: 봉 끝 7칸째(8, 4)", [g.cell, g.hp], [Vector2i(8, 4), 7])
 
-	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(2, 4)], ["dummy", Vector2i(3, 3)], ["dummy", Vector2i(2, 5)]], {"stretch": "B"}, [], 9)
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(5, 4)], ["dummy", Vector2i(3, 3)]], {"stretch": "B"}, [], 9)
+	var area := f.skill_area(f.hero(), "stretch", Vector2i.RIGHT)
 	f.stretch(f.hero(), Vector2i.RIGHT)
-	check("늘리기 1B 굵은 봉: 가운데 줄 + 대각선 앞에서 시작하는 옆 줄(바로 옆 (1,5)·(1,3) 칸은 아니다), 봉 끝 4칸째",
-		[f.units[1].cell, f.units[2].cell, f.units[3].cell, f.units[1].hp, f.units[2].hp], [Vector2i(5, 4), Vector2i(5, 3), Vector2i(5, 5), 7, 7])
+	check("천근봉은 일직선 4칸, 빈 땅에서는 기본 피해만", [area.size(), f.units[1].cell, f.units[1].hp, f.units[2].hp], [4, Vector2i(6, 4), 7, 9])
+
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(3, 4)]], {"stretch": "B"}, [], 9, Board.new(14, 9, [Vector2i(5, 4)]))
+	var preview := f.preview("stretch", Vector2i.RIGHT)
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("천근봉 벽 충돌은 직접 2 + 충돌 3", [preview[1].hp, f.units[1].hp, f.units[1].cell], [4, 4, Vector2i(4, 4)])
+
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(3, 4)], ["dummy", Vector2i(5, 4)]], {"stretch": "BA"}, [], 9)
+	preview = f.preview("stretch", Vector2i.RIGHT)
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("천근봉과 내장파열은 부딪힌 둘 다 충돌 3, 출혈 2", [preview[1].hp, preview[2].hp, f.units[1].hp, f.units[2].hp, f.units[1].bleed, f.units[2].bleed], [4, 6, 4, 6, 2, 2])
+
+	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(3, 4)], ["dummy", Vector2i(4, 4)], ["dummy", Vector2i(5, 4)]], {"stretch": "BAA"}, [], 12)
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("천근봉과 몰아붙이기는 연쇄 충돌마다 +2", [f.units[1].hp, f.units[2].hp, f.units[3].hp], [7, 6, 9])
 
 	f = _fight(Vector2i(1, 4), [["dummy", Vector2i(3, 4)], ["dummy", Vector2i(5, 4)]], {"stretch": "AA"}, [], 9)
 	f.stretch(f.hero(), Vector2i.RIGHT)

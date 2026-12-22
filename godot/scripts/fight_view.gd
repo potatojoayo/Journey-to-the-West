@@ -1759,7 +1759,10 @@ func skill_info(i: int) -> Dictionary:
 		"poke":
 			out.desc = String(s.desc) % (h.atk + h.f("dmg"))
 		"stretch":
-			out.desc = String(s.desc) % [Fight.STRETCH_LEN, fight.stretch_dmg(h), Fight.STRETCH_LEN + 1]
+			var length := fight.stretch_len(h)
+			out.desc = String(s.desc) % [length, fight.stretch_dmg(h), length + 1]
+			if h.up(Skills.SIG, 1) == "B":
+				out.desc = "일직선 %d칸, 충돌 피해 +2\n%d 피해, %d칸째까지 민다" % [length, fight.stretch_dmg(h), length + 1]
 			out.cd = fight.stretch_cd(h)
 			out.left = h.cool
 	return out

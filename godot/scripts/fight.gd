@@ -713,7 +713,7 @@ func _end(a: Act) -> void:
 	_act_done(u, again)
 
 
-## 늘어나라 여의봉!가 닿는 칸(나무·바위 앞에서 멈춘다). n: 사거리(없으면 늘어나라!·굵은 봉을 본 손오공의 사거리)
+## 늘어나라 여의봉!가 닿는 칸(나무·바위 앞에서 멈춘다). n: 사거리(기본 4칸)
 func stretch_line(from: Vector2i, d: Vector2i, n := STRETCH_LEN) -> Array:
 	var out := []
 	for i in range(1, n + 1):
@@ -724,14 +724,8 @@ func stretch_line(from: Vector2i, d: Vector2i, n := STRETCH_LEN) -> Array:
 	return out
 
 
-## 손오공의 늘어나라 여의봉! 사거리: 바탕 4, 늘어나라! +2, 굵은 봉 -1
 func stretch_len(u: Unit) -> int:
-	match u.up(Skills.SIG, 1):
-		"A":
-			return STRETCH_LEN + 2
-		"B":
-			return STRETCH_LEN - 1
-	return STRETCH_LEN
+	return STRETCH_LEN + (2 if u.up(Skills.SIG, 1) == "A" else 0)
 
 
 func stretch_ready(u: Unit) -> bool:
@@ -750,18 +744,6 @@ func _first_foe(cells: Array) -> Unit:
 		if o != null:
 			return null if o.ally else o
 	return null
-
-
-## 늘어나라 여의봉!이 맞힐 것들: 가운데 줄 + 굵은 봉이면 양옆 줄(손오공 대각선 앞 칸부터 같은 쪽으로)의 첫 요괴(털 분신이 앞에 있으면 분신이 막는다)
-func stretch_hits(u: Unit, d: Vector2i) -> Array:
-	var out := []
-	var n := stretch_len(u)
-	var lanes := [0, -1, 1] if u.up(Skills.SIG, 1) == "B" else [0]
-	for k in lanes:
-		var o := _first_foe(lane(u.cell, d, n, k))
-		if o != null and not out.has(o):
-			out.append(o)
-	return out
 
 
 ## from에서 d쪽 n칸 줄(옆으로 k칸 비킨 줄은 대각선 앞 칸부터). 나무·바위·꽂힌 봉·판 밖에서 멈추고, 유닛은 뚫고 지나간다
@@ -814,8 +796,8 @@ func _owner_up(o: Unit, id: String, lv: int) -> String:
 	return w.up(id, lv) if w != null else ""
 
 
-## 늘어나라 여의봉!: d쪽 일직선(4칸, 늘어나라! 6 · 굵은 봉 3)에서 처음 맞은 요괴에 2 피해, 봉 끝(사거리+1칸)까지 민다.
-## 굵은 봉이면 양옆 줄의 첫 요괴도. 내장파열(부딪힌 요괴 출혈 +2) · 정수리 깨기(기절한 요괴 +4) · 몰아붙이기 · 눌러 두기
+## 늘어나라 여의봉!: d쪽 일직선(4칸, 늘어나라! 6)에서 처음 맞은 요괴에 2 피해, 봉 끝(사거리+1칸)까지 민다.
+## 천근봉(충돌 피해 +2) · 내장파열(부딪힌 요괴 출혈 +2) · 정수리 깨기(기절한 요괴 +4) · 몰아붙이기 · 눌러 두기
 func stretch(u: Unit, d: Vector2i) -> bool:
 	if not stretch_ready(u) or not D4.has(d):
 		return false
@@ -824,24 +806,24 @@ func stretch(u: Unit, d: Vector2i) -> bool:
 	u.face = d
 	var L := stretch_len(u)
 	var line := stretch_line(u.cell, d, L)
-	var ts := stretch_hits(u, d)
-	var t: Unit = ts[0] if not ts.is_empty() and line.has(ts[0].cell) else null
+	var t := _first_foe(line)
+	if u.up(Skills.SIG, 1) == "B":
+		a.impact = 2
 	u.cool = stretch_cd(u)
 	events.append({"e": "strike", "u": u.id, "t": t.id if t != null else -1, "kind": "stretch", "dir": d, "len": line.size(), "at": t.cell if t != null else u.cell})
 	if u.up(Skills.SIG, 2) == "A":
 		a.rupture = 2
-	for o in ts:
-		var lead: int = (o.cell - u.cell).x * d.x + (o.cell - u.cell).y * d.y   # 봉 방향으로 떨어진 칸 수
-		var bonus := u.f("stretch_dmg") + (4 if u.up(Skills.SIG, 2) == "B" and was_stunned(a, o) else 0)
-		_strike(a, o, STRETCH_DMG, bonus)
-		a.keep[o.id] = true
-		var n := L + 1 - lead
+	if t != null:
+		var n := L + 1 - man(u.cell, t.cell)
+		var bonus := u.f("stretch_dmg") + (4 if u.up(Skills.SIG, 2) == "B" and was_stunned(a, t) else 0)
+		_strike(a, t, STRETCH_DMG, bonus)
+		a.keep[t.id] = true
 		if u.up(Skills.SIG, 3) == "A":
-			_move_line(a, o, d, n, false)
+			_move_line(a, t, d, n, false)
 		else:
-			_push(o, d, n, u, a)
+			_push(t, d, n, u, a)
 			if u.up(Skills.SIG, 3) == "B":
-				_stun(o)
+				_stun(t)
 	_end(a)
 	return true
 
@@ -1098,10 +1080,7 @@ func hair_need(u: Unit) -> int:
 func skill_area(u: Unit, id: String, arg) -> Array:
 	match id:
 		Skills.SIG:
-			var out := []
-			for k in ([0, -1, 1] if u.up(Skills.SIG, 1) == "B" else [0]):
-				out.append_array(lane(u.cell, arg, stretch_len(u), k))
-			return out
+			return stretch_line(u.cell, arg, stretch_len(u))
 		"needle":
 			return stretch_line(u.cell, arg, 6 if u.up("needle", 1) == "B" else 4)
 		"ram":
@@ -1188,8 +1167,7 @@ func skill_area(u: Unit, id: String, arg) -> Array:
 func skill_target(u: Unit, id: String, arg) -> Unit:
 	match id:
 		Skills.SIG:
-			var hs := stretch_hits(u, arg)
-			return hs[0] if not hs.is_empty() else null
+			return stretch_target(u, arg)
 		"ram":
 			return _fly_line(u, arg, 6).ram
 		"pull", "flurry", "throw", "swap", "fly", "bind":
