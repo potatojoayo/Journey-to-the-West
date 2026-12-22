@@ -102,10 +102,6 @@ func _width(s: String, size := 10) -> float:
 	return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
-func _small_width(s: String) -> float:
-	return UiFont.small().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.SMALL_PX).x
-
-
 func _paragraph(x: float, y: float, w: float, s: String, color: Color, step := 15) -> float:
 	for line in PartyUI.wrap_text(font, s, 10, w):
 		_text(x, y, line, color)
@@ -827,6 +823,23 @@ func _bag_gear(row: Array) -> void:
 const LINE_NAME := {"iron": "여의봉술", "stone": "칠십이변", "pill": "신통술"}
 
 
+## 패시브 조합표와 상세에서 함께 쓰는 7×7 기호. 숫자는 방 팔레트 번호.
+const PASSIVE_ICONS := {
+	"hardpoke": [".....7.","..2...7","4444.7.","7555574","2222.7.","..2...7",".....7."],
+	"aimpoke": ["..444..",".4...4.","4..7..4","4776774","4..7..4",".4...4.","..444.."],
+	"tangle": ["..4.7..","4.4.7.7",".44.77.","..474..",".77.44.","7.7.4.4","..7.4.."],
+	"iron": ["..444..",".44224.","4427222","4777772","4.2.2.2","2.444.2","..222.."],
+	"onehair": [".....47","....47.","...47..","..47.7.",".47....",".7...4.","7...444"],
+	"eyes": ["..7.7..",".77777.","7447447","7470747","7447447",".65556.","...6..."],
+	"return": ["..444..",".4...2.","444..2.",".4..22.","...2...","7555557","......."],
+	"hitrun": ["....44.","...474.","22.77..","..474..","2277.4.",".777777","..5555."],
+	"wound": ["6..4..4",".6.4.4.","..644..","...64..","..446..",".4.4.6.","4..4..6"],
+	"furnace": [".77777.","..555..",".77.77.","75.7.57","75.6.57",".77777.",".5...5."],
+	"momentum": [".33.33.","3433333","3334333",".34443.","..343..","...3...","......."],
+	"sage": ["...7...","7.747.7","7777777","7576757",".77777.",".5...5.",".77777."],
+}
+
+
 func _skills() -> void:
 	var x := left.position.x
 	var slots := ui._tr_slots()
@@ -890,78 +903,44 @@ func _cell(s: Dictionary, i: int) -> void:
 	match String(s.kind):
 		"sig":
 			var rows := FightView.skill_rows(id)
-			if not rows.is_empty():
-				PartyUI.icon(ui, r.position + Vector2(8, (r.size.y - rows.size() * 2) / 2.0), rows, 2, room)
-			_text(r.position.x + 34, r.position.y + 16, nm, fg)
+			PartyUI.icon(ui, (r.position + Vector2(8, (r.size.y - rows.size() * 3) / 2)).round(), rows, 3, room)
+			_small(r.position.x + 38, r.position.y + 15, nm, fg)
 			var lv := Skills.level(m, id)
-			var right_text := "연마" if st == "ok" else ""
-			var rx := r.end.x - 10
-			if right_text != "":
-				_text(rx, r.position.y + 16, right_text, gold, 2)
-				rx -= _width(right_text) + 8
-				_text(rx, r.position.y + 16, "·", soft, 2)
-				rx -= 14
-			_text(rx, r.position.y + 16, Skills.tier(lv), gold if lv > 0 else soft, 2)
-		"act":
-			var cx := r.get_center().x
-			_text(cx, r.position.y + roundf(r.size.y * 0.4), nm, name_col, 1)
-			var sub := ""
-			var sub_col := soft
-			if st == "soon":
-				sub = "준비 중"
-				sub_col = name_col
+			var label := Skills.tier(lv) + (" · 연마" if st == "ok" else "")
+			_small(r.end.x - 10, r.position.y + 15, label, gold if lv > 0 or st == "ok" else soft, 2)
+		"act", "pas":
+			var rows: Array = PASSIVE_ICONS[id] if t == "pas" else FightView.skill_rows(id)
+			var scale := 3 if r.size.y >= 33 else 2
+			var cx := roundf(r.get_center().x)
+			var at := Vector2(cx, r.position.y + (r.size.y - 10) / 2)
+			if not rows.is_empty():
+				var size := Vector2(rows[0].length(), rows.size()) * scale
+				var pos := (at - size / 2).round()
+				PartyUI.icon(ui, pos, rows, scale, room)
+				if not owned and not sel and st != "ok":
+					ui.draw_rect(Rect2(pos, size), Color(base, 0.35))
+			_small(cx, r.end.y - 3, nm, name_col, 1)
+			if t == "pas" and not owned:
+				var used := {}
+				var sx := r.position.x + 5
+				for k in Skills.cost_of(m, o):
+					used[k] = int(used.get(k, 0)) + 1
+					PartyUI.icon(ui, Vector2(sx, r.position.y + 5).round(), PartyUI.mat_rows(k), 1, room, 7, used[k] > int(room.mats.get(k, 0)))
+					sx += MAT_DOT + 1
+			elif key > 0:
+				_num(r.position.round() + Vector2(4, 4), key)
+			var rx := r.end.x - 5
+			if st == "ok":
+				var label := "익히기" if t == "pas" else ("연마" if owned else "배우기")
+				_small(rx, r.position.y + 12, label, gold if owned else mint, 2)
+			elif owned and t == "pas":
+				_small(rx, r.position.y + 12, "익힘", gold if Skills.PASSIVES[id].has("legend") else mint, 2)
 			elif owned:
-				var lv := Skills.level(m, id)
-				if st == "ok":
-					sub = "연마"
-					sub_col = gold
-				else:
-					sub = Skills.tier(lv)
-					sub_col = fg if lv > 0 else soft
-			elif st == "ok":
-				sub = "배우기"
-				sub_col = mint
+				_small(rx, r.position.y + 12, Skills.tier(Skills.level(m, id)), soft, 2)
+			elif st == "lock":
+				_small(rx, r.position.y + 12, "잠김", dim, 2)
 			elif st == "nowis":
-				sub = "깨달음 부족"
-				sub_col = loss.lerp(base, 0.3)
-			else:
-				sub = "재료 부족"
-				sub_col = loss.lerp(base, 0.3)
-			_small(cx, r.end.y - 7, sub, sub_col, 1)
-			if key > 0:
-				_num(Vector2(r.position.x + 4, r.end.y - 16), key)
-		"pas":   # 액티브 칸처럼 이름 밑에 한 줄: 익힌 것은 '익힘', 아니면 드는 재료 기호(모자란 것은 흐리게)와 상태
-			var cx := r.get_center().x
-			_text(cx, r.position.y + roundf(r.size.y * 0.4), nm, name_col, 1)
-			var sub := ""
-			var sub_col := soft
-			var cost: Array = []
-			if owned:
-				sub = "익힘"
-				sub_col = gold if Skills.PASSIVES[id].has("legend") else mint
-			else:
-				cost = Skills.cost_of(m, o)
-				if st == "soon":
-					sub = "준비 중"
-					sub_col = name_col
-				elif st == "ok":
-					sub = "익히기"
-					sub_col = mint
-				elif st == "nowis":
-					sub = "깨달음 부족"
-					sub_col = loss.lerp(base, 0.3)
-				else:
-					sub = "재료 부족"
-					sub_col = loss.lerp(base, 0.3)
-			var sy := r.end.y - 7
-			var icons_w := cost.size() * (MAT_DOT + 1) + (3 if not cost.is_empty() else 0)
-			var sx := roundf(cx - (icons_w + _small_width(sub)) / 2)
-			var used := {}
-			for k in cost:
-				used[k] = int(used.get(k, 0)) + 1
-				PartyUI.icon(ui, Vector2(sx, sy - MAT_DOT), PartyUI.mat_rows(k), 1, room, 7, used[k] > int(room.mats.get(k, 0)))
-				sx += MAT_DOT + 1
-			_small(sx + (3 if not cost.is_empty() else 0), sy, sub, sub_col)
+				PartyUI.icon(ui, Vector2(rx - 7, r.position.y + 5).round(), PartyUI.mat_rows("wis"), 1, room, 7, true)
 		_:   # 조합표 밖 액티브(이름 한 줄)
 			var cx := r.get_center().x
 			if key > 0:
@@ -1016,7 +995,7 @@ func _skill_detail(o: Dictionary) -> void:
 	var c := Skills.check(m, room.mats, o)
 	if o.t == "pas":
 		var known := Skills.has_pas(m, id)
-		_glyph(Vector2(x + 25, 86), PartyUI.mat_rows("wis"))
+		_glyph(Vector2(x + 25, 86), PASSIVE_ICONS[id])
 		_heading(PartyUI.tr_name(o), "", fg)
 		if known:
 			_tag(x + 74 + _width(PartyUI.tr_name(o), 20), 84, "익힘", mint)

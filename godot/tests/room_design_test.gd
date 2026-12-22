@@ -1673,6 +1673,12 @@ func _train_pas(room) -> void:
 	var m: Dictionary = room.party[0]
 	var keep := [(m.get("acts", []) as Array).duplicate(), m.get("wis", 0), room.mats.duplicate()]
 	room.ui.open_train(0)
+	var icons := {}
+	for recipe in Skills.PAS_COST:
+		var rows: Array = room.ui.status_view.PASSIVE_ICONS.get(recipe[0], [])
+		if rows.size() == 7 and rows.all(func(row): return row.length() == 7):
+			icons[str(rows)] = true
+	check("패시브마다 서로 다른 7×7 기호", icons.size(), Skills.PAS_COST.size())
 	var fits := func(ui: PartyUI) -> Array:
 		var foot := ui._vs().y - PartyUI.FOOT_FROM_BOTTOM
 		var sl := ui._tr_slots()
