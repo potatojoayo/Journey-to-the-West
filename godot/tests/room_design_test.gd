@@ -1381,17 +1381,19 @@ func _encounters(room) -> void:
 	var mat_n := 0
 	for k in Skills.MAINS:
 		mat_n += int(room.mats.get(k, 0))
-	check("레벨이 오르면 깨달음 +1(고르는 창은 뜨지 않고 말풍선이 바로) · 첫 승리 주재료는 마지막 요괴가 떨어뜨릴 것(끝날 때 그냥 받지 않는다)",
-		[room.ui.mode, int(m.wis), first_mat.has("mat") and Skills.MAINS.has(first_mat.get("mat", "")), mat_n, room.bubbles.lines_of("lead").size() > 0], ["", 1, true, 0, true])
+	check("승리창에 경험치·엽전·레벨업 표시, 바닥에 떨어질 재료는 획득에서 제외",
+		[room.ui.mode, int(m.wis), first_mat.has("mat"), mat_n, room.ui.result.materials, room.ui.result.levels, room.ui.result.xp, room.ui.result.coins, room.ui.result.healed],
+		["result", 1, true, 0, {}, 1, 30, room.coins - c0, 3])
+	var result_cell: Vector2i = room.player_cell
+	_key(room, KEY_RIGHT)
+	await process_frame
+	check("결과창은 직접 닫기 전까지 유지, 필드 이동·보상 말풍선 없음", [room.ui.mode, room.player_cell, room.bubbles.lines_of("lead")], ["result", result_cell, []])
+	_key(room, KEY_ENTER)
+	check("Enter로 결과창 닫기", room.ui.mode, "")
 	check("전투가 끝나면 파티·엽전 HUD·주머니 버튼과 알림 글 자리가 돌아온다", [room.party_hud.visible, room.bag_btn.visible, room.toast.offset_bottom], [true, true, -14.0])
 	check("이기면 경험치 30 → Lv 2(최대 체력 +3, 지금 체력 +3), 엽전 4~8, 첫 승리로 기습 종료",
 		[room.fight_view == null, m["lv"], m["xp"], m["max"], m["hp"], room.coins - c0 >= 4 and room.coins - c0 <= 8, room.enc_next == -1 and room.chapter_wins == 1],
 		[true, 2, 0, 33, hp_before + 3, true, true])
-	var bl: Array = room.bubbles.lines_of("lead")
-	check("이기면 대표 캐릭터가 말풍선 하나에 줄마다: 엽전과 경험치를 얻었다 · 레벨이 올랐다",
-		[bl.size() >= 2, bl[0], bl[1].begins_with("레벨이 올랐다! Lv 2"), room.bubbles.talks.size(), room.bubbles.talks[0].queue.size()], [true, "엽전 %d닢과 경험치 30을 얻었다!" % (room.coins - c0), true, 1, 1])
-	check("레벨업 말풍선의 깨달음 획득 문구 앞에 기술창과 같은 아이콘 표시",
-		room.bubbles.talks[0].queue[0].rows[1][0].back(), ["깨달음 +1", 7, true, "mat:wis"])
 	check("말풍선 조사: 받침이면 과·을, 아니면 와·를(끝이 숫자면 읽는 소리로)",
 		[Bubbles.josa("엽전 6닢", "과", "와"), Bubbles.josa("경험치 30", "을", "를"), Bubbles.josa("경험치 24", "을", "를"), Bubbles.josa("경험치 68", "을", "를"),
 		Bubbles.josa("두건", "을", "를"), Bubbles.josa("약초", "을", "를"), RoomDesign.got_parts("날쌘 두건", 4)[1]],
@@ -1602,6 +1604,9 @@ func _encounters(room) -> void:
 	var xp0: int = m["xp"]
 	var lv0: int = m["lv"]
 	room.end_fight("won")
+	check("정예 승리창", [room.ui.mode, room.ui.result.xp], ["result", 68])
+	_key(room, KEY_SPACE)
+	check("Space로 결과창 닫기", room.ui.mode, "")
 	for i in room.HUNT_WAIT:
 		room._landed()
 	check("정예도 1승. 4번째 승리 보상은 전투 시작 기준, 다음 무리부터 전역 2단계", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1, room.chapter_wins, room.chapter_stage(), room.yogi, room.shades().map(func(s): return s.pack.size())], [true, 3, 4, true, true, 3, false, 68, 4, 2, 1, [4, 4]])
@@ -1612,6 +1617,7 @@ func _encounters(room) -> void:
 	room.start_fight(sf)
 	check("정예 처치 후에는 일반 무리만(닿은 그림자의 무리)", [room.fight_stage, room.fight_elite, room.fight_view.fight.foes().map(func(u): return u.kind) == sf.pack], [2, false, true])
 	room.end_fight("won")
+	_key(room, KEY_ESCAPE)
 	check("선택 전투를 이겨도 기습은 없고, 싸운 그림자만 10걸음 뒤 다시", [room.chapter_wins, room.hunt_arts[1] == null, room.hunt_at[room.room_pos][1] - room.steps, room.enc_next, room.hunt_arts[0] != null], [5, true, room.HUNT_WAIT, -1, true])
 	room.room_type[room.room_pos] = "start"
 
@@ -1845,6 +1851,8 @@ func _gather_train(room) -> void:
 	room.facing = room.DIRS.find(gd)
 	var front: bool = room.action_hint().ends_with(" 줍기")
 	_key(room, KEY_SPACE)
+	check("부재료 획득창에 종류를 표시", [room.ui.mode, room.ui.gain_title, room.ui.result.pickup], ["result", "부재료 획득", kind])
+	_key(room, KEY_ENTER)
 	var got := [room.mats.get(kind, 0), room.gathered.has(gr), room.gather_sprites[gc].region_rect.position.x, room.can_open_front()]
 	_key(room, KEY_SPACE)
 	check("앞에서 Space로 줍는다: 부재료 1개 · 빈 흔적 그림 · 다시 누르면 '이건 아까 챙겼지.'",
@@ -2239,10 +2247,10 @@ func _inventory(room) -> void:
 	var stone0 := int(room.mats.get("stone", 0))
 	room.bubbles.clear()
 	room._landed()
-	var m_icon: String = room.bubbles.talks[0].queue[0].rows[0][1] if not room.bubbles.talks.is_empty() else ""
-	check("떨어진 재료: 그림 · 살펴보기(이름 · 떨어진 재료) · 주머니가 가득해도 밟으면 재료 주머니에 · '재료 기호 + 이름을 얻었다!' 말풍선, 상자는 없다",
-		[m_drawn, mli.title, mli.sub, here.has(lc2), int(room.mats.get("stone", 0)) - stone0, room.bag.size(), room.ui.mode, room.bubbles.lines_of("lead")[0], m_icon, room.loot_nodes.has(lc2)],
-		[true, Skills.MAT_NAME.stone, "떨어진 재료 · 주재료", false, 1, Items.BAG_N, "", Skills.MAT_NAME.stone + Bubbles.josa(Skills.MAT_NAME.stone, "을", "를") + " 얻었다!", "mat:stone", false])
+	check("떨어진 재료는 주머니가 가득해도 받을 수 있고 말풍선 대신 획득창을 연다",
+		[m_drawn, mli.title, mli.sub, here.has(lc2), int(room.mats.get("stone", 0)) - stone0, room.bag.size(), room.ui.mode, room.bubbles.lines_of("lead"), room.ui.result.pickup, room.loot_nodes.has(lc2)],
+		[true, Skills.MAT_NAME.stone, "떨어진 재료 · 주재료", false, 1, Items.BAG_N, "result", [], "stone", false])
+	_key(room, KEY_ESCAPE)
 	room.player_cell = lc
 	here.clear()
 	room._sync_loot()
@@ -2437,7 +2445,7 @@ func _inventory(room) -> void:
 	room._refresh_hud()
 	check("캐릭터 버튼: 주머니 버튼 왼쪽, 같은 아래 끝, 뱃지 없음, 알림 글은 그 왼쪽까지 · 누르면 캐릭터 창(새 아이템 수는 그대로, 버튼은 숨는다) · C로 열고 C로 닫는다 · Tab은 다음 창(주머니 → 캐릭터 → 기술, 살펴보기로 가지 않는다)",
 		[c_now, c_open, c_key], [[true, "char", false, true, true, true], ["char", 2, false], ["char", "", "char", "train", true, ""]])
-	# 기술 버튼: 캐릭터와 주머니 사이(펼친 비급, 밑에 K 키) · 지금 배울 수 있는 수만큼 금빛 뱃지(검은 숫자) · 누르면 기술창
+	# 기술 버튼: 캐릭터와 주머니 사이(두루마리, 밑에 K 키) · 지금 배울 수 있는 수만큼 금빛 뱃지(검은 숫자) · 누르면 기술창
 	var tb: HudButton = room.train_btn
 	var m0: Dictionary = room.party[0]
 	var keep_t := [m0.get("wis", 0), room.mats.duplicate(), m0.sk.duplicate(), m0.acts.duplicate(), m0.pas.duplicate(), m0.on.duplicate()]
@@ -2504,7 +2512,7 @@ func _inventory(room) -> void:
 	var icon_ok := ["look", "char", "train", "bag", "attack"].map(func(k):
 		var rows: Array = room.HudArt.icon_rows(k)
 		return rows.size() == 9 and rows.all(func(r): return (r as String).length() == 9) and "".join(rows).replace(".", "").length() > 0)
-	check("오른쪽 아래 버튼 그림은 art/glyph/hud_icons.png에서 읽는다(9×9 칸 다섯: 칸 모서리 · 사람 · 펼친 비급 · 주머니 · 공격 칼, 주머니 끈은 크림 4)",
+	check("오른쪽 아래 버튼 그림은 art/glyph/hud_icons.png에서 읽는다(9×9 칸 다섯: 칸 모서리 · 사람 · 두루마리 · 주머니 · 공격 칼, 주머니 끈은 크림 4)",
 		[icon_ok, "".join(room.HudArt.icon_rows("bag")).contains("4"), room.HudArt.icon_rows("train") != room.HudArt.icon_rows("bag")],
 		[[true, true, true, true, true], true, true])
 	check("살펴보기 버튼: 캐릭터 버튼 왼쪽, 같은 아래 끝, 네 키 사이가 고르게(한 글자 키끼리 그림 사이 PITCH, 그림은 키 가운데 위), 알림 글은 Tab 버튼 왼쪽까지, 키 밑에도 그늘, 그늘 < 그림 < 키 순서로 그린다 · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아온다",
@@ -2981,7 +2989,7 @@ func _inventory(room) -> void:
 	check("살펴보기 Shift + 방향키(전투): 그쪽 가장 가까운 캐릭터 칸으로 건너뛴다", j0, [true, true, true])
 	if room.look != null:
 		_key(room, KEY_TAB)
-	# 전투 중에 주운 장비: 머리 위 말풍선만 · 끝나면 얻은 장비 상자로 한 번에(말풍선 줄은 상자를 닫은 뒤)
+	# 전투 중 장비와 재료가 승리창에 함께 표시된다.
 	var bag0: int = room.bag.size()
 	room.take_loot({"s": "h", "rar": "m", "ch": "", "name": "싸움 두건", "lines": ["h_move"]}, h.cell)
 	room.take_loot({"s": "w", "rar": "r", "ch": "", "name": "싸움 쇠테봉", "lines": ["w_atk"]}, h.cell)
@@ -2991,21 +2999,25 @@ func _inventory(room) -> void:
 	for mat in Skills.MAINS + Skills.SUBS:
 		room.mats[mat] = 5
 	room.party[0].wis += 1
-	var hint := Bubbles.text_of(RoomDesign.learn_hint()[0])
 	room.take_loot({"mat":"stone"}, h.cell)
-	check("전투 중 재료의 기술 안내는 정산까지 미룬다", room.bubbles.lines_of("lead").count(hint), 0)
+	check("전투 중 재료의 기술 안내는 정산까지 미룬다", [room.ui.mode, room.fight_mats], ["", {"stone":1}])
 	room.end_fight("won")
-	var has_coin := func() -> bool: return room.bubbles.lines_of("lead").any(func(l): return l.contains("엽전"))
-	var fg_end := [room.ui.mode, room.ui.gains.size(), room.ui.gain_title, room.gain_says.size() > 0, room.bag.size() - bag0, has_coin.call()]
+	check("전투 중 주운 장비와 재료는 결과창에 한 번만 표시",
+		[fg_during, room.ui.mode, room.ui.gains.size(), room.ui.result.materials, room.ui.result.options.is_empty(), room.bag.size() - bag0],
+		[["", 2, "싸움 쇠테봉을 얻었다!"], "result", 2, {"stone":1}, true, 2])
 	_key(room, KEY_ESCAPE)
-	var fg_after := [room.ui.mode, room.gain_says.is_empty(), has_coin.call()]
-	var before_pickup: int = room.bubbles.lines_of("lead").count(hint)
+	check("Esc로 닫아도 중복 지급과 보상 말풍선 없음", [room.ui.mode, room.bag.size() - bag0, room.mats.stone, room.bubbles.lines_of("lead")], ["", 2, 6, []])
 	room.take_loot({"mat":"iron"}, h.cell)
-	check("장비 창을 닫고 바로 재료를 주워도 기술 안내는 한 번", [before_pickup, room.bubbles.lines_of("lead").count(hint)], [1, 1])
+	check("주재료 획득창에서 기존 가능 기술은 제외", [room.ui.mode, room.ui.gain_title, room.ui.result.pickup, room.ui.result.options], ["result", "주재료 획득", "iron", []])
+	_key(room, KEY_SPACE)
+	room.mats = {"iron":1}
+	room.take_loot({"mat":"seal"}, h.cell)
+	check("새로 열린 이리오너라만 안내", room.ui.result.options, [{"t":"new", "id":"pull"}])
+	_key(room, KEY_K)
+	check("K로 새로 열린 기술에 바로 이동", [room.ui.mode, room.ui._tr_slots()[room.ui.tr_sel].o.id], ["train", "pull"])
+	room.ui.close()
 	room.mats = old_mats
 	room.party[0].wis -= 1
-	check("전투 중에 주운 장비는 말풍선만 · 끝나면 '전투에서 장비 2개를 얻었다' 상자 · 닫으면 엽전·경험치 말풍선(레벨업 고르기 창은 없다)",
-		[fg_during, fg_end, fg_after], [["", 2, "싸움 쇠테봉을 얻었다!"], ["gain", 2, "전투에서 장비 2개를 얻었다", true, 2, false], ["", true, true]])
 	room.bag = room.bag.filter(func(it): return not String(it.name).begins_with("싸움 "))
 	room.unseen_items.clear()
 	room.enc_on = false

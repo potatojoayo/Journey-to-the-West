@@ -1,6 +1,6 @@
 class_name HudButton
 extends Control
-## 화면 오른쪽 아래 구석의 버튼 줄(왼쪽 아래 파티 HUD와 짝). 오른쪽부터 주머니(밑에 I 키) 주머니 버튼 · 펼친 비급(밑에 K 키) 기술 버튼 · 머리와 어깨(밑에 C 키) 캐릭터 버튼 ·
+## 화면 오른쪽 아래 구석의 버튼 줄(왼쪽 아래 파티 HUD와 짝). 오른쪽부터 주머니(밑에 I 키) 주머니 버튼 · 두루마리(밑에 K 키) 기술 버튼 · 머리와 어깨(밑에 C 키) 캐릭터 버튼 ·
 ## 칸 모서리(밑에 Tab 키) 살펴보기 버튼. 그림은 art/glyph/hud_icons.png(9×9 칸, HudArt.icon_rows). 이웃 키 사이가 고르게(KEY_SEP) 띄운다(한 글자 키끼리는 그림 가운데 사이 PITCH, 넓은 Tab 키는 그만큼 더). 누르면 키와 같다(RoomDesign.open_window: 창 · 살펴보기)
 ## - 그림은 HUD 그림(RoomDesign.HudArt "bag"·"char": 두 배 도트, 검은 테두리 + 부드러운 그늘, HUD_ALPHA 반투명)
 ## - 주머니: 새로 얻은 장비·소모품 수(room.new_items)는 주머니 오른쪽 위 붉은 둥근 칸에 크림 숫자. 늘면 주머니가 톡 튄다(POP). 주머니 창을 열면 0

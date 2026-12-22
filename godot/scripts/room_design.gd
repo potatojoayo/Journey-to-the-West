@@ -201,7 +201,7 @@ var touched := NO_CELL        # 방향키를 누른 채 부딪힌 물건 칸(한
 var toast: Label              # 전투 조작 안내
 var banner: Label             # 장소명과 챕터 결과
 var banner_left := 0.0
-var bubbles: Bubbles          # 캐릭터 머리 위 말풍선(전투가 끝나면 얻은 것을 말한다)
+var bubbles: Bubbles          # 캐릭터 머리 위 말풍선
 var toast_t := 0.0
 var lantern_sprites: Array[Sprite2D] = []   # 석등 그림(불 켜짐·꺼짐을 바꾼다)
 var tall := {}                # 긴풀 칸 → 모양(0·1). 지나갈 수 있다
@@ -289,13 +289,12 @@ var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐�
 var yogi_hud: Control           # 작은 지도 아래 챕터 승수와 요기 단계
 const PASSAGE_DEPTH := 3
 var fight_passages := {}  # 전투 중 문 밖 칸 → FLOOR 또는 길 끝을 막는 TREE·ROCK
-var fight_got_mat := false    # 전투 중 주운 재료의 기술 안내는 전투 종료 때 한 번만
-var fight_gains: Array = []     # 이 전투에서 주운 장비(전투가 끝나면 얻은 장비 상자로 한 번에)
-var gain_says: Array = []       # 전투 끝 말풍선 줄(얻은 장비 상자를 닫으면 띄운다)
+var fight_mats := {}         # 전투 중 실제 주운 재료와 굴 처치 보상
+var fight_gains: Array = []  # 전투 중 주운 장비
 var empty_say := false          # 전투 중(판을 밝힐 때 포함)에 빈 방으로 확정됐다: 전투가 끝나면 말풍선으로
 var starting_fight := false     # 전투를 여는 중(판을 밝히는 동안, fight_view가 생기기 전)
 var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: 주머니 + 새 아이템 뱃지, 그 밑에 I 키. 누르면 주머니 창
-var train_btn: HudButton        # 그 왼쪽 기술 버튼: 펼친 비급 + 지금 배울 수 있는 수(금빛 뱃지), 그 밑에 K 키. 누르면 기술창
+var train_btn: HudButton        # 그 왼쪽 기술 버튼: 두루마리 + 지금 배울 수 있는 수(금빛 뱃지), 그 밑에 K 키. 누르면 기술창
 var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: 사람, 그 밑에 C 키. 누르면 캐릭터 창
 var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 칸 모서리, 그 밑에 Tab 키. 누르면 살펴보기
 
@@ -2290,26 +2289,22 @@ func _gather(c: Vector2i) -> void:
 		return
 	var kind: String = gather_at[room_pos]
 	gathered[room_pos] = true
-	mats[kind] = int(mats.get(kind, 0)) + 1
 	if gather_sprites.get(c) != null:
 		gather_sprites[c].region_rect.position.x = gather_frame(kind, true) * 32
-	var nm: String = Skills.MAT_NAME[kind]
-	var says := [[[[nm, 7], Bubbles.josa(nm, "을", "를") + " 주웠다!"], "", 7]]
-	_append_learn_hint(says)
-	bubbles.say("lead", says)
-	_refresh_hud()
+	_receive_material(kind)
 
 
-## 전투 보상 직후 바닥의 재료까지 주워도 같은 말풍선에 기술 안내는 한 번만 붙인다.
-func _append_learn_hint(says: Array) -> void:
-	var hint := learn_hint()
-	if not bubbles.has_live_row("lead", hint) and Skills.ready_count(party[0], mats) > 0:
-		says.append(hint)
-
-
-## 말풍선 한 줄: 기술창에서 지금 배울 수 있는 것이 있다
-static func learn_hint() -> Array:
-	return [[["기술(K)", 7, true], "에서 새로 배울 수 있다"], "", 7]
+## 필드에서는 직접 닫는 창으로, 전투 중에는 종료 시 한꺼번에 보여 준다.
+func _receive_material(kind: String) -> void:
+	mats[kind] = int(mats.get(kind, 0)) + 1
+	if fight_view != null:
+		fight_mats[kind] = int(fight_mats.get(kind, 0)) + 1
+		bubbles.say("lead", [[got_parts(Skills.MAT_NAME[kind], 7), "mat:" + kind, 7]])
+		_refresh_hud()
+	else:
+		held.clear()
+		queued = Vector2i.ZERO
+		ui.open_material(kind)
 
 
 ## 굴 입구 가운데 문 바로 아래에서 위를 바라보고 있나
@@ -3230,7 +3225,7 @@ func start_fight(shade: HuntArt = null) -> void:
 	if fight_view != null or starting_fight:
 		return
 	bubbles.clear()
-	fight_got_mat = false
+	fight_mats = {}
 	fight_gains = []
 	var elite: bool = lair == null and room_type.get(room_pos, "field") == "elite" and room_todo.has(room_pos)
 	if lair == null:
@@ -3384,20 +3379,12 @@ func first_win_here() -> bool:
 
 ## 떨어진 장비를 주웠다: 주머니에(새 아이템 +1), 땅에서는 치운다. 필드에서는 얻은 장비 상자(ui gain)를 띄우고,
 ## 전투 중에는 대표 캐릭터 머리 위에 '이름을 얻었다!'만(fight_gains에 모았다가 전투가 끝나면 한 번에 상자로).
-## 재료({mat: id})는 재료 주머니에: 어디서든 '재료 기호 + 이름을 얻었다!' 말풍선(배울 수 있게 되면 기술창 알림도)
+## 재료는 재료 주머니로 보내고 새로 가능한 기술을 안내한다.
 func take_loot(it: Dictionary, at: Vector2i) -> void:
 	loot_here().erase(at)
 	if it.has("mat"):
-		var mk: String = it.mat
-		mats[mk] = int(mats.get(mk, 0)) + 1
 		_sync_loot()
-		var says := [[got_parts(Skills.MAT_NAME[mk], 7), "mat:" + mk, 7]]
-		if fight_view != null:
-			fight_got_mat = true
-		else:
-			_append_learn_hint(says)
-		bubbles.say("lead", says)
-		_refresh_hud()
+		_receive_material(it.mat)
 		return
 	store_gear(it)
 	_sync_loot()
@@ -3411,13 +3398,27 @@ func take_loot(it: Dictionary, at: Vector2i) -> void:
 	_refresh_hud()
 
 
-func _record_victory(says: Array) -> void:
+func _record_victory() -> void:
 	chapter_wins += 1
 	if chapter_wins % WINS_PER_STAGE == 0:
-		var stage := chapter_stage()
-		set_yogi(stage - 1)
-		var msg := "온 산의 요기가 짙어졌다… %d단계" % stage if stage <= LAST_STAGE else "요기가 폭주한다! +%d" % (stage - LAST_STAGE)
-		says.append([[msg], "", 6])
+		set_yogi(chapter_stage() - 1)
+
+
+func _show_rewards(result: Dictionary, f: Fight) -> void:
+	var m: Dictionary = party[0]
+	result.coins = coins - result.coins
+	result.levels = int(m.lv) - result.lv
+	result.points = int(m.get("pts", 0)) - result.points
+	result.healed = int(m.hp) - f.hero().hp
+	result.materials = fight_mats
+	result.ground = f.ground.size()
+	result.stage_up = not result.fled and chapter_wins % WINS_PER_STAGE == 0
+	result.options = Skills.newly_available(m, mats, fight_mats, result.levels)
+	bubbles.clear()
+	held.clear()
+	ui.open_result(result, fight_gains)
+	fight_gains = []
+	fight_mats = {}
 
 
 func _lair_info() -> Dictionary:
@@ -3446,14 +3447,9 @@ func win_lair() -> bool:
 	var mat: String = Skills.MAINS[loot_rng.randi_range(0, Skills.MAINS.size() - 1)]
 	mats[mat] = int(mats.get(mat, 0)) + 1
 	coins += LAIR_COINS
-	var ups := gain_xp(m, LAIR_XP)
-	var says := [[["경험치 %d · 엽전 %d닢" % [LAIR_XP, LAIR_COINS]], "", 3],
-		[got_parts(Skills.MAT_NAME[mat], 7), "mat:" + mat, 7]]
-	if ups > 0:
-		says.append([["레벨이 올랐다! Lv %d · " % m.lv, ["깨달음 +%d" % ups, 7, true, "mat:wis"]], "", 7])
-	_record_victory(says)
-	_append_learn_hint(says)
-	bubbles.say("lead", says)
+	gain_xp(m, LAIR_XP)
+	fight_mats[mat] = int(fight_mats.get(mat, 0)) + 1
+	_record_victory()
 	_refresh_hud()
 	return true
 
@@ -3536,7 +3532,7 @@ func claim_lair_prize(slot := "") -> bool:
 
 
 ## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업. 장비는 요괴가 떨어뜨린 것을 주워서)이나 대가를 치르고 방으로 돌아간다.
-## 얻은 것·잃은 것은 대표 캐릭터 머리 위에 줄마다 띠로 하나씩 쌓인다(엽전과 경험치 · 레벨 업 · 요기가 짙어짐. 장비는 주울 때 take_loot가).
+## 승리하면 지급된 보상과 성장 내역을 결과창에 모은다. 바닥에 남은 전리품은 획득에 포함하지 않는다.
 ## 쓰러지면 새 던전으로 넘어가며 화면 중앙에 알린다.
 ## 장비: 경험치 +%(xp), 레벨업하면 회복(lv_heal), 끝나면 회복(rest, 이겨도 도망쳐도)
 func end_fight(how: String) -> void:
@@ -3549,8 +3545,8 @@ func end_fight(how: String) -> void:
 	var g := Items.fx(m)
 	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘, 왼쪽 막대 색]
 	_clear_fight_passages()
-	var grew := fight_got_mat
-	fight_got_mat = false
+	var result := {"lv": int(m.lv), "start_xp": int(m.xp), "points": int(m.get("pts", 0)), "coins": coins, "xp": 0,
+		"title": "정예 요괴 처치" if fight_elite else "전투 승리", "lair": lair != null, "fled": how == "fled"}
 	if lair != null and how != "lost":
 		m.hp = f.hero().hp
 		fight_view.queue_free()
@@ -3568,13 +3564,14 @@ func end_fight(how: String) -> void:
 				place_player(Lair.ENTRY)
 			if lair.site == 3:
 				final_cleared = true
-				_record_victory(says)
-				bubbles.say("lead", says)
-				_banner("흑풍산을 평정했다!", true)
-			else:
-				win_lair()
-			bubbles.mutter(LOOT_LEFT)
+				_record_victory()
+				result.title = "흑풍산을 평정했다!"
+			elif win_lair():
+				result.xp = LAIR_XP
+				result.title = "%s 처치" % LAIR_SITES[lair.site][1]
 		Items.heal(m, int(g.get("rest", 0)))
+		if how == "won":
+			_show_rewards(result, f)
 		_refresh_hud()
 		return
 	match how:
@@ -3583,16 +3580,10 @@ func end_fight(how: String) -> void:
 			var xp := roundi(XP_RANDOM * yogi_mul(fight_stage, XP_YOGI) * (1.5 if fight_elite else 1.0) * (1.0 + int(g.get("xp", 0)) / 100.0))
 			var coin := roundi((COIN_RAND + enc_rng.randi_range(-2, 2)) * yogi_mul(fight_stage, COIN_YOGI) * (2.0 if fight_elite else 1.0))
 			coins += coin
-			var pts0 := int(m.get("pts", 0))
+			result.xp = xp
 			var ups := gain_xp(m, xp)
-			var cs := "엽전 %d닢" % coin
-			var xs := "경험치 %d" % xp
-			says.append([[[cs, 7], Bubbles.josa(cs, "과", "와") + " ", [xs, 3], Bubbles.josa(xs, "을", "를") + " 얻었다!"], "", 3])
 			if ups > 0:
-				says.append([["레벨이 올랐다! ", ["Lv %d" % m["lv"], 7, true], " · 체력 +%d · " % (LV_HP * ups + Items.heal(m, int(g.get("lv_heal", 0)) * ups)), ["깨달음 +%d" % ups, 7, true, "mat:wis"]], "", 7])
-				grew = true
-				if int(m.get("pts", 0)) > pts0:
-					says.append([["캐릭터 창(C)에서 능력치를 ", ["%d점" % (int(m.pts) - pts0), 7, true], " 올릴 수 있다."], "", 7])
+				Items.heal(m, int(g.get("lv_heal", 0)) * ups)
 			if fight_elite:
 				room_todo.erase(room_pos)
 			Items.heal(m, int(g.get("rest", 0)))
@@ -3605,6 +3596,7 @@ func end_fight(how: String) -> void:
 	last_fight = steps
 	if how == "lost":
 		fight_gains = []
+		fight_mats = {}
 		_start_party()
 		coins = 0
 		bag.clear()
@@ -3615,7 +3607,7 @@ func end_fight(how: String) -> void:
 		_banner("손오공이 쓰러졌다… 새 던전에서 다시 시작한다", true)
 		return
 	if how == "won":
-		_record_victory(says)
+		_record_victory()
 		if first_win_here():   # 첫 승리(일반·정예): 주재료는 마지막 요괴가 떨어뜨렸다(밟으면 줍는다)
 			hunt_cells[room_pos] = _fresh_cells()   # 첫 승리: 이 방의 기습은 끝, 이제 떠도는 그림자들(HUNT_WAIT걸음 뒤)
 			var at := []
@@ -3627,22 +3619,17 @@ func end_fight(how: String) -> void:
 		_after_shade_fight()
 	elif room_type.get(room_pos, "field") not in ["rest", "boss"]:
 		enc_next = room_steps + ENC_QUIET
-	if grew:
-		_append_learn_hint(says)
-	if empty_say:   # 싸우는 동안 빈 방으로 확정됐다
-		if not hunt_cells.has(room_pos):
+	if how == "won" or not fight_mats.is_empty() or not fight_gains.is_empty():
+		if how == "fled":
+			result.title = "도주 · 전투 중 얻은 물건"
+		empty_say = false
+		_show_rewards(result, f)
+	else:
+		if empty_say and not hunt_cells.has(room_pos):
 			says.append(empty_line())
 		empty_say = false
+		bubbles.say("lead", says)
 	_refresh_hud()
-	if not fight_gains.is_empty() and not ui.is_open():   # 전투에서 주운 장비는 상자로 한 번에, 말풍선은 상자를 닫은 뒤
-		var n := fight_gains.size()
-		bubbles.clear()   # 전투 중 '얻었다!' 말풍선이 남아 있으면 거둔다(상자에 다 있다)
-		ui.open_gain(fight_gains, "전투에서 장비를 얻었다" if n == 1 else "전투에서 장비 %d개를 얻었다" % n)
-		fight_gains = []
-		gain_says = says
-		return
-	fight_gains = []
-	bubbles.say("lead", says)
 
 
 ## 경험치를 받고 넘치는 만큼 레벨 업(최대 체력 +LV_HP, 지금 체력도. 고비 레벨 STAT_LV마다 능력치 점 1). 오른 레벨 수
@@ -4088,10 +4075,6 @@ func ui_closed() -> void:
 	if look != null:
 		look.refresh()
 	_refresh_ui()
-	if not gain_says.is_empty() and not ui.is_open():   # 전투 끝 얻은 장비 상자·레벨업 창을 닫았으면 미뤄 둔 말풍선(엽전·경험치·레벨 업)
-		var says := gain_says
-		gain_says = []
-		bubbles.say("lead", says)
 
 
 ## 주머니 창(bag: I 키 · 주머니 버튼) · 캐릭터 창(char: C 키) 열기, 살펴보기 버튼(look)은 살펴보기(Tab 키와 같다). 창이 이미 떠 있거나 방을 넘어가는 중·전체 지도·살펴보기면 안 연다
@@ -5155,7 +5138,7 @@ class HudArt extends Control:
 	const WISP := ["...2...", "..22.2.", ".2222..", "2262622", "2222222", ".22222.", "..2.2.."]   # 요기: 붉은 눈의 기운
 	const TALISMAN := ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."]            # 부적(m = 표시 색)
 	const LOTUS := ["..m..", ".mmm.", "m.m.m", "mmmmm", ".mmm."]                                   # 절 축복·업보
-	# 오른쪽 아래 버튼 그림: art/glyph/hud_icons.png(Aseprite로 고친다). 9×9 칸 다섯을 가로로: 살펴보기 칸 모서리 · 캐릭터 사람 · 기술 펼친 비급 · 주머니 ·
+	# 오른쪽 아래 버튼 그림: art/glyph/hud_icons.png(Aseprite로 고친다). 9×9 칸 다섯을 가로로: 살펴보기 칸 모서리 · 캐릭터 사람 · 기술 두루마리 · 주머니 ·
 	# 공격 그림(오른쪽 위로 뻗은 칼: 날 · 코등이 · 자루 · 칼자루 끝, 누가 걷든 같다).
 	# 다른 그림처럼 회색 8단 = 팔레트 번호(0 검정 · 36 짙은 그늘 · 73 그늘 · 109 빛 쪽 · 146 크림 · 182 흙 · 219 붉음 · 255 금빛), 투명 = 빈칸
 	# (둘레의 검은 테두리와 그늘은 저절로). 크림(4) 윗선과 그늘 색(2) 아랫선으로 형태를 잡고, 장면 팔레트를 따라 색이 바뀐다

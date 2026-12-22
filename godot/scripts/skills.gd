@@ -369,6 +369,30 @@ static func ready_count(m: Dictionary, mats: Dictionary) -> int:
 	return n
 
 
+## 이번에 재료가 갖춰진 기술만 추린다. 깨달음이 처음 생기면 이미 재료가 있던 기술도 열린다.
+## 깨달음이 아직 없으면 창에서 조건부로 구분해 보여 준다.
+static func newly_available(m: Dictionary, mats: Dictionary, added: Dictionary, wisdom_gain := 0) -> Array:
+	var first_wis := wisdom_gain > 0 and int(m.get("wis", 0)) == wisdom_gain
+	if added.is_empty() and not first_wis:
+		return []
+	var before := mats.duplicate()
+	for k in added:
+		before[k] = int(mats[k]) - int(added[k])
+	var learn := []
+	var refine := []
+	for g in train_groups(m):
+		for o in g[1]:
+			if check(m, mats, o).state not in ["ok", "nowis"]:
+				continue
+			if not first_wis and missing(before, cost_of(m, o)).is_empty():
+				continue
+			if o.t == "up":
+				refine.append(o)
+			else:
+				learn.append(o)
+	return learn + refine
+
+
 ## 기술창에서 배운다: 깨달음 1과 재료를 쓰고 learn(pick = 강화면 "A"|"B"). 못 하면 false
 static func train(m: Dictionary, mats: Dictionary, o: Dictionary, pick := "") -> bool:
 	if String(check(m, mats, o).state) != "ok":

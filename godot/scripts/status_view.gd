@@ -2,8 +2,6 @@ extends RefCounted
 ## 능력 · 기술 · 주머니 쪽을 PartyUI 위에 그린다. 목록을 그린 자리와 클릭 영역을 같이 만든다.
 ## 전투/인벤토리 데이터 변경은 모두 PartyUI의 키 처리 경로를 거친다.
 
-const MAT_DOT := 7.0          # 재료 기호 한 벌(7도트, 칸 안 작은 줄에서는 한 배로)
-
 var ui: PartyUI
 var room: RoomDesign
 var m: Dictionary
@@ -133,10 +131,12 @@ func _face(at: Vector2, id: String, scale: int) -> void:
 
 
 func _glyph(center: Vector2, rows: Array) -> void:
-	for w in [50, 40, 30]:
+	var scale := 4 if ui.mode == "train" else 5
+	for size in [10, 8, 6]:
+		var w: int = size * scale
 		ui.draw_rect(Rect2(center - Vector2.ONE * w / 2, Vector2.ONE * w), Color(room.pcol(2), 0.10))
 	if not rows.is_empty():
-		PartyUI.icon(ui, (center - Vector2(rows[0].length(), rows.size()) * 2.5).round(), rows, 5, room)
+		PartyUI.icon(ui, (center - Vector2(rows[0].length(), rows.size()) * (scale * 0.5)).round(), rows, scale, room)
 
 
 func _heading(title: String, sub: String, color: Color, icon_space := true) -> void:
@@ -258,7 +258,7 @@ func _footer() -> void:
 		if not secondary.is_empty():
 			entries.append(secondary)
 		if primary != "":
-			entries.append([KEY_SPACE, "Space", primary])
+			entries.append([KEY_SPACE, "Space / Enter" if ui.mode == "train" else "Space", primary])
 	var y := ui._vs().y - PartyUI.FOOT_FROM_BOTTOM
 	# 왼쪽 칸에는 오가는 키(닫기 · 다음 창 · 고르기), 오른쪽 칸에는 지금 고른 것에 하는 일. 벌어질 때는 저마다 제 칸과 함께 움직인다
 	var split := 3 if back == false else 2
@@ -868,7 +868,7 @@ func _skills() -> void:
 	_skill_detail(slots[ui.tr_sel].o)
 
 
-## 조합표 칸 하나. 배운 것은 밝은 바탕, 지금 배울 수 있는 것은 청록 테두리와 '배우기', 연마할 수 있으면 금빛 '연마'
+## 선택한 칸만 테두리를 두르고, 배운 기술은 바탕색으로 구분한다.
 func _cell(s: Dictionary, i: int) -> void:
 	var o: Dictionary = s.o
 	var r: Rect2 = s.r
@@ -879,18 +879,13 @@ func _cell(s: Dictionary, i: int) -> void:
 	var sel: bool = not ui.on_tab and i == ui.tr_sel
 	if not ui.tr_up:
 		target(r, "train", i)
-	var bg := base.lerp(jade, 0.45) if owned else base
-	var line := edge
-	if st == "soon":
-		line = base.lerp(edge, 0.45)
-	elif owned or st == "ok":
-		line = room.pcol(2)
+	var tile := r.grow_individual(-2, -1, -2, -1)
 	if sel:
-		FightView.draw_box(ui, r, jade, room.pcol(2), 1)
+		FightView.draw_box(ui, tile, jade, room.pcol(2), 1)
 		if not ui.tr_up:
-			ui._bracket(r, fg)
-	else:
-		FightView.draw_box(ui, r, bg, line, 1)
+			ui._bracket(tile, fg)
+	elif owned:
+		ui.draw_rect(tile, base.lerp(jade, 0.52))
 	var nm := PartyUI.tr_name(o)
 	var name_col := fg
 	if st == "soon":
@@ -903,14 +898,14 @@ func _cell(s: Dictionary, i: int) -> void:
 	match String(s.kind):
 		"sig":
 			var rows := FightView.skill_rows(id)
-			PartyUI.icon(ui, (r.position + Vector2(8, (r.size.y - rows.size() * 3) / 2)).round(), rows, 3, room)
-			_small(r.position.x + 38, r.position.y + 15, nm, fg)
+			PartyUI.icon(ui, (r.position + Vector2(8, (r.size.y - rows.size() * 2) / 2)).round(), rows, 2, room)
+			_small(r.position.x + 31, r.position.y + 15, nm, fg)
 			var lv := Skills.level(m, id)
 			var label := Skills.tier(lv) + (" · 연마" if st == "ok" else "")
 			_small(r.end.x - 10, r.position.y + 15, label, gold if lv > 0 or st == "ok" else soft, 2)
 		"act", "pas":
 			var rows: Array = PASSIVE_ICONS[id] if t == "pas" else FightView.skill_rows(id)
-			var scale := 3 if r.size.y >= 33 else 2
+			var scale := 2
 			var cx := roundf(r.get_center().x)
 			var at := Vector2(cx, r.position.y + (r.size.y - 10) / 2)
 			if not rows.is_empty():
@@ -920,25 +915,19 @@ func _cell(s: Dictionary, i: int) -> void:
 				if not owned and not sel and st != "ok":
 					ui.draw_rect(Rect2(pos, size), Color(base, 0.35))
 			_small(cx, r.end.y - 3, nm, name_col, 1)
-			if t == "pas" and not owned:
-				var used := {}
-				var sx := r.position.x + 5
-				for k in Skills.cost_of(m, o):
-					used[k] = int(used.get(k, 0)) + 1
-					PartyUI.icon(ui, Vector2(sx, r.position.y + 5).round(), PartyUI.mat_rows(k), 1, room, 7, used[k] > int(room.mats.get(k, 0)))
-					sx += MAT_DOT + 1
-			elif key > 0:
-				_num(r.position.round() + Vector2(4, 4), key)
-			var rx := r.end.x - 5
-			if st == "ok":
-				var label := "익히기" if t == "pas" else ("연마" if owned else "배우기")
-				_small(rx, r.position.y + 12, label, gold if owned else mint, 2)
+			if key > 0:
+				_small(r.position.x + 8, r.position.y + 12, str(key), gold)
+			var rx := r.end.x - 8
+			if st == "ok" and not owned:
+				var mark := Vector2(rx - 6, r.position.y + 6).round()
+				ui.draw_rect(Rect2(mark + Vector2(2, 0), Vector2(2, 6)), mint)
+				ui.draw_rect(Rect2(mark + Vector2(0, 2), Vector2(6, 2)), mint)
+			elif st == "ok":
+				_small(rx, r.position.y + 12, "연마", gold, 2)
 			elif owned and t == "pas":
-				_small(rx, r.position.y + 12, "익힘", mint, 2)
+				PartyUI.icon(ui, Vector2(rx - 6, r.position.y + 7).round(), ["....3","...3.","3.3..",".3..."], 1, room)
 			elif owned:
 				_small(rx, r.position.y + 12, Skills.tier(Skills.level(m, id)), soft, 2)
-			elif st == "nowis":
-				PartyUI.icon(ui, Vector2(rx - 7, r.position.y + 5).round(), PartyUI.mat_rows("wis"), 1, room, 7, true)
 		_:   # 조합표 밖 액티브(이름 한 줄)
 			var cx := r.get_center().x
 			if key > 0:
@@ -986,6 +975,18 @@ const TREE_ICONS := {
 }
 
 
+func _skill_button(y: float, label: String, action: String, enabled: bool, focused: bool) -> void:
+	var button := Rect2(right.end.x - 110, y - 15, 110, 22)
+	if enabled:
+		target(button, action, 0)
+	FightView.draw_box(ui, button, jade if enabled else base, mint if enabled else edge, 1)
+	if focused:
+		ui._bracket(button, gold)
+		if enabled:
+			primary = label
+	_text(button.get_center().x, y, label, fg if enabled else dim, 1)
+
+
 func _skill_detail(o: Dictionary) -> void:
 	var id: String = o.id
 	var x := right.position.x
@@ -1001,12 +1002,12 @@ func _skill_detail(o: Dictionary) -> void:
 		_text(x + 64, 104, "패시브 · " + " + ".join(cost.map(func(k): return Skills.MAT_NAME[k])), soft)
 		var y := _paragraph(x, 133, w, Skills.PASSIVES[id].desc, fg)
 		if not known:
-			_cost_rule(x, y + 14, w, "익히기", cost)
+			var enabled: bool = not ui.read_only() and c.state == "ok"
+			_cost_rule(x, y + 14, w - 119, "습득", cost)
+			_skill_button(y + 14, "배우기", "learn", enabled, ui.tr_up and enabled)
 			if c.state != "ok":
 				_paragraph(x, y + 40, w, c.why, loss)
-			elif ui.tr_up:
-				primary = "익히기"
-		if ui.tr_up:
+		if ui.tr_up and (known or ui.read_only() or c.state != "ok"):
 			ui._bracket(Rect2(x - 5, 57, w + 10, right.end.y - 140), fg)
 		_battle_keys(right.end.y - 62, id)
 		return
@@ -1019,7 +1020,7 @@ func _skill_detail(o: Dictionary) -> void:
 	var w_desc := w
 	if not reach(m, id).is_empty():
 		w_desc -= _reach(Vector2(right.end.x - 56, 58), 56, id) + 8
-	_glyph(Vector2(x + 24, 81), FightView.skill_rows(id))
+	_glyph(Vector2(x + 24, 78), FightView.skill_rows(id))
 	_text(x + 58, 77, defn.name, fg, 0, 20)
 	_tag(x + 66 + _width(defn.name, 20), 77, Skills.tier(lv) if owned else "미습득", gold if owned else dim)
 	var sub: String = "고유 기술" if id == Skills.SIG else LINE_NAME.get(mat, "조합표 밖")
@@ -1035,15 +1036,7 @@ func _skill_detail(o: Dictionary) -> void:
 	if action:
 		var label := ("위치 변경 · 해제" if slot >= 0 else "전투 기술 장착") if owned else "배우기"
 		var enabled: bool = not ui.read_only() and (owned or c.state == "ok")
-		var button := Rect2(right.end.x - 110, 146, 110, 22)
-		if enabled:
-			target(button, "binding" if owned else "learn", 0)
-		FightView.draw_box(ui, button, jade if enabled else base, mint if enabled else edge, 1)
-		if ui.tr_up and not focused:
-			ui._bracket(button, gold)
-			if enabled:
-				primary = label
-		_text(button.get_center().x, 161, label, fg if enabled else dim, 1)
+		_skill_button(161, label, "binding" if owned else "learn", enabled, ui.tr_up and not focused)
 		if owned:
 			_rule(x, 161, w - 124, "연마", "%d번 장착 중" % (slot + 3) if slot >= 0 else "미장착")
 		else:
@@ -1063,7 +1056,7 @@ func _tree(id: String, y: float, pick: int, focused: bool, owned: bool, ready: b
 	var bw := floorf((w - 44) / 2)
 	var step := clampf(floorf((right.end.y - 114 - y) / 3), 30, 40)
 	for tier in 3:
-		var cy := y + tier * step + floorf((step - 4) / 2)
+		var cy := y + tier * step + floorf((step - 8) / 2)
 		var chosen := Skills.up(m, id, tier + 1)
 		var current := owned and tier == lv
 		var tone := gold if current else (green if tier < lv else dim)
@@ -1074,10 +1067,10 @@ func _tree(id: String, y: float, pick: int, focused: bool, owned: bool, ready: b
 			var index := tier * 2 + branch
 			var active := pick == index and focused
 			var learned: bool = chosen == Skills.BRANCHES[branch]
-			var r := Rect2(x + 36 + branch * (bw + 8), y + tier * step, bw, step - 4)
-			target(r, "branch", index)
-			var border := green if learned else (room.pcol(2) if current else edge)
-			FightView.draw_box(ui, r, jade if active or learned else base, border, 1)
+			var r := Rect2(x + 36 + branch * (bw + 8), y + tier * step, bw, step - 8)
+			target(r.grow(2), "branch", index)
+			if active or learned or current:
+				ui.draw_rect(r, jade if active else base.lerp(jade, 0.55))
 			if active:
 				ui._bracket(r, gold)
 			var px := r.position.x
@@ -1148,7 +1141,7 @@ func _battle_keys(y: float, id: String) -> void:
 	var w := right.size.x
 	var keys := Skills.bindings(m)
 	_rule(right.position.x, y, w, "전투 기술  %d/%d" % [Skills.on_list(m).size(), Skills.ACTIVE_SLOTS])
-	_draw_positions(Vector2(right.position.x - 4, y + 12), w + 8, 38, keys, id, false)
+	_draw_positions(Vector2(right.position.x, y + 9), w, 38, keys, id, false)
 
 
 func _draw_positions(at: Vector2, w: float, h: float, keys: Array, id: String, dialog: bool) -> void:
@@ -1159,7 +1152,8 @@ func _draw_positions(at: Vector2, w: float, h: float, keys: Array, id: String, d
 		var selected := ui.tr_slot == i if dialog else (not ui.on_tab and skill == id)
 		if dialog:
 			target(r, "position", i)
-		FightView.draw_box(ui, r, jade if selected else base, room.pcol(2) if selected else edge, 1)
+		if dialog or selected:
+			FightView.draw_box(ui, r, jade if selected else base, room.pcol(2) if selected else edge, 1)
 		if selected and dialog:
 			ui._bracket(r, gold)
 		_key(r.get_center().x - 9, r.position.y + (9 if dialog else 3), str(3 + i), gold if selected else soft)

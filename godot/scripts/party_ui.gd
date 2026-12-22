@@ -24,6 +24,7 @@ extends Control
 ## - pick 장비 고르기(붉은 궤짝 셋 중 하나): ←→·클릭으로 고른다. Space·Enter 가져가기(주머니에) · Esc 두고 가기
 ## - shop 떠돌이 상인: 위는 상인의 물건(사기), 아래는 주머니의 장비(팔기, 값의 25%)
 ## - foe 요괴 정보(살펴보기에서 요괴에 Space): 체력·공격·이동·사거리, 하는 짓, 상태
+## - result 승리 결과창. Space·Enter·Esc 닫기, K 기술, I 주머니. 장비가 많으면 좌우로 페이지 이동.
 ## - gain 획득 창(장비 · 소모품 · 엽전): 이미 받은 물건을 보여 준다. Space·Enter·Esc 계속, I 주머니에서 보기.
 ##   마우스로도 바로 누른다. 엽전만 받으면 아래에는 계속만 표시한다
 ## 글은 테마 기본 글꼴, 그림(장비·소모품 기호, 얼굴)은 팔레트 색 도트
@@ -112,6 +113,11 @@ var drop_t := 0.0
 var picks: Array = []        # 장비 고르기 차례: {title, sub, opts, source(필드·굴·제련)}
 var _pick_cards: Array[Rect2] = []
 var _pick_hover := -1        # 마우스를 올린 칸. 실제 선택(sel)은 클릭할 때 바뀐다
+var result := {}            # 승리 시 받은 보상과 성장 내역
+var result_page := 0
+var _xp_tw: Tween
+var _xp_lv := 1
+var _xp_value := 0.0
 var gains: Array = []        # 얻은 것 상자(gain): 얻은 장비들(이미 주머니에 들어 있다) · 작은 함이면 {coin: 닢} 또는 {cons: 소모품} 하나
 var gain_title := ""
 var _reward_hot := KEY_NONE     # 마우스가 올라간 동작의 키. 키보드 입력과는 독립
@@ -160,12 +166,15 @@ func is_open() -> bool:
 
 
 func _show(m: String) -> void:
+	if _xp_tw != null:
+		_xp_tw.kill()
+		_xp_tw = null
 	stat_confirm = false
 	reveal_left = 0.0
 	modulate.a = 1.0
 	tr_slot = -1
 	_face_hover = false
-	if mode in ["gain", "pick"] or full():
+	if mode in ["gain", "pick", "result"] or full():
 		status_view.targets.clear()
 		_reward_hot = KEY_NONE
 		_reward_btns.clear()
@@ -424,7 +433,7 @@ func _gui_input(e: InputEvent) -> void:
 		if click and hit:
 			accept_event()
 		return
-	if mode not in ["gain", "pick"]:
+	if mode not in ["gain", "pick", "result"]:
 		return
 	if not (e is InputEventMouseMotion or click):
 		return
@@ -448,6 +457,8 @@ func _gui_input(e: InputEvent) -> void:
 		if card >= 0:
 			sel = card
 			msg = ""
+		elif mode == "result":
+			_result_action(hot)
 		elif mode == "pick":
 			_pick_action(hot)
 		else:
@@ -511,6 +522,9 @@ func handle(e: InputEvent) -> bool:
 		"foe":
 			if not e.echo and e.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_TAB]:
 				close()
+		"result":
+			if not e.echo:
+				_result_action(e.keycode)
 		"gain":
 			if not e.echo:
 				_gain_action(e.keycode)
@@ -1376,7 +1390,7 @@ func _draw_mode() -> void:
 			_who_dialog()
 		return
 	else:
-		draw_rect(Rect2(Vector2.ZERO, _vs()), Color(room.pcol(0), 0.45 if mode in ["gain", "pick"] else 0.72))
+		draw_rect(Rect2(Vector2.ZERO, _vs()), Color(room.pcol(0), 0.45 if mode in ["gain", "pick", "result"] else 0.72))
 	match mode:
 		"pick":
 			_draw_pick()
@@ -1384,6 +1398,8 @@ func _draw_mode() -> void:
 			_draw_shop()
 		"foe":
 			_draw_foe()
+		"result":
+			_draw_result()
 		"gain":
 			_draw_gain()
 
@@ -1662,6 +1678,213 @@ const REWARD_TOP := 32.0
 const REWARD_FOOT := 40.0
 const GAIN_NAME_X := 78.0
 
+## 지급은 전투 종료 때 끝난다. 이 창은 내역만 보여 주므로 넘기거나 닫아도 다시 지급하지 않는다.
+const RESULT_ROWS := 3
+const RESULT_SKILLS := 6
+
+
+func open_material(kind: String) -> void:
+	var options := Skills.newly_available(room.party[0], room.mats, {kind: 1})
+	open_result({"title": "주재료 획득" if kind in Skills.MAINS else "부재료 획득",
+		"pickup": kind, "options": options}, [])
+
+
+func _result_pages() -> int:
+	return maxi(1, maxi(ceili(gains.size() / float(RESULT_ROWS)), ceili(result.options.size() / float(RESULT_SKILLS))))
+
+
+func _result_options() -> Array:
+	var start := mini(result_page * RESULT_SKILLS, maxi(0, (result.options.size() - 1) / RESULT_SKILLS) * RESULT_SKILLS)
+	return result.options.slice(start, start + RESULT_SKILLS)
+
+
+func _options_height() -> int:
+	return 0 if result.options.is_empty() else 26 + 24 * ceili(mini(RESULT_SKILLS, result.options.size()) / 2.0)
+
+
+func _draw_options(at: Vector2) -> void:
+	if result.options.is_empty():
+		return
+	var font := get_theme_default_font()
+	var gold: Color = room.pcol(7)
+	var soft := FightView.head_col(room)
+	var label := "새로 배우거나 연마할 수 있는 기술" if room.party[0].wis > 0 else "재료 준비 완료  ·  깨달음 1 필요"
+	draw_rect(Rect2(at + Vector2(16, 4), Vector2(348, 1)), room.pcol(1))
+	text(self, font, at + Vector2(20, 20), label, 10, gold)
+	if _result_pages() > 1:
+		text(self, font, at + Vector2(360, 20), "%d / %d" % [result_page + 1, _result_pages()], 10, soft, 2)
+	var options := _result_options()
+	for i in options.size():
+		var o: Dictionary = options[i]
+		var pos := at + Vector2(20 + (i % 2) * 174, 28 + (i / 2) * 24)
+		var rows: Array = status_view.PASSIVE_ICONS[o.id] if o.t == "pas" else FightView.skill_rows(o.id)
+		icon(self, pos, rows, 2, room)
+		var kind := "연마" if o.t == "up" else ("패시브" if o.t == "pas" else "액티브")
+		text(self, font, pos + Vector2(22, 11), kind, 10, gold if o.t == "up" else soft)
+		text(self, font, pos + Vector2(60, 11), tr_name(o), 10, room.pcol(4))
+
+
+func _draw_material() -> void:
+	var k: String = result.pickup
+	var font := get_theme_default_font()
+	var gold: Color = room.pcol(7)
+	var at := _reward_panel(380, 78 + _options_height(), "보유 %d개" % room.mats[k], 7)
+	icon(self, at + Vector2(23, 18), mat_rows(k), 5, room)
+	text(self, font, at + Vector2(78, 34), "%s +1" % Skills.MAT_NAME[k], 20, gold)
+	var desc := "기술 습득과 연마에 사용" if k in Skills.MAINS else "기술 습득에 사용"
+	text(self, font, at + Vector2(78, 54), desc, 10, FightView.head_col(room))
+	_draw_options(at + Vector2(0, 68))
+
+
+
+func open_result(summary: Dictionary, gear: Array) -> void:
+	result = summary
+	gains = gear.duplicate()
+	gain_title = summary.title
+	result_page = 0
+	_show("result")
+	if not result.has("pickup"):
+		_animate_xp(room.party[0])
+
+
+## 실제 보상은 이미 지급됐다. 표시만 레벨별로 채우고, 가득 찬 막대는 잠시 금빛으로 둔다.
+func _animate_xp(m: Dictionary) -> void:
+	if result.xp <= 0 or not is_inside_tree():
+		_xp_at(m.xp, m.lv)
+		return
+	_xp_at(result.start_xp, result.lv)
+	_xp_tw = create_tween()
+	_xp_tw.finished.connect(queue_redraw)
+	_xp_tw.tween_interval(0.10)
+	for lv in range(result.lv, m.lv + 1):
+		var need := RoomDesign.xp_need(lv)
+		var start := float(result.start_xp) if lv == result.lv else 0.0
+		var finish := float(m.xp) if lv == m.lv else float(need)
+		if finish > start:
+			var duration := 0.28 + 0.38 * (finish - start) / need
+			_xp_tw.tween_method(_xp_at.bind(lv), start, finish, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		if lv < m.lv:
+			_xp_tw.tween_interval(0.18)
+			_xp_tw.tween_callback(_xp_at.bind(0.0, lv + 1))
+
+
+func _xp_at(value: float, lv: int) -> void:
+	_xp_lv = lv
+	_xp_value = value
+	queue_redraw()
+
+
+func _result_action(key: Key) -> void:
+	if key in [KEY_LEFT, KEY_RIGHT]:
+		result_page = clampi(result_page + (-1 if key == KEY_LEFT else 1), 0, _result_pages() - 1)
+	elif key == KEY_K and not result.options.is_empty():
+		var first: Dictionary = _result_options()[0]
+		open_train()
+		var slots := _tr_slots()
+		for i in slots.size():
+			if slots[i].o == first:
+				tr_sel = i
+				break
+	else:
+		_gain_action(key)
+
+
+func _result_controls(foot: Rect2) -> void:
+	var actions := []
+	if _result_pages() > 1:
+		actions.append([KEY_LEFT, "←", "이전", result_page > 0])
+		actions.append([KEY_RIGHT, "→", "다음", result_page + 1 < _result_pages()])
+	if not result.options.is_empty():
+		actions.append([KEY_K, "K", "기술", true])
+	if not gains.is_empty():
+		actions.append([KEY_I, "I", "주머니", true])
+	actions.append([KEY_SPACE, "Space / Enter", "닫기", true])
+	var w := floorf((foot.size.x - 130) / maxi(1, actions.size() - 1))
+	for i in actions.size():
+		var a: Array = actions[i]
+		var width := foot.size.x - i * w if i == actions.size() - 1 else w
+		_reward_button(Rect2(foot.position + Vector2(i * w, 0), Vector2(width, foot.size.y)), a[0], a[1], a[2], a[3])
+
+
+func _draw_result() -> void:
+	if result.has("pickup"):
+		_draw_material()
+		return
+	var font := get_theme_default_font()
+	var m: Dictionary = room.party[0]
+	var gold: Color = room.pcol(7)
+	var fg: Color = room.pcol(4)
+	var green: Color = room.pcol(3)
+	var soft := FightView.head_col(room)
+	var stage: int = room.chapter_stage()
+	var level := "요기 %d단계" % stage if stage <= RoomDesign.LAST_STAGE else "요기 폭주 +%d" % (stage - RoomDesign.LAST_STAGE)
+	if result.stage_up:
+		level = "요기 상승!  " + level
+	var notes := []
+	if result.fled and result.healed < 0:
+		notes.append("도주로 체력 %d 감소" % -result.healed)
+	if result.lair:
+		notes.append("제단에서 보상을 챙기자." if room.lair.site == 3 else "굴 안에 보물상자와 고유 보상이 남아 있다.")
+	elif result.ground > 0:
+		notes.append("바닥에 전리품 %d개가 남아 있다." % result.ground)
+	var growth: bool = result.levels > 0 or result.healed > 0
+	var rows := mini(gains.size(), RESULT_ROWS)
+	var height := 80 + (22 if result.coins > 0 else 0) + (28 if growth else 0)
+	height += result.materials.size() * 22 + rows * 24 + notes.size() * 18 + _options_height()
+	var at := _reward_panel(380, height, "%d승  ·  %s" % [room.chapter_wins, level], 7)
+	var portrait := _portrait(m.id)
+	if portrait != null:
+		draw_texture_rect(portrait, Rect2(at + Vector2(15, 10), Vector2(48, 48)), false)
+	var leveled := _xp_lv > int(result.lv)
+	var lv := "Lv %d → %d" % [result.lv, _xp_lv] if leveled else "Lv %d" % _xp_lv
+	text(self, font, at + Vector2(72, 28), lv, 20, gold if leveled else fg)
+	text(self, font, at + Vector2(360, 26), "체력  %d / %d" % [m.hp, Items.max_hp(m)], 10, fg, 2)
+	var need := RoomDesign.xp_need(_xp_lv)
+	var xp := "경험치 +%d" % result.xp if result.xp > 0 else "경험치"
+	var full_bar := _xp_value >= need
+	text(self, font, at + Vector2(72, 47), xp, 10, green)
+	text(self, font, at + Vector2(360, 47), "%d / %d" % [floori(_xp_value), need], 10, gold if full_bar else soft, 2)
+	var track := Rect2(at + Vector2(72, 53), Vector2(288, 4))
+	bar(self, track, _xp_value / need, gold if full_bar else green, room.pcol(1))
+	if _xp_tw != null and _xp_tw.is_running() and not full_bar and (leveled or _xp_value > result.start_xp):
+		var fill := roundf(track.size.x * _xp_value / need)
+		if fill >= 2:
+			draw_rect(Rect2(track.position + Vector2(fill - 2, 0), Vector2(2, 4)), fg)
+	var y := 68
+	if growth:
+		draw_rect(Rect2(at + Vector2(16, y), Vector2(348, 23)), Color(room.pcol(1), 0.65))
+		if result.levels > 0:
+			icon(self, at + Vector2(23, y + 5), mat_rows("wis"), 2, room)
+			text(self, font, at + Vector2(44, y + 15), "깨달음 +%d" % result.levels, 10, gold)
+			text(self, font, at + Vector2(114, y + 15), "최대 체력 +%d" % (result.levels * RoomDesign.LV_HP), 10, fg)
+		if result.points > 0:
+			text(self, font, at + Vector2(205, y + 15), "능력치 +%d점" % result.points, 10, gold)
+		text(self, font, at + Vector2(354, y + 15), "체력 +%d" % result.healed, 10, green, 2)
+		y += 28
+	if result.coins > 0:
+		_item_icon(at + Vector2(20, y + 4), "coin", 2)
+		text(self, font, at + Vector2(44, y + 15), "엽전 +%d닢" % result.coins, 10, gold)
+		text(self, font, at + Vector2(360, y + 15), "보유 %d닢" % room.coins, 10, soft, 2)
+		y += 22
+	for k in result.materials:
+		icon(self, at + Vector2(20, y + 4), mat_rows(k), 2, room)
+		text(self, font, at + Vector2(44, y + 15), "%s +%d" % [Skills.MAT_NAME[k], result.materials[k]], 10, fg)
+		text(self, font, at + Vector2(360, y + 15), "보유 %d개" % room.mats[k], 10, soft, 2)
+		y += 22
+	var gear_page := mini(result_page, maxi(0, (gains.size() - 1) / RESULT_ROWS))
+	for i in range(gear_page * RESULT_ROWS, mini(gains.size(), (gear_page + 1) * RESULT_ROWS)):
+		var it: Dictionary = gains[i]
+		_item_icon(at + Vector2(20, y + 5), it.s, 2, false, it.rar)
+		text(self, font, at + Vector2(44, y + 16), it.name, 10, _rar_col(it))
+		text(self, font, at + Vector2(360, y + 16), "%s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]], 10, soft, 2)
+		y += 24
+	_draw_options(at + Vector2(0, y))
+	y += _options_height()
+	for note in notes:
+		text(self, font, at + Vector2(20, y + 14), note, 10, soft)
+		y += 18
+
+
 func _draw_gain() -> void:
 	var font := get_theme_default_font()
 	var capacity := "장비 %d/%d" % [room.bag.size(), Items.BAG_N]
@@ -1774,7 +1997,7 @@ func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, 
 	else:
 		icon(self, o + Vector2(15, 12), ["..m..", ".mmm.", "mm4mm", ".mmm.", "..m.."], 2, room, accent_slot)
 		text(self, font, o + Vector2(32, 20), gain_title, 10, room.pcol(4))
-	if not coin and equip_title == "" and capacity != "":
+	if mode != "result" and not coin and equip_title == "" and capacity != "":
 		var tw := font.get_string_size(capacity, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 		icon(self, o + Vector2(w - 30 - tw, 12), RoomDesign.HudArt.icon_rows("bag"), 1, room)
 	text(self, font, o + Vector2(w - 16, 20), capacity, 10, FightView.head_col(room), 2)
@@ -1785,7 +2008,9 @@ func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, 
 	_reward_btns.clear()
 	if equip_title != "":
 		return o + Vector2(0, REWARD_TOP)
-	if mode == "pick":
+	if mode == "result":
+		_result_controls(foot)
+	elif mode == "pick":
 		_pick_controls(foot)
 	elif coin:
 		_reward_button(foot, KEY_SPACE, "Space", "계속")

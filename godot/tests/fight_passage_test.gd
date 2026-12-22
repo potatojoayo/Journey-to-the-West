@@ -52,6 +52,9 @@ func run() -> void:
 		check(room.player_cell == last and h.cell == last, "문 밖 실제 이동")
 		room.end_fight("won" if d % 2 == 0 else "fled")
 		await process_frame
+		if d % 2 == 0:
+			check(room.ui.mode == "result", "승리 결과창")
+			room.ui.close()
 		check(room.walkable(wall) and not room.glyph_at.has(wall) and room.fight_passages.is_empty(), "전투 종료 후 통로 복원")
 		for lane in open_lane:
 			check(room.walkable(lane) and not room.glyph_at.has(lane), "통로 전체 폭 복원")
@@ -60,6 +63,8 @@ func run() -> void:
 		room.loot_here()[last] = {"mat":"stone"}
 		room._landed()
 		check(room.mats.get("stone") == count + 1, "숲길 전리품 획득")
+		check(room.ui.mode == "result" and room.ui.result.pickup == "stone", "주재료 획득창")
+		room.ui.close()
 		room.tick(dir, room.HOP_T + 0.001)
 		check(room.player_cell == wall, "전투 후 막혀 있던 칸에 실제로 진입")
 	print("FAILS ", failures)

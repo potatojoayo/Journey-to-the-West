@@ -38,7 +38,15 @@ func run() -> void:
 		var c: Vector2i = room.obj_cells.keys()[0]
 		check(room.look_info(c).lines.back() == room.LAIR_HINTS[prize], "입구 힌트")
 		check(not room.claim_lair_prize() and room.lair_chest_options().is_empty() and not room.claim_lair_chest(0), "승리 전 사용 금지")
-		check(room.win_lair() and not room.win_lair(), "처치 보상 한 번")
+		room._enter_lair()
+		room.place_player(RoomDesign.Lair.START)
+		room.start_fight()
+		room.end_fight("won")
+		await process_frame
+		check(room.ui.mode == "result" and room.ui.result.xp == 60 and room.ui.result.coins == 15 and room.ui.result.materials.values() == [1], "중간보스 승리창에는 처치 보상만")
+		room.ui.close()
+		check(not room.win_lair(), "처치 보상 한 번")
+		room._leave_lair()
 		var before: int = room.bag.size()
 		var opts: Array = room.lair_chest_options().duplicate(true)
 		check(opts.size() == 3 and opts.all(func(it):return it.rar == opts[0].rar), "같은 등급의 장비 세 개")
@@ -77,5 +85,14 @@ func run() -> void:
 	check(room.coins == 45 and room.chapter_wins == 3 and room.hunt_cells.is_empty(), "엽전과 승수, 바깥 전투 분리")
 	check(room.mats.values().reduce(func(a,b): return a+b, 0) == 3, "총 주재료 세 개")
 	check(m.lv == 3 and m.xp == 25, "경험치 총 180")
+	room.room_pos = room.boss_pos
+	room._enter_lair()
+	room.place_player(RoomDesign.Lair.START)
+	room.start_fight()
+	room.end_fight("won")
+	await process_frame
+	check(room.ui.mode == "result" and room.final_cleared and not room.final_claimed and room.ui.result.stage_up, "흑풍대왕 승리창과 요기 상승, 제단 보상은 미수령")
+	check(room.ui.result.xp == 0 and room.ui.result.coins == 0 and room.ui.result.materials.is_empty(), "이전 굴의 보상은 남지 않는다")
+	room.ui.close()
 	print("FAILS ", failures)
 	quit(failures)

@@ -549,6 +549,21 @@ func _levelup() -> void:
 		[12, 12, 12, 12])
 	var mats := {}
 	var pull := {"t": "new", "id": "pull"}
+	var stock := {"iron": 1, "pill": 1, "seal": 1}
+	var opened := Skills.newly_available(m, stock, {"iron": 1})
+	check("현철을 주워 새로 갖춘 조합만 표시하고 깨달음이 없으면 습득 불가",
+		[opened.map(func(o): return o.id), Skills.check(m, stock, opened[0]).state],
+		[["pull", "return", "rush", "stretch"], "nowis"])
+	var trained := RoomDesign.new_member("wukong")
+	trained.wis = 1
+	trained.pas = ["return"]
+	check("첫 깨달음은 이미 재료를 갖춘 기술도 표시하고 익힌 패시브는 제외",
+		Skills.newly_available(trained, stock, {}, 1).map(func(o): return o.id), ["pull", "bind", "rush", "stretch"])
+	check("처음부터 가능했던 기술은 중복 안내하지 않고 두 번째 현철로 동두철액만 표시",
+		Skills.newly_available(trained, {"iron": 2, "seal": 1}, {"iron": 1}), [{"t":"pas", "id":"iron"}])
+	trained.sk.stretch = "A"
+	check("연마 재료 두 개를 갖춘 순간 한 번만 표시",
+		Skills.newly_available(trained, {"iron":2}, {"iron":1}).back(), {"t":"up", "id":"stretch"})
 	check("이리오너라는 현철 + 부적, 재료가 없으면 못 배운다(둘 모자람)", [Skills.cost_of(m, pull), Skills.check(m, mats, pull).state], [["iron", "seal"], "short"])
 	mats = {"iron": 1}
 	check("하나 모자라면 near", Skills.check(m, mats, pull).state, "near")
