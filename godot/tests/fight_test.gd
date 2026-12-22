@@ -317,6 +317,7 @@ func _run() -> void:
 
 	_loot_tests()
 	_gear_tests()
+	_extra_gear_tests()
 	_feat_tests()
 	_ability_tests()
 
@@ -577,6 +578,49 @@ func _tough(f: Fight, hp := 20) -> void:
 
 
 ## 장비 효과(Items.AFX의 fx): 손오공 Unit.fx에 넣으면 전투가 읽는다
+func _extra_gear_tests() -> void:
+	var m := RoomDesign.new_member("wukong")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var slots := []
+	for slot in Items.SLOTS:
+		var gear := Items.make(rng, "m", slot)
+		var forged := Items.reforge(gear, rng)
+		Items.wear(m, slot, forged)
+		if forged.s == slot and forged.lines[0] == gear.lines[0] and Items.AFX[forged.lines[1]].r == "r" and PartyUI.icon_rows(slot).size() == 7:
+			slots.append(slot)
+	check("여섯 부위 모두 그림·생성·제련·착용", [slots, m.eq.values().has(null)], [["w","h","b","g","s","a"], false])
+	m = RoomDesign.new_member("wukong")
+	Items.wear(m, "g", {"lines":["g_back","g_blood"]})
+	Items.wear(m, "s", {"lines":["s_water","s_fire"]})
+	Items.wear(m, "a", {"lines":["a_ember","a_tech"]})
+	var f := _fight(Board.new(), Vector2i(3, 3), [["grunt", Vector2i(4, 3), Vector2i.RIGHT]])
+	_tough(f)
+	var h := f.hero()
+	h.fx = Items.fx(m)
+	var target: Fight.Unit = f.units[1]
+	target.bleed = 1
+	target.burn = 1
+	f.poke(h, target)
+	check("장갑 뒷치기·출혈과 장신구 화상 효과 중첩, 기술 +1", [target.hp, Items.stats(m).tech], [14, 2])
+	h.wet = 1
+	var steps := f.move_of(h)
+	h.wet = 0
+	f._set_fire(h.cell)
+	f._enter(h, h.cell, false)
+	check("신발은 젖음 이동 감소와 불바닥 화상 차단", [steps, h.burn], [h.move, 0])
+	f._burn(h, 1)
+	check("신발은 직접 걸린 화상에는 적용하지 않음", h.burn, 1)
+	Items.wear(m, "a", {"lines":["a_clone","a_poison"]})
+	Items.wear(m, "s", {"lines":["s_low","s_move"]})
+	h.fx = Items.fx(m)
+	h.hp = h.max_hp / 2
+	h.move = Items.stats(m).move
+	f._poison(h, 2, true)
+	var clone := f.spawn_clone(h, Vector2i(2, 3))
+	check("독 면역·분신 체력 +2·체력 절반 이동 +1", [h.poison, h.venom_turn, clone.hp, clone.max_hp, f.move_of(h)], [0, -1, 7, 7, 5])
+
+
 func _gear_tests() -> void:
 	var b := Board.new()
 	# 기절한 요괴에게 피해 +1(vs) · 찌르기가 기절한 요괴를 1칸 더(push_stun). 기절 안 한 요괴는 그대로

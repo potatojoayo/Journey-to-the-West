@@ -1,14 +1,13 @@
 class_name Items
 extends RefCounted
 ## 장비·소모품(기획서 '아이템'과 M6 프로토타입 AFX·makeGear·gearOpts·shopStock·CONS를 옮겼다). 화면 없이 데이터와 계산만.
-## - 장비 칸 셋: 무기(캐릭터 전용, 공격·스킬) · 머리(누구나, 스킬 운용·경험치) · 몸(누구나, 생존)
+## - 장비 여섯 칸: 무기(캐릭터 전용) · 머리 · 갑옷 · 장갑 · 신발 · 장신구
 ## - 등급: 일반(줄 하나) · 희귀(줄 둘, 희귀 전용 줄이 하나 이상). 일반 이름은 '줄의 앞말 + 바탕', 희귀는 '고장 이름 + 바탕'
 ## - 효과는 끼고 있는 동안만. 바꾸면 바로 바뀌고 잃는 것은 없다(잃은 체력은 그대로: 최대 체력이 바뀌면 지금 체력도 같은 만큼)
 ## - 장비 주머니 BAG_N칸(파티 공용) · 소모품 ITEM_N개(필드에서만, 고른 동료 하나에게 쓴다): 약초(체력 +HERB), 부적 셋(다음 전투 하나 동안
 ##   공격·방어·이동 +1, 같은 부적은 한 동료에 하나)
 ## - 얻는 곳: 무리 처치 DROP%(정예는 꼭), 붉은 궤짝 셋 중 하나, 떠돌이 상인 SHOP_N개, 작은 함(엽전·약초·부적)
-## - 아직 없는 것: 유니크(스킬을 바꾸는 장비, 보스가 생기면), 전투에 아직 없는 규칙을 쓰는 줄(출혈·보호막·보스·쿨타임 4 이상·젖지 않음·
-##   기절 버팀), 아이템 레벨(챕터가 하나뿐)
+## - 아직 없는 것: 고유 등급과 아이템 레벨
 
 const BAG_N := 20
 const ITEM_N := 6
@@ -24,8 +23,8 @@ const SELL_PCT := 25
 const SMALL_COIN := 50     # 작은 함: 엽전 50% · 약초 25% · 부적 25%
 const SMALL_HERB := 25
 
-const SLOTS := ["w", "h", "b"]
-const SLOT_NAME := {"w": "무기", "h": "머리", "b": "몸"}
+const SLOTS := ["w", "h", "b", "g", "s", "a"]
+const SLOT_NAME := {"w": "무기", "h": "머리", "b": "갑옷", "g": "장갑", "s": "신발", "a": "장신구"}
 const RAR_NAME := {"m": "일반", "r": "희귀"}
 ## 캐릭터 바탕 능력치(체력은 RoomDesign.CHAR_HP와 레벨). 기술은 충돌 피해이자 전투 중 회복의 '기술'(출혈·독·화상에 더하는 몫은 그 규칙이 생기면 쓴다)
 const CHARS := {"wukong": {"name": "손오공", "atk": 2, "move": 3, "def": 0, "tech": 1}}
@@ -42,6 +41,9 @@ const BASE := {
 	"w": {"wukong": ["무쇠봉", "박달봉", "쇠테봉", "흑풍동 소나무봉", "대나무봉", "쇠몽둥이"]},
 	"h": ["두건", "쇠 머리띠", "관음원 승모", "늑대 이빨 머리띠", "삿갓", "가죽 두건"],
 	"b": ["베옷", "관음원 승복", "늑대 가죽 조끼", "뱀가죽 옷", "누비옷", "짚 도롱이"],
+	"g": ["가죽 장갑", "쇠장갑", "삼베 장갑", "늑대 가죽 장갑", "비단 장갑", "권갑"],
+	"s": ["짚신", "구름신", "가죽신", "행전", "비단신", "호랑이 가죽신"],
+	"a": ["염주", "옥패", "청동 방울", "호리병", "백사 비늘", "송곳니 목걸이"],
 }
 const PREFIX := ["검은 바람", "늑대 송곳니", "흰 꽃뱀", "관음", "흑풍", "금테", "바위", "달빛", "서리", "불탄 절"]
 
@@ -72,6 +74,24 @@ const AFX := {
 	"b_def": {"s": "b", "r": "r", "t": "방어 +1(요괴가 직접 친 피해 -1, 최소 1)", "fx": "def"},
 	"b_move": {"s": "b", "r": "r", "t": "이동 +1", "fx": "move"},
 	"b_last": {"s": "b", "r": "r", "t": "전투마다 한 번, 쓰러질 피해를 체력 1로 버틴다", "fx": "last"},
+	"g_back": {"s": "g", "r": "m", "a": "기습의", "t": "뒷치기 피해 +1", "fx": "back"},
+	"g_blood": {"s": "g", "r": "m", "a": "핏빛", "t": "출혈 중인 요괴에게 직접 피해 +1", "fx": "vs_bleed"},
+	"g_first": {"s": "g", "r": "m", "a": "선봉의", "t": "전투마다 처음 쓴 스킬 피해 +1", "fx": "first_dmg"},
+	"g_atk": {"s": "g", "r": "r", "t": "기본 공격 피해 +1", "fx": "atk"},
+	"g_bump": {"s": "g", "r": "r", "t": "충돌 피해 +1", "fx": "bump"},
+	"g_skill": {"s": "g", "r": "r", "t": "스킬 직접 피해 +1", "fx": "sd"},
+	"s_first": {"s": "s", "r": "m", "a": "날랜", "t": "전투 첫 턴 이동 +2", "fx": "first_move", "v": 2},
+	"s_water": {"s": "s", "r": "m", "a": "물 위를 걷는", "t": "젖어도 이동력이 줄지 않는다", "fx": "water_walk"},
+	"s_low": {"s": "s", "r": "m", "a": "필사의", "t": "체력이 절반 이하면 이동 +1", "fx": "low_move"},
+	"s_move": {"s": "s", "r": "r", "t": "이동 +1", "fx": "move"},
+	"s_fire": {"s": "s", "r": "r", "t": "불바닥을 밟아도 화상을 입지 않는다", "fx": "fire_walk"},
+	"s_ranged": {"s": "s", "r": "r", "t": "원거리 공격으로 받는 피해 -1(최소 1)", "fx": "ranged"},
+	"a_xp": {"s": "a", "r": "m", "a": "지혜의", "t": "경험치 +10%", "fx": "xp", "v": 10},
+	"a_clone": {"s": "a", "r": "m", "a": "분신의", "t": "분신의 최대 체력과 시작 체력 +2", "fx": "clone_hp", "v": 2},
+	"a_ember": {"s": "a", "r": "m", "a": "잿불의", "t": "화상 중인 요괴에게 직접 피해 +1", "fx": "vs_burn"},
+	"a_tech": {"s": "a", "r": "r", "t": "기술 +1", "fx": "tech"},
+	"a_poison": {"s": "a", "r": "r", "t": "독과 독니 일섬의 이동 감소에 면역", "fx": "antidote"},
+	"a_cd": {"s": "a", "r": "r", "t": "전투마다 처음 쓴 스킬 쿨타임 -1", "fx": "first_cd"},
 }
 
 ## 소모품(필드의 주머니 창에서만, 고른 동료 하나에게 쓴다). 부적은 그 동료에게 붙어 그가 나서는 다음 전투 하나 동안
@@ -86,7 +106,7 @@ const CHARMS := ["geumgang", "cheolgap", "chukji"]
 
 
 # ---------- 장비 만들기 ----------
-## 장비 하나: {s 칸, rar 등급, ch 주인(무기만, 아니면 ""), name, lines: [AFX 키]}. slot이 ""면 칸도 무작위
+## 장비 하나: {s 칸, rar 등급, ch 주인(무기만, 아니면 ""), base 바탕, name, lines: [AFX 키]}. slot이 ""면 칸도 무작위
 static func make(rng: RandomNumberGenerator, rar: String, slot := "", ch := "wukong") -> Dictionary:
 	var s: String = slot if slot != "" else String(SLOTS[rng.randi_range(0, SLOTS.size() - 1)])
 	var pool := []
@@ -115,7 +135,7 @@ static func make(rng: RandomNumberGenerator, rar: String, slot := "", ch := "wuk
 	var bases: Array = BASE.w[ch] if s == "w" else BASE[s]
 	var base: String = bases[rng.randi_range(0, bases.size() - 1)]
 	var name := "%s %s" % [PREFIX[rng.randi_range(0, PREFIX.size() - 1)], base] if rar == "r" else ("%s %s" % [AFX[lines[0]].get("a", ""), base]).strip_edges()
-	return {"s": s, "rar": rar, "ch": ch if s == "w" else "", "name": name, "lines": lines}
+	return {"s": s, "rar": rar, "ch": ch if s == "w" else "", "base": base, "name": name, "lines": lines}
 
 
 ## 착용 장비의 기존 이름과 효과를 남기고 충돌하지 않는 희귀 전용 효과를 더한다.
@@ -250,7 +270,7 @@ static func stats(m: Dictionary) -> Dictionary:
 	var g := fx(m)
 	return {"max": int(m.max) + int(g.get("hp", 0)), "atk": int(c.atk) + int(g.get("atk", 0)) + up_of(m, "atk"),
 		"def": int(c.def) + int(g.get("def", 0)) + up_of(m, "def"), "move": int(c.move) + int(g.get("move", 0)) + up_of(m, "move"),
-		"tech": int(c.tech) + up_of(m, "tech")}
+		"tech": int(c.tech) + int(g.get("tech", 0)) + up_of(m, "tech")}
 
 
 ## 능력치 점으로 올린 만큼(m.ups)

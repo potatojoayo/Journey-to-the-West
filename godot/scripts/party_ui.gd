@@ -56,10 +56,14 @@ const SUB_GAP := 4.0         # 동료 얼굴과 그 쪽 책갈피 사이
 const DROP_T := 2.0          # 버리기: 한 번 누르고 이 안에 한 번 더
 const ACTIVE_N := 4          # 액티브 칸(기본 공격 · 고유 기술 다음 3~6번 · 스킬 칸은 모두 여섯)
 const PASSIVE_COLS := 3      # 패시브 이름을 세 줄로 나눠 적는다
+const EQ_ROWS := 3   # 무기·머리·갑옷 | 장갑·신발·장신구
 const ICON := {
 	"w": ["......7", ".....5.", "....5..", "...7...", "..5....", ".5.....", "7......"],
 	"h": ["...7...", "..777..", ".7.7.7.", "7777777", "7.....7", "7777777", "......."],
 	"b": [".55.55.", "5544455", "5554555", ".55455.", ".55455.", ".55555.", "......."],
+	"g": ["..5.5..", ".57575.", ".55555.", "7.5555.", "55555..", ".7777..", ".5555.."],
+	"s": [".444...", ".225...", ".252...", ".2254..", ".22224.", "5777775", "55..555"],
+	"a": ["7.....7", ".7...7.", "..7.7..", "...7...", "..242..", "..222..", "...7..."],
 	"herb": ["...3...", "..333..", ".3.3.3.", "...3...", "..333..", "...5...", "...5..."],
 	"charm": ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."],
 	"coin": ["..777..", ".77777.", "77...77", "77...77", "77...77", ".77777.", "..777.."],   # 엽전(가운데 네모 구멍)
@@ -115,6 +119,7 @@ var _pick_cards: Array[Rect2] = []
 var _pick_hover := -1        # 마우스를 올린 칸. 실제 선택(sel)은 클릭할 때 바뀐다
 var result := {}            # 승리 시 받은 보상과 성장 내역
 var result_page := 0
+var result_skill := -1       # 재료 획득창에서 고른 기술의 전체 목록 번호
 var _xp_tw: Tween
 var _xp_lv := 1
 var _xp_value := 0.0
@@ -440,7 +445,7 @@ func _gui_input(e: InputEvent) -> void:
 	var card := -1
 	for i in _pick_cards.size():
 		if _pick_cards[i].has_point(e.position):
-			card = i
+			card = _pick_start + i
 			break
 	var hot := KEY_NONE
 	for key in _reward_btns:
@@ -523,7 +528,9 @@ func handle(e: InputEvent) -> bool:
 			if not e.echo and e.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_TAB]:
 				close()
 		"result":
-			if not e.echo:
+			if result_skill >= 0 and d != Vector2i.ZERO:
+				_move_result_skill(d)
+			elif not e.echo:
 				_result_action(e.keycode)
 		"gain":
 			if not e.echo:
@@ -589,7 +596,7 @@ func _set_member(j: int) -> void:
 	msg = ""
 
 
-## 주머니 창 '장비' 맨 앞 낀 장비 줄: 파티가 낀 장비마다 ["worn", 동료 자리, 칸](동료 순서, 칸은 무기·머리·몸 순서)
+## 주머니 창 '장비' 맨 앞 낀 장비 줄: 파티가 낀 장비마다 ["worn", 동료 자리, 칸](동료 순서, 칸은 Items.SLOTS 순서)
 func _worn_rows() -> Array:
 	var out := []
 	for j in room.party.size():
@@ -679,7 +686,7 @@ func _bag_key(e: InputEventKey, d: Vector2i) -> void:
 
 func _nav(d: Vector2i) -> void:
 	var pn: int = room.party[mi].get("pas", []).size()
-	if d.x < 0 and (focus == "eq" or (focus == "skill" and idx % 2 == 0) or (focus == "stat" and idx == 0) or (focus == "pas" and idx % PASSIVE_COLS == 0)):
+	if d.x < 0 and ((focus == "eq" and idx < EQ_ROWS) or (focus == "skill" and idx % 2 == 0) or (focus == "stat" and idx == 0) or (focus == "pas" and idx % PASSIVE_COLS == 0)):
 		on_tab = true   # 맨 왼쪽에서 ←: 왼쪽 책갈피로
 		return
 	match focus:
@@ -690,18 +697,17 @@ func _nav(d: Vector2i) -> void:
 				focus = "eq"
 				idx = 0
 		"eq":
-			if d.y < 0:
-				if idx == 0:   # 맨 위 칸에서 ↑: 능력치 줄로
-					focus = "stat"
-					idx = 0
-				else:
-					idx -= 1
-			elif d.y > 0:
-				if idx < 2:
-					idx += 1
-				else:
-					focus = "skill"
-					idx = 0
+			var col := idx / EQ_ROWS
+			if d.x != 0:
+				idx = idx % EQ_ROWS + (EQ_ROWS if d.x > 0 else 0)
+			elif d.y < 0 and idx % EQ_ROWS == 0:
+				focus = "stat"
+				idx = col * 2
+			elif d.y > 0 and idx % EQ_ROWS == EQ_ROWS - 1:
+				focus = "skill"
+				idx = col
+			else:
+				idx += d.y
 		"skill":   # 전투 키 1·2 / 3·4 / 5·6
 			if d.x != 0:
 				idx = idx - idx % 2 + (1 if d.x > 0 else 0)
@@ -710,7 +716,7 @@ func _nav(d: Vector2i) -> void:
 					idx -= 2
 				else:
 					focus = "eq"
-					idx = 2
+					idx = (idx + 1) * EQ_ROWS - 1
 			elif d.y > 0:
 				if idx < ACTIVE_N:
 					idx += 2
@@ -1598,7 +1604,7 @@ func _who_dialog() -> void:
 		nm0 = Items.CONS[row[1]].name
 	else:
 		it = room.bag[row[1]] if row[0] == "gear" else room.party[row[1]].eq[row[2]]
-		_item_icon(r.position + Vector2(12, 12), it.s, 2, false, it.rar)
+		_item_icon(r.position + Vector2(12, 12), gear_key(it), 2, false, it.rar)
 		nm0 = it.name
 		col0 = _rar_col(it)
 		what = "낄 동료" if row[0] == "gear" else "옮겨 낄 동료 · 낀 동료면 빼기"
@@ -1717,6 +1723,10 @@ func _draw_options(at: Vector2) -> void:
 	for i in options.size():
 		var o: Dictionary = options[i]
 		var pos := at + Vector2(20 + (i % 2) * 174, 28 + (i / 2) * 24)
+		if result_skill == result_page * RESULT_SKILLS + i:
+			var focus_rect := Rect2(pos - Vector2(5, 4), Vector2(170, 22))
+			draw_rect(focus_rect, room.pcol(1))
+			_bracket(focus_rect, gold)
 		var rows: Array = status_view.PASSIVE_ICONS[o.id] if o.t == "pas" else FightView.skill_rows(o.id)
 		icon(self, pos, rows, 2, room)
 		var kind := "연마" if o.t == "up" else ("패시브" if o.t == "pas" else "액티브")
@@ -1742,6 +1752,7 @@ func open_result(summary: Dictionary, gear: Array) -> void:
 	gains = gear.duplicate()
 	gain_title = summary.title
 	result_page = 0
+	result_skill = 0 if result.has("pickup") and not result.options.is_empty() else -1
 	_show("result")
 	if not result.has("pickup"):
 		_animate_xp(room.party[0])
@@ -1774,23 +1785,43 @@ func _xp_at(value: float, lv: int) -> void:
 	queue_redraw()
 
 
+## 두 열을 유지하며 위아래로 페이지를 넘긴다. 홀수 개면 마지막 줄은 왼쪽 한 칸만 있다.
+func _move_result_skill(d: Vector2i) -> void:
+	var last: int = result.options.size() - 1
+	if d.y != 0:
+		var row := clampi(result_skill / 2 + d.y, 0, last / 2)
+		result_skill = mini(row * 2 + result_skill % 2, last)
+	elif d.x != 0:
+		var left := result_skill - result_skill % 2
+		result_skill = mini(left + (1 if d.x > 0 else 0), last)
+	result_page = result_skill / RESULT_SKILLS
+
+
 func _result_action(key: Key) -> void:
-	if key in [KEY_LEFT, KEY_RIGHT]:
-		result_page = clampi(result_page + (-1 if key == KEY_LEFT else 1), 0, _result_pages() - 1)
-	elif key == KEY_K and not result.options.is_empty():
-		var first: Dictionary = _result_options()[0]
+	var detail := result_skill >= 0 and key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+	if detail or (key == KEY_K and not result.options.is_empty()):
+		var chosen: Dictionary = result.options[result_skill] if result_skill >= 0 else _result_options()[0]
 		open_train()
 		var slots := _tr_slots()
 		for i in slots.size():
-			if slots[i].o == first:
+			if slots[i].o == chosen:
 				tr_sel = i
+				if detail:
+					_open_train_detail(chosen, chosen.t == "up")
 				break
+	elif key in [KEY_LEFT, KEY_RIGHT] and result_skill < 0:
+		result_page = clampi(result_page + (-1 if key == KEY_LEFT else 1), 0, _result_pages() - 1)
 	else:
 		_gain_action(key)
 
 
 func _result_controls(foot: Rect2) -> void:
 	var actions := []
+	if result_skill >= 0:
+		_reward_button(Rect2(foot.position, Vector2(106, foot.size.y)), KEY_ESCAPE, "Esc", "닫기")
+		_reward_button(Rect2(foot.position + Vector2(106, 0), Vector2(130, foot.size.y)), KEY_NONE, "방향키", "고르기")
+		_reward_button(Rect2(foot.position + Vector2(236, 0), Vector2(foot.size.x - 236, foot.size.y)), KEY_SPACE, "Space / Enter", "상세")
+		return
 	if _result_pages() > 1:
 		actions.append([KEY_LEFT, "←", "이전", result_page > 0])
 		actions.append([KEY_RIGHT, "→", "다음", result_page + 1 < _result_pages()])
@@ -1874,7 +1905,7 @@ func _draw_result() -> void:
 	var gear_page := mini(result_page, maxi(0, (gains.size() - 1) / RESULT_ROWS))
 	for i in range(gear_page * RESULT_ROWS, mini(gains.size(), (gear_page + 1) * RESULT_ROWS)):
 		var it: Dictionary = gains[i]
-		_item_icon(at + Vector2(20, y + 5), it.s, 2, false, it.rar)
+		_item_icon(at + Vector2(20, y + 5), gear_key(it), 2, false, it.rar)
 		text(self, font, at + Vector2(44, y + 16), it.name, 10, _rar_col(it))
 		text(self, font, at + Vector2(360, y + 16), "%s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]], 10, soft, 2)
 		y += 24
@@ -1914,9 +1945,9 @@ func _draw_gain() -> void:
 		lines = [Items.CONS[key].desc]
 		colors = ["m"]
 	else:
-		key = item.s
+		key = gear_key(item)
 		title = item.name
-		sub = "%s %s · %s" % [Items.RAR_NAME[item.rar], Items.SLOT_NAME[key], Items.who(item)]
+		sub = "%s %s · %s" % [Items.RAR_NAME[item.rar], Items.SLOT_NAME[item.s], Items.who(item)]
 		lines = Items.lines_of(item)
 		colors = Items.line_rars(item)
 
@@ -1963,7 +1994,7 @@ func _gain_list(capacity: String) -> void:
 	for i in n:
 		var it: Dictionary = gains[i]
 		var cy := body.y + 4 + floorf((i + 0.5) * row_h)
-		_item_icon(Vector2(body.x + 18, cy - 7), it.s, 2, false, it.rar)
+		_item_icon(Vector2(body.x + 18, cy - 7), gear_key(it), 2, false, it.rar)
 		text(self, font, Vector2(body.x + 46, cy + 4), it.name, 10, _rar_col(it))
 		var kind := "%s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]]
 		text(self, font, Vector2(body.x + GAIN_W - 16, cy + 4), kind, 10, FightView.head_col(room), 2)
@@ -2054,12 +2085,15 @@ func _reward_button(r: Rect2, key: Key, cap: String, label: String, enabled := t
 
 ## 궤짝의 세 장비는 이름과 효과를 먼저 줄바꿈해 가장 긴 칸에 맞춘다.
 ## 커서를 옮겨도 이름, 등급, 효과, 지금 낀 장비의 위치가 변하지 않는다.
+const PICK_PAGE := 3
+var _pick_start := 0
 const PICK_W := 230.0
 const PICK_GAP := 8.0
 
 func _draw_pick() -> void:
 	var font := get_theme_default_font()
-	var opts: Array = picks[0].opts
+	_pick_start = (sel / PICK_PAGE) * PICK_PAGE
+	var opts: Array = picks[0].opts.slice(_pick_start, _pick_start + PICK_PAGE)
 	var cards_w := opts.size() * PICK_W + (opts.size() - 1) * PICK_GAP
 	var width := maxf(GAIN_W, cards_w + 28)
 	var names: Array[PackedStringArray] = []
@@ -2096,16 +2130,16 @@ func _draw_pick() -> void:
 		_pick_cards.append(r)
 		var it: Dictionary = opts[i]
 		var cx := r.get_center().x
-		if i == sel:
+		if _pick_start + i == sel:
 			FightView.draw_box(self, r, Color(room.pcol(2), 0.20), room.pcol(2), 1)
 			_bracket(r, room.pcol(4))
-		elif i == _pick_hover:
+		elif _pick_start + i == _pick_hover:
 			FightView.draw_box(self, r, Color(room.pcol(2), 0.10), room.pcol(2), 1)
-		elif i > 0 and i - 1 != sel:
+		elif i > 0 and _pick_start + i - 1 != sel:
 			draw_rect(Rect2(r.position.x - PICK_GAP / 2, r.position.y + 10, 1, height - 20), room.pcol(1))
 
 		var accent: Color = room.pcol(7 if it.rar == "r" else 2)
-		_reward_icon(Vector2(cx, r.position.y + 37), it.s, it.rar, accent)
+		_reward_icon(Vector2(cx, r.position.y + 37), gear_key(it), it.rar, accent)
 		var y := r.position.y + 88 + (name_n - names[i].size()) * 12
 		for title in names[i]:
 			text(self, font, Vector2(cx, y), title, 20, _rar_col(it), 1)
@@ -2138,7 +2172,8 @@ func _pick_controls(foot: Rect2) -> void:
 		draw_rect(Rect2(foot.end.x - w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
 		_reward_button(Rect2(c.x - 58, foot.position.y, 36, foot.size.y), KEY_LEFT, "←", "", sel > 0)
 		_reward_button(Rect2(c.x + 22, foot.position.y, 36, foot.size.y), KEY_RIGHT, "→", "", sel < picks[0].opts.size() - 1)
-		text(self, get_theme_default_font(), c + Vector2(0, 4), "고르기", 10, FightView.head_col(room), 1)
+		var label := "%d / %d" % [sel + 1, picks[0].opts.size()] if picks[0].opts.size() > PICK_PAGE else "고르기"
+		text(self, get_theme_default_font(), c + Vector2(0, 4), label, 10, FightView.head_col(room), 1)
 
 
 # ---------- 기술창 ----------
@@ -2160,7 +2195,17 @@ static var _mat_icons := {}
 
 ## 재료 · 깨달음("wis") 기호 줄(icon 꼴: 글자 = 팔레트 번호, '.' 빈 도트). 없는 것이면 빈 배열
 ## 아이템 칸 그림(ICON) 또는 'mat:재료' 그림(mat_icons.png). 없으면 빈 배열(부적)
+const GearArt := preload("res://scripts/gear_art.gd")
+
+
+static func gear_key(it: Dictionary) -> String:
+	var base: String = it.get("base", "")
+	return base if GearArt.ROWS.has(base) else it.s
+
+
 static func icon_rows(k: String) -> Array:
+	if GearArt.ROWS.has(k):
+		return GearArt.ROWS[k]
 	if k.begins_with("mat:"):
 		return mat_rows(k.substr(4))
 	return ICON.get(k, [])
@@ -2328,12 +2373,15 @@ func _train_key(e: InputEventKey, d: Vector2i) -> void:
 		KEY_Q, KEY_E:
 			_member(-1 if e.keycode == KEY_Q else 1)
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			tr_up = true
-			var o: Dictionary = slots[tr_sel].o
-			tr_ab = 0
-			if o.t != "pas" and Skills.main_of(o.id) != "":
-				tr_ab = -1 if o.id != Skills.SIG and not read_only() else tree_default(room.party[mi], o.id)
-			msg = ""
+			_open_train_detail(slots[tr_sel].o)
+
+
+func _open_train_detail(o: Dictionary, refine := false) -> void:
+	tr_up = true
+	tr_ab = 0
+	if o.t != "pas" and Skills.main_of(o.id) != "":
+		tr_ab = tree_default(room.party[mi], o.id) if refine or o.id == Skills.SIG or read_only() else -1
+	msg = ""
 
 
 ## 기술창 칸이 켜고 끌 수 있는 것(배운 액티브: 조합표 칸 · 조합표 밖 칸)인가
@@ -2469,7 +2517,7 @@ func _draw_shop() -> void:
 			FightView.fill_round(self, r, FightView.sel_col(room))
 			_bracket(r, FightView.cursor_col(room))
 			cur_it = it
-		_item_icon(Vector2(lx, y + 4), it.s, 2, false, it.rar)
+		_item_icon(Vector2(lx, y + 4), gear_key(it), 2, false, it.rar)
 		text(self, bold if it.rar == "r" else font, Vector2(lx + 20, y + 15), it.name, 10, _rar_col(it))
 		var pr := Items.price(it) if row[0] == "buy" else Items.sell_price(it)
 		text(self, bold, Vector2(L.end.x - 12, y + 15), "%s%d" % ["" if row[0] == "buy" else "+", pr], 10, room.pcol(6) if row[0] == "buy" and room.coins < pr else room.pcol(7), 2)

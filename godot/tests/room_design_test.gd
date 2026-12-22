@@ -974,6 +974,7 @@ func _run() -> void:
 	await _skill_view(room)
 	await _pull_view(room)
 	_train_pas(room)
+	_material_navigation(room)
 	_bubble_join(room)
 	await _gather_spots(room)
 	print("FAILS %d" % fails)
@@ -1733,6 +1734,32 @@ func _train_pas(room) -> void:
 		[[[], 12, true], [[], 12, true], [["wis", "깨달음 1", false], ["seal", "부적 1", false], ["fang", "독니 1", true]], true])
 
 
+func _material_navigation(room) -> void:
+	var old_party: Array = room.party
+	var old_mats: Dictionary = room.mats
+	var m := RoomDesign.new_member("wukong")
+	m.wis = 1
+	room.party = [m]
+	var ui: PartyUI = room.ui
+	var stock := {"seal":1, "leaf":1, "feather":1, "fang":1, "pill":1, "iron":1}
+	room.mats = stock.duplicate()
+	for test in [[[KEY_RIGHT], KEY_ENTER, "vault", -1], [[KEY_DOWN, KEY_DOWN, KEY_RIGHT], KEY_SPACE, "rush", 0],
+			[[KEY_DOWN, KEY_DOWN, KEY_RIGHT, KEY_DOWN], KEY_KP_ENTER, "stretch", 0]]:
+		ui.open_material("iron")
+		for k in test[0]:
+			_key(room, k)
+		_key(room, test[1])
+		check("재료 창에서 상세로 이동 " + test[2], [ui.mode, ui.tr_up, ui._tr_slots()[ui.tr_sel].o.id, ui.tr_ab], ["train", true, test[2], test[3]])
+		ui.close()
+	check("상세 이동은 습득·연마 없이 재료와 깨달음 유지", [room.mats, m.wis, m.acts, m.pas, m.sk], [stock, 1, [], [], {"stretch":""}])
+	ui.open_material("iron")
+	_key(room, KEY_ESCAPE)
+	check("선택 가능한 기술이 있어도 Esc로 닫기", ui.mode, "")
+	room.party = old_party
+	room.mats = old_mats
+	room._refresh_hud()
+
+
 func _bubble_join(room) -> void:
 	var b = room.bubbles
 	b.clear()
@@ -2096,6 +2123,13 @@ func _key(room, k: Key) -> void:
 
 ## 장비·소모품(Items)과 살펴보기(Tab)·파티 창(I)·장비 고르기·상인·작은 함
 func _inventory(room) -> void:
+	var icons := []
+	for slot in Items.SLOTS:
+		for base in (Items.BASE.w.wukong if slot == "w" else Items.BASE[slot]):
+			var rows := PartyUI.icon_rows(PartyUI.gear_key({"s": slot, "base": base}))
+			check("%s 전용 도트" % base, [rows.size(), rows.all(func(row): return row.length() == 7), icons.has(rows)], [7, true, false])
+			icons.append(rows)
+	check("바탕 정보가 없는 장비는 부위 아이콘", PartyUI.gear_key({"s": "a"}), "a")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	# 장비 만들기: 일반은 줄 하나(이름 = 앞말 + 바탕), 희귀는 둘(희귀 전용 줄이 하나 이상), 무기는 손오공 전용, 같은 줄·막는 줄은 함께 안 나온다
@@ -2104,6 +2138,7 @@ func _inventory(room) -> void:
 		var rar := "r" if i % 2 else "m"
 		var it := Items.make(rng, rar)
 		var ls: Array = it.lines
+		ok = ok and PartyUI.gear_key(it) == it.base and it.name.ends_with(it.base)
 		ok = ok and ls.size() == (2 if rar == "r" else 1) and ls.all(func(l): return Items.AFX[l].s == it.s)
 		ok = ok and (rar == "m" or ls.any(func(l): return Items.AFX[l].r == "r")) and (rar == "r" or Items.AFX[ls[0]].r == "m")
 		ok = ok and (it.s == "w") == (it.ch == "wukong") and (ls.size() < 2 or not Items._clash(ls[0], ls[1]))
@@ -2629,6 +2664,17 @@ func _inventory(room) -> void:
 	var p3 := [room.ui.mode, room.ui.focus, room.party_hud.visible]
 	_key(room, KEY_S)   # 공격 → 무기
 	_key(room, KEY_S)
+	_key(room, KEY_RIGHT)
+	var eq_path := [room.ui.idx]
+	_key(room, KEY_UP)
+	eq_path.append(room.ui.idx)
+	_key(room, KEY_DOWN)
+	_key(room, KEY_DOWN)
+	eq_path.append(room.ui.idx)
+	_key(room, KEY_LEFT)
+	eq_path.append(room.ui.idx)
+	check("장비 두 열 이동: 머리 → 신발 ↑ 장갑 ↓↓ 장신구 ← 갑옷", eq_path, [4, 3, 5, 2])
+	_key(room, KEY_UP)
 	_key(room, KEY_S)   # 몸
 	_key(room, KEY_SPACE)   # 바꿀 장비 목록으로(주머니가 비어 '빼기'만)
 	_key(room, KEY_SPACE)

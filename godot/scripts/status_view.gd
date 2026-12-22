@@ -306,20 +306,22 @@ func _character() -> void:
 			ui.draw_rect(Rect2(center - Vector2(4, 1), Vector2(8, 2)), ink)
 			ui.draw_rect(Rect2(center - Vector2(1, 4), Vector2(2, 8)), ink)
 	_rule(x, 185, w, "착용 장비")
-	for i in 3:
+	var col_w := floorf((w - 6) / 2)
+	for i in Items.SLOTS.size():
 		var k: String = Items.SLOTS[i]
 		var it = m.eq.get(k)
-		var y := 191 + i * 22
-		if _row(Rect2(x, y, w, 22), "eq", i):
+		var y := 191 + (i % PartyUI.EQ_ROWS) * 22
+		var xx := x + (i / PartyUI.EQ_ROWS) * (col_w + 6)
+		if _row(Rect2(xx, y, col_w, 22), "eq", i):
 			_equipment(k, it)
-		ui._item_icon(Vector2(x + 8, y + 4), k, 2, it == null, it.rar if it != null else "")
-		_text(x + 33, y + 15, Items.SLOT_NAME[k], soft)
-		_text(x + 75, y + 15, "비어 있음" if it == null else it.name, dim if it == null else ui._rar_col(it))
-		if it != null:
-			var brief: String = Items.lines_of(it)[0].get_slice("(", 0)
-			if _width(brief) + _width(it.name) > w - 96:
-				brief = "%s 효과 %d개" % [Items.RAR_NAME[it.rar], it.lines.size()]
-			_text(left.end.x - 7, y + 15, brief, soft, 2)
+		ui._item_icon(Vector2(xx + 6, y + 4), k if it == null else PartyUI.gear_key(it), 2, it == null, it.rar if it != null else "")
+		_small(xx + 26, y + 14, Items.SLOT_NAME[k], soft)
+		var nm: String = "비어 있음" if it == null else it.name
+		var tone := dim if it == null else ui._rar_col(it)
+		if _width(nm) > col_w - 64:
+			_small(xx + 56, y + 14, nm, tone)
+		else:
+			_text(xx + 56, y + 15, nm, tone)
 	_rule(x, 274, w, "전투 기술", "액티브 %d/%d" % [Skills.on_list(m).size(), Skills.ACTIVE_SLOTS])
 	var skills := ui._skills(m)
 	for i in skills.size():
@@ -441,7 +443,7 @@ func _equipment(slot: String, it) -> void:
 		if not ui.read_only():
 			target(row, "swap", i)
 		var choice = room.bag[list[i]] if list[i] >= 0 else null
-		ui._item_icon(row.position + Vector2(7, 4), slot, 2, choice == null, choice.rar if choice != null else "")
+		ui._item_icon(row.position + Vector2(7, 4), slot if choice == null else PartyUI.gear_key(choice), 2, choice == null, choice.rar if choice != null else "")
 		_text(x + 30, row.position.y + 15, choice.name if choice != null else "빼기", ui._rar_col(choice) if choice != null else fg)
 		var end := row.end.x - 6
 		for part in ui._diff_parts(m, slot, choice):
@@ -458,7 +460,7 @@ func _item_heading(it: Dictionary) -> void:
 	var c := Vector2(right.position.x + 25, 86)
 	for s in [50, 40, 30]:
 		ui.draw_rect(Rect2(c - Vector2.ONE * s / 2, Vector2.ONE * s), Color(ui._rar_col(it), 0.08))
-	ui._item_icon(c - Vector2(17, 17), it.s, 5, false, it.rar)
+	ui._item_icon(c - Vector2(17, 17), PartyUI.gear_key(it), 5, false, it.rar)
 	_heading(it.name, "%s %s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)], ui._rar_col(it))
 
 
@@ -691,7 +693,7 @@ func _bag() -> void:
 			"worn":
 				var wm: Dictionary = room.party[row[1]]
 				var it: Dictionary = wm.eq[row[2]]
-				ui._item_icon(Vector2(x + 8, r.position.y + 5), it.s, 2, false, it.rar)
+				ui._item_icon(Vector2(x + 8, r.position.y + 5), PartyUI.gear_key(it), 2, false, it.rar)
 				_text(x + 36, ty, it.name, ui._rar_col(it))
 				_text(x + 205, ty, Items.SLOT_NAME[it.s], soft, 1)
 				var nm: String = PartyUI.NAMES.get(wm.id, wm.id)
@@ -699,7 +701,7 @@ func _bag() -> void:
 				_face(Vector2(left.end.x - 6 - _width(nm) - 22, r.position.y + 5), wm.id, 2)
 			"gear":
 				var it: Dictionary = room.bag[row[1]]
-				ui._item_icon(Vector2(x + 8, r.position.y + 5), it.s, 2, false, it.rar)
+				ui._item_icon(Vector2(x + 8, r.position.y + 5), PartyUI.gear_key(it), 2, false, it.rar)
 				_text(x + 36, ty, it.name, ui._rar_col(it))
 				var ok := ui._only_wearer(row) >= 0 or Items.can_wear(m, it)
 				_text(left.end.x - 6, ty, Items.SLOT_NAME[it.s] if ok else Items.who(it), soft if ok else loss, 2)

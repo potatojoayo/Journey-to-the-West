@@ -342,7 +342,12 @@ func swim_cells(u: Unit, c: Vector2i) -> Array:
 
 ## 이번 차례 이동력: 젖음과 독니 일섬은 각각 -1, 장비(날쌘)는 첫 턴 +
 func move_of(u: Unit) -> int:
-	return maxi(0, u.move - int(u.wet > 0) - int(u.venom_turn == turn) + u.chase + (u.f("first_move") if turn == 1 else 0))
+	var n := u.move + u.chase - int(u.venom_turn == turn)
+	if u.wet > 0 and u.f("water_walk") == 0:
+		n -= 1
+	if u.hp * 2 <= u.max_hp:
+		n += u.f("low_move")
+	return maxi(0, n + (u.f("first_move") if turn == 1 else 0))
 
 
 func unit_at(p: Vector2i) -> Unit:
@@ -639,6 +644,13 @@ func _flush(a: Act) -> void:
 		if not t.alive():
 			continue
 		var n: int = p[1]
+		if not t.ally and not p[3]:
+			if p[2]:
+				n += a.u.f("back")
+			if t.bleed > 0:
+				n += a.u.f("vs_bleed")
+			if t.burn > 0:
+				n += a.u.f("vs_burn")
 		if not t.ally and t.bleed > 0 and _wk_pas(a.u, "wound"):
 			n += 1
 		_hit(t, n, p[2], p[3])
@@ -1325,7 +1337,7 @@ func spawn_clone(w: Unit, c: Vector2i, acted := true, plain := false) -> Unit:
 	k.ally = true
 	k.kind = "clone"
 	k.name = "털 분신"
-	k.hp = maxi(1, w.max_hp / 6)
+	k.hp = maxi(1, w.max_hp / 6) + w.f("clone_hp")
 	k.max_hp = k.hp
 	k.atk = 0
 	k.move = 2
@@ -2486,7 +2498,7 @@ func _enter(u: Unit, c: Vector2i, walk: bool) -> void:
 		if u.seen.has(c):
 			return
 		u.seen[c] = true
-	if fire.has(c):
+	if fire.has(c) and u.f("fire_walk") == 0:
 		_burn(u, FIRE_BURN, 1, c)
 
 
@@ -2756,7 +2768,7 @@ func _boss_plan(e: Unit) -> Dictionary:
 
 
 func _poison(t: Unit, n: int, slow := false) -> void:
-	if t.alive() and not t.rock:
+	if t.alive() and not t.rock and t.f("antidote") == 0:
 		t.poison += n
 		if slow:
 			t.venom_turn = turn + 1
@@ -2901,7 +2913,7 @@ func _shove_val(e: Unit, a: Unit, d: Vector2i) -> float:
 		return 3.0
 	if not stand_ok(nx):
 		return maxf(kill, 1.0)
-	if fire.has(nx) and a.wet == 0 and not a.has_pas("furnace"):
+	if fire.has(nx) and a.wet == 0 and not a.has_pas("furnace") and a.f("fire_walk") == 0:
 		return 2.0
 	return 0.5
 
@@ -3214,7 +3226,7 @@ func _trait_val(e: Unit, x: Vector2i, a: Unit) -> float:
 				return 3.0
 			if not stand_ok(nx):
 				return 1.0
-			if fire.has(nx) and burns:
+			if fire.has(nx) and burns and a.f("fire_walk") == 0:
 				return 2.0
 		"fire":
 			if man(x, a.cell) > 1 and burns:

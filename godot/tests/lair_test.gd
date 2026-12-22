@@ -66,6 +66,18 @@ func run() -> void:
 			check(not room.claim_lair_prize("w"), "희귀 장비 재제련 금지")
 			Items.wear(m, "b", {"s":"b","rar":"m","name":"튼튼한 베옷","lines":["b_hp"],"ch":""})
 			check(room.forge_options() == [m.eq.b], "착용 일반 장비만 표시")
+			var prev: Dictionary = m.eq.duplicate()
+			for k in Items.SLOTS:
+				Items.wear(m, k, Items.make(room.loot_rng, "m", k))
+			var all_gear: Array = room.forge_options()
+			room.ui.open_pick("제련 화로", "장비 고르기", all_gear, "forge")
+			for i in 5:
+				room.ui._pick_action(KEY_RIGHT)
+			await process_frame
+			check(all_gear.size() == 6 and room.ui.sel == 5 and all_gear[room.ui.sel].s == "a", "여섯 번째 장비까지 제련 후보 선택")
+			room.ui.close()
+			for k in Items.SLOTS:
+				Items.wear(m, k, prev[k])
 			slot = "b"
 		check(room.claim_lair_prize(slot) and not room.claim_lair_prize(slot), "고유 보상 한 번")
 		match prize:

@@ -264,7 +264,7 @@ const XP_FIRST := 30            # 첫 레벨업(Lv 1 → 2) 경험치. 그다음
 const XP_LEVEL := 100
 const XP_GROW := 25
 var party: Array = []           # 파티(맨 앞이 손오공, 넷까지). 캐릭터마다 {id, lv, hp, max(레벨로 오른 바탕 최대 체력, 장비 몫은 Items.max_hp), xp,
-								# buffs: {효과: 남은 전투}, eq: {w 무기, h 머리, b 몸: 장비 또는 null}}. 레벨은 캐릭터마다 따로
+								# buffs: {효과: 남은 전투}, eq: 부위별 장비 또는 null}. 레벨은 캐릭터마다 따로
 var coins := 0                  # 엽전(파티 전체)
 var mats := {}                  # 재료 주머니(파티 공용, 소지품 칸을 안 쓴다): 재료 id → 개수(Skills.MAINS 주재료 · SUBS 부재료). 기술창(K)에서 깨달음과 함께 쓴다
 var bag: Array = []             # 장비 주머니(파티 공용, Items.BAG_N칸)
@@ -2766,7 +2766,9 @@ func _start_party() -> void:
 ## 새 파티원(Lv 1, 체력 가득, 깨달음 0, 재료 없음)
 static func new_member(id: String) -> Dictionary:
 	var mx: int = CHAR_HP[id]
-	var m := {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {"w": null, "h": null, "b": null}, "pts": 0, "ups": {}, "wis": START_WIS}
+	var m := {"id": id, "lv": 1, "hp": mx, "max": mx, "xp": 0, "buffs": {}, "eq": {}, "pts": 0, "ups": {}, "wis": START_WIS}
+	for slot in Items.SLOTS:
+		m.eq[slot] = null
 	Skills.start(m)   # 배운 스킬: 고유 기술만(sk · acts · on · pas)
 	return m
 
@@ -3394,7 +3396,7 @@ func take_loot(it: Dictionary, at: Vector2i) -> void:
 		if fight_view != null:
 			fight_gains.append(it)
 		var rare: bool = it.rar == "r"
-		bubbles.say("lead", [[got_parts(it.name, 7 if rare else 4, rare), it.s, 7 if rare else 4, it.rar]])
+		bubbles.say("lead", [[got_parts(it.name, 7 if rare else 4, rare), PartyUI.gear_key(it), 7 if rare else 4, it.rar]])
 	_refresh_hud()
 
 
@@ -3497,7 +3499,7 @@ func forge_options() -> Array:
 	if state.is_empty() or not state.cleared or state.claimed or state.prize != "forge":
 		return opts
 	for slot in Items.SLOTS:
-		var it = party[0].eq[slot]
+		var it = party[0].eq.get(slot)
 		if it != null and it.rar == "m":
 			opts.append(it)
 	return opts
@@ -3519,7 +3521,7 @@ func claim_lair_prize(slot := "") -> bool:
 				return false
 			bubbles.mutter("크으, 시원하다! 체력 +%d" % healed)
 		"forge":
-			if not Items.SLOTS.has(slot) or m.eq[slot] == null:
+			if not Items.SLOTS.has(slot) or m.eq.get(slot) == null:
 				return false
 			var improved := Items.reforge(m.eq[slot], _lair_rng(702))
 			if improved.is_empty():
@@ -4185,7 +4187,7 @@ func look_info(c: Vector2i) -> Dictionary:
 			"lines": ["기술창(K)에서 깨달음과 함께 기술을 배우고 연마한다", "밟으면 줍는다"]}
 	if loot_here().has(c):
 		var it: Dictionary = loot_here()[c]
-		return {"equip": it.s, "title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
+		return {"equip": PartyUI.gear_key(it), "title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
 			"slot": 7 if it.rar == "r" else 4, "lines": Items.lines_of(it) + ["밟으면 줍는다"],
 			"line_slots": Items.line_rars(it).map(func(r): return PartyUI.rar_slot(r))}
 	if gather_sprites.has(c):
