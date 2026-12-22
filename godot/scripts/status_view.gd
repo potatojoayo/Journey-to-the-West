@@ -61,6 +61,11 @@ func point(owner: PartyUI, at: Vector2, click: bool) -> bool:
 		owner.drop_t = 0.0
 		owner.msg = ""
 		match hit[1]:
+			"stat":
+				owner.focus = "stat"
+				owner.idx = i
+				if not owner.read_only() and int(owner.room.party[owner.mi].get("pts", 0)) > 0:
+					owner._char_act()
 			"train": owner.tr_sel = i
 			"binding": owner._open_binding()
 			"position": owner.tr_slot = i
@@ -283,15 +288,21 @@ func _character() -> void:
 		PartyUI.bar(ui, Rect2(x + 123, y - 8, w - 194, 6), float(value) / limit, room.pcol(6) if i == 0 else green, jade)
 		_text(left.end.x - 4, y, "%d / %d" % [value, limit], fg, 2)
 	var step := floorf((w + 4) / 4)
+	var can_raise := int(m.get("pts", 0)) > 0 and not ui.read_only()
 	for i in 4:
 		var k: String = Items.STAT_KEYS[i]
 		var rect := Rect2(x + i * step, 131, step - 4, 34)
 		if _row(rect, "stat", i):
-			_stat(k, st[k])
+			_stat(k, st[k], can_raise)
 		else:
 			FightView.draw_box(ui, rect, base, edge, 1)
-		_text(rect.position.x + 11, 152, Items.STAT_NAME[k], soft)
-		_text(rect.end.x - 12, 156, str(st[k]), fg, 2, 20)
+		_text(rect.position.x + (8 if can_raise else 11), 152, Items.STAT_NAME[k], soft)
+		_text(rect.end.x - (26 if can_raise else 12), 156, str(st[k]), fg, 2, 20)
+		if can_raise:
+			var center := Vector2(rect.end.x - 13, rect.get_center().y)
+			ui.draw_rect(Rect2(center - Vector2(7, 7), Vector2(14, 14)), green)
+			ui.draw_rect(Rect2(center - Vector2(4, 1), Vector2(8, 2)), ink)
+			ui.draw_rect(Rect2(center - Vector2(1, 4), Vector2(2, 8)), ink)
 	_rule(x, 185, w, "착용 장비")
 	for i in 3:
 		var k: String = Items.SLOTS[i]
@@ -357,12 +368,10 @@ func _row(r: Rect2, kind: String, i: int) -> bool:
 	return true
 
 
-func _stat(k: String, current: int) -> void:
+func _stat(k: String, current: int, can_raise: bool) -> void:
 	var x := right.position.x
 	var w := right.size.x
 	var name_text: String = Items.STAT_NAME[k]
-	var pts := int(m.get("pts", 0))
-	var can_raise := pts > 0 and not ui.read_only()
 	var graphic: Array = {"atk": FightView.skill_rows("poke"), "def": PartyUI.ICON.b, "move": PartyUI.mat_rows("feather"), "tech": PartyUI.mat_rows("wis")}[k]
 	_glyph(Vector2(x + 25, 86), graphic)
 	_heading(name_text, "", fg)
@@ -384,7 +393,7 @@ func _stat(k: String, current: int) -> void:
 		_text(x + 12, 246, "1점을 사용해 %s%s 올린다." % [name_text, Bubbles.josa(name_text, "을", "를")], gold)
 		_text(x + 12, 262, "한 번 올리면 되돌릴 수 없다.", soft)
 		_text(right.end.x - 14, 254, name_text + " +1", green, 2)
-		primary = "올리기 확정" if ui.drop_t > 0 else name_text + " 올리기"
+		primary = name_text + " 올리기"
 	else:
 		_text(x + 12, 254, "전투 중에는 능력치를 올릴 수 없다." if ui.read_only() else "Lv %d에 능력치를 1점 올릴 수 있다." % PartyUI.next_stat_lv(m), soft)
 	_rule(x, 302, w, "다음 전투", "부적 효과는 한 전투 동안 유지")
@@ -1145,6 +1154,22 @@ func _draw_positions(at: Vector2, w: float, h: float, keys: Array, id: String, d
 		_key(r.get_center().x - 9, r.position.y + (9 if dialog else 3), str(3 + i), gold if selected else soft)
 		var nm: String = Skills.DEFS[skill].name if skill != "" else "빈 칸"
 		_text(r.get_center().x, r.end.y - (10 if dialog else 5), nm, fg if skill != "" else dim, 1)
+
+
+func stat_dialog() -> void:
+	targets.clear()
+	ui.draw_rect(Rect2(Vector2.ZERO, ui._vs()), Color(ink, 0.78))
+	var key: String = Items.STAT_KEYS[ui.idx]
+	var stat_name: String = Items.STAT_NAME[key]
+	var value: int = Items.stats(m)[key]
+	var w := 320.0
+	var h := 102.0
+	var at := ui._reward_panel(w, h, "분배 가능 %d점" % m.pts, 7, false, "능력치 분배")
+	_text(at.x + 24, at.y + 38, stat_name, fg, 0, 20)
+	_change(at.x + w - 24, at.y + 38, value, value + 1)
+	_text(at.x + w / 2, at.y + 65, "1점을 사용해 %s%s 올릴까요?" % [stat_name, Bubbles.josa(stat_name, "을", "를")], gold, 1)
+	_text(at.x + w / 2, at.y + 83, "한 번 올리면 되돌릴 수 없습니다.", soft, 1)
+	buttons(Rect2(at + Vector2(2, h), Vector2(w - 4, PartyUI.REWARD_FOOT - 2)), [[KEY_ESCAPE, "Esc", "취소"], [KEY_SPACE, "Space / Enter", "올리기"]])
 
 
 func binding_dialog() -> void:

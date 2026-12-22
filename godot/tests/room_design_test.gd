@@ -2500,7 +2500,7 @@ func _inventory(room) -> void:
 	check("살펴보기 버튼: 캐릭터 버튼 왼쪽, 같은 아래 끝, 네 키 사이가 고르게(한 글자 키끼리 그림 사이 PITCH, 그림은 키 가운데 위), 알림 글은 Tab 버튼 왼쪽까지, 키 밑에도 그늘, 그늘 < 그림 < 키 순서로 그린다 · 누르면 살펴보기(버튼은 숨는다) · Tab으로 돌아온다",
 		[l_now, l_open, l_back], [[true, "look", true, true, true, true, true, true, true, true], [true, false, false], [true, true]])
 
-	# 고비 레벨 능력치 점: Lv 5·10…마다 하나 · 캐릭터 버튼·캐릭터 탭 뱃지 · C로 열면 커서가 능력치 줄 · Space 두 번이면 +1
+	# 고비 레벨 능력치 점: Lv 5·10…마다 하나 · 캐릭터 버튼·캐릭터 탭 뱃지 · C로 열면 커서가 능력치 줄 · 확인창에서 확정하면 +1
 	var sm := RoomDesign.new_member("wukong")
 	var lv_pts := []
 	while sm.lv < 11:
@@ -2523,7 +2523,12 @@ func _inventory(room) -> void:
 	_key(room, KEY_D)
 	_key(room, KEY_D)
 	_key(room, KEY_SPACE)
-	var p_first := [room.ui.idx, int(pm.pts), room.ui.msg.contains("한 번 더")]
+	var p_first := [room.ui.idx, int(pm.pts), room.ui.stat_confirm]
+	_key(room, KEY_LEFT)
+	_key(room, KEY_TAB)
+	_key(room, KEY_ESCAPE)
+	check("분배 확인 중 본문 이동 차단 · Esc 취소 시 점수와 커서 유지", [room.ui.mode, room.ui.stat_confirm, room.ui.idx, pm.pts, Items.stats(pm).move], ["char", false, 2, 1, st0.move])
+	_key(room, KEY_ENTER)
 	_key(room, KEY_SPACE)
 	room._refresh_hud()
 	var st1 := Items.stats(pm)
@@ -2557,7 +2562,7 @@ func _inventory(room) -> void:
 	pm["pts"] = pts_keep[0]
 	pm["ups"] = pts_keep[1]
 	room._refresh_hud()
-	check("고비 레벨: Lv 5·10에 능력치 점 하나씩(Lv 2~11) · 캐릭터 버튼 뱃지 · C로 열면 능력치 줄 · → 두 번 이동, Space 한 번은 묻고 두 번이면 이동 +1(공격은 그대로, 점·뱃지 없어짐) · 점이 없으면 다음 고비 레벨 안내 · X는 되돌리지 않는다",
+	check("고비 레벨: Lv 5·10에 능력치 점 하나씩(Lv 2~11) · 캐릭터 버튼 뱃지 · C로 열면 능력치 줄 · → 두 번 이동, Enter로 확인창 열고 Space로 확정하면 이동 +1(공격은 그대로, 점·뱃지 없어짐) · 점이 없으면 다음 고비 레벨 안내 · X는 되돌리지 않는다",
 		[lv_pts, p_hud, p_open, p_first, p_up, p_none, p_x],
 		[[0, 0, 0, 1, 1, 1, 1, 1, 2, 2], [1, true], ["char", "stat", 0, false], [2, 1, true], [0, 1, 0, true, 0, 0], true, true])
 	check("커서: 능력치 ↓ 장비 맨 위 · ↑ 능력치 · ↑ 그대로 · ← 왼쪽 책갈피 · ↑↓·Tab은 책갈피에 둔 채 창을 바꾼다 · →·Space로 쪽에 · 주머니 목록에서 ← 책갈피",

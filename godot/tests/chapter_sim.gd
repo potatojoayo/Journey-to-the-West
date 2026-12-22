@@ -154,7 +154,7 @@ func walk(goals:Array)->bool:
 				break
 			for d in Fight.D4:
 				var n:Vector2i=c+d
-				if not prev.has(n) and room.in_map(n) and room.walkable(n):
+				if not prev.has(n) and (room.in_map(n) or not room.in_map(c)) and room.walkable(n):
 					queue.append(n)
 					prev[n]=c
 		if not found:

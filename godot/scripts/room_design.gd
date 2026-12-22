@@ -287,6 +287,8 @@ var ui: PartyUI                 # 화면 가운데 창(주머니·캐릭터 창 
 var look: LookMode              # 살펴보기(Tab) 중이면 커서
 var party_hud: Control          # 왼쪽 아래 파티 HUD(HudArt): 엽전, 캐릭터마다 얼굴·Lv·체력·경험치·효과
 var yogi_hud: Control           # 작은 지도 아래 챕터 승수와 요기 단계
+const PASSAGE_DEPTH := 3
+var fight_passages := {}  # 전투 중 문 밖 칸 → FLOOR 또는 길 끝을 막는 TREE·ROCK
 var fight_got_mat := false    # 전투 중 주운 재료의 기술 안내는 전투 종료 때 한 번만
 var fight_gains: Array = []     # 이 전투에서 주운 장비(전투가 끝나면 얻은 장비 상자로 한 번에)
 var gain_says: Array = []       # 전투 끝 말풍선 줄(얻은 장비 상자를 닫으면 띄운다)
@@ -500,6 +502,7 @@ func cycle_palette() -> void:
 # ---------- 다시 짓기 ----------
 ## 같은 자리에서 다른 방(seed)으로 다시 짓는다
 func regenerate(seed_: int) -> void:
+	fight_passages.clear()
 	bubbles.dismiss()
 	hunt_arts.fill(null)  # 이전 방 그림은 아래에서 world와 함께 지운다
 	if hunt_cells.has(room_pos) and room_seeds.get(room_pos) != seed_:
@@ -1230,6 +1233,15 @@ func _reflect(s: Sprite2D, at_cell: Vector2i) -> void:
 	s.set_meta("refl", r)   # 그림을 바꾸면(석등 불) 반사도 같이 바꾼다
 
 
+func _tree_region(p: Vector2i) -> Rect2:
+	var h := cell_hash(p.x, p.y, room_seed + 5) % 20
+	if is_bamboo(p):
+		var pick: Array = BAMBOO_FRONT if depth.get(p, 1) <= 1 else BAMBOO_BACK
+		return Rect2(pick[h] * 16, 16, 16, 32)
+	var v := 0 if h < 12 else (1 if h < 16 else (3 if h < 19 else 2))
+	return Rect2(v * 16, 48, 16, 32)
+
+
 func _build_props() -> void:
 	refl_root = null
 	refl_mat.set_shader_parameter("enabled", mask_tex != null)
@@ -1264,13 +1276,7 @@ func _build_props() -> void:
 			continue   # 시야 밖(어둠 막이 다 덮는다)
 		# 나무(16×32, 위 칸으로 솟는다)는 칸에 맞춰 줄 세운다: 큰 전나무가 대부분, 중간·잎나무·작은 둘이 가끔.
 		# 빛이 늘 왼쪽에서 오므로 좌우는 뒤집지 않는다. 낮은 덤불 그림은 쓰지 않는다(못 지나가는 칸인데 넘어갈 수 있어 보여서)
-		var h := cell_hash(p.x, p.y, room_seed + 5) % 20
-		if is_bamboo(p):   # 대나무숲 덩이: 대나무 여덟 가지(tiles.png 1~2줄). 맨 앞은 밝은 것만, 안쪽은 차분한 것을 많이
-			var pick: Array = BAMBOO_FRONT if depth.get(p, 1) <= 1 else BAMBOO_BACK
-			_glyph(Rect2(Vector2(pick[h] * 16, 16), Vector2(16, 32)), p, Vector2(-8, -31))
-			continue
-		var v := 0 if h < 12 else (1 if h < 16 else (3 if h < 19 else 2))
-		_glyph(Rect2(Vector2(v * 16, 48), Vector2(16, 32)), p, Vector2(-8, -31))
+		_glyph(_tree_region(p), p, Vector2(-8, -31))
 	for c in tall:
 		var g := TallGrass.new()
 		g.texture = load(GL + "tall_grass.png")
@@ -1877,6 +1883,8 @@ func walkable(p: Vector2i) -> bool:
 	if lair != null:
 		return lair.can_walk(p)
 	if not in_map(p):
+		if not fight_passages.is_empty():
+			return fight_passages.get(p) == FLOOR
 		return _corridor(p) and not cliff.has(p)
 	return super(p) and not lantern_cells.has(p) and not obj_cells.has(p) and not box_sprites.has(p) and not gather_sprites.has(p)
 
@@ -2909,7 +2917,7 @@ func _hunt_ground(c: Vector2i) -> bool:
 	return true
 
 
-## 전투가 끝난 손오공의 자리에서 실제로 걸어갈 수 있는 칸들. 문 밖 숲길은 우회로로 치지 않는다.
+## 전투가 끝난 손오공의 자리에서 실제로 걸어갈 수 있는 칸들. 숲길에서 끝났을 때만 숲길에서 방 안으로 이어 간다.
 func _hunt_distances(block := NO_CELL, from := NO_CELL) -> Dictionary:
 	var o: Vector2i = player_cell if from == NO_CELL else from
 	var dist := {o: 0}
@@ -2920,7 +2928,7 @@ func _hunt_distances(block := NO_CELL, from := NO_CELL) -> Dictionary:
 		i += 1
 		for d in D4:
 			var n: Vector2i = c + d
-			if n != block and not dist.has(n) and in_map(n) and walkable(n):
+			if n != block and not dist.has(n) and (in_map(n) or not in_map(c)) and walkable(n):
 				dist[n] = dist[c] + 1
 				queue.append(n)
 	return dist
@@ -3043,15 +3051,17 @@ func _after_shade_fight() -> void:
 func _landed() -> void:
 	if lair != null:
 		return
-	if fight_view != null or sliding or not in_map(player_cell):
+	if fight_view != null or sliding:
 		return
-	steps += 1
-	room_steps += 1
 	if loot_here().has(player_cell):   # 떨어진 장비를 밟으면 줍는다(주머니가 가득 차면 그 자리에 둔다. 재료는 늘)
 		if bag.size() < Items.BAG_N or loot_here()[player_cell].has("mat"):
 			take_loot(loot_here()[player_cell], player_cell)
 		else:
 			bubbles.mutter("주머니가 가득 찼군. 일단 여기 두자.")
+	if not in_map(player_cell):
+		return
+	steps += 1
+	room_steps += 1
 	if not enc_on:
 		return
 	if hunt_cells.has(room_pos):
@@ -3265,6 +3275,7 @@ func start_fight(shade: HuntArt = null) -> void:
 	fight_shade = shade.slot if shade != null else -1
 	for s in shades():
 		s.hide()
+	_build_fight_passages()
 	var area := f.setup(h, kinds, Vector2i(MW, MH), elite)
 	# 이 무리의 장비(무리마다 35%쯤 하나, 정예는 꼭)는 요괴 하나가 지닌다(정예가 있으면 정예): 쓰러지면 그 칸에 떨어진다
 	var drop := Items.drop(loot_rng, mini(fight_stage, LAST_STAGE), elite)
@@ -3286,6 +3297,7 @@ func start_fight(shade: HuntArt = null) -> void:
 
 ## 전투 생성과 화면 연출을 분리한다. 자동 진행 시험은 전투만 실행한다.
 func _mount_fight(f: Fight, area: Rect2i) -> void:
+	_draw_fight_barriers()
 	fight_view = FightView.new(self, f, area)
 	add_child(fight_view)
 
@@ -3536,6 +3548,7 @@ func end_fight(how: String) -> void:
 	var m: Dictionary = party[0]
 	var g := Items.fx(m)
 	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘, 왼쪽 막대 색]
+	_clear_fight_passages()
 	var grew := fight_got_mat
 	fight_got_mat = false
 	if lair != null and how != "lost":
@@ -3656,9 +3669,48 @@ func stat_pts() -> int:
 	return n
 
 
-## 전투: 설 수 있는 칸(방 안 걸을 수 있는 칸. 문 밖 숲길에는 서지 않는다)
+## 방 사이 숲길의 안쪽 세 줄을 전장에 포함한다. 좁은 골짜기는 기존 절벽을 그대로 둔다.
+func _build_fight_passages() -> void:
+	for d in doors:
+		var outward: Vector2i = D4[d]
+		var side := Vector2i(-outward.y, outward.x)
+		var end := door_at(d) + outward * (PASSAGE_DEPTH + 1)
+		var rocky := stairs.has(end)
+		for sign_ in [-1, 1]:
+			rocky = rocky or cliff.has(end + side * 3 * sign_)
+		for k in range(-2, 3):
+			for i in range(PASSAGE_DEPTH + 1):
+				var c := end + side * k - outward * i
+				if not cliff.has(c):
+					fight_passages[c] = FLOOR if i > 0 else (ROCK if rocky else TREE)
+
+
+func _draw_fight_barriers() -> void:
+	for c in fight_passages:
+		if fight_passages[c] == FLOOR:
+			continue
+		var region := _tree_region(c)
+		if fight_passages[c] == ROCK:
+			region = Rect2(64 + cell_hash(c.x, c.y, room_seed) % 2 * 16, 48, 16, 32)
+		var s := _glyph(region, c, Vector2(-8, -31))
+		s.modulate.a = 0.0
+		s.create_tween().tween_property(s, "modulate:a", 1.0, 0.2)
+
+
+func _clear_fight_passages() -> void:
+	for c in fight_passages:
+		if fight_passages[c] == FLOOR or not glyph_at.has(c):
+			continue
+		var s: Sprite2D = glyph_at[c]
+		glyph_at.erase(c)
+		var tw := s.create_tween()
+		tw.tween_property(s, "modulate:a", 0.0, 0.18)
+		tw.tween_callback(s.queue_free)
+	fight_passages.clear()
+
+
 func fight_stand(p: Vector2i) -> bool:
-	return in_map(p) and walkable(p)
+	return walkable(p) if in_map(p) else fight_passages.get(p) == FLOOR
 
 
 ## 전투: 깊은 물 칸(밀리면 빠진다. 걸어서는 못 들어간다)
@@ -3678,12 +3730,14 @@ func fight_water(p: Vector2i) -> bool:
 
 ## 전투: 방 안 칸(나무·바위·물도). 먹구름·뛰어넘기가 고르는 판
 func fight_in(p: Vector2i) -> bool:
-	return in_map(p)
+	return in_map(p) or fight_passages.has(p)
 
 
 ## 전투: 화살·여의봉을 막는 칸(방 밖·나무·바위·절벽·석등·물건). 물은 깊어도 막지 않는다
 func fight_shot(p: Vector2i) -> bool:
-	if not in_map(p) or lantern_cells.has(p) or obj_cells.has(p):
+	if not in_map(p):
+		return fight_passages.get(p) != FLOOR
+	if lantern_cells.has(p) or obj_cells.has(p):
 		return true
 	var v := at(p)
 	return v == TREE or v == ROCK or v == CLIFF
@@ -4093,7 +4147,7 @@ func look_people() -> Array:
 func look_ok(c: Vector2i) -> bool:
 	if lair != null:
 		return lair.fight_in(c) or c == Lair.ENTRY or c in lair.reward_cells()
-	return in_map(c)
+	return fight_in(c) or walkable(c)
 
 
 ## 커서 아래 요괴가 다음 차례에 칠 수 있는 칸(전투 중에만)
@@ -4184,7 +4238,7 @@ func _ground_info(c: Vector2i) -> Dictionary:
 		if cliff_high(c):
 			return {"title": "절벽", "sub": "방보다 높은 바위벽", "lines": ["지나갈 수 없다. 밀리면 부딪힌다"]}
 		return {"title": "낭떠러지", "sub": "방보다 낮은 벼랑", "slot": 6, "lines": ["밀려 떨어지면 바로 쓰러진다"]}
-	match at(c):
+	match at(c) if in_map(c) else fight_passages.get(c, FLOOR):
 		DEEP:
 			return {"title": "깊은 물", "sub": "연못 가운데", "slot": 2,
 				"lines": ["걸어서는 못 들어간다. 화살·여의봉은 지나간다", "밀려 빠지면 젖고, 그 안에서는 행동 없이 한 칸씩만"]}

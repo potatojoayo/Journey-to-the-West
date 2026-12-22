@@ -107,6 +107,7 @@ var swap := -1               # 캐릭터 창: 장비 칸에서 Space로 들어�
 var pick_who := false        # 주머니 창: 동료 고르기 작은 창이 떠 있다(장비·소모품에 Space, 낀 장비는 Space·X. 혼자여도). 커서는 mi
 var status_view := preload("res://scripts/status_view.gd").new()
 var msg := ""                # 창 아래 알림(못 한 까닭·한 일)
+var stat_confirm := false
 var drop_t := 0.0
 var picks: Array = []        # 장비 고르기 차례: {title, sub, opts, source(필드·굴·제련)}
 var _pick_cards: Array[Rect2] = []
@@ -159,6 +160,7 @@ func is_open() -> bool:
 
 
 func _show(m: String) -> void:
+	stat_confirm = false
 	reveal_left = 0.0
 	modulate.a = 1.0
 	tr_slot = -1
@@ -389,7 +391,7 @@ func _gui_input(e: InputEvent) -> void:
 		return
 	var click: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
 	if full() and (click or e is InputEventMouseMotion):
-		if not pick_who and not tr_up and swap < 0:
+		if not stat_confirm and not pick_who and not tr_up and swap < 0:
 			var strip := _strip()
 			var face: Rect2 = strip[0].r
 			var over := face.has_point(e.position)
@@ -519,6 +521,12 @@ func handle(e: InputEvent) -> bool:
 
 
 func _char_key(e: InputEventKey, d: Vector2i) -> void:
+	if stat_confirm:
+		if not e.echo and e.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			_set_stat_confirm(false)
+			if e.keycode != KEY_ESCAPE:
+				_raise_stat()
+		return
 	if swap >= 0:
 		_swap_key(e, d)
 		return
@@ -754,7 +762,11 @@ func _char_act() -> void:
 		msg = "전투 중에는 볼 수만 있다"
 		return
 	if focus == "stat":
-		_raise_stat()
+		var m: Dictionary = room.party[mi]
+		if int(m.get("pts", 0)) <= 0:
+			msg = "분배할 점수가 없다. Lv %d에 1점을 얻는다." % next_stat_lv(m)
+			return
+		_set_stat_confirm(true)
 		return
 	var s: String = Items.SLOTS[idx]
 	if _swap_list(room.party[mi], s).is_empty():
@@ -830,21 +842,23 @@ func _swap_do() -> void:
 	room._refresh_hud()
 
 
-## 캐릭터 창 능력치 줄 Space: 능력치 점 하나로 +1. 되돌리지 않으니 두 번 눌러야(DROP_T 안에)
+func _set_stat_confirm(active: bool) -> void:
+	stat_confirm = active
+	msg = ""
+	_face_hover = false
+	_reward_hot = KEY_NONE
+	_reward_btns.clear()
+	status_view.targets.clear()
+	mouse_default_cursor_shape = Control.CURSOR_ARROW
+
+
 func _raise_stat() -> void:
 	var m: Dictionary = room.party[mi]
 	var k: String = Items.STAT_KEYS[idx]
 	var nm: String = Items.STAT_NAME[k]
-	if int(m.get("pts", 0)) <= 0:
-		msg = "분배할 점수가 없다. Lv %d에 1점을 얻는다." % next_stat_lv(m)
-		return
-	if drop_t <= 0.0:
-		drop_t = DROP_T
-		msg = "한 번 더 Space를 누르면 %s +1" % nm
-		return
-	drop_t = 0.0
 	var before: int = Items.stats(m)[k]
-	Items.raise(m, k)
+	if read_only() or not Items.raise(m, k):
+		return
 	msg = "%s %d → %d" % [nm, before, Items.stats(m)[k]]
 	room._refresh_hud()
 
@@ -1354,6 +1368,8 @@ func _draw_mode() -> void:
 	if full():
 		status_view.draw(self)
 		_tabs()
+		if stat_confirm:
+			status_view.stat_dialog()
 		if mode == "train" and tr_slot >= 0:
 			status_view.binding_dialog()
 		if pick_who:
@@ -1743,7 +1759,7 @@ func _reward_panel(w: float, body_h: float, capacity: String, accent_slot: int, 
 	FightView.draw_box(self, box, base, edge, 1)
 	_bracket(box, accent)
 	if equip_title != "":
-		icon(self, o + Vector2(15, 10), RoomDesign.HudArt.icon_rows("train"), 2, room)
+		icon(self, o + Vector2(15, 10), RoomDesign.HudArt.icon_rows(mode), 2, room)
 		text(self, font, o + Vector2(39, 20), equip_title, 10, room.pcol(4))
 	elif mode == "pick":
 		var pk: Dictionary = picks[0]
