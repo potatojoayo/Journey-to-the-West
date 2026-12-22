@@ -155,7 +155,6 @@ class Unit:
 	var repeat_swap := -1     # 천변만화로 다시 쓸 수 있는 턴
 	var swap_steps := -1      # 신출귀몰로 옮긴 뒤 남은 이동 거리
 	var swapped := false      # 털 분신 자리 바꾸기: 이번 아군 차례에 썼다
-	var sage := false         # 제천대성: 이 전투에서 썼다
 	var seen := {}            # 이번 차례에 걸어 들어간 칸(불바닥 화상은 한 번만)
 
 	func f(k: String) -> int:
@@ -170,7 +169,7 @@ class Unit:
 	func copy() -> Unit:
 		var u := Unit.new()
 		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
-				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "sage", "shield", "brittle_until", "returned_turn", "trick_target", "repeat_swap", "swap_steps"]:
+				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "shield", "brittle_until", "returned_turn", "trick_target", "repeat_swap", "swap_steps"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
 		u.sk = sk.duplicate()
@@ -670,7 +669,7 @@ static func away8(f: Vector2i, t: Vector2i) -> Vector2i:
 	return Vector2i(signi(t.x - f.x), signi(t.y - f.y))
 
 
-## 행동 끝: 스킬이면 특성 밀기 → 피해 → 장비 효과 · 기세 · 제천대성 · 치고 빠지기 → 차례 끝(또는 더 한다)
+## 행동 끝: 스킬이면 특성 밀기 → 피해 → 장비 효과 · 기세 · 파죽지세 · 치고 빠지기 → 차례 끝(또는 더 한다)
 func _end(a: Act) -> void:
 	var u := a.u
 	if a.skill:
@@ -698,19 +697,21 @@ func _end(a: Act) -> void:
 		_act_done(u)
 		return
 	_after_hit(u, a.before)
+	if a.skill and kills > 0 and u.has_pas("rush"):
+		var left := u.cool if a.id == Skills.SIG else int(u.cds[a.id])
+		if left > 0:
+			if a.id == Skills.SIG:
+				u.cool -= 1
+			else:
+				u.cds[a.id] -= 1
+			events.append({"e": "rush", "u": u.id})
 	if hits >= 2 and u.has_pas("momentum"):   # 기세: 둘이면 체력 기술+1, 하나 더 맞힐 때마다 +1
 		_heal(u, _tech_of(u) + hits - 1)
 	if (a.id == "pull" and u.up("pull", 3) == "B") or (a.id == "swap" and u.up("swap", 3) == "A"):
 		events.append({"e": "quick", "u": u.id, "kind": a.id})
 		_check_end()
 		return
-	var again := ""
-	if u.alive() and not foes().is_empty():
-		if hits >= 3 and u.has_pas("sage") and not u.sage:
-			again = "sage"
-		elif kills > 0 and u.has_pas("hitrun"):
-			again = "hitrun"
-	_act_done(u, again)
+	_act_done(u, kills > 0 and u.has_pas("hitrun") and u.alive() and not foes().is_empty())
 
 
 ## 늘어나라 여의봉!가 닿는 칸(나무·바위 앞에서 멈춘다). n: 사거리(기본 4칸)
@@ -2131,24 +2132,18 @@ func wait(u: Unit) -> bool:
 	return true
 
 
-## 아군 하나의 차례 끝. again: sage(제천대성, 그 자리에서 이동력만큼 다시 움직이고 한 번 더 행동) · hitrun(치고 빠지기, 2칸 더 걷기만)
-func _act_done(u: Unit, again := "") -> void:
+## 치고 빠지기는 처치 뒤 2칸 더 걷기만 허용한다.
+func _act_done(u: Unit, hitrun := false) -> void:
 	u.origin = u.cell
 	u.seen = {u.cell: true}
-	match again:
-		"sage":
-			u.sage = true
-			u.acted = false
-			u.extra = 0
-			events.append({"e": "sage", "u": u.id})
-		"hitrun":
-			u.acted = false
-			u.extra = 2
-			events.append({"e": "hitrun", "u": u.id})
-		_:
-			_wet_tick(u)
-			u.acted = true
-			u.extra = 0
+	if hitrun:
+		u.acted = false
+		u.extra = 2
+		events.append({"e": "hitrun", "u": u.id})
+	else:
+		_wet_tick(u)
+		u.acted = true
+		u.extra = 0
 	_check_end()
 
 

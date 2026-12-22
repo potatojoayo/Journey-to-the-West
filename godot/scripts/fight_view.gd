@@ -586,15 +586,13 @@ func _after_act() -> void:
 	await _play(fight.events.duplicate())
 	if await _check_over():
 		return
-	if fight.phase == "player" and _next_unit():   # 아직 움직일 아군(제천대성 · 치고 빠지기 · 털 분신)
+	if fight.phase == "player" and _next_unit():   # 아직 움직일 아군(치고 빠지기 · 털 분신)
 		busy = false
 		var u := me()
 		if u.is_clone():
 			room.show_toast("털 분신 차례: 방향키로 2칸 · Space 대기 · E 턴 끝")
 		elif u.extra > 0:
 			room.show_toast("치고 빠지기: %d칸 더 걷는다(Space로 끝)" % u.extra)
-		elif u.sage:
-			room.show_toast("제천대성: 한 번 더 움직인다")
 		_refresh()
 		return
 	_foe_turn()
@@ -930,8 +928,8 @@ func _play(evs: Array) -> void:
 				await _wait(0.10)
 			"fire", "fire_out", "post", "post_out", "cloud_move", "stay":
 				marks.queue_redraw()
-			"sage":
-				word_layer.add(_head(u) + Vector2(0, -6), "제천대성!", "", 7)
+			"rush":
+				word_layer.add(_head(u) + Vector2(0, -6), "파죽지세 -1", "", 7)
 				await _wait(0.2)
 			"hitrun":
 				word_layer.add(_head(u) + Vector2(0, -6), "치고 빠지기!", "", 7)

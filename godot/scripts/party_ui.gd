@@ -744,9 +744,9 @@ static func skill_row(m: Dictionary, id: String, g := {}) -> Dictionary:
 		"cd": Fight.skill_cd(id, Skills.ups(m, id), g), "desc": d.desc, "up": ups}
 
 
-## 고른 패시브: [{name, desc, legend}]
+## 고른 패시브: [{id, name, desc}]
 static func passives(m: Dictionary) -> Array:
-	return m.get("pas", []).map(func(id): return {"id": id, "name": Skills.PASSIVES[id].name, "desc": Skills.PASSIVES[id].desc, "legend": Skills.PASSIVES[id].has("legend")})
+	return m.get("pas", []).map(func(id): return {"id": id, "name": Skills.PASSIVES[id].name, "desc": Skills.PASSIVES[id].desc})
 
 
 func _cons_list() -> Array:

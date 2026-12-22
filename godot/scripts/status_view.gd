@@ -349,9 +349,9 @@ func _character() -> void:
 		var r := Rect2(x + 52 + (i % cols) * step_x, 361 + (i / cols - first) * 22, step_x - 2, 20)
 		var p: Dictionary = pas[i]
 		if _row(r, "pas", i):
-			_heading(p.name, "전설 패시브" if p.legend else "패시브", gold if p.legend else fg, false)
+			_heading(p.name, "패시브", fg, false)
 			_paragraph(right.position.x, 138, right.size.x, p.desc, fg)
-		ui.draw_rect(Rect2(r.position.x + 5, r.position.y + 8, 4, 4), gold if p.legend else mint)
+		ui.draw_rect(Rect2(r.position.x + 5, r.position.y + 8, 4, 4), mint)
 		_text(r.position.x + 13, r.position.y + 14, p.name, fg)
 	if pas.size() > count * cols:
 		_text(x, 389, "%d/%d" % [first + 1, ceili(float(pas.size()) / cols)], mint)
@@ -836,7 +836,7 @@ const PASSIVE_ICONS := {
 	"wound": ["6..4..4",".6.4.4.","..644..","...64..","..446..",".4.4.6.","4..4..6"],
 	"furnace": [".77777.","..555..",".77.77.","75.7.57","75.6.57",".77777.",".5...5."],
 	"momentum": [".33.33.","3433333","3334333",".34443.","..343..","...3...","......."],
-	"sage": ["...7...","7.747.7","7777777","7576757",".77777.",".5...5.",".77777."],
+	"rush": ["..32..4",".333.47","..2.47.","...47..","..47.32",".47.333","47..32."],
 }
 
 
@@ -934,11 +934,9 @@ func _cell(s: Dictionary, i: int) -> void:
 				var label := "익히기" if t == "pas" else ("연마" if owned else "배우기")
 				_small(rx, r.position.y + 12, label, gold if owned else mint, 2)
 			elif owned and t == "pas":
-				_small(rx, r.position.y + 12, "익힘", gold if Skills.PASSIVES[id].has("legend") else mint, 2)
+				_small(rx, r.position.y + 12, "익힘", mint, 2)
 			elif owned:
 				_small(rx, r.position.y + 12, Skills.tier(Skills.level(m, id)), soft, 2)
-			elif st == "lock":
-				_small(rx, r.position.y + 12, "잠김", dim, 2)
 			elif st == "nowis":
 				PartyUI.icon(ui, Vector2(rx - 7, r.position.y + 5).round(), PartyUI.mat_rows("wis"), 1, room, 7, true)
 		_:   # 조합표 밖 액티브(이름 한 줄)
@@ -999,9 +997,8 @@ func _skill_detail(o: Dictionary) -> void:
 		_heading(PartyUI.tr_name(o), "", fg)
 		if known:
 			_tag(x + 74 + _width(PartyUI.tr_name(o), 20), 84, "익힘", mint)
-		var label := "전설 패시브" if Skills.PASSIVES[id].has("legend") else "패시브"
 		var cost := Skills.cost_of(m, o)
-		_text(x + 64, 104, label + " · " + " + ".join(cost.map(func(k): return Skills.MAT_NAME[k])), soft)
+		_text(x + 64, 104, "패시브 · " + " + ".join(cost.map(func(k): return Skills.MAT_NAME[k])), soft)
 		var y := _paragraph(x, 133, w, Skills.PASSIVES[id].desc, fg)
 		if not known:
 			_cost_rule(x, y + 14, w, "익히기", cost)

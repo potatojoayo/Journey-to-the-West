@@ -86,7 +86,6 @@ tbody tr:hover td{background:#1b3032}
 .passives thead th:nth-child(2){width:22%}
 .passives td:nth-child(2){color:var(--dim)}
 .passives td,.passives th{padding-top:9px;padding-bottom:9px}
-.passives .legend th,.passives .legend td:nth-child(2){color:var(--gold)}
 .tag{display:inline-block;padding:2px 7px;font-size:12px;color:var(--gold);border:1px solid #725536;border-radius:5px;vertical-align:middle;text-align:center;margin-left:6px;white-space:nowrap}
 .upgrades th:first-child{width:14%}
 .upgrades th:nth-child(2){width:32%}
@@ -378,9 +377,9 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
   <p class="note">스킬 이름을 누르면 <a href="손오공 스킬 개편안 2.html">개편안 2</a>의 상세 설명이 열린다. 조준과 자동 발동은 <a href="손오공 조작 간소화안.html">조작 간소화안</a>을 우선한다.</p>
  </section>
  <section id="passive">
-  <div class="eyebrow">03　/　손오공 · 일반 패시브 11종과 전설 1종</div>
+  <div class="eyebrow">03　/　손오공 · 패시브 12종</div>
   <h2>모든 패시브는 습득할 때 깨달음 1을 쓴다</h2>
-  <p><em>일반</em>은 깨달음 1과 주재료 2개 또는 부재료 2개를 쓴다. 같은 재료 두 개를 쓰는 조합도 있다. <em>전설 제천대성</em>은 깨달음 1과 현철·선석·금단 각 1개를 쓴다. 패시브는 한 번만 배우며 액티브 칸을 쓰지 않는다.</p>
+  <p>패시브는 깨달음 1과 주재료 2개 또는 부재료 2개를 쓴다. 같은 재료 두 개를 쓰는 조합도 있다. 패시브는 한 번만 배우며 액티브 칸을 쓰지 않는다.</p>
   <table class="passives" aria-label="손오공 패시브 조합과 자동 발동 효과">
    <thead><tr><th scope="col">패시브</th><th scope="col">깨달음 1 + 재료</th><th scope="col">자동으로 일어나는 효과</th></tr></thead>
    <tbody>
@@ -395,10 +394,10 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
     <tr data-cost="fang fang"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-wound">상처를 노린다</a></th><td>독니 × 2</td><td>이미 출혈이나 독에 걸린 적에게 첫 직접·충돌 피해 +1. 한 행동에 적마다 한 번.</td></tr>
     <tr data-cost="pill pill"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-furnace">팔괘로 단련</a></th><td>금단 × 2</td><td>오공은 화상에 면역이다. 불바닥에 서 있는 적을 밀면 그 적에게 화상 +2.</td></tr>
     <tr data-cost="leaf leaf"><th scope="row"><a href="손오공 스킬 개편안 2.html#p-momentum">기세</a></th><td>파초잎 × 2</td><td>한 행동으로 서로 다른 적 둘을 맞히면 체력을 기술+1, 셋 이상이면 기술+2만큼 회복한다.</td></tr>
-    <tr data-cost="iron stone pill" class="legend"><th scope="row"><a href="손오공 조작 간소화안.html#passives">제천대성</a><span class="tag">전설</span></th><td>현철 + 선석 + 금단</td><td>한 행동으로 셋 이상을 맞히거나 이미 기절한 적을 뒷치기하면 남은 적이 있을 때 한 번 더 행동한다. 전투당 한 번.</td></tr>
+    <tr data-cost="iron pill"><th scope="row"><a href="손오공 조작 간소화안.html#p-rush">파죽지세</a></th><td>현철 + 금단</td><td>기술로 요괴를 쓰러뜨리면 그 기술의 남은 쿨타임을 1 줄인다. 한 행동에 한 번.</td></tr>
    </tbody>
   </table>
-  <p class="note">‘기세’의 회복량은 능력치 ‘기술’을 기준으로 한다. 제천대성은 기본 공격과 고유 기술을 제외하고 액티브 두 종류를 먼저 익히는 조건으로 시험한다.</p>
+  <p class="note">‘기세’의 회복량은 능력치 ‘기술’을 기준으로 한다.</p>
  </section>
 </div>
 <div class="page">
@@ -435,7 +434,6 @@ footer div{display:flex;gap:8px 15px;flex-wrap:wrap}
    <div class="answer" aria-live="polite" aria-atomic="true">
     <p id="count"></p>
     <dl id="options"><dt>액티브</dt><dd id="availableA"></dd><dt>일반 패시브</dt><dd id="availableP"></dd></dl>
-    <small id="legend" hidden></small>
    </div>
    <details id="missing"><summary id="missingCount"></summary><div id="needs"></div></details>
    <small class="note">＋와 −로 재료를 조절하고 기술 이름을 눌러 배워 보자. 액티브와 패시브 모두 깨달음 1과 재료를 쓴다. ‘처음으로’를 누르면 예시 주머니가 복원된다.</small>
@@ -593,7 +591,7 @@ for (const row of document.querySelectorAll('.matrix [data-sub]')) {
  });
 }
 for (const row of document.querySelectorAll('.passives [data-cost]')) {
- recipes.push({name:row.querySelector('a').textContent, cost:row.dataset.cost.split(' '), group:row.classList.contains('legend')?'legend':'availableP'});
+ recipes.push({name:row.querySelector('a').textContent, cost:row.dataset.cost.split(' '), group:'availableP'});
 }
 function missing(cost) {
  const left = {...stock};
@@ -630,7 +628,6 @@ function render(){
  byId('insight').textContent=learned ? '0' : '1';
  byId('options').hidden=!!learned;
  if(learned){
-  byId('legend').hidden=true;
   byId('missing').hidden=true;
   byId('count').textContent=learned.name+' 습득 · 깨달음 1 + '+learned.cost.map(key=>materials[key]).join(' + ')+' 사용. 다른 기술을 배우려면 깨달음이 더 필요하다.';
   return;
@@ -639,10 +636,7 @@ function render(){
  for(const recipe of recipes){
   const {cost,group}=recipe;
   const need=missing(cost);
-  if(group==='legend'){
-   byId('legend').hidden=need.length>0;
-   byId('legend').textContent='제천대성은 재료가 모두 있어도 액티브 두 종류를 먼저 배워야 한다.';
-  }else if(need.length===0){
+  if(need.length===0){
    byId(group).append(chip(recipe));
    total++;
   }else if(need.length===1){

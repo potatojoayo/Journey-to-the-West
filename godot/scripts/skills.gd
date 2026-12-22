@@ -128,7 +128,7 @@ const DEFS := {
 }
 const ACTIVE_ORDER := ["swing", "flurry", "hair", "slam", "stomp", "vault", "ram", "pull", "throw", "swap", "rock", "needle", "cloud", "fly", "ride", "bind", "wind"]
 
-## 패시브(각각 한 번씩). legend: 전설(액티브 SAGE_ACTS개를 배운 뒤에 익힌다)
+## 패시브(각각 한 번씩).
 const PASSIVES := {
 	"eyes": {"name": "화안금정", "desc": "약화·취약 상태이거나 내 분신에 붙은 적은 옆에서 직접 쳐도 뒷치기가 된다."},
 	"return": {"name": "돌아오는 여의봉", "desc": "다른 공격으로 뒷치기하면 늘어나라 여의봉!의 남은 쿨타임 -1. 라운드마다 한 번."},
@@ -139,13 +139,13 @@ const PASSIVES := {
 	"momentum": {"name": "기세", "desc": "한 행동으로 요괴 둘 이상을 맞히면 체력을 회복한다."},
 	"slump": {"name": "나가떨어지기", "desc": "기절한 요괴를 밀면 멀리 날아가 부딪힌다."},
 	"iron": {"name": "동두철액", "desc": "붙어서 손오공을 친 요괴를 1칸 튕겨 낸다."},
-	"sage": {"name": "제천대성", "legend": true, "desc": "한 행동으로 요괴 셋 이상을 맞히면 한 번 더 움직이고 행동한다. 전투마다 한 번."},
+	"rush": {"name": "파죽지세", "desc": "기술로 요괴를 쓰러뜨리면 그 기술의 남은 쿨타임 -1. 한 행동에 한 번."},
 	"wound": {"name": "상처를 노린다", "desc": "출혈이나 독에 걸린 요괴에게 피해 +1"},
 	"furnace": {"name": "팔괘로 단련", "desc": "화상에 걸리지 않는다. 불바닥 위의 요괴를 밀면 화상 +2"},
 	"tangle": {"name": "뒤엉키기", "desc": "오공이 요괴끼리 부딪히게 하면 둘 다 2턴 동안 공격력이 25% 낮아진다."},
 	"launch": {"name": "날려 보내기", "desc": "밀어서 쓰러뜨린 요괴가 날아가 다른 요괴와 부딪힌다."},
 }
-const PASSIVE_ORDER := ["hitrun", "hardpoke", "aimpoke", "onehair", "momentum", "slump", "iron", "sage", "wound", "furnace", "tangle", "launch", "eyes", "return"]
+const PASSIVE_ORDER := ["hitrun", "hardpoke", "aimpoke", "onehair", "momentum", "slump", "iron", "rush", "wound", "furnace", "tangle", "launch", "eyes", "return"]
 
 
 # ---------- 파티원이 배운 것 ----------
@@ -225,9 +225,8 @@ const PAS_COST := [
 	["hardpoke", ["seal", "fang"]], ["aimpoke", ["seal", "feather"]], ["tangle", ["seal", "leaf"]],
 	["iron", ["iron", "iron"]], ["onehair", ["stone", "stone"]], ["eyes", ["stone", "pill"]],
 	["return", ["iron", "pill"]], ["hitrun", ["feather", "fang"]], ["wound", ["fang", "fang"]],
-	["furnace", ["pill", "pill"]], ["momentum", ["leaf", "leaf"]], ["sage", ["iron", "stone", "pill"]],
+	["furnace", ["pill", "pill"]], ["momentum", ["leaf", "leaf"]], ["rush", ["iron", "pill"]],
 ]
-const SAGE_ACTS := 2         # 전설 패시브: 액티브 둘을 배운 뒤에
 
 
 ## 기술창 액티브 차례: 주재료(계통)마다 부재료 차례로 [id 또는 이름, 주재료, 부재료]
@@ -307,7 +306,7 @@ static func cost_text(cost: Array) -> String:
 
 
 ## 기술창 한 줄이 지금 어떤가: {state, why}. state: ok 배울 수 있다 · near 하나 모자란다 · short 모자란다 ·
-## nowis 재료는 있는데 깨달음이 없다 · lock 조건이 남았다 · done 배웠다/다 올렸다 · soon 게임에 아직 없다
+## nowis 재료는 있는데 깨달음이 없다 · done 배웠다/다 올렸다 · soon 게임에 아직 없다
 static func check(m: Dictionary, mats: Dictionary, o: Dictionary) -> Dictionary:
 	var t: String = o.t
 	var id: String = o.id
@@ -325,8 +324,6 @@ static func check(m: Dictionary, mats: Dictionary, o: Dictionary) -> Dictionary:
 		"pas":
 			if has_pas(m, id):
 				return {"state": "done", "why": "이미 익혔다"}
-			if PASSIVES[id].get("legend", false) and m.get("acts", []).size() < SAGE_ACTS:
-				return {"state": "lock", "why": "액티브 %d개를 배운 뒤에 익힌다(지금 %d개)" % [SAGE_ACTS, m.get("acts", []).size()]}
 	var cost := cost_of(m, o)
 	if cost.is_empty():
 		return {"state": "soon", "why": "조합표에 없는 기술이다"}

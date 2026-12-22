@@ -457,9 +457,20 @@ func _passives() -> void:
 	f.wait(f.hero())
 	f.end_player_turn()
 	check("동두철액: 붙어 친 요괴를 1칸 튕겨 낸다", f.units[1].cell, Vector2i(7, 4))
-	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(6, 4)], ["dummy", Vector2i(4, 4)], ["dummy", Vector2i(5, 5)]], {"swing": ""}, ["sage"], 9)
+	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(6, 4)], ["dummy", Vector2i(4, 4)], ["dummy", Vector2i(5, 5)]], {"swing": ""}, ["rush"], 9)
 	f.use(f.hero(), "swing", Vector2i(5, 4))
-	check("제천대성: 셋 맞히면 차례를 다시(전투마다 한 번)", [f.hero().acted, f.hero().sage, f.can_act(f.hero())], [false, true, true])
+	check("파죽지세: 셋을 맞혀도 처치 없이는 추가 행동이나 쿨타임 감소 없음", [f.hero().acted, f.hero().cds.swing], [true, Skills.DEFS.swing.cd])
+	f = _fight(Vector2i(5, 4), [["dummy", Vector2i(6, 4)], ["dummy", Vector2i(4, 4)], ["dummy", Vector2i(8, 4)]], {"swing": ""}, ["rush", "hitrun"], 1)
+	f.hero().cool = 2
+	f.use(f.hero(), "swing", Vector2i(5, 4))
+	check("파죽지세: 둘을 처치해도 쓴 기술만 -1, 치고 빠지기 동시 발동", [f.foes().size(), f.hero().cds.swing, f.hero().cool, f.hero().extra], [1, Skills.DEFS.swing.cd - 1, 2, 2])
+	f = _fight(Vector2i(2, 4), [["dummy", Vector2i(3, 4)]], {}, ["rush"], 1)
+	f.stretch(f.hero(), Vector2i.RIGHT)
+	check("파죽지세: 고유 기술로 마지막 적 처치", f.hero().cool, f.stretch_cd(f.hero()) - 1)
+	f = _fight(Vector2i(2, 4), [["dummy", Vector2i(3, 4)]], {}, ["rush"], 1)
+	f.hero().cool = 2
+	f.poke(f.hero(), f.units[1])
+	check("파죽지세: 기본 공격은 제외", f.hero().cool, 2)
 	f = _fight(Vector2i(2, 4), [["dummy", Vector2i(3, 4)]], {}, ["wound"], 9)
 	f.units[1].bleed = 1
 	f.poke(f.hero(), f.units[1])
@@ -562,13 +573,12 @@ func _levelup() -> void:
 	var mp := RoomDesign.new_member("wukong")
 	mp.wis = 9
 	var bag := {"iron": 9, "stone": 9, "pill": 9, "seal": 9, "feather": 9, "leaf": 9, "fang": 9}
-	var sage := {"t": "pas", "id": "sage"}
-	check("제천대성(현철 · 선석 · 금단)은 액티브 둘을 배운 뒤", [Skills.cost_of(mp, sage), Skills.check(mp, bag, sage).state], [["iron", "stone", "pill"], "lock"])
+	var rush := {"t": "pas", "id": "rush"}
+	check("파죽지세는 선행 기술 없이 습득", [Skills.train(mp, bag, rush), mp.wis, bag.iron, bag.pill, bag.stone], [true, 8, 8, 8, 9])
 	Skills.train(mp, bag, {"t": "new", "id": "swing"})
 	Skills.train(mp, bag, {"t": "new", "id": "hair"})
-	check("둘을 배우면 익힐 수 있다", Skills.check(mp, bag, sage).state, "ok")
 	Skills.train(mp, bag, {"t": "pas", "id": "iron"})
-	check("동두철액은 현철 × 2, 익히면 done", [bag.iron, Skills.check(mp, bag, {"t": "pas", "id": "iron"}).state], [9 - 1 - 2, "done"])
+	check("동두철액은 현철 × 2, 익히면 done", [bag.iron, Skills.check(mp, bag, {"t": "pas", "id": "iron"}).state], [9 - 1 - 1 - 2, "done"])
 	Skills.train(mp, bag, {"t": "new", "id": "rock"})
 	Skills.train(mp, bag, {"t": "new", "id": "vault"})
 	check("배운 액티브는 켤 칸(넷)이 남았으면 바로 켠다(배운 차례 = 전투 스킬 칸 3~6 차례)", [mp.acts, Skills.on_list(mp), Skills.on_full(mp)],
