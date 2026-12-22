@@ -155,8 +155,11 @@ func draw(ci: CanvasItem, foot: Vector2) -> void:
 				FightView.pix_pattern(ci, p + Vector2(0, -38 - roundf(t*8)), CLOUD, 2, true, minf(1, (1 - t)*3))
 			"bolt":
 				_bolt(ci, p, t)
-			"bind":
-				FightView.pix_pattern(ci, p + Vector2(0, roundf(-12 * t)), FightView.skill_rows("bind"), 3, true, 1.0 - t*t)
+			"flame":
+				for i in 5:
+					var k := clampf(t * 1.6 - i * 0.1, 0, 1)
+					var at := p.lerp(q, k) + Vector2(0, -sin(PI * k) * 6 - maxf(0, t - 0.65) * 32)
+					_dot(ci, at, 4 if i == 0 else (7 if i < 3 else 6), 6 - i, minf(1, (1 - t) * 4))
 			"wind":
 				# 중심으로 감겨 드는 바람. 좁은 골짜기는 평행한 두 줄에서 모인다.
 				for i in 3:

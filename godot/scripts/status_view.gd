@@ -528,8 +528,11 @@ static func reach(m: Dictionary, id: String) -> Array:
 			diamond.call(5 if Skills.up(m, id, 1) == "B" else 4)
 		"ride":
 			diamond.call(7 if Skills.up(m, id, 1) == "B" else 5)
-		"bind":
-			diamond.call(7 if Skills.up(m, id, 1) == "A" else 5)
+		"flame":
+			var tier := Skills.up(m, id, 1)
+			for i in range(1, 6 if tier == "A" else (3 if tier == "B" else 4)):
+				for offset in ([-1, 0, 1] if tier == "B" else [0]):
+					out.append(Vector2i(offset, i))
 		"swap", "wind":
 			diamond.call(4)
 		"cloud":
@@ -970,7 +973,7 @@ const TREE_ICONS := {
 	"swap": ["frail","pin","hair","rock","speed","swap"],
 	"hair": ["time","spike","poke","swap","hair","burst"],
 	"fly": ["fly","wings","weak","hair","swarm","speed"],
-	"bind": ["range","frail","weak","bleed","bind","weight"],
+	"flame": ["range","ring","speed","time","flame","burst"],
 	"ride": ["ring","range","hair","weight","gather","swap"],
 	"wind": ["wind","gather","bleed","impact","hair","stun"],
 	"cloud": ["ring","cloud","gather","frail","impact","time"],

@@ -1743,9 +1743,32 @@ func _material_navigation(room) -> void:
 	var ui: PartyUI = room.ui
 	var stock := {"seal":1, "leaf":1, "feather":1, "fang":1, "pill":1, "iron":1}
 	room.mats = stock.duplicate()
+	m.wis = 0
+	for key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		ui.open_material("iron")
+		check("깨달음이 없으면 기술 선택 없이 닫기만 표시", [ui.result.options, ui.result_skill, ui._options_height()], [[], -1, 0])
+		_key(room, key)
+		check("기술 상세로 들어가지 않고 닫기", ui.mode, "")
+	m.wis = 1
+	for key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		ui.open_material("iron")
+		check("가능한 기술이 있어도 기본 커서는 닫기", [ui.result.options.is_empty(), ui.result_skill], [false, -1])
+		_key(room, key)
+		check("재료 획득 직후 확인으로 닫기", ui.mode, "")
+	ui.open_material("iron")
+	_key(room, KEY_UP)
+	check("닫기에서 위로 첫 페이지 맨 아래 기술", ui.result_skill, 4)
+	_key(room, KEY_DOWN)
+	check("다음 페이지 마지막 기술", [ui.result_skill, ui.result_page], [6, 1])
+	_key(room, KEY_DOWN)
+	check("마지막 기술 아래로 닫기", ui.result_skill, -1)
+	_key(room, KEY_UP)
+	check("닫기에서 현재 페이지로 복귀", ui.result_skill, 6)
+	ui.close()
 	for test in [[[KEY_RIGHT], KEY_ENTER, "vault", -1], [[KEY_DOWN, KEY_DOWN, KEY_RIGHT], KEY_SPACE, "rush", 0],
 			[[KEY_DOWN, KEY_DOWN, KEY_RIGHT, KEY_DOWN], KEY_KP_ENTER, "stretch", 0]]:
 		ui.open_material("iron")
+		_key(room, KEY_DOWN)
 		for k in test[0]:
 			_key(room, k)
 		_key(room, test[1])
@@ -1923,7 +1946,7 @@ func _gather_train(room) -> void:
 	_key(room, KEY_ESCAPE)
 	for k in [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_6]:
 		_key(room, k)
-	check("조합표 오른쪽과 숫자키로는 장착 창이 열리지 않는다", [room.ui.tr_slot, sel_o.call().id], [-1, "bind"])
+	check("조합표 오른쪽과 숫자키로는 장착 창이 열리지 않는다", [room.ui.tr_slot, sel_o.call().id], [-1, "flame"])
 	for k in [KEY_LEFT, KEY_LEFT, KEY_ENTER, KEY_SPACE]:
 		_key(room, k)
 	check("연마 재료 없이도 상세의 장착 버튼에서 현재 위치로", [room.ui.tr_slot, room.ui.tr_ab], [0, -1])

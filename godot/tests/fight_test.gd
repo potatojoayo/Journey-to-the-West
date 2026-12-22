@@ -319,6 +319,7 @@ func _run() -> void:
 	_gear_tests()
 	_extra_gear_tests()
 	_feat_tests()
+	_swimmer_tests()
 	_ability_tests()
 
 
@@ -436,6 +437,41 @@ func _ability_tests() -> void:
 	for i in 300:
 		foxes = maxi(foxes, f.pick_foes(3 + i % 2).count("fox"))
 	check("무리에 여우 술사는 하나만", foxes, 1)
+
+
+func _swimmer_tests() -> void:
+	var board := Board.new()
+	var start := Vector2i(1, 3)
+	var shore := Vector2i(2, 3)
+	var pool := Vector2i(3, 3)
+	var bank := Vector2i(5, 3)
+	board.deep = {pool:true, pool + Vector2i.RIGHT:true}
+	var f := _fight(board, start, [["white_snake", shore]])
+	var snake: Fight.Unit = f.units[1]
+	check("수영은 땅에서도 깊은 물로 진입", f.bfs(snake, shore, 2).has(pool + Vector2i.RIGHT), true)
+	f.poke(f.hero(), snake)
+	check("물에 밀린 백의수사는 이동 +1과 독니 사거리 유지",
+		[snake.cell, f.move_of(snake), f.threat(snake).has(start), f.bfs(snake, pool, 3).has(bank + Vector2i.RIGHT)], [pool, 3, true, true])
+	f.end_player_turn()
+	check("수중 독니 일섬은 피해 2와 독 2, 다음 턴 감속", [f.hero().hp, f.hero().poison, f.move_of(f.hero())], [26, 1, 2])
+	snake.burn = 2
+	f._walk_path(snake, [pool + Vector2i.RIGHT, bank])
+	check("수영은 물을 지나면 화상이 꺼지고 젖어도 감속 없음", [snake.burn, snake.wet, f.move_of(snake)], [0, Fight.WET, 2])
+	f = _fight(board, shore, [["white_snake", pool]])
+	snake = f.units[1]
+	f.end_player_turn()
+	check("수중 근접 물기는 피해 1, 독 1, 감속 없음", [f.hero().hp, f.hero().poison, f.move_of(f.hero()), _evs(f).has("poison")], [28, 0, 3, true])
+	f.hero().fx = {"antidote":1}
+	f._strike_foe(snake, f.hero())
+	check("백의수사 물기도 독 면역 적용", f.hero().poison, 0)
+	f.hero().fx = {}
+	snake.cell = bank
+	f._strike_foe(snake, f.hero())
+	check("일반 원거리 사격에는 독이 없다", f.hero().poison, 0)
+	f = _fight(board, shore, [["viper", pool]])
+	check("일반 독사는 물에 빠지면 공격 불가", f.threat(f.units[1]).is_empty(), true)
+	f.end_player_turn()
+	check("물에 빠진 독사는 여전히 한 칸만 헤엄친다", [f.hero().hp, Fight.man(f.units[1].cell, pool)], [30, 1])
 
 
 func _feat_tests() -> void:

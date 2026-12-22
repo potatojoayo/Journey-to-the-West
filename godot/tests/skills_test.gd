@@ -550,15 +550,14 @@ func _levelup() -> void:
 	var mats := {}
 	var pull := {"t": "new", "id": "pull"}
 	var stock := {"iron": 1, "pill": 1, "seal": 1}
-	var opened := Skills.newly_available(m, stock, {"iron": 1})
-	check("현철을 주워 새로 갖춘 조합만 표시하고 깨달음이 없으면 습득 불가",
-		[opened.map(func(o): return o.id), Skills.check(m, stock, opened[0]).state],
-		[["pull", "return", "rush", "stretch"], "nowis"])
+	check("재료만 갖추고 깨달음이 없으면 안내하지 않는다", Skills.newly_available(m, stock, {"iron": 1}), [])
 	var trained := RoomDesign.new_member("wukong")
 	trained.wis = 1
+	check("현철로 새로 열린 습득과 연마만 표시",
+		Skills.newly_available(trained, stock, {"iron": 1}).map(func(o): return o.id), ["pull", "return", "rush", "stretch"])
 	trained.pas = ["return"]
 	check("첫 깨달음은 이미 재료를 갖춘 기술도 표시하고 익힌 패시브는 제외",
-		Skills.newly_available(trained, stock, {}, 1).map(func(o): return o.id), ["pull", "bind", "rush", "stretch"])
+		Skills.newly_available(trained, stock, {}, 1).map(func(o): return o.id), ["pull", "flame", "rush", "stretch"])
 	check("처음부터 가능했던 기술은 중복 안내하지 않고 두 번째 현철로 동두철액만 표시",
 		Skills.newly_available(trained, {"iron": 2, "seal": 1}, {"iron": 1}), [{"t":"pas", "id":"iron"}])
 	trained.sk.stretch = "A"
@@ -658,20 +657,28 @@ func _magic() -> void:
 	f.use(f.hero(), "ride", at)
 	check("구름 골짜기 후 넓은 구름 · 천근 착지", [f.units[1].cell, f.units[1].hp, f.units[1].weak], [at + Vector2i.ONE, 8, 2])
 
-	f = _fight(start, [["dummy", at], ["dummy", down], ["dummy", up]], {"bind":""}, [], 12, Board.new(14, 9, [Vector2i(3,4)]))
-	check("정신법 시야 차단", f.skill_opts(f.hero(), "bind").has(at), false)
-	f.hero().sk.bind = "AAA"
-	f.units[1].stun = 1
-	f.use(f.hero(), "bind", at)
-	check("짧은 주문·기절 연장 없이 피해·나란히와 옮겨 붙는 주문", [f.units[1].hp, f.units[1].stun, f.units[2].stun, f.units[3].stun, f.units[3].face, f.units[3].weak], [9,1,0,1,Vector2i.LEFT,2])
-	f = _fight(start, [["dummy", at], ["dummy", right]], {"bind":"BBB"}, [], 20)
-	f.units[1].bleed = 1
-	f.use(f.hero(), "bind", at)
-	check("맥 짚기와 혈도 누르기", [f.units[1].hp, f.units[1].bleed, f.units[1].frail], [17,2,3])
-	f._push(f.units[1], Vector2i.RIGHT, 1, f.hero())
-	check("굳은 몸 첫 충돌은 양쪽 +3, 취약은 합산 후 적용", [f.units[1].hp, f.units[2].hp, f.units[1].brittle_until], [12,16,-1])
-	f._push(f.units[1], Vector2i.RIGHT, 1, f.hero())
-	check("두 번째 충돌은 기본 피해", f.units[2].hp, 15)
+	var d := Vector2i.RIGHT
+	var mid := start + d * 2
+	f = _fight(start, [["dummy", at]], {"flame":""}, [], 12, Board.new(14, 9, [mid]))
+	check("불길은 벽 앞에서 멈춘다", f.skill_area(f.hero(), "flame", d), [start + d])
+	f = _fight(start, [["dummy", mid], ["dummy", mid + Vector2i.UP]], {"flame":""}, [], 12)
+	f._set_fire(mid)
+	f.use(f.hero(), "flame", d)
+	check("기존 불에서 양옆만 확산, 기본 밀기 없음", [f.fire.size(), f.units[1].cell, f.units[2].burn, f.units[2].hp, f.fire[mid].t, f.fire[start+d].t], [5, mid, 1, 11, 3, 2])
+	f = _fight(start, [["dummy", at], ["dummy", mid + Vector2i.UP]], {"flame":"AAA"}, [], 12)
+	f.use(f.hero(), "flame", d)
+	check("길게 불기 · 불어 날리기", [f.units[1].hp, f.units[1].cell, f.units[1].burn, f.fire.size()], [9, right, 2, 5])
+	f._round_end()
+	f._new_round()
+	check("화염산은 다음 턴 한 번만 번지고 오공은 제외", [f.fire.size(), f.fire.has(start), f.units[2].burn, f.wildfires.size()], [16, false, 1, 0])
+	f = _fight(start, [["dummy", start + d]], {"flame":"AAB"}, [], 20)
+	f.units[1].burn = 2
+	f.use(f.hero(), "flame", d)
+	check("화상 2에 3B만 더하면 직접 피해 3, 화상은 기본과 밀림으로 4", [f.units[1].hp, f.units[1].burn], [17,4])
+	f = _fight(start, [["dummy", mid], ["dummy", mid + Vector2i.DOWN]], {"flame":"BBB"}, [], 20)
+	f.units[1].burn = 3
+	f.use(f.hero(), "flame", d)
+	check("3B는 시전 전 화상만큼 추가 피해, 기존 화상 유지", [f.units[1].hp, f.units[1].burn, f.units[2].hp, f.units[2].burn, f.fire.size(), f.fire[mid].t], [14,4,19,1,6,3])
 
 	f = _fight(start, [["dummy", right], ["dummy", right + Vector2i.RIGHT]], {"wind":"AAA"}, [], 20)
 	f.use(f.hero(), "wind", at)
@@ -711,7 +718,7 @@ func _magic() -> void:
 
 
 func _magic_training() -> void:
-	for id in ["fly", "ride", "bind", "wind"]:
+	for id in ["fly", "ride", "flame", "wind"]:
 		for branch in ["AAA","AAB","ABA","ABB","BAA","BAB","BBA","BBB"]:
 			var m := RoomDesign.new_member("wukong")
 			m.wis = 4
@@ -721,7 +728,7 @@ func _magic_training() -> void:
 				ok = ok and Skills.train(m, bag, {"t":"up","id":id}, choice)
 			var at := Vector2i(5,4)
 			var f := _fight(Vector2i(2,4), [["dummy", at], ["dummy", at + Vector2i.UP]], m.sk, [], 15)
-			var arg := at + Vector2i.LEFT if id == "ride" else at
+			var arg := Vector2i.RIGHT if id == "flame" else (at + Vector2i.LEFT if id == "ride" else at)
 			var pr := f.preview(id, arg)
 			ok = ok and f.use(f.hero(), id, arg)
 			for key in pr:

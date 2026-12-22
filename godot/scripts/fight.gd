@@ -77,8 +77,8 @@ const ORB_RANGE := 2
 const BOSSES := ["wolf_lord", "white_snake", "elder", "black_bear"]
 const FOES := {
 	"wolf_lord": {"name":"능허자", "hp":10, "atk":3, "move":4, "range":1, "art":8, "ability":"moon"},
-	"white_snake": {"name":"백의수사", "hp":10, "atk":2, "move":2, "range":3, "art":9, "ability":"venom"},
-	"elder": {"name":"금지장로", "hp":10, "atk":2, "move":2, "range":2, "art":10, "ability":"ignite"},
+	"white_snake": {"name":"백의수사", "hp":10, "atk":2, "move":2, "range":3, "art":9, "feat":"swim", "ability":"venom"},
+	"elder": {"name":"금지장로", "hp":14, "atk":2, "move":2, "range":3, "art":10, "feat":"greed", "ability":"ignite"},
 	"black_bear": {"name":"흑풍대왕", "hp":16, "atk":3, "move":2, "range":1, "art":11, "def":1, "ability":"wind"},
 	"viper": {"name":"독사", "hp":2, "atk":1, "move":3, "range":1, "art":2},
 	"ember": {"name":"잿불 요괴", "hp":2, "atk":1, "move":2, "range":1, "art":6},
@@ -142,7 +142,6 @@ class Unit:
 	var weak := 0             # 약화 남은 턴
 	var frail := 0            # 취약(요괴): 남은 자기 차례 수. 받는 피해 25% 증가(올림)
 	var shield := 0           # 구름 다리: 전투 중 소진할 때까지 다음 피해를 흡수한다
-	var brittle_until := -1   # 굳은 몸: 이 라운드의 아군 차례까지 첫 충돌
 	var returned_turn := -1   # 돌아오는 여의봉을 쓴 라운드
 	var rock := false         # 손오공: 바위 둔갑(다음 아군 턴이 올 때까지 피해·밀림·끌림·기절 없음)
 	var life := 0             # 털 분신: 남은 턴(아군 턴이 새로 올 때마다 1 준다, 0이면 사라진다)
@@ -169,7 +168,7 @@ class Unit:
 	func copy() -> Unit:
 		var u := Unit.new()
 		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
-				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "shield", "brittle_until", "returned_turn", "trick_target", "repeat_swap", "swap_steps"]:
+				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "shield", "returned_turn", "trick_target", "repeat_swap", "swap_steps"]:
 			u.set(p, get(p))
 		u.fx = fx.duplicate()
 		u.sk = sk.duplicate()
@@ -208,6 +207,7 @@ var last_drop := {}           # 마지막으로 쓰러지는 요괴가 떨어뜨
 # 바닥과 판 위의 것(손오공 스킬이 만든다). 라운드가 끝날 때(요괴 차례 뒤) 남은 턴이 1씩 준다
 var fire := {}                # 불바닥: 칸 → {t: 남은 턴}. 들어올 때마다 화상 +FIRE_BURN
 var posts := {}               # 꽂힌 여의봉: 칸 → 남은 턴. 바위처럼 이동·화살을 막고 부딪힌다
+var wildfires: Array = []   # 화염산: 다음 아군 턴에 한 번만 번질 불씨
 var winds: Array = []        # 되감는 바람: {at, turn, owner}
 var clouds: Array = []        # 먹구름: {at, r, tech, follow(따라갈 요괴 id, -1), left(남은 횟수), pull, frail, power, center, owner} 요괴 차례가 끝나면 벼락
 
@@ -340,10 +340,26 @@ func swim_cells(u: Unit, c: Vector2i) -> Array:
 	return out
 
 
-## 이번 차례 이동력: 젖음과 독니 일섬은 각각 -1, 장비(날쌘)는 첫 턴 +
+## 수영은 물에 젖어도 차례와 이동력을 잃지 않는다. 화상과 감전은 일반 물 판정을 따른다.
+func water_bound(u: Unit) -> bool:
+	return u.feat != "swim" and in_deep(u)
+
+
+func water_status(u: Unit) -> String:
+	if in_deep(u):
+		return "수영 · 이동 +1, 공격 가능" if u.feat == "swim" else "깊은 물: 행동 못 하고 한 칸만 옮긴다"
+	if u.wet > 0:
+		var slow := u.feat != "swim" and u.f("water_walk") == 0
+		return "젖음 %d: 이동 -1" % u.wet if slow else "젖음 %d · 이동 감소 없음" % u.wet
+	return ""
+
+
+## 이번 차례 이동력: 수영은 물 위에서 +1, 독니 일섬은 별도로 -1
 func move_of(u: Unit) -> int:
 	var n := u.move + u.chase - int(u.venom_turn == turn)
-	if u.wet > 0 and u.f("water_walk") == 0:
+	if u.feat == "swim":
+		n += int(water_at(u.cell))
+	elif u.wet > 0 and u.f("water_walk") == 0:
 		n -= 1
 	if u.hp * 2 <= u.max_hp:
 		n += u.f("low_move")
@@ -436,12 +452,12 @@ func bfs(u: Unit, from: Vector2i, max_d: int) -> Dictionary:
 			continue
 		for d in D4:
 			var n: Vector2i = c + d
-			if not stand_ok(n):
+			if not stand_ok(n) and not (u.feat == "swim" and deep_at(n)):
 				continue
 			var o := unit_at(n)
 			if o != null and o != u and o.ally != u.ally:
 				continue
-			var nf: int = m[c].f + (1 if fire.has(n) else 0)
+			var nf: int = m[c].f + (1 if fire.has(n) and u.feat != "greed" else 0)
 			if m.has(n):
 				if m[n].d == cd + 1 and nf < m[n].f:
 					m[n].prev = c
@@ -1064,11 +1080,10 @@ func skill_opts(u: Unit, id: String) -> Array:
 					out.append(e.cell)
 		"ride":
 			return leap_cells(u.cell, 7 if u.up(id, 1) == "B" else 5)
-		"bind":
-			var far := u.up(id, 1) == "A"
-			for e in foes():
-				if man(u.cell, e.cell) <= (7 if far else 5) and (far or los(u.cell, e.cell)):
-					out.append(e.cell)
+		"flame":
+			for d in D4:
+				if not _flame_area(u, d).is_empty():
+					out.append(d)
 		"wind":
 			for dy in range(-4, 5):
 				for dx in range(-4, 5):
@@ -1133,12 +1148,8 @@ func skill_area(u: Unit, id: String, arg) -> Array:
 				for d in D4:
 					cells.append(arg + d)
 			return cells.filter(func(c): return on_board(c))
-		"bind":
-			var cells := [arg]
-			var near := _neighbors(arg, 2 if u.up(id, 3) == "A" else 1)
-			if not near.is_empty() and (u.up(id, 2) == "A" or u.up(id, 3) == "A"):
-				cells.append(near[0].cell)
-			return cells
+		"flame":
+			return _flame_area(u, arg)
 		"ride":
 			var cells := [arg]
 			for d in D4:
@@ -1183,7 +1194,7 @@ func skill_target(u: Unit, id: String, arg) -> Unit:
 			return stretch_target(u, arg)
 		"ram":
 			return _fly_line(u, arg, 6).ram
-		"pull", "flurry", "throw", "swap", "fly", "bind":
+		"pull", "flurry", "throw", "swap", "fly":
 			return unit_at(arg)
 		"vault":
 			return unit_at(u.cell + away(arg, u.cell))
@@ -1234,8 +1245,8 @@ func use(u: Unit, id: String, arg) -> bool:
 			_do_fly(a, unit_at(arg))
 		"ride":
 			_do_ride(a, arg)
-		"bind":
-			_do_bind(a, unit_at(arg))
+		"flame":
+			_do_flame(a, arg)
 		"wind":
 			_do_wind(a, arg)
 		"cloud":
@@ -1858,38 +1869,77 @@ func _do_ride(a: Act, at: Vector2i) -> void:
 		_fly_home(u, start, decoy, "ride")
 
 
-func _bind_one(a: Act, e: Unit, face: Vector2i) -> void:
-	e.face = face
-	events.append({"e":"bind", "u":e.id, "at":e.cell, "dir":face})
-	if was_stunned(a, e):
-		_strike(a, e, 3)
-		a.keep[e.id] = true
-	else:
-		_stun(e)
+## 각 줄은 첫 벽에서 멈춘다. 시전 전 불바닥에서만 옆으로 번진다.
+func _flame_area(u: Unit, d: Vector2i) -> Array:
+	var tier := u.up("flame", 1)
+	var length := 5 if tier == "A" else (2 if tier == "B" else 3)
+	var side := Vector2i(-d.y, d.x)
+	var cells := {}
+	for offset in ([0, -1, 1] if tier == "B" else [0]):
+		for i in range(1, length + 1):
+			var c: Vector2i = u.cell + d * i + side * offset
+			if not on_board(c) or shot_blocked(c):
+				break
+			cells[c] = true
+	for c in cells.keys():
+		if fire.has(c):
+			for next in [c + side, c - side]:
+				if on_board(next) and not shot_blocked(next) and los(u.cell, next):
+					cells[next] = true
+	return cells.keys()
 
 
-func _do_bind(a: Act, e: Unit) -> void:
+func _do_flame(a: Act, d: Vector2i) -> void:
 	var u := a.u
-	var face := away(e.cell, u.cell)
-	u.face = -face
-	_bind_one(a, e, face)
-	if u.up("bind", 1) == "B":
-		a.frail[e.id] = 3
-	var near := _neighbors(e.cell, 2)
-	if u.up("bind", 2) == "A" and not near.is_empty() and man(near[0].cell, e.cell) == 1:
-		near[0].face = face
-		a.weaken[near[0].id] = near[0]
-	elif u.up("bind", 2) == "B":
-		var bleeding := e.bleed > 0
-		_flush(a)
-		_bleed(e, 2, u)
-		if bleeding and e.alive():
-			_hit(e, frail_dmg(e.bleed) if e.frail > 0 else e.bleed, false, false, "bleed")
-			e.bleed -= 1
-	if u.up("bind", 3) == "A" and not near.is_empty():
-		_bind_one(a, near[0], face)
-	elif u.up("bind", 3) == "B":
-		e.brittle_until = turn + 1
+	u.face = d
+	var cells := _flame_area(u, d)
+	var duration := 3 if u.up("flame", 2) == "B" else 2
+	var targets := []
+	var seeds := []
+	events.append({"e":"flame", "u":u.id, "at":u.cell + d, "cells":cells, "dir":d})
+	for c in cells:
+		if _set_fire(c, duration):
+			seeds.append(c)
+		var e := unit_at(c)
+		if e == null or e.ally:
+			continue
+		targets.append(e)
+		a.keep[e.id] = true
+		var bonus := 0
+		if u.up("flame", 1) == "A" and Vector2(e.cell - u.cell).dot(Vector2(d)) >= 4:
+			bonus += 2
+		if u.up("flame", 2) == "B" and e.burn > 0:
+			bonus += 2
+		if u.up("flame", 3) == "B":
+			bonus += e.burn
+		_strike(a, e, 1, bonus)
+	_flush(a)
+	for e in targets:
+		_burn(e, 1, _tech_of(u))
+	if u.up("flame", 2) == "A":
+		targets.sort_custom(func(x, y): return man(x.cell, u.cell) > man(y.cell, u.cell))
+		for e in targets:
+			_push(e, d, 1, u, a)
+	if u.up("flame", 3) == "A":
+		wildfires.append({"cells":seeds, "duration":duration, "tech":_tech_of(u), "owner":u.id})
+
+
+func _spread_flames() -> void:
+	for wave in wildfires:
+		var owner := by_id(wave.owner)
+		for c in wave.cells:
+			if not fire.has(c):
+				continue
+			for d in D4:
+				var next: Vector2i = c + d
+				if fire.has(next) or (owner != null and owner.cell == next):
+					continue
+				if not on_board(next) or shot_blocked(next) or not _set_fire(next, wave.duration):
+					continue
+				var e := unit_at(next)
+				if e != null and not e.ally:
+					_burn(e, 1, wave.tech)
+	wildfires.clear()
 
 
 func _gather_ring(a: Act, at: Vector2i) -> void:
@@ -2242,20 +2292,15 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, a: Act = null, pull := false
 
 
 func _collision(t: Unit, other: Unit, src: Unit, a: Act, at: Vector2i, slam := false) -> void:
-	var bonus := 0
-	for e in [t, other]:
-		if e != null and e.brittle_until >= turn:
-			e.brittle_until = -1
-			bonus += 3
-	var damage := bump_of(src) + (a.impact if a != null else 0) + bonus
+	var damage := bump_of(src) + (a.impact if a != null else 0)
 	var ev := {"e":"bump", "u":t.id, "o":other.id if other != null else -1, "at":at, "n":damage}
 	if slam:
 		ev.slam = true
 	events.append(ev)
-	_crash(t, src, a, bonus)
+	_crash(t, src, a)
 	if other == null:
 		return
-	_crash(other, src, a, bonus)
+	_crash(other, src, a)
 	_tangle(a, t, other)
 	if a != null and a.id == "wind" and a.u.up("wind", 2) == "A" and not t.ally and not other.ally:
 		for e in [t, other]:
@@ -2296,11 +2341,8 @@ static func fall_loss(hp: int) -> int:
 ## 부딪힘: 충돌 피해(민 쪽의 기술 + 장비 bump + 충돌 강화)와 기절(혼절시키기면 2턴). 아군이 민 요괴의 피해는 모아 둔다.
 ## 여의봉술로 일으킨 충돌에는 오공과 털 분신이 피해나 기절을 받지 않는다.
 func _crash(v: Unit, src: Unit, a: Act = null, bonus := 0) -> void:
-	if v.brittle_until >= turn:
-		bonus += 3
-		v.brittle_until = -1
 	if a != null:
-		if v.ally and a.id in [Skills.SIG, "vault", "swing", "flurry", "pull", "wind", "ride"]:
+		if v.ally and a.id in [Skills.SIG, "vault", "swing", "flurry", "pull", "wind", "ride", "flame"]:
 			return
 		a.crashed[v.id] = true
 	var n := bump_of(src) + (a.impact if a != null else 0) + (0 if v.ally else bonus)
@@ -2498,16 +2540,20 @@ func _enter(u: Unit, c: Vector2i, walk: bool) -> void:
 		if u.seen.has(c):
 			return
 		u.seen[c] = true
-	if fire.has(c) and u.f("fire_walk") == 0:
+	if u.feat == "swim" and deep_at(c):
+		u.wet = WET
+		u.burn = 0
+	if fire.has(c) and u.feat != "greed" and u.f("fire_walk") == 0:
 		_burn(u, FIRE_BURN, 1, c)
 
 
 ## 불바닥을 깐다(물·깊은 물·설 수 없는 칸에는 붙지 않는다). 같은 칸이면 남은 턴을 갱신한다
-func _set_fire(c: Vector2i) -> void:
+func _set_fire(c: Vector2i, duration := FIRE_T) -> bool:
 	if water_at(c) or not map.fight_stand(c):
-		return
-	fire[c] = {"t": FIRE_T}
+		return false
+	fire[c] = {"t": maxi(duration, fire[c].t if fire.has(c) else 0)}
 	events.append({"e": "fire", "at": c})
+	return true
 
 
 ## 차례 끝 젖음: 깊은 물에서 시작했거나 지금 깊은 물이면 다시 WET, 아니면 하나 준다
@@ -2604,9 +2650,6 @@ func end_player_turn() -> void:
 		return
 	events.clear()
 	phase = "foe"
-	for e in foes():
-		if e.brittle_until <= turn:
-			e.brittle_until = -1
 	for e in units.duplicate():
 		if e.ally or not e.alive():
 			continue
@@ -2616,7 +2659,10 @@ func end_player_turn() -> void:
 			if phase != "foe":
 				return
 			continue
-		e.soak = in_deep(e)
+		# 탐욕의 불길은 차례 시작 피해를 견디면 기절해 있어도 회복한다.
+		if e.feat == "greed" and fire.has(e.cell):
+			_heal(e, 2)
+		e.soak = water_bound(e)
 		if e.stun > 0:
 			e.stun -= 1
 			if e.stun == 0:
@@ -2939,9 +2985,13 @@ func _use_ability(e: Unit, ab: Dictionary) -> Unit:
 			if e.ability == "venom":
 				_poison(t, 2, true)
 			else:
-				_set_fire(t.cell)
-				for d in D4:
-					_set_fire(t.cell + d)
+				for d in [Vector2i.ZERO] + D4:
+					var c: Vector2i = t.cell + d
+					if not on_board(c) or not _set_fire(c):
+						continue
+					var victim := unit_at(c)
+					if victim != null and victim.ally:
+						_burn(victim, 1)
 			return t
 		"roll":
 			var f := e.cell
@@ -3043,7 +3093,7 @@ func _strike_foe(e: Unit, t: Unit) -> void:
 	if e.feat == "bash" and f != Vector2i.ZERO:
 		_push(t, f, 1, e)
 	_hit(t, n, back)
-	if e.kind == "viper":
+	if e.kind == "viper" or (e.kind == "white_snake" and not shot):
 		_poison(t, 1)
 	if shot and e.feat == "fire":
 		_burn(t, 1)
@@ -3061,6 +3111,7 @@ func _new_round() -> void:
 		e.trick_target = -1
 	turn += 1
 	phase = "player"
+	_spread_flames()
 	for a in allies():
 		if a.is_clone():
 			a.life -= 1
@@ -3100,7 +3151,7 @@ func _new_round() -> void:
 ## 요괴 e가 다음 차례에 칠 수 있는 칸(걸어서 설 수 있는 칸 어디서든 칠 수 있는 곳, 설 수 있는 칸만). 기절해 쉬거나 깊은 물에 있으면 없다
 func threat(e: Unit) -> Dictionary:
 	var out := {}
-	if e == null or e.ally or not e.alive() or e.stun > 0 or in_deep(e):
+	if e == null or e.ally or not e.alive() or e.stun > 0 or water_bound(e):
 		return out
 	var m := bfs(e, e.cell, move_of(e))
 	for k in m:
@@ -3187,7 +3238,7 @@ func est_dmg(e: Unit, a: Unit, x: Vector2i) -> int:
 
 func _tile_risk(e: Unit, x: Vector2i) -> float:
 	var r := 0.0
-	if fire.has(x) and x != e.cell:
+	if fire.has(x) and x != e.cell and e.feat != "greed":
 		r += 3.0   # 불바닥에는 서지 않는다(밟으면 화상 1)
 	if e.reach_l > 1 and not pinned_at(e, e.cell):
 		for a in allies():
@@ -3398,6 +3449,7 @@ func prepare_turn_one(h: Unit) -> void:
 	h.seen = {h.cell: true}
 	fire.clear()
 	posts.clear()
+	wildfires.clear()
 	winds.clear()
 	h.shield = 0
 	h.returned_turn = -1
@@ -3488,6 +3540,7 @@ func clone() -> Fight:
 	f.picked = picked.duplicate()
 	f.fire = fire.duplicate(true)
 	f.posts = posts.duplicate()
+	f.wildfires = wildfires.duplicate(true)
 	f.winds = winds.duplicate(true)
 	f.clouds = clouds.duplicate(true)
 	return f

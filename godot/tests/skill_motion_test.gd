@@ -29,6 +29,7 @@ func _run() -> void:
 	for branch in ["AAA", "BBB"]:
 		await _exercise("swap", branch)
 		await _exercise("cloud", branch)
+		await _exercise("flame", branch)
 	await _burn_steps()
 	print("FAILS ", failures)
 	quit(failures)
@@ -63,11 +64,11 @@ func _exercise(id: String, branch := "") -> void:
 		await process_frame
 	v.busy = true
 	v._refresh()
-	var arg = {"stretch":Vector2i.RIGHT, "hair":[Lair.cell(45), Lair.cell(54)], "rock":at, "swing":at,
+	var arg = {"flame":Vector2i.RIGHT, "stretch":Vector2i.RIGHT, "hair":[Lair.cell(45), Lair.cell(54)], "rock":at, "swing":at,
 		"vault":Lair.cell(25), "ride":Lair.cell(75), "wind":Lair.cell(65)}.get(id, target)
 	var used := f.poke(hero, foe) if id == "poke" else f.use(hero, id, arg)
 	await v._play(f.events.duplicate())
-	if id in ["rock", "cloud"] or hero.rock:
+	if id in ["rock", "cloud", "flame"] or hero.rock:
 		f.end_player_turn()
 		await v._play(f.events.duplicate())
 	await create_timer(0.55).timeout

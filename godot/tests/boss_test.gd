@@ -25,7 +25,7 @@ func _initialize() -> void:
 		var h := f.hero()
 		var b: Fight.Unit = f.units[1]
 		var m: Fight.Unit = f.units[2]
-		expect([b.hp,b.atk,b.ab_cd],[[10,3,0],[10,2,0],[10,2,0],[16,3,0]][i],"보스 초기값")
+		expect([b.hp,b.atk,b.ab_cd],[[10,3,0],[10,2,0],[14,2,0],[16,3,0]][i],"보스 초기값")
 		expect(f.stand_ok(b.cell) and f.stand_ok(m.cell),true,"배치")
 		expect(f.stand_ok(Lair.ENTRY),false,"전투 중 계단 진입 차단")
 		match i:
@@ -62,19 +62,45 @@ func _initialize() -> void:
 				f._new_round()
 				expect([f.move_of(h),h.poison], [3,0], "바위 둔갑은 독과 감속 모두 차단")
 			2:
+				expect([b.reach_l, b.move, Fight.man(b.cell, Lair.START)], [3, 2, 3], "금지장로 사거리·이동·시작 거리")
 				h.cell=Lair.cell(55)
 				f.fire.clear()
+				var decoy := f.spawn_clone(h, Lair.cell(45))
+				var guard := f.units[3] as Fight.Unit
+				guard.cell = Lair.cell(65)
 				f._use_ability(b,f.ability_plan(b))
-				expect([h.hp,h.burn,f.fire.has(Lair.cell(45)),f.fire.has(Lair.cell(55)),f.fire.has(Lair.cell(65))],[28,0,true,true,true],"가사 태우기")
+				expect([h.hp,h.burn,f.fire.has(Lair.cell(45)),f.fire.has(Lair.cell(55)),f.fire.has(Lair.cell(65))],[28,1,true,true,true],"가사 태우기")
 				expect([f.fire.size(),f.fire.has(Lair.cell(54)),f.fire.has(Lair.cell(56))],[5,true,true],"가사 태우기 십자 다섯 칸")
+				expect([decoy.burn, guard.burn, b.ab_cd, f.fire[h.cell].t], [1, 0, 3, 3], "오공과 분신만 즉시 화상, 3턴 대기와 불바닥")
+				decoy.hp = 0
+				guard.cell = Lair.cell(34)
+				h.pas = ["furnace"]
 				f.fire.clear()
 				board.walls[Lair.cell(45)] = true
 				board.deep[Lair.cell(65)] = true
 				b.ab_cd = 0
 				f._use_ability(b,f.ability_plan(b))
 				expect([f.fire.size(), f.fire.has(Lair.cell(45)), f.fire.has(Lair.cell(65))],[3,false,false],"선반과 물에는 불이 붙지 않는다")
+				expect(h.burn, 1, "팔괘로 단련은 가사 태우기의 추가 화상 차단")
 				f._hit(m,3,false)
 				expect(f.fire.has(m.cell),true,"잿불이 남는 칸")
+				var duel := Fight.new(board)
+				duel.add_unit(Fight.make_hero(30, 30, Lair.START))
+				var elder := duel.add_unit(Fight.make_foe("elder", Lair.cell(51)))
+				duel._set_fire(Lair.cell(52))
+				elder.hp = 9
+				duel._push(elder, Vector2i.DOWN, 1, duel.hero())
+				expect([elder.cell, elder.burn, elder.hp], [Lair.cell(52), 0, 9], "불에 밀려도 화상과 즉시 회복 없음")
+				elder.stun = 1
+				duel.end_player_turn()
+				expect(elder.hp, 11, "기절해도 불 위에서 회복")
+				duel._burn(elder, 2)
+				expect(elder.burn, 2, "기술의 직접 화상은 적용")
+				duel.end_player_turn()
+				expect([elder.hp, elder.burn], [11, 1], "화상 2 피해 후 2 회복")
+				elder.hp = 1
+				duel.end_player_turn()
+				expect(duel.phase, "won", "치명적인 화상 피해 뒤에는 회복하지 않음")
 			3:
 				expect(f.ability_plan(b).is_empty(),true,"절반 전 5칸 밖")
 				var first := f.clone()

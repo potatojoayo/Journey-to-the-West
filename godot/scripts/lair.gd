@@ -15,7 +15,7 @@ const BG_ORIGIN := Vector2(ORIGIN * 32) - BOARD_OFFSET
 const ROOMS := [
 	{title="늑대굴", enemies=["wolf_lord","grunt","wolfkin","archer"], at=[52,73,33,81], wall=[22,34,63,84,76,26], block="바위"},
 	{title="뱀굴", enemies=["white_snake","viper","grunt","archer"], at=[72,24,85,62], wall=[32,64,36,86], wet=[42,43,73,74,45,46], block="석순"},
-	{title="관음원 지하 보물고", enemies=["elder","ember","rock","bearkin"], at=[52,74,34,64], wall=[32,33,72,73,35,36,75,76], fire=[44,65], block="가사 선반"},
+	{title="관음원 지하 보물고", enemies=["elder","ember","rock","bearkin"], at=[51,74,34,64], wall=[32,33,72,73,35,36,75,76], fire=[44,65], block="가사 선반"},
 	{title="흑풍동", enemies=["black_bear","bearkin","wolfkin","wolfkin"], at=[52,34,74,63], wall=[22,82,26,86], block="돌기둥"},
 ]
 const GIFTS := {wis=["선단 화로",0], spring=["영천",1], forge=["제련 화로",0], final=["흑풍대왕의 보물",2]}

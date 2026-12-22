@@ -449,7 +449,7 @@ static func skill_rows(id: String) -> Array:
 					r += "." if c.a < 0.5 else str(int(round(c.r * 7.0)))
 				rows.append(r)
 			_skill_icons[SKILL_ICON_ORDER[i]] = rows
-		_skill_icons["bind"] = [".77777.", ".75757.", ".76667.", ".77677.", ".76667.", ".75757.", "..555.."]
+		_skill_icons["flame"] = ["...6...", "...76..", ".6.776.", ".67776.", "6774776", "6744476", ".67776."]
 		_skill_icons["ride"] = [".......", "...44..", "..4224.", ".424424", "4422242", "..222..", "22....."]
 		_skill_icons["wind"] = [".44444.", "4.....2", "..2222.", ".2...4.", "..442..", "...2...", "..2...."]
 		_skill_icons["fly"] = [".4...4.", "444.444", "24.7.42", "..757..", ".4.5.4.", "2..7..2", "......."]
@@ -818,7 +818,16 @@ func _play(evs: Array) -> void:
 			"endure":   # 장비 효과로 쓰러질 피해를 체력 1로 버틴다
 				word_layer.add(_head(u) + Vector2(0, -6), "버텼다!", "", 7)
 				await _wait(0.2)
-			"wind", "bind":
+			"flame":
+				casting = true
+				var face := DIRS.find(ev.dir)
+				_stance(1, face, Vector2.UP * 2)
+				await _wait(0.06)
+				_stance(RoomDesign.ROW_THRUST, face)
+				for c in ev.cells:
+					top.motion.emit("flame", _staff_tip(), 0.3, room.foot(c) - Vector2(0, 10))
+				await _wait(0.23)
+			"wind":
 				if not casting and not ev.get("repeat", false):
 					casting = true
 					var dir := Fight.away(room.player_cell, ev.at)
@@ -826,13 +835,7 @@ func _play(evs: Array) -> void:
 					_stance(1, face, Vector2.UP * 2)
 					await _wait(0.06)
 					_stance(RoomDesign.ROW_THRUST, face)
-					if ev.e == "bind":
-						top.motion.emit("hair", _staff_tip(), 0.14, room.foot(ev.at) - Vector2(0, 16), 1)
-						await _wait(0.11)
-					else:
-						top.motion.emit("sweep", _body(fight.hero()), 0.21, Vector2(DIRS[face]), -21)
-				if ev.e == "bind" and arts.has(u.id):
-					arts[u.id].facing = DIRS.find(ev.dir)
+					top.motion.emit("sweep", _body(fight.hero()), 0.21, Vector2(DIRS[face]), -21)
 				top.motion.emit(ev.e, room.foot(ev.at) - Vector2(0, 16), 0.35, Vector2(ev.get("axis", Vector2i.ZERO)))
 				await _wait(0.22)
 			"shield":
@@ -960,7 +963,6 @@ func _sync() -> void:
 			continue
 		a.bleed = u.bleed
 		a.burn = u.burn
-		a.brittle = maxi(0, u.brittle_until - fight.turn + 1)
 		a.torn = u.torn
 		a.weak = u.weak
 		a.frail = u.frail
@@ -2137,7 +2139,7 @@ func _refresh() -> void:
 	if o != null and not o.ally and not room.ui_blocking():
 		var st := " · 기절" if o.stun > 0 else (" · 기절(곧 깨어남)" if o.hold > 0 else "")
 		if fight.in_deep(o):
-			st += " · 깊은 물(행동 못 함, 한 칸만)"
+			st += " · 수영(이동 +1)" if o.feat == "swim" else " · 깊은 물(행동 못 함, 한 칸만)"
 		elif o.wet > 0:
 			st += " · 젖음 %d" % o.wet
 		if o.chase > 0:
@@ -2146,8 +2148,6 @@ func _refresh() -> void:
 			st += " · 출혈 %d" % o.bleed
 		if o.burn > 0:
 			st += " · 화상 %d" % o.burn
-		if o.brittle_until >= fight.turn:
-			st += " · 굳은 몸(첫 충돌 +3)"
 		if o.torn > 0:
 			st += " · 찢어진 상처 %d" % o.torn
 		if o.weak > 0:
@@ -3628,7 +3628,6 @@ class FoeArt extends Node2D:
 	var bleed := 0             # 출혈 · 화상 · 찢어진 상처(발밑 표시)
 	var burn := 0
 	var torn := 0
-	var brittle := 0
 	var weak := 0
 	var frail := 0             # 취약 남은 차례(발밑 표시)
 	var hero_tex: Texture2D    # 털 분신이면 손오공 그림(옅게)
@@ -3724,7 +3723,6 @@ class FoeArt extends Node2D:
 		return [[FightView.READY_ICON, ab_a], [FightView.stun_badge_rows(badge_n), badge_a], [FightView.wet_badge_rows(wet_n), wet_a], [FightView.chase_badge_rows(chase_n), chase_a],
 			[FightView.icon_badge_rows(FightView.BLEED_ICON, bleed, "6"), on], [FightView.icon_badge_rows(FightView.BURN_ICON, burn, "7"), on],
 			[FightView.icon_badge_rows(FightView.TORN_ICON, torn, "6"), on], [FightView.icon_badge_rows(FightView.FRAIL_ICON, frail, "5"), on],
-			[FightView.icon_badge_rows(["77777", "7.7.7", "77777", "7.7.7", "77777"], brittle, "7"), on],
 			[FightView.icon_badge_rows(FightView.WEAK_ICON, weak, "4"), on]]
 
 	func _process(delta: float) -> void:

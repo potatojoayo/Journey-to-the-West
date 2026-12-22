@@ -25,8 +25,8 @@ class SimRoom extends RoomDesign:
 	func _mount_fight(f: Fight, area: Rect2i) -> void:
 		fight_view = FightView.new(self, f, area)
 
-const PRIORITY := ["swing","flurry","momentum","pull","vault","hardpoke","onehair","iron","rock","cloud","hair","tangle","aimpoke","rush","stretch","swap","furnace","hitrun","wound","bind","fly","ride","wind","eyes","return"]
-const BRANCH := {"swing":"BAA","flurry":"ABA","vault":"ABB","pull":"AAB","stretch":"AAA","hair":"BAA","rock":"AAA","cloud":"AAA","swap":"AAA","bind":"BAA","ride":"ABA","wind":"ABB","fly":"BAB"}
+const PRIORITY := ["swing","flurry","momentum","pull","vault","hardpoke","onehair","iron","rock","cloud","hair","tangle","aimpoke","rush","stretch","swap","furnace","hitrun","wound","flame","fly","ride","wind","eyes","return"]
+const BRANCH := {"swing":"BAA","flurry":"ABA","vault":"ABB","pull":"AAB","stretch":"AAA","hair":"BAA","rock":"AAA","cloud":"AAA","swap":"AAA","flame":"BAA","ride":"ABA","wind":"ABB","fly":"BAB"}
 const FOCUS := {"active":"new", "passive":"pas", "upgrade":"up", "balanced":""}
 
 var room: RoomDesign

@@ -75,7 +75,7 @@ const ABILITY_NAME := {"moon":"달 넘어 물기", "venom":"독니 일섬", "ign
 const ABILITY_DESC := {
 	"moon":"직선 2~3칸 너머 빈칸으로 뛰어 피해 3과 출혈 1을 준다.",
 	"venom":"직선 2~5칸의 첫 상대에게 피해 2와 독 2. 다음 차례에 이동력 -1.",
-	"ignite":"직선 4칸 안의 상대를 치고 그 칸과 상하좌우에 3턴 불을 놓는다.",
+	"ignite":"직선 4칸 안의 상대를 치고 십자로 3턴간 불을 놓는다. 불이 붙은 칸의 오공과 분신은 즉시 화상 +1.",
 	"wind":"앞 3줄을 2칸 민다. 길이 3칸·피해 2. 체력 8 이하가 되면 즉시 준비. 이후 길이 5칸·피해 4, 한 차례만 쉰다.",
 	"roll": "곧은 줄로 최대 5칸 굴러가 막은 아군을 친다(2칸 넘게 굴러갈 때).",
 	"orb": "2칸 안에서 가장 다친 요괴를 체력 2 회복한다(자기는 못 고친다).",
@@ -84,8 +84,8 @@ const ABILITY_DESC := {
 }
 const FOE_DESC := {
 	"wolf_lord":["바위를 등지면 뛰어넘을 수 없다."],
-	"white_snake":["붙으면 물어서 피해 1. 석순 뒤에서 사격을 피할 수 있다."],
-	"elder":["자신이 지른 불에도 화상을 입는다."],
+	"white_snake":["붙으면 물어서 피해 1, 독 +1. 석순은 사격을 막는다.","수영 · 물 위에서 이동 +1. 깊은 물에서도 행동한다."],
+	"elder":["탐욕의 불길 · 불바닥에서 차례를 시작하면 체력 2 회복.","불바닥 화상에 면역이다. 기술로 직접 불을 붙일 수 있다."],
 	"black_bear":["방어 1. 충돌 피해는 그대로 받는다. 곰도 바람에 밀린다."],
 	"viper":["물리면 독 1. 매 차례 독만큼 피해를 받고 독이 1 줄어든다."],
 	"ember":["쓰러진 자리에 3턴 동안 불이 남는다."],
@@ -119,7 +119,7 @@ var _pick_cards: Array[Rect2] = []
 var _pick_hover := -1        # 마우스를 올린 칸. 실제 선택(sel)은 클릭할 때 바뀐다
 var result := {}            # 승리 시 받은 보상과 성장 내역
 var result_page := 0
-var result_skill := -1       # 재료 획득창에서 고른 기술의 전체 목록 번호
+var result_skill := -1       # 재료 획득창에서 -1은 닫기, 그 외에는 기술의 전체 목록 번호
 var _xp_tw: Tween
 var _xp_lv := 1
 var _xp_value := 0.0
@@ -528,7 +528,7 @@ func handle(e: InputEvent) -> bool:
 			if not e.echo and e.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_TAB]:
 				close()
 		"result":
-			if result_skill >= 0 and d != Vector2i.ZERO:
+			if result.has("pickup") and not result.options.is_empty() and d != Vector2i.ZERO:
 				_move_result_skill(d)
 			elif not e.echo:
 				_result_action(e.keycode)
@@ -1714,7 +1714,7 @@ func _draw_options(at: Vector2) -> void:
 	var font := get_theme_default_font()
 	var gold: Color = room.pcol(7)
 	var soft := FightView.head_col(room)
-	var label := "새로 배우거나 연마할 수 있는 기술" if room.party[0].wis > 0 else "재료 준비 완료  ·  깨달음 1 필요"
+	var label := "새로 배우거나 연마할 수 있는 기술"
 	draw_rect(Rect2(at + Vector2(16, 4), Vector2(348, 1)), room.pcol(1))
 	text(self, font, at + Vector2(20, 20), label, 10, gold)
 	if _result_pages() > 1:
@@ -1752,7 +1752,7 @@ func open_result(summary: Dictionary, gear: Array) -> void:
 	gains = gear.duplicate()
 	gain_title = summary.title
 	result_page = 0
-	result_skill = 0 if result.has("pickup") and not result.options.is_empty() else -1
+	result_skill = -1
 	_show("result")
 	if not result.has("pickup"):
 		_animate_xp(room.party[0])
@@ -1788,8 +1788,16 @@ func _xp_at(value: float, lv: int) -> void:
 ## 두 열을 유지하며 위아래로 페이지를 넘긴다. 홀수 개면 마지막 줄은 왼쪽 한 칸만 있다.
 func _move_result_skill(d: Vector2i) -> void:
 	var last: int = result.options.size() - 1
-	if d.y != 0:
-		var row := clampi(result_skill / 2 + d.y, 0, last / 2)
+	if result_skill < 0:
+		if d.y == 0:
+			return
+		var end := mini(last, (result_page + 1) * RESULT_SKILLS - 1)
+		result_skill = end - end % 2 if d.y < 0 else 0
+	elif d.y != 0:
+		var row := result_skill / 2 + d.y
+		if row < 0 or row > last / 2:
+			result_skill = -1
+			return
 		result_skill = mini(row * 2 + result_skill % 2, last)
 	elif d.x != 0:
 		var left := result_skill - result_skill % 2
@@ -1798,6 +1806,9 @@ func _move_result_skill(d: Vector2i) -> void:
 
 
 func _result_action(key: Key) -> void:
+	if key == KEY_UP and result.has("pickup") and not result.options.is_empty():
+		_move_result_skill(Vector2i.UP)
+		return
 	var detail := result_skill >= 0 and key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
 	if detail or (key == KEY_K and not result.options.is_empty()):
 		var chosen: Dictionary = result.options[result_skill] if result_skill >= 0 else _result_options()[0]
@@ -1817,6 +1828,16 @@ func _result_action(key: Key) -> void:
 
 func _result_controls(foot: Rect2) -> void:
 	var actions := []
+	if result.has("pickup") and result_skill < 0:
+		var close_rect := foot
+		if not result.options.is_empty():
+			var split := foot.size.x / 2
+			_reward_button(Rect2(foot.position, Vector2(split, foot.size.y)), KEY_UP, "↑", "기술 고르기")
+			close_rect.position.x += split
+			close_rect.size.x -= split
+		_reward_button(close_rect, KEY_SPACE, "Space / Enter", "닫기")
+		_bracket(close_rect.grow(-3), room.pcol(7))
+		return
 	if result_skill >= 0:
 		_reward_button(Rect2(foot.position, Vector2(106, foot.size.y)), KEY_ESCAPE, "Esc", "닫기")
 		_reward_button(Rect2(foot.position + Vector2(106, 0), Vector2(130, foot.size.y)), KEY_NONE, "방향키", "고르기")
@@ -2590,10 +2611,9 @@ func _draw_foe() -> void:
 		st.append("기절: 다음 차례를 쉰다")
 	elif u.hold > 0:
 		st.append("기절: 다음 차례가 시작될 때 깨어난다")
-	if foe_fight.in_deep(u):
-		st.append("깊은 물: 행동 못 하고 한 칸만 옮긴다")
-	elif u.wet > 0:
-		st.append("젖음 %d: 이동 -1" % u.wet)
+	var water := foe_fight.water_status(u)
+	if not water.is_empty():
+		st.append(water)
 	if u.chase > 0:
 		st.append("추격 %d: 이동 +%d · 맞으면 풀린다" % [u.chase, u.chase])
 	for s in st:

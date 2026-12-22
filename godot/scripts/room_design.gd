@@ -218,7 +218,7 @@ var room_lair := {}             # 방 → {site, prize, cleared, claimed, chest_
 const LAIR_SITES := [
 	["늑대굴", "능허자", "바위 틈에 늑대 졸개·늑대 요괴·늑대 궁수가 있다."],
 	["뱀굴", "백의수사", "물가에 독사·늑대 졸개·늑대 궁수가 있다."],
-	["관음원 지하 보물고", "금지장로", "선반 사이에 잿불 요괴·바위 요괴·곰 문지기가 있다."],
+	["관음원 지하 보물고", "금지장로", "잿불 요괴·바위 요괴·곰 문지기가 있다. 장로는 불 위에서 회복한다."],
 ]
 const LAIR_HINTS := {
 	"wis": "안쪽에서 선단을 굽는 향기가 난다.",
@@ -4261,10 +4261,9 @@ func _unit_info(u: Fight.Unit, c: Vector2i) -> Dictionary:
 		lines.append("기절: 다음 차례를 쉰다")
 	elif u.hold > 0:
 		lines.append("기절: 다음 차례가 시작될 때 깨어난다")
-	if f.in_deep(u):
-		lines.append("깊은 물: 행동 못 하고 한 칸만 옮긴다")
-	elif u.wet > 0:
-		lines.append("젖음 %d: 이동 -1" % u.wet)
+	var water := f.water_status(u)
+	if not water.is_empty():
+		lines.append(water)
 	if u.chase > 0:
 		lines.append("추격 %d: 이동 +%d · 맞으면 풀린다" % [u.chase, u.chase])
 	var effects := PackedStringArray()

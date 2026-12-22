@@ -107,12 +107,12 @@ const DEFS := {
 		"up": [["넓은 구름", "대각선을 포함해 둘레 8칸을 친다.", "구름 다리", "사거리 7칸. 4칸 이상 날면 보호막 2를 얻는다."],
 			["구름 꼬리", "출발칸에 털 분신을 남긴다.", "천근 착지", "이미 기절하거나 약해진 적에게 피해 +2."],
 			["구름 골짜기", "착지 공격 전에 5×5 바깥 고리의 적을 1칸 당긴다.", "한 바퀴 돌아", "공격 후 출발칸으로 돌아간다. 남긴 분신과는 자리를 바꾼다."]]},
-	"bind": {"name": "정신법", "cd": 3, "aim": "unit", "what": "오공을 보며 기절. 이미 기절했다면 3 피해",
-		"desc": "5칸 안 보이는 요괴가 오공 쪽을 보며 기절한다. 이미 기절했다면 대신 3 피해.",
-		"q": ["주문", "혈도", "마무리"],
-		"up": [["짧은 주문", "사거리 7칸. 장애물 너머에도 쓴다.", "맥 짚기", "대상에게 취약 3턴을 건다."],
-			["나란히", "붙은 다른 적 하나도 같은 쪽을 보고 2턴 약해진다.", "혈도 누르기", "출혈 +2. 기존 출혈이 있으면 합친 만큼 즉시 피해를 주고 출혈이 1 줄어든다."],
-			["옮겨 붙는 주문", "대상 2칸 안 다른 적 하나에도 기본 주문을 건다.", "굳은 몸", "다음 아군 차례까지 첫 충돌 때 부딪힌 요괴 양쪽에 피해 +3."]]},
+	"flame": {"name": "불길 돋우기", "cd": 3, "aim": "dir", "what": "전방 3칸에 불길을 일으켜 화상 +1",
+		"desc": "앞 3칸에 1 피해와 화상 +1. 2턴간 불바닥을 남긴다. 기존 불바닥에서는 양옆 1칸까지 번진다.",
+		"q": ["불길의 모양", "바람과 불", "마무리"],
+		"up": [["길게 불기", "사거리 5칸. 4~5칸 거리의 적에게 피해 +2.", "활활 타올라라", "폭 3칸, 깊이 2칸으로 불길을 넓힌다."],
+			["불어 날리기", "불바닥을 만든 뒤 맞은 적을 진행 방향으로 1칸 민다.", "꺼지지 않는 불씨", "불바닥이 3턴 지속된다. 이미 화상 중인 적에게 피해 +2."],
+			["화염산", "다음 아군 턴 시작에 오공의 칸을 빼고 불이 상하좌우로 한 칸 번진다. 새 불바닥의 적에게 화상 +1.", "불난 데 부채질", "이미 쌓인 화상만큼 즉시 추가 피해를 준다. 기존 화상은 유지한다."]]},
 	"wind": {"name": "회오리바람", "cd": 4, "aim": "cell", "what": "바깥의 적을 끌어모아 약화한다",
 		"desc": "4칸 안 한 곳을 중심으로 5×5 바깥 고리의 적을 1칸 당기고 안쪽 3×3에 약화 2턴.",
 		"q": ["바람길", "몰아치기", "마무리"],
@@ -126,7 +126,7 @@ const DEFS := {
 			["휘몰아치는 구름", "벼락 전에 바로 바깥의 요괴를 끌어들인다.", "뇌진탕", "벼락으로 감전된 요괴에게 취약 2턴."],
 			["천벌", "중심 피해가 6으로 늘고 중심 요괴를 추적한다.", "머무는 구름", "다음 요괴 차례에 한 번 더 떨어진다."]]},
 }
-const ACTIVE_ORDER := ["swing", "flurry", "hair", "slam", "stomp", "vault", "ram", "pull", "throw", "swap", "rock", "needle", "cloud", "fly", "ride", "bind", "wind"]
+const ACTIVE_ORDER := ["swing", "flurry", "hair", "slam", "stomp", "vault", "ram", "pull", "throw", "swap", "rock", "needle", "cloud", "fly", "ride", "flame", "wind"]
 
 ## 패시브(각각 한 번씩).
 const PASSIVES := {
@@ -215,7 +215,7 @@ const SUBS := ["seal", "feather", "leaf", "fang"]
 const MAT_NAME := {"iron": "현철", "stone": "선석", "pill": "금단", "seal": "부적", "feather": "깃털", "leaf": "파초잎", "fang": "독니"}
 ## 액티브 조합표: 부재료(줄) × 주재료(칸, MAINS 차례).
 const GRID := {
-	"seal": ["pull", "rock", "bind"],
+	"seal": ["pull", "rock", "flame"],
 	"feather": ["vault", "swap", "ride"],
 	"leaf": ["swing", "hair", "wind"],
 	"fang": ["flurry", "fly", "cloud"],
@@ -369,8 +369,7 @@ static func ready_count(m: Dictionary, mats: Dictionary) -> int:
 	return n
 
 
-## 이번에 재료가 갖춰진 기술만 추린다. 깨달음이 처음 생기면 이미 재료가 있던 기술도 열린다.
-## 깨달음이 아직 없으면 창에서 조건부로 구분해 보여 준다.
+## 이번 보상으로 바로 습득·연마할 수 있게 된 기술만 추린다. 첫 깨달음은 이미 재료가 있던 기술도 연다.
 static func newly_available(m: Dictionary, mats: Dictionary, added: Dictionary, wisdom_gain := 0) -> Array:
 	var first_wis := wisdom_gain > 0 and int(m.get("wis", 0)) == wisdom_gain
 	if added.is_empty() and not first_wis:
@@ -382,7 +381,7 @@ static func newly_available(m: Dictionary, mats: Dictionary, added: Dictionary, 
 	var refine := []
 	for g in train_groups(m):
 		for o in g[1]:
-			if check(m, mats, o).state not in ["ok", "nowis"]:
+			if check(m, mats, o).state != "ok":
 				continue
 			if not first_wis and missing(before, cost_of(m, o)).is_empty():
 				continue
