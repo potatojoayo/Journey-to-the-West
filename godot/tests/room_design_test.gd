@@ -3037,6 +3037,13 @@ func _skill_view(room) -> void:
 		[rk, h.hp == hp_rk, h.rock, int(h.cds.rock), sb.slot(4).left], [[true, 4, true], true, false, 3, 3])
 	_key(room, KEY_4)
 	var hair_aim := [fv.aim, fv.aim_opts.size() > 1, fv.keys.caps.map(func(c): return c[0] + " " + c[1])]
+	check("분신술 커서는 오공 발밑에서 시작", fv.aim_arg, h.cell)
+	_key(room, KEY_ENTER)
+	check("오공 칸에서는 확정해도 분신 자리를 쓰지 않는다", [fv.aim_arg, fv.aim_sel.size(), fv.aim], [h.cell, 0, "hair"])
+	for key in [KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_DOWN]:
+		_key(room, key)
+		if fv.aim_arg != h.cell:
+			break
 	var first_pick: Vector2i = fv.aim_arg
 	_key(room, KEY_SPACE)
 	var one := [fv.aim_sel.size(), f.allies().size()]

@@ -67,6 +67,7 @@ const OBJ_FRAME := {chest = 0, chest_open = 1, merchant = 2, shrine = 3, woman =
 const Lair := preload("res://scripts/lair.gd")
 var lair: Lair
 var entrance_pause := 0.0
+var iris: ColorRect
 var final_cleared := false
 var final_claimed := false
 const CaveGate := preload("res://scripts/cave_gate.gd")
@@ -455,6 +456,8 @@ func _update_lights() -> void:
 
 
 func _process(delta: float) -> void:
+	if iris.visible:
+		return
 	if lair != null:
 		_lair_camera()
 	elif slide_cam != null:
@@ -1723,7 +1726,7 @@ func _show_frame() -> void:
 
 ## 방향키·WASD: 누르고 있는 방향 중 나중에 누른 쪽으로 뛴다
 func _physics_process(delta: float) -> void:
-	if player == null:
+	if player == null or iris.visible:
 		return
 	if entering_lair():
 		_advance_entrance(delta)
@@ -2318,6 +2321,32 @@ func _gate_hint() -> void:
 			bubbles.mutter({"wis":"킁킁… 선단 굽는 냄새로군!", "spring":"안에서 물소리가 들리는군.", "forge":"이 열기… 안에 화로가 있겠군!"}[state.prize])
 
 
+## 굴로 들어갈 때만 바깥 문에 초점을 둔다. 안쪽과 귀환 장면은 오공을 따라간다.
+func _iris_frame(closed: float, gate: bool) -> void:
+	var base: float = ZOOMS[zoom_i] if lair == null else 1.0
+	camera.zoom = Vector2.ONE * base * (1.0 + 0.05 * closed)
+	camera.force_update_scroll()
+	var focus := foot(player_cell + Vector2i.UP) if gate else player.position
+	var mat_iris := iris.material as ShaderMaterial
+	mat_iris.set_shader_parameter("focus_px", get_global_transform_with_canvas() * (focus - Vector2(0, 16)))
+	mat_iris.set_shader_parameter("closed", closed)
+
+
+func cross_lair(change: Callable) -> void:
+	if iris.visible:
+		return
+	held.clear()
+	queued = Vector2i.ZERO
+	iris.show()
+	_iris_frame(0.0, lair == null)
+	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(_iris_frame.bind(lair == null), 0.0, 1.0, 0.25)
+	tw.tween_callback(change)
+	tw.tween_interval(0.05)
+	tw.tween_method(_iris_frame.bind(false), 1.0, 0.0, 0.35)
+	tw.tween_callback(iris.hide)
+
+
 func _lair_camera() -> void:
 	camera.zoom = Vector2.ONE
 	camera.global_position = Lair.CENTER + Vector2(0, 8)
@@ -2346,7 +2375,7 @@ func _enter_lair() -> void:
 
 
 func entering_lair() -> bool:
-	return lair != null and not lair.cleared and not lair.fighting
+	return iris.visible or (lair != null and not lair.cleared and not lair.fighting)
 
 
 func _advance_entrance(delta: float) -> void:
@@ -2383,7 +2412,7 @@ func _leave_lair() -> void:
 
 func _use_lair() -> void:
 	if player_cell == Lair.ENTRY:
-		_leave_lair()
+		cross_lair(_leave_lair)
 		return
 	var c: Vector2i = player_cell + DIRS[facing]
 	if c not in lair.reward_cells():
@@ -2472,7 +2501,7 @@ func open_front() -> bool:
 			if lair != null:
 				_use_lair()
 			else:
-				_enter_lair()
+				cross_lair(_enter_lair)
 		return true
 	var c: Vector2i = player_cell + DIRS[facing]
 	if obj_cells.get(c, "") == "chest":
@@ -3935,7 +3964,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 				open_front()
 			elif event.keycode == KEY_ESCAPE and hop_t < 0.0:
-				_leave_lair()
+				cross_lair(_leave_lair)
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -4291,6 +4320,15 @@ func _build_hud() -> void:
 	add_child(top)
 	ui = PartyUI.new(self)
 	top.add_child(ui)
+	var curtain := CanvasLayer.new()
+	curtain.layer = 5
+	add_child(curtain)
+	iris = ColorRect.new()
+	iris.hide()
+	iris.material = ShaderMaterial.new()
+	iris.material.shader = preload("res://art/glyph/iris.gdshader")
+	curtain.add_child(iris)
+	iris.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## 화면 표시 새로 고침(지도·파티·요기·주머니 버튼). 왼쪽 위 안내 글은 없앴다(조작은 README).

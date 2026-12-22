@@ -602,7 +602,11 @@ func _after_act() -> void:
 
 func _check_over() -> bool:
 	if fight.phase == "won":
-		await _wait(0.35)
+		var survivors := fight.foes()
+		if room.lair != null and not survivors.is_empty():
+			await _scatter(survivors)
+		else:
+			await _wait(0.35)
 		_finish("won")
 		return true
 	if fight.phase == "lost":
@@ -610,6 +614,40 @@ func _check_over() -> bool:
 		_finish("lost")
 		return true
 	return false
+
+
+## 보스가 쓰러지면 잔당은 흩어진다. 그림만 움직여 추가 공격·불바닥·처치 보상을 발생시키지 않는다.
+func _scatter(survivors: Array) -> void:
+	word_layer.add(_head(survivors[0]), "도망쳐!", "", 4)
+	var taken := {}
+	var tw := create_tween().set_parallel()
+	for i in survivors.size():
+		var u: Fight.Unit = survivors[i]
+		var a: FoeArt = arts[u.id]
+		a.gone = true
+		a.stun = 0
+		var at := u.cell
+		var delay := 0.22 + i * 0.08
+		for step in 2:
+			var dest := at
+			var best := -1
+			for d in DIRS:
+				var c: Vector2i = at + d
+				if taken.has(c) or not fight.free_at(c) or fight.fire.has(c):
+					continue
+				var dist := Fight.man(c, fight.hero().cell)
+				if dist > best:
+					best = dist
+					dest = c
+			if dest == at and step > 0:
+				break
+			taken[dest] = true
+			var start := delay + step * 0.16
+			tw.tween_callback(top.dust.bind(room.foot(at), false)).set_delay(start)
+			tw.tween_method(a.retreat_step.bind(at, dest, step), 0.0, 1.0, 0.16).set_delay(start)
+			at = dest
+		tw.tween_property(a, "modulate:a", 0.0, 0.26).set_delay(delay + 0.14)
+	await tw.finished
 
 
 func _finish(how: String) -> void:
@@ -621,6 +659,9 @@ func _finish(how: String) -> void:
 
 func flee() -> void:
 	busy = true
+	if room.lair != null:
+		room.cross_lair(_finish.bind("fled"))
+		return
 	for a in arts.values():
 		if is_instance_valid(a):
 			a.vanish()
@@ -1851,7 +1892,7 @@ func _toggle_skill(id: String) -> void:
 		_set_aim(id, pick)
 		return
 	var c: Vector2i = opts[0]
-	if opts.has(h.cell):
+	if id == "hair" or opts.has(h.cell):
 		c = h.cell
 	else:
 		var best := 1 << 30
@@ -2018,6 +2059,8 @@ func _toggle_stretch() -> void:
 func _confirm() -> void:
 	var h := me()
 	if aim == "hair":   # 분신술: 칸을 하나씩 고른다. 다 골랐거나(고를 칸이 모자라도) 고른 칸을 다시 누르면 세운다
+		if not aim_opts.has(aim_arg):   # 오공의 칸은 커서 시작점으로만 쓴다.
+			return
 		var cs := aim_sel.duplicate()
 		var again := cs.has(aim_arg)
 		if not again:
@@ -2925,8 +2968,8 @@ class Marks extends Node2D:
 			if v.aim == "poke":
 				if not f.shot_blocked(h.cell + v.aim_dir):
 					cells[h.cell + v.aim_dir] = true
-			elif v.aim_arg != null or dir_aim:
-				var arg = v.aim_dir if dir_aim else (v.aim_sel + [v.aim_arg] if v.aim == "hair" else v.aim_arg)
+			elif v.aim != "hair" and (v.aim_arg != null or dir_aim):
+				var arg = v.aim_dir if dir_aim else v.aim_arg
 				for c in f.skill_area(h, v.aim, arg):
 					cells[c] = true
 			if v.aim == "flurry":
@@ -3641,6 +3684,13 @@ class FoeArt extends Node2D:
 		row = 0
 		idle_t = 0.0
 		await get_tree().create_timer(FightView.LAND_T).timeout
+
+	func retreat_step(k: float, from: Vector2i, to: Vector2i, step: int) -> void:
+		if from != to:
+			facing = FightView.DIRS.find(to - from)
+		row = 1 if step == 0 else 3
+		position = view.room.foot(from).lerp(view.room.foot(to), k).round()
+		lift = FightView.LIFT * 4.0 * k * (1.0 - k)
 
 	func die() -> void:
 		gone = true

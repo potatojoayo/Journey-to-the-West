@@ -217,8 +217,8 @@ func play():
 			room.facing=1
 			if not room._at_gate():
 				return
-			room.open_front()
-			# 자동 입장 연출만 생략하고 실제 전투와 같은 중앙에서 시작한다.
+			# 화면 전환과 자동 이동을 생략하고 실제 전투와 같은 중앙에서 시작한다.
+			room._enter_lair()
 			room.place_player(room.Lair.START)
 			room.start_fight()
 			if room.fight_view==null or not battle():

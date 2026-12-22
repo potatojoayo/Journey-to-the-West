@@ -28,6 +28,23 @@ func press_action(key: Key = KEY_SPACE) -> void:
 	e.keycode = key
 	room._unhandled_input(e)
 
+func transition(inside: bool) -> void:
+	check(room.iris.visible and (room.lair == null) == inside, "장면을 바꾸기 전 암전 시작")
+	press_action(KEY_ESCAPE)
+	press_action(KEY_TAB)
+	var black := false
+	var zoomed := false
+	while room.iris.visible:
+		if (room.lair != null) == inside and not black:
+			black = room.iris.material.get_shader_parameter("closed") == 1.0
+		var base: float = 1.0 if room.lair != null else room.ZOOMS[room.zoom_i]
+		zoomed = zoomed or room.camera.zoom.x > base * 1.03
+		await process_frame
+	check(black and zoomed and room.look == null, "완전 암전 중 장소 변경 · 줌 · 입력 차단")
+	check(room.camera.zoom.is_equal_approx(Vector2.ONE * (1.0 if inside else room.ZOOMS[room.zoom_i])), "출입 후 배율 복원")
+	if inside:
+		check(room.player_cell == room.Lair.ENTRY and room.hop_t < 0.0, "전환 종료 후 자동 이동")
+
 func approach(skip := false) -> void:
 	check(room.entering_lair() and room.action_hint() == "", "자동 이동 시작")
 	press_action(KEY_ESCAPE)
@@ -73,6 +90,7 @@ func run() -> void:
 		room._start_hop(Vector2i.UP)
 		check(room.lair == null and room.player_cell == outside, "방향키만으로 입장하지 않는다")
 		press_action()
+		await transition(true)
 		var site: int = room.lair.site
 		print("굴 ", site)
 		await capture("room"+str(site))
@@ -80,16 +98,20 @@ func run() -> void:
 		await capture("fight"+str(site))
 		var hero_hp: int = room.party[0].hp
 		await room.fight_view.flee()
+		await transition(false)
 		await process_frame
 		check(room.lair == null and room.player_cell == outside and room.party[0].hp == hero_hp-3, "도망")
 		check(before == [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins], "바깥 상태 유지")
 		room.facing = 1
 		press_action(KEY_ENTER)
+		await transition(true)
 		await approach(true)
 		var v: FightView = room.fight_view
 		var f: Fight = v.fight
 		var boss: Fight.Unit = f.units[1]
 		check(boss.kind == Fight.BOSSES[site] and f.foes().size() == 4,"보스 배치")
+		var warned := false
+		var retreating := {}
 		for action in 24:
 			if room.fight_view == null:
 				break
@@ -127,7 +149,14 @@ func run() -> void:
 				v._set_aim(aim, direction)
 				v._confirm()
 			while room.fight_view != null and v.busy:
+				if f.phase == "won":
+					warned = warned or v.word_layer.words.any(func(w): return w.s == "도망쳐!")
+					for enemy in f.foes():
+						var art = v.arts.get(enemy.id)
+						if art != null and art.gone and art.modulate.a < 1.0 and (art.position != room.foot(enemy.cell) or art.lift > 0):
+							retreating[enemy.id] = true
 				await process_frame
+		check(warned == (not f.foes().is_empty()) and retreating.size() == f.foes().size(), "살아남은 졸개만 외침 뒤 흩어진다")
 		print("라운드 ", f.turn, " ", f.phase, " 체력 ",f.hero().hp)
 		check(f.phase=="won", "보스 처치")
 		if f.phase!="won":
@@ -174,15 +203,20 @@ func run() -> void:
 		check(room.lair.claimed,"보상 사용")
 		if room.ui.is_open():
 			room.ui.close()
-		room._leave_lair()
+		press_action(KEY_ESCAPE)
+		await transition(false)
+		room.set_zoom(1)
 		room.facing = 1
 		press_action()
+		await transition(true)
 		check(room.lair.cleared and room.lair.claimed and room.lair.chest_taken,"재방문")
 		check(room.action_hint() == "굴 나가기", "재방문 출구 안내")
 		await capture("exit"+str(site))
 		room._start_hop(Vector2i.DOWN)
 		check(room.lair != null and room.player_cell == room.Lair.ENTRY, "방향키만으로 나가지 않는다")
 		press_action(KEY_SPACE if site == 0 else KEY_KP_ENTER)
+		await transition(false)
+		room.set_zoom(0)
 		check(room.lair == null and room.player_cell == outside, "계단 귀환")
 		room.party[0].hp = Items.max_hp(room.party[0])
 		await process_frame
