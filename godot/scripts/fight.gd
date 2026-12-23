@@ -361,15 +361,15 @@ func water_status(u: Unit) -> String:
 func move_of(u: Unit) -> int:
 	var n := u.move + u.chase - int(u.venom_turn == turn)
 	if u.gear.get("kill_move", -1) == turn:
-		n += 1
+		n += u.f("kill_move")
 	if u.gear.get("stun_move", -1) == turn:
-		n += 2
+		n += u.f("stun_move")
 	if u.gear.get("cloud_step", -1) == turn:
 		n += 2
 	if u.wet > 0:
 		n += u.f("wet_move")
 	if u.f("lone_move") and foes().size() == 1:
-		n += 1
+		n += u.f("lone_move")
 	if u.feat == "swim":
 		n += int(water_at(u.cell))
 	elif u.wet > 0 and u.f("water_walk") == 0:
@@ -681,7 +681,7 @@ func _gear_hit(a: Act, t: Unit, back: bool) -> int:
 	if t.hp == t.max_hp:
 		bonus += u.f("full_hit")
 	if t.hp <= 3:
-		bonus += 2 * u.f("finish")
+		bonus += u.f("finish")
 	if t.frail > 0:
 		bonus += u.f("frail_hit")
 	if u.shield > 0:
@@ -689,13 +689,13 @@ func _gear_hit(a: Act, t: Unit, back: bool) -> int:
 	if u.cell == u.origin:
 		bonus += u.f("still")
 	if turn == 1 and man(u.cell, u.origin) >= 3:
-		bonus += 2 * u.f("first_step")
+		bonus += u.f("first_step")
 	if u.f("shock_heal") and was_stunned(a, t) and t.gear.get("shocked", false):
-		_heal(u, 1)
+		_heal(u, u.f("shock_heal"))
 	if u.f("pin") and was_stunned(a, t):
-		_bleed(t, 2)
+		_bleed(t, u.f("pin"))
 	if back and u.f("back_cut"):
-		_bleed(t, 1)
+		_bleed(t, u.f("back_cut"))
 	return bonus
 
 
@@ -784,9 +784,9 @@ func _end(a: Act) -> void:
 				u.cds[a.id] -= 1
 			events.append({"e": "rush", "u": u.id})
 	if hits >= 3:
-		_heal(u, 2 * u.f("triple_heal"))
+		_heal(u, u.f("triple_heal"))
 		if u.f("multi_cd"):
-			_hasten(u)
+			_hasten(u, u.f("multi_cd"))
 	if kills >= 2 and u.f("jade") and not u.gear.has("jade"):
 		u.gear.jade = true
 		_heal(u, 5)
@@ -2239,9 +2239,9 @@ func _after_hit(u: Unit, before: Dictionary) -> void:
 	if kills > 0:
 		if u.f("kill_move"):
 			u.gear.kill_move = turn + 1
-		_guard(u, 2 * u.f("kill_guard"))
-		if not u.killed and u.f("kill_cd") > 0 and u.cool > 0:
-			u.cool = maxi(0, u.cool - u.f("kill_cd"))
+		_guard(u, u.f("kill_guard"))
+		if not u.killed and u.f("kill_cd") > 0:
+			_hasten(u, u.f("kill_cd"))
 		u.killed = true
 		if u.f("kill") > 0:   # 쓰러뜨린 수를 세어 한 번에: 하나면 체력 기술, 하나 더마다 +1
 			_heal(u, _tech_of(u) + kills * u.f("kill") - 1)
@@ -2263,7 +2263,7 @@ func _guard(u: Unit, amount: int) -> void:
 
 
 ## 동률이면 고유 기술, 그 뒤에는 먼저 사용한 기술을 우선한다.
-func _hasten(u: Unit) -> void:
+func _hasten(u: Unit, amount: int) -> void:
 	var best := Skills.SIG
 	var left := u.cool
 	for id in u.cds:
@@ -2272,17 +2272,21 @@ func _hasten(u: Unit) -> void:
 			best = id
 	if left <= 0:
 		return
-	if best == Skills.SIG:
-		u.cool -= 1
+	_reduce_cd(u, best, amount)
+
+
+func _reduce_cd(u: Unit, skill: String, amount: int) -> void:
+	if skill == Skills.SIG:
+		u.cool = maxi(0, u.cool - amount)
 	else:
-		u.cds[best] -= 1
+		u.cds[skill] = maxi(0, u.cds[skill] - amount)
 
 
 func _gear_turn(u: Unit) -> void:
 	if u.hp * 2 <= u.max_hp:
-		_guard(u, 2 * u.f("low_guard"))
+		_guard(u, u.f("low_guard"))
 	if turn % 2 == 0:
-		_guard(u, 2 * u.f("round_guard"))
+		_guard(u, u.f("round_guard"))
 	if fire.has(u.cell) and u.f("lotus"):
 		_heal(u, 2)
 	if u.f("cloud_step") and allies().any(func(k): return k.owner == u.id and k.is_clone() and man(k.cell, u.cell) == 1):
@@ -2299,10 +2303,7 @@ func _clone_gone(k: Unit, expired := false) -> void:
 			cooling.append(Skills.SIG)
 		if not cooling.is_empty():
 			var skill: String = cooling[rng.randi_range(0, cooling.size() - 1)]
-			if skill == Skills.SIG:
-				u.cool -= 1
-			else:
-				u.cds[skill] -= 1
+			_reduce_cd(u, skill, u.f("clone_cd"))
 	_guard(u, u.f("clone_guard"))
 	if u.f("stone_clone") and free_at(k.cell) and not ground.has(k.cell):
 		stones[k.cell] = turn if expired else turn + 1
@@ -2327,10 +2328,10 @@ func wait(u: Unit) -> bool:
 	if u.f("wait_push"):
 		u.gear.wait_push = turn + 1
 	if u.f("wait_cd"):
-		_hasten(u)
+		_hasten(u, u.f("wait_cd"))
 	if not u.gear.has("waited"):
 		u.gear.waited = true
-		_heal(u, 2 * u.f("wait_heal"))
+		_heal(u, u.f("wait_heal"))
 		if u.f("cleanse"):
 			u.poison = 0
 			u.bleed = 0
@@ -2434,9 +2435,9 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, a: Act = null, pull := false
 		_enter(t, c, false)
 	if wk and not t.ally and t.cell != start:
 		if pull and src.f("drag_cut"):
-			_bleed(t, 2)
+			_bleed(t, src.f("drag_cut"))
 		elif not pull and src.f("far_push") and cheb(start, t.cell) >= 3:
-			_hit(t, 1, false)
+			_hit(t, src.f("far_push"), false)
 	if hit_wall or hit_u != null:
 		if a != null:
 			a.bumped[t.id] = true
@@ -2445,7 +2446,7 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, a: Act = null, pull := false
 		_collision(t, hit_u, src, a, t.cell + d)
 		if hit_wall and wk and not t.ally:
 			if src.f("wall_cut"):
-				_bleed(t, 1)
+				_bleed(t, src.f("wall_cut"))
 			if a != null and a.id == "poke" and src.f("crack"):
 				for e in _neighbors(t.cell):
 					_hit(e, 2, false)
@@ -2901,7 +2902,7 @@ func end_player_turn() -> void:
 				_bounce(e, tg, true)
 			elif adj:
 				if tg.f("thorn"):
-					_bleed(e, 1)
+					_bleed(e, tg.f("thorn"))
 				var briar: bool = tg.f("briar") > 0 and tg.gear.get("briar", -1) != turn
 				if briar:
 					tg.gear.briar = turn
@@ -3268,7 +3269,7 @@ func _round_end() -> void:
 			fire.erase(c)
 			if hero() != null and hero().f("ember_out"):
 				for e in _neighbors(c):
-					_burn(e, 1)
+					_burn(e, hero().f("ember_out"))
 			events.append({"e": "fire_out", "at": c})
 	for c in posts.keys():
 		posts[c] -= 1
@@ -3659,7 +3660,7 @@ func prepare_turn_one(h: Unit) -> void:
 	wildfires.clear()
 	winds.clear()
 	h.gear.clear()
-	h.shield = 2 * h.f("open_guard")
+	h.shield = h.f("open_guard")
 	h.returned_turn = -1
 	clouds.clear()
 	if h.has_pas("onehair") and not foes().is_empty():   # 털 한 가닥: 손오공 상하좌우 빈 칸 중 요괴 무리 쪽에 분신(3레벨 분신 +1이면 둘), 첫 턴부터 움직인다

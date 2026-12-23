@@ -2227,7 +2227,7 @@ func _inventory(room) -> void:
 	room._landed()
 	var got1 := [here.has(lc), room.bag.size(), room.party[0].eq.h, room.new_items, room.loot_nodes.has(lc), room.ui.mode, room.ui.gains.size(), room.ui.gain_title]
 	check("떨어진 장비(필드): 땅에 그림 · 살펴보기는 이름·등급·효과·'밟으면 줍는다' · 밟으면 끼지 않고 주머니에(새 아이템 +1) · 획득 창",
-		[drawn, li.title, li.sub, li.lines.back(), got1], [[true, true], "번개 쇠테봉", "떨어진 장비 · 희귀 무기", "밟으면 줍는다", [false, 1, null, 1, false, "gain", 1, "장비를 얻었다"]])
+		[drawn, li.title, li.sub, li.lines.back(), got1], [[true, true], "Lv.1 번개 쇠테봉", "떨어진 장비 · 희귀 무기", "밟으면 줍는다", [false, 1, null, 1, false, "gain", 1, "장비를 얻었다"]])
 	# 마우스가 주머니 위에 있거나 방향키를 누른 뒤에도 Space는 계속. 길게 누른 키는 무시한다
 	await process_frame
 	var bag_btn: Rect2 = room.ui._reward_btns[KEY_I]

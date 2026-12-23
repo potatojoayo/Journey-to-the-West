@@ -211,6 +211,7 @@ var interaction_light: Node2D
 var light_tex: GradientTexture2D   # 빛무리 그림(가운데 흰빛 → 가장자리 투명, 부드럽게)
 var flash_lights: Array = []       # 잠깐 켜지는 빛(전투 타격 섬광, FightView.Shine이 매 프레임 채운다): Vector4(x, y, 반경, 세기)
 var room_pos := Vector2i.ZERO   # 세계 격자에서 이 방 자리(옆 방은 문 쪽으로 한 칸)
+var chest_levels := {}          # 첫 방문 때 정한 방별 보물상자 레벨
 var visited := {}               # 가 본 방 자리(방 지도에 칸으로 남는다)
 var room_type := {}             # 방 자리 → 종류(start 시작방 · field 들판 · treasure 보물 · merchant 상인 · rest 쉼터 · event 사건 · elite 정예 · boss 보스). 없으면 들판
 var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다·정예를 못 잡았다·사건을 지나쳤다): 지도에서 밝게, 아니면 흐리게
@@ -1990,7 +1991,15 @@ func room_object(pos: Vector2i) -> String:
 ## 그런 자리가 없으면 둘레 조건만 풀고 빈 땅이 갇히지 않는 자리. 열어 본 궤짝은 연 그림으로.
 ## 보물방 궤짝만은 길가에서 떨어진 깊은 곳: 흙길에서 걸어서 가장 먼 빈 땅(깊이가 CHEST_JITTER 안으로 비슷하면 무작위), 빈 땅이 갇히지 않는 자리.
 ## 숲 속 막다른 틈 끝 같은 곳이 많아, 궤짝을 가지러 가는 걸음만큼 숨은 요괴를 밟을 위험이 붙는다
+func _chest_level() -> int:
+	if not chest_levels.has(room_pos):
+		chest_levels[room_pos] = Items.roll_level(_lair_rng(703), party[0].lv, true)
+	return chest_levels[room_pos]
+
+
 func _place_room_object() -> void:
+	if room_lair.has(room_pos) or room_object(room_pos) == "chest":
+		_chest_level()
 	obj_cells.clear()
 	obj_sprite = null
 	var kind := room_object(room_pos)
@@ -2109,7 +2118,7 @@ func _touch_object(c: Vector2i) -> void:
 		return
 	if kind == "merchant":
 		if not shops.has(room_pos):
-			shops[room_pos] = Items.shop_stock(loot_rng)
+			shops[room_pos] = Items.shop_stock(loot_rng, party[0].lv)
 		ui.open_shop(shops[room_pos])
 		_refresh_ui()
 		return
@@ -2432,11 +2441,8 @@ func _use_lair() -> void:
 		ui.open_pick("보물상자", "장비 셋 중 하나를 고른다", lair_chest_options(), "lair")
 		interaction_light.burst(c)
 	elif room_lair[room_pos].prize == "forge":
-		var opts := forge_options()
-		if opts.is_empty():
-			bubbles.mutter("일반 장비를 하나 걸치고 와야겠군.")
-		else:
-			ui.open_pick("제련 화로", "착용 장비 하나를 희귀로 제련", opts, "forge")
+		if not ui.open_forge():
+			bubbles.mutter("희귀로 만들거나 레벨을 올릴 장비를 입고 와야겠군.")
 	else:
 		claim_lair_prize()
 	lair.queue_redraw()
@@ -2452,7 +2458,7 @@ func _lair_equipment(title: String) -> bool:
 	if bag.size() >= Items.BAG_N:
 		bubbles.mutter("장비 주머니부터 좀 비워야겠군.")
 		return false
-	var it := Items.make(loot_rng, "r")
+	var it := Items.make(loot_rng, "r", "", "wukong", Items.roll_level(loot_rng, party[0].lv, true))
 	store_gear(it)
 	ui.open_gain([it], title)
 	interaction_light.burst(Lair.ALTAR)
@@ -2527,7 +2533,7 @@ func _open_chest() -> void:
 	else:
 		room_todo.erase(room_pos)
 		obj_sprite.region_rect.position.x = OBJ_FRAME["chest_open"] * 32
-		ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", Items.chest_opts(loot_rng))
+		ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", Items.chest_opts(loot_rng, _chest_level()))
 		interaction_light.burst(obj_cells.find_key("chest"))
 		_refresh_ui()
 
@@ -2788,6 +2794,7 @@ func new_dungeon(seed_: int) -> void:
 	gen_dungeon(world_seed)
 	room_pos = Vector2i.ZERO
 	visited.clear()
+	chest_levels.clear()
 	visited[room_pos] = true
 	room_met.clear()
 	chapter_wins = 0
@@ -3275,7 +3282,7 @@ func start_fight(shade: HuntArt = null) -> void:
 	_build_fight_passages()
 	var area := f.setup(h, kinds, Vector2i(MW, MH), elite)
 	# 이 무리의 장비(무리마다 35%쯤 하나, 정예는 꼭)는 요괴 하나가 지닌다(정예가 있으면 정예): 쓰러지면 그 칸에 떨어진다
-	var drop := Items.drop(loot_rng, mini(fight_stage, LAST_STAGE), elite)
+	var drop := Items.drop(loot_rng, mini(fight_stage, LAST_STAGE), elite, party[0].lv)
 	if not drop.is_empty():
 		var fs: Array = f.foes()
 		var el: Array = fs.filter(func(u): return u.elite)
@@ -3468,7 +3475,7 @@ func lair_chest_options() -> Array:
 	if state.is_empty() or not state.cleared or state.chest_taken:
 		return []
 	if not state.has("choices"):
-		state.choices = Items.chest_opts(_lair_rng(701))
+		state.choices = Items.chest_opts(_lair_rng(701), _chest_level())
 	return state.choices
 
 
@@ -3493,19 +3500,25 @@ func claim_lair_chest(index: int) -> bool:
 	return true
 
 
-func forge_options() -> Array:
+func forge_options(leveling := false) -> Array:
 	var opts := []
 	var state: Dictionary = room_lair.get(room_pos, {})
 	if state.is_empty() or not state.cleared or state.claimed or state.prize != "forge":
 		return opts
 	for slot in Items.SLOTS:
 		var it = party[0].eq.get(slot)
-		if it != null and it.rar == "m":
+		if it == null:
+			continue
+		if leveling:
+			var upgraded := Items.level_up(it, party[0].lv)
+			if not upgraded.is_empty():
+				opts.append(upgraded)
+		elif it.rar == "m":
 			opts.append(it)
 	return opts
 
 
-func claim_lair_prize(slot := "") -> bool:
+func claim_lair_prize(slot := "", leveling := false) -> bool:
 	var state: Dictionary = room_lair.get(room_pos, {})
 	if state.is_empty() or not state.cleared or state.claimed:
 		return false
@@ -3523,7 +3536,7 @@ func claim_lair_prize(slot := "") -> bool:
 		"forge":
 			if not Items.SLOTS.has(slot) or m.eq.get(slot) == null:
 				return false
-			var improved := Items.reforge(m.eq[slot], _lair_rng(702))
+			var improved := Items.level_up(m.eq[slot], m.lv) if leveling else Items.reforge(m.eq[slot], _lair_rng(702))
 			if improved.is_empty():
 				return false
 			Items.wear(m, slot, improved)
@@ -4187,7 +4200,7 @@ func look_info(c: Vector2i) -> Dictionary:
 			"lines": ["기술창(K)에서 깨달음과 함께 기술을 배우고 연마한다", "밟으면 줍는다"]}
 	if loot_here().has(c):
 		var it: Dictionary = loot_here()[c]
-		return {"equip": PartyUI.gear_key(it), "title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
+		return {"equip": PartyUI.gear_key(it), "title": Items.label(it), "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
 			"slot": PartyUI.rar_slot(it.rar), "lines": Items.lines_of(it) + ["밟으면 줍는다"],
 			"line_slots": Items.line_rars(it).map(func(r): return PartyUI.rar_slot(r))}
 	if gather_sprites.has(c):

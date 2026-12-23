@@ -444,7 +444,7 @@ func _equipment(slot: String, it) -> void:
 			target(row, "swap", i)
 		var choice = room.bag[list[i]] if list[i] >= 0 else null
 		ui._item_icon(row.position + Vector2(7, 4), slot if choice == null else PartyUI.gear_key(choice), 2, choice == null, choice.rar if choice != null else "")
-		_text(x + 30, row.position.y + 15, choice.name if choice != null else "빼기", ui._rar_col(choice) if choice != null else fg)
+		_text(x + 30, row.position.y + 15, Items.label(choice) if choice != null else "빼기", ui._rar_col(choice) if choice != null else fg)
 		var end := row.end.x - 6
 		for part in ui._diff_parts(m, slot, choice):
 			_text(end, row.position.y + 15, part[0], part[1], 2)
@@ -461,7 +461,7 @@ func _item_heading(it: Dictionary) -> void:
 	for s in [50, 40, 30]:
 		ui.draw_rect(Rect2(c - Vector2.ONE * s / 2, Vector2.ONE * s), Color(ui._rar_col(it), 0.08))
 	ui._item_icon(c - Vector2(17, 17), PartyUI.gear_key(it), 5, false, it.rar)
-	_heading(it.name, "%s %s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)], ui._rar_col(it))
+	_heading(it.name, ui._gear_sub(it), ui._rar_col(it))
 
 
 ## 효과 줄(앞에 작은 네모). 줄마다 접어 쓰고 다음 y를 돌려준다. mark가 없으면 글 색과 같다
@@ -690,14 +690,14 @@ func _bag() -> void:
 			target(r, "bag", i)
 		var ty := r.position.y + 16
 		if ui.bag_row_new(row):
-			var label: String = room.bag[row[1]].name if row[0] == "gear" else Items.CONS[row[1]].name
+			var label: String = Items.label(room.bag[row[1]]) if row[0] == "gear" else Items.CONS[row[1]].name
 			_tag(x + 44 + _width(label), ty, "NEW", gold)
 		match row[0]:
 			"worn":
 				var wm: Dictionary = room.party[row[1]]
 				var it: Dictionary = wm.eq[row[2]]
 				ui._item_icon(Vector2(x + 8, r.position.y + 5), PartyUI.gear_key(it), 2, false, it.rar)
-				_text(x + 36, ty, it.name, ui._rar_col(it))
+				ui._gear_text(it, ui.get_theme_default_font(), Vector2(x + 36, ty), Items.label(it), 10, ui._rar_col(it))
 				_text(x + 205, ty, Items.SLOT_NAME[it.s], soft, 1)
 				var nm: String = PartyUI.NAMES.get(wm.id, wm.id)
 				_text(left.end.x - 6, ty, nm, soft, 2)
@@ -705,9 +705,9 @@ func _bag() -> void:
 			"gear":
 				var it: Dictionary = room.bag[row[1]]
 				ui._item_icon(Vector2(x + 8, r.position.y + 5), PartyUI.gear_key(it), 2, false, it.rar)
-				_text(x + 36, ty, it.name, ui._rar_col(it))
+				ui._gear_text(it, ui.get_theme_default_font(), Vector2(x + 36, ty), Items.label(it), 10, ui._rar_col(it))
 				var ok := ui._only_wearer(row) >= 0 or Items.can_wear(m, it)
-				_text(left.end.x - 6, ty, Items.SLOT_NAME[it.s] if ok else Items.who(it), soft if ok else loss, 2)
+				_text(left.end.x - 6, ty, Items.SLOT_NAME[it.s] if ok else ("Lv.%d 필요" % Items.level_of(it) if Items.level_of(it) > m.lv else Items.who(it)), soft if ok else loss, 2)
 			_:
 				var k: String = row[1]
 				ui._item_icon(Vector2(x + 8, r.position.y + 5), k, 2)
@@ -782,7 +782,7 @@ func _bag_gear(row: Array) -> void:
 	secondary = [KEY_X, "X", "버리기 확정" if ui.drop_t > 0 else "버리기"]
 	if not Items.can_wear(who, it):
 		_rule(x, 140, w, "%s 교체" % Items.SLOT_NAME[it.s], nm)
-		_paragraph(x, 166, w, "%s만 낄 수 있다." % Items.who(it).trim_suffix(" 전용"), loss)
+		_paragraph(x, 166, w, Items.requirement(who, it), loss)
 		_rule(x, 202, w, "효과")
 		_effects(x, 226, w, it, fg, mint)
 		return

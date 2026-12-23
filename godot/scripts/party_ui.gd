@@ -481,6 +481,29 @@ func open_pick(title: String, sub: String, opts: Array, source := "field") -> vo
 		_show("pick")
 
 
+func open_forge() -> bool:
+	var rare: Array = room.forge_options()
+	var levels: Array = room.forge_options(true)
+	if rare.is_empty() and levels.is_empty():
+		return false
+	open_pick("제련 화로", "", rare if not rare.is_empty() else levels, "forge")
+	var pk: Dictionary = picks.back()
+	pk.modes = [rare, levels]
+	_forge_mode(pk, rare.is_empty())
+	return true
+
+
+func _forge_mode(pk: Dictionary, leveling: bool) -> void:
+	var slot: String = pk.opts[sel].s
+	pk.leveling = leveling
+	pk.opts = pk.modes[int(leveling)]
+	pk.sub = "레벨 상승 · 결과 미리보기" if leveling else "희귀 제련 · 일반 장비만"
+	pk.sub += " · 1회"
+	sel = maxi(0, pk.opts.find_custom(func(it): return it.s == slot))
+	_pick_cards.clear()
+	_pick_hover = -1
+
+
 func open_shop(st: Array) -> void:
 	stock = st
 	idx = 0
@@ -518,7 +541,9 @@ func handle(e: InputEvent) -> bool:
 		"char":
 			_char_key(e, d)
 		"pick":
-			if d.x != 0:
+			if d.y != 0 and not e.echo:
+				_pick_action(KEY_UP if d.y < 0 else KEY_DOWN)
+			elif d.x != 0:
 				_pick_action(KEY_LEFT if d.x < 0 else KEY_RIGHT)
 			elif not e.echo:
 				_pick_action(e.keycode)
@@ -921,7 +946,7 @@ func _bag_act() -> void:
 		if not Items.can_wear(m, it):
 			var j := _who_next(row, 0, 1)
 			if j < 0:
-				msg = "%s만 낄 수 있다" % Items.who(it).trim_suffix(" 전용")
+				msg = Items.requirement(m, it)
 				return
 			mi = j
 		pick_who = true
@@ -1084,6 +1109,9 @@ func _bag_drop() -> void:
 func _pick_action(key: Key) -> void:
 	var pk: Dictionary = picks[0]
 	match key:
+		KEY_UP, KEY_DOWN:
+			if pk.has("modes") and not pk.modes[int(not pk.leveling)].is_empty():
+				_forge_mode(pk, not pk.leveling)
 		KEY_LEFT, KEY_RIGHT:
 			sel = clampi(sel + (-1 if key == KEY_LEFT else 1), 0, pk.opts.size() - 1)
 			msg = ""
@@ -1093,7 +1121,7 @@ func _pick_action(key: Key) -> void:
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			if pk.source == "forge":
 				var slot: String = pk.opts[sel].s
-				if room.claim_lair_prize(slot):
+				if room.claim_lair_prize(slot, pk.get("leveling", false)):
 					close()
 					open_gain([room.party[0].eq[slot]], "제련 완료 · 착용 중")
 					room.interaction_light.burst(room.Lair.GIFT, true)
@@ -1111,9 +1139,22 @@ func _pick_action(key: Key) -> void:
 			close()
 
 
+func _gear_sub(it: Dictionary) -> String:
+	return "Lv.%d · %s %s · %s" % [Items.level_of(it), Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)]
+
+
+func _gear_text(it: Dictionary, font: Font, at: Vector2, content: String, size: int, color: Color, centered := false) -> void:
+	var level := "Lv.%d" % Items.level_of(it)
+	if centered:
+		at.x -= font.get_string_size(content, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0
+	text(self, font, at, level, size, room.pcol(6) if Items.level_of(it) > room.party[0].lv else color)
+	at.x += font.get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	text(self, font, at, content.trim_prefix(level), size, color)
+
+
 func _wearer(it: Dictionary):
 	for m in room.party:
-		if Items.can_wear(m, it):
+		if it.ch == "" or it.ch == m.id:
 			return m
 	return null
 
@@ -1641,7 +1682,7 @@ func _who_dialog() -> void:
 				t = "다음 전투에 붙는다"
 				col = room.pcol(4)
 		elif not ok:
-			t = Items.who(it)
+			t = Items.requirement(pm, it)
 			col = room.pcol(6).darkened(0.25)
 		elif row[0] == "worn" and i == int(row[1]):
 			t = "끼고 있다 · 빼기"
@@ -1667,7 +1708,7 @@ func _card(it: Dictionary, at: Vector2, w: float, font: Font, bold: Font) -> flo
 	for l in wrap_text(bold, it.name, 14, w):
 		text(self, bold, Vector2(at.x, y), l, 14, _rar_col(it))
 		y += 18
-	text(self, font, Vector2(at.x, y), "%s · %s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)], 9, _rar_col(it) if it.rar != "m" else dim)
+	_gear_text(it, font, Vector2(at.x, y), _gear_sub(it), 9, _rar_col(it) if it.rar != "m" else dim)
 	y += 20
 	var ls := Items.lines_of(it)
 	var rs := Items.line_rars(it)
@@ -1927,7 +1968,7 @@ func _draw_result() -> void:
 	for i in range(gear_page * RESULT_ROWS, mini(gains.size(), (gear_page + 1) * RESULT_ROWS)):
 		var it: Dictionary = gains[i]
 		_item_icon(at + Vector2(20, y + 5), gear_key(it), 2, false, it.rar)
-		text(self, font, at + Vector2(44, y + 16), it.name, 10, _rar_col(it))
+		_gear_text(it, font, at + Vector2(44, y + 16), Items.label(it), 10, _rar_col(it))
 		text(self, font, at + Vector2(360, y + 16), "%s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]], 10, soft, 2)
 		y += 24
 	_draw_options(at + Vector2(0, y))
@@ -1968,7 +2009,7 @@ func _draw_gain() -> void:
 	else:
 		key = gear_key(item)
 		title = item.name
-		sub = "%s %s · %s" % [Items.RAR_NAME[item.rar], Items.SLOT_NAME[item.s], Items.who(item)]
+		sub = _gear_sub(item)
 		lines = Items.lines_of(item)
 		colors = Items.line_rars(item)
 
@@ -1990,7 +2031,11 @@ func _draw_gain() -> void:
 	for line in names:
 		text(self, font, Vector2(body.x + GAIN_NAME_X, y), line, 20, room.pcol(7 if gold else rar_slot(item.get("rar", "m"))))
 		y += 24
-	text(self, font, Vector2(body.x + GAIN_NAME_X, y - 5), sub, 10, FightView.head_col(room))
+	var sub_at := Vector2(body.x + GAIN_NAME_X, y - 5)
+	if item.has("rar"):
+		_gear_text(item, font, sub_at, sub, 10, FightView.head_col(room))
+	else:
+		text(self, font, sub_at, sub, 10, FightView.head_col(room))
 	_reward_effects(Vector2(body.x + 30, y + 23), effects, colors)
 
 
@@ -2016,7 +2061,7 @@ func _gain_list(capacity: String) -> void:
 		var it: Dictionary = gains[i]
 		var cy := body.y + 4 + floorf((i + 0.5) * row_h)
 		_item_icon(Vector2(body.x + 18, cy - 7), gear_key(it), 2, false, it.rar)
-		text(self, font, Vector2(body.x + 46, cy + 4), it.name, 10, _rar_col(it))
+		_gear_text(it, font, Vector2(body.x + 46, cy + 4), Items.label(it), 10, _rar_col(it))
 		var kind := "%s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]]
 		text(self, font, Vector2(body.x + GAIN_W - 16, cy + 4), kind, 10, FightView.head_col(room), 2)
 
@@ -2116,7 +2161,7 @@ func _draw_pick() -> void:
 	_pick_start = (sel / PICK_PAGE) * PICK_PAGE
 	var opts: Array = picks[0].opts.slice(_pick_start, _pick_start + PICK_PAGE)
 	var cards_w := opts.size() * PICK_W + (opts.size() - 1) * PICK_GAP
-	var width := maxf(GAIN_W, cards_w + 28)
+	var width := maxf(492.0 if picks[0].source == "forge" else GAIN_W, cards_w + 28)
 	var names: Array[PackedStringArray] = []
 	var effects := []
 	var name_n := 1
@@ -2127,7 +2172,8 @@ func _draw_pick() -> void:
 		name_n = maxi(name_n, title.size())
 		var lines := []
 		var total := 0
-		for line in Items.lines_of(it):
+		var before := Items.level_of(room.party[0].eq[it.s]) if picks[0].get("leveling", false) else 0
+		for line in Items.lines_of(it, before):
 			var wrapped := wrap_text(font, line, 10, PICK_W - 38)
 			# 긴 효과의 괄호 설명은 따로 시작해서 '+1)'만 다음 줄로 떨어지지 않게 한다
 			var paren: int = line.find("(")
@@ -2165,8 +2211,8 @@ func _draw_pick() -> void:
 		for title in names[i]:
 			text(self, font, Vector2(cx, y), title, 20, _rar_col(it), 1)
 			y += 24
-		var sub := "%s %s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)]
-		text(self, font, Vector2(cx, r.position.y + sub_y), sub, 10, FightView.head_col(room), 1)
+		var sub := _gear_sub(it)
+		_gear_text(it, font, Vector2(cx, r.position.y + sub_y), sub, 10, FightView.head_col(room), true)
 
 		_reward_effects(r.position + Vector2(24, effect_y), effects[i], Items.line_rars(it))
 
@@ -2175,21 +2221,31 @@ func _draw_pick() -> void:
 		var hint: Color = FightView.head_col(room)
 		draw_rect(Rect2(r.position.x + 14, r.end.y - 32, PICK_W - 28, 1), Color(hint, 0.23))
 		if forging:
-			text(self, font, Vector2(cx, r.end.y - 12), "기존 효과 유지 · 무작위 희귀 효과 +1", 10, room.pcol(7), 1)
+			var note := "기존 효과 유지 · 무작위 희귀 효과 +1"
+			if picks[0].get("leveling", false):
+				var change := "수치 동일" if Items.lines_of(current) == Items.lines_of(it) else "옵션 유지"
+				note = "Lv.%d → Lv.%d · %s" % [Items.level_of(current), Items.level_of(it), change]
+			text(self, font, Vector2(cx, r.end.y - 12), note, 10, room.pcol(7), 1)
 			continue
 		text(self, font, Vector2(r.position.x + 14, r.end.y - 12), "착용 중", 10, hint)
-		text(self, font, Vector2(r.end.x - 14, r.end.y - 12), current.name if current != null else "없음", 10, hint, 2)
+		text(self, font, Vector2(r.end.x - 14, r.end.y - 12), Items.label(current) if current != null else "없음", 10, hint, 2)
 
 
 ## 카드를 눌러도 바로 가져가지 않는다. 아래 두 동작만 선택을 끝낸다
 func _pick_controls(foot: Rect2) -> void:
 	var many: bool = picks[0].opts.size() > 1
-	var w := floorf(foot.size.x / (3 if many else 2))
+	var pk: Dictionary = picks[0]
+	var leveling: bool = pk.get("leveling", false)
+	var toggle: bool = pk.has("modes") and not pk.modes[int(not leveling)].is_empty()
+	var w := floorf(foot.size.x / (2 + int(many) + int(toggle)))
+	if toggle:
+		_reward_button(Rect2(foot.position.x + w, foot.position.y, w, foot.size.y), KEY_UP, "↑↓", "희귀 제련" if leveling else "레벨 상승")
+		draw_rect(Rect2(foot.position.x + 2*w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
 	_reward_button(Rect2(foot.position, Vector2(w, foot.size.y)), KEY_ESCAPE, "Esc", "두고 가기" if picks[0].source == "field" else "나중에")
-	_reward_button(Rect2(foot.end.x - w, foot.position.y, w, foot.size.y), KEY_SPACE, "Space", "제련하기" if picks[0].source == "forge" else "가져가기")
+	_reward_button(Rect2(foot.end.x - w, foot.position.y, w, foot.size.y), KEY_SPACE, "Space", ("레벨 올리기" if leveling else "제련하기") if pk.source == "forge" else "가져가기")
 	draw_rect(Rect2(foot.position.x + w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
 	if many:
-		var c := foot.get_center()
+		var c := foot.get_center() + Vector2(w / 2 if toggle else 0, 0)
 		draw_rect(Rect2(foot.end.x - w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
 		_reward_button(Rect2(c.x - 58, foot.position.y, 36, foot.size.y), KEY_LEFT, "←", "", sel > 0)
 		_reward_button(Rect2(c.x + 22, foot.position.y, 36, foot.size.y), KEY_RIGHT, "→", "", sel < picks[0].opts.size() - 1)
@@ -2539,7 +2595,7 @@ func _draw_shop() -> void:
 			_bracket(r, FightView.cursor_col(room))
 			cur_it = it
 		_item_icon(Vector2(lx, y + 4), gear_key(it), 2, false, it.rar)
-		text(self, bold if it.rar != "m" else font, Vector2(lx + 20, y + 15), it.name, 10, _rar_col(it))
+		_gear_text(it, bold if it.rar != "m" else font, Vector2(lx + 20, y + 15), Items.label(it), 10, _rar_col(it))
 		var pr := Items.price(it) if row[0] == "buy" else Items.sell_price(it)
 		text(self, bold, Vector2(L.end.x - 12, y + 15), "%s%d" % ["" if row[0] == "buy" else "+", pr], 10, room.pcol(6) if row[0] == "buy" and room.coins < pr else room.pcol(7), 2)
 	_scroll_marks(L.get_center().x, top, shop_scroll, int(lay.end))   # 가려진 줄이 있으면 위·아래에 작은 세모
@@ -2550,7 +2606,7 @@ func _draw_shop() -> void:
 		var bot := _card(cur_it, Vector2(rx, R.position.y + 6), HALF - 24, font, bold)
 		var m = _wearer(cur_it)
 		var eq = m.eq.get(cur_it.s) if m != null else null
-		text(self, font, Vector2(rx, bot + 14), "착용 중인 %s: %s" % [Items.SLOT_NAME[cur_it.s], eq.name if eq != null else "없음"], 9, dim)
+		text(self, font, Vector2(rx, bot + 14), "착용 중인 %s: %s" % [Items.SLOT_NAME[cur_it.s], Items.label(eq) if eq != null else "없음"], 9, dim)
 		if eq != null:
 			var cy2 := bot + 27
 			var ls := Items.lines_of(eq)

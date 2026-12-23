@@ -6,6 +6,8 @@ const R := Vector2i.RIGHT
 
 func _initialize() -> void:
 	_generation()
+	_levels()
+	await _level_flow()
 	_attacks()
 	_turns()
 	_magic_gear()
@@ -174,3 +176,82 @@ func _magic_gear() -> void:
 		e.hp = 1
 	f.use(h,"swing",HOME)
 	check("환생옥과 세 명 타격 회복·쿨타임", [h.hp,h.cool],[17,7])
+
+
+func _levels() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 998
+	check("착용 단계", [1,3,4,5,8,9,10,15,19,20,25,30,35].map(Items.tier), [1,1,1,5,5,5,10,15,15,20,25,30,30])
+	var early := [0,0]
+	for i in 5000:
+		early[0] += int(Items.roll_level(rng, 4) == 5)
+		early[1] += int(Items.roll_level(rng, 9, true) == 10)
+	check("한 레벨 먼저 등장할 확률", abs(early[0]-1500)<150 and abs(early[1]-3500)<150, true)
+	check("일반·정예·상점의 레벨 적용", [Items.drop(rng,1,true,7).lv, Items.shop_stock(rng,12).all(func(it):return it.lv == 10)], [5,true])
+	var normal := {}
+	while normal.is_empty():
+		normal = Items.drop(rng,1,false,5)
+	check("일반 드롭 레벨", normal.lv, 5)
+	var it := Items.make(rng, "m", "b")
+	it.lines = ["b_hp"]
+	var raised := Items.level_up(it, 7)
+	var m := RoomDesign.new_member("wukong")
+	Items.wear(m, "b", it)
+	m.hp -= 4
+	m.lv = 4
+	check("레벨 미달이면 기존 장비와 체력 유지", [Items.wear(m,"b",raised),m.eq.b,m.hp], [raised,it,29])
+	m.lv = 5
+	Items.wear(m,"b",raised)
+	check("레벨 달성 후 착용 · 잃은 체력 유지", [Items.max_hp(m),m.hp,Items.lines_of(raised)], [35,31,["최대 체력 +5"]])
+	check("희귀 제련 시 레벨 보존", Items.reforge(raised,rng).lv, 5)
+	var valid := true
+	for id in Items.AFX:
+		var a: Dictionary = Items.AFX[id]
+		var gear := {"lv":30,"lines":[id]}
+		var line: String = Items.lines_of(gear)[0]
+		valid = valid and not line.contains("{") and (a.r != "u" or line == a.t)
+	check("모든 설명 수치 치환, 고유 효과 고정",valid,true)
+	check("공격·쿨타임 완만한 성장", [5,10,15].map(func(lv):return [Items.power(Items.AFX.w_atk,lv), Items.power(Items.AFX.h_first,lv)]), [[1,1],[2,1],[2,2]])
+	var f := _arena([], [HOME + R], [HOME + 4*R])
+	f.hero().fx = Items.fx({"eq":{"w":{"lv":5,"lines":["w_wall_cut","w_bump"]},"h":{"lv":5,"lines":["h_open_guard"]}}})
+	f.prepare_turn_one(f.hero())
+	f.stretch(f.hero(), R)
+	check("레벨 5 벽 충돌 출혈·보호막·충돌 보너스", [f.units[1].bleed,f.hero().shield,f.hero().f("bump")],[2,4,2])
+
+
+func _level_flow() -> void:
+	var room: RoomDesign = load("res://scenes/room_design.tscn").instantiate()
+	room.dungeon_seed = 85
+	room.enc_on = false
+	root.add_child(room)
+	await process_frame
+	var m: Dictionary = room.party[0]
+	for pos in room.room_lair:
+		if room.room_lair[pos].prize == "forge":
+			room.room_pos = pos
+			break
+	room.doors = room.doors_at(room.room_pos)
+	room.regenerate(room.seed_at(room.room_pos))
+	var state: Dictionary = room.room_lair[room.room_pos]
+	state.cleared = true
+	m.lv = 10
+	room.regenerate(room.seed_at(room.room_pos))
+	check("첫 방문에 굴 상자 레벨 고정",room.lair_chest_options().all(func(it):return it.lv == 1),true)
+	var weapon := Items.make(room.loot_rng, "u", "w")
+	var armor := Items.make(room.loot_rng, "m", "b")
+	Items.wear(m,"w",weapon)
+	Items.wear(m,"b",armor)
+	room._enter_lair()
+	check("제련 화로 열기",room.ui.open_forge(),true)
+	room.ui._pick_action(KEY_UP)
+	check("레벨 상승 전환 · 선택 부위 유지",room.ui.picks[0].opts[room.ui.sel].s,"b")
+	room.ui._pick_action(KEY_ESCAPE)
+	check("미리보기 취소 시 미소모", [state.claimed,weapon.lv,armor.lv],[false,1,1])
+	room.ui.open_forge()
+	room.ui._pick_action(KEY_DOWN)
+	room.ui._pick_action(KEY_LEFT)
+	room.ui._pick_action(KEY_ENTER)
+	check("고유 장비 레벨 상승 · 두 옵션 유지 · 화로 1회", [m.eq.w.lv,m.eq.w.name,m.eq.w.lines,state.claimed,room.claim_lair_prize("b")], [10,weapon.name,weapon.lines,true,false])
+	room.ui.close()
+	room._leave_lair()
+	room.free()

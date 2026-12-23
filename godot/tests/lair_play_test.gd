@@ -71,6 +71,11 @@ func run() -> void:
 	root.add_child(room)
 	await process_frame
 	for op in room.room_lair.keys() + [room.boss_pos]:
+		if op != room.boss_pos and room.room_lair[op].site == 2:
+			# 세 번째 굴부터는 방어 장비를 갖춘 상태로 전투와 화로 동작을 확인한다.
+			var armor := Items.make(room.loot_rng, "r", "b")
+			armor.lines = ["b_hp6", "b_def"]
+			Items.wear(room.party[0], "b", armor)
 		if op == room.boss_pos:
 			# 최종전은 일반 전투로 5레벨을 채우고 방어에 1점 투자한 상태로 시험한다.
 			var lead: Dictionary = room.party[0]
@@ -165,6 +170,8 @@ func run() -> void:
 		await process_frame
 		check(room.lair.cleared and room.fight_view == null,"승리")
 		await capture("won"+str(site))
+		if room.ui.mode == "result":
+			press_action(KEY_ESCAPE)
 		room.facing = 1
 		if site != 3:
 			room.place_player(room.Lair.CHEST + Vector2i.DOWN)

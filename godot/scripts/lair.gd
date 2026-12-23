@@ -99,7 +99,7 @@ func inspect(c: Vector2i) -> Dictionary:
 		if c == CHEST:
 			line = "장비 셋 중 하나를 고른다."
 		elif gift == GIFTS.forge:
-			line = "착용 중인 일반 장비 하나를 희귀로 제련한다."
+			line = "착용 장비 하나를 희귀로 만들거나 레벨을 올린다. 한 번만 쓸 수 있다."
 		if not cleared:
 			line = "보스를 처치한 뒤 사용할 수 있다."
 		elif not available(c):

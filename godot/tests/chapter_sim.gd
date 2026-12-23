@@ -129,6 +129,9 @@ func prepare():
 func value(it:Dictionary)->int:
 	var score: int = it.lines.size()
 	for line in it.lines:
+		var a: Dictionary = Items.AFX[line]
+		var delta := Items.power(a, Items.level_of(it)) - Items.power(a, 1)
+		score += mini(2, delta)
 		if line in ["w_atk","b_def","w_kill","b_rest","h_move"]:
 			score+=3
 	return score
@@ -255,9 +258,19 @@ func collect_rewards() -> void:
 		if value(it) > best:
 			slot = it.s
 			best = value(it)
-	report.claimed = room.claim_lair_prize(slot)
+	# 희귀 효과 하나는 최소 1점으로 보고, 확정 상승폭이 더 크면 레벨을 올린다.
+	var leveling := false
+	var gain_needed := 0 if slot == "" else 1
+	for upgraded in room.forge_options(true):
+		var delta := value(upgraded) - value(m.eq[upgraded.s])
+		if delta > gain_needed:
+			gain_needed = delta
+			slot = upgraded.s
+			leveling = true
+	report.claimed = room.claim_lair_prize(slot, leveling)
 	if report.claimed and slot != "":
 		report.reforged = m.eq[slot].lines.duplicate()
+		report.forge_level = Items.level_of(m.eq[slot])
 
 func battle()->bool:
 	var f:Fight=room.fight_view.fight
