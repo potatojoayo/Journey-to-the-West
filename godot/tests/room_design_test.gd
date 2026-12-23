@@ -1594,7 +1594,7 @@ func _encounters(room) -> void:
 	check("첫 승리 전에 도망치면 승수가 그대로이고 40걸음 뒤 기습이 남는다",
 		[room.chapter_wins, room.shades().is_empty(), room.enc_next - room.room_steps], [3, true, room.ENC_QUIET])
 
-	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 1단계 셋, 보상만 3단계), 이기면 할 일 끝, 경험치 ×1.5
+	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 1단계 넷, 보상만 3단계), 이기면 할 일 끝, 경험치 ×1.5
 	room.room_type[room.room_pos] = "elite"
 	room.icon_known.erase(room.room_pos)
 	room.room_todo[room.room_pos] = true
@@ -1621,7 +1621,7 @@ func _encounters(room) -> void:
 	check("Space로 결과창 닫기", room.ui.mode, "")
 	for i in room.HUNT_WAIT:
 		room._landed()
-	check("정예도 1승. 4번째 승리 보상은 전투 시작 기준, 다음 무리부터 전역 2단계", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1, room.chapter_wins, room.chapter_stage(), room.yogi, room.shades().map(func(s): return s.pack.size())], [true, 3, 3, true, true, 3, false, 68, 4, 2, 1, [4, 4]])
+	check("정예도 1승. 4번째 승리 보상은 전투 시작 기준, 다음 무리부터 전역 2단계", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1, room.chapter_wins, room.chapter_stage(), room.yogi, room.shades().map(func(s): return s.pack.size())], [true, 3, 4, true, true, 3, false, 68, 4, 2, 1, [4, 4]])
 	for atlas in [room.room_map, room.full_map]:
 		var cleared: Dictionary = atlas.look(room.room_pos)
 		check("정예 처치 뒤 두 지도에 흐린 금관 유지", [cleared.icon, cleared.dim], ["elite", true])

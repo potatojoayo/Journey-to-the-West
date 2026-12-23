@@ -222,7 +222,7 @@ func _run() -> void:
 		var n := normal.pick_foes(2)
 		var e := elite.elite_pack(2, "rock")
 		var l := later.pick_foes(4)
-		sizes_ok = sizes_ok and n.size() == 4 and e.size() == 4 and e.count("fox") <= 1
+		sizes_ok = sizes_ok and n.size() == 4 and e.size() == 5 and e.count("fox") <= 1
 		peaks = [maxi(peaks[0], n.count("rock")), maxi(peaks[1], e.count("rock")), maxi(peaks[2], l.count("rock"))]
 	check("요기 2단계 일반·그림자와 정예는 바위 요괴 최대 둘, 4단계는 기존 편성 유지", [sizes_ok, peaks[0], peaks[1], peaks[2] > 2], [true, 2, 2, true])
 	for stage in range(1, 8):
@@ -231,7 +231,11 @@ func _run() -> void:
 		for kind in pool:
 			var pack := elite.elite_pack(stage, kind)
 			pack_ok = pack_ok and pack[0] == kind and pack.count("fox") <= 1
-			pack_ok = pack_ok and pack.size() == [3,4,4,5,6,7,8][stage-1]
+			pack_ok = pack_ok and pack.size() == [4,5,5,6,7,8,9][stage-1]
+			pack_ok = pack_ok and pack.count("rock") <= 2 and pack.count("bearkin") <= 2
+			if stage in [1, 3]:
+				var guards := pack.slice(1)
+				pack_ok = pack_ok and not guards.has("bearkin") and not guards.has("fox")
 			elite.setup(Fight.make_hero(30, 30, Vector2i(3, 3)), pack, Vector2i(10, 7), true)
 			pack_ok = pack_ok and elite.foes()[0].elite and elite.foes().filter(func(u): return u.elite).size() == 1
 		check("요기 %d단계 정예 한 마리와 호위" % stage, [pack_ok,pool.size()], [true,3 if stage == 1 else (5 if stage == 2 else 6)])

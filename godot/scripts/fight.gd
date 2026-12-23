@@ -267,14 +267,16 @@ static func elite_pool(stage: int) -> Array:
 
 func elite_pack(stage: int, leader: String) -> Array:
 	var pack := [leader]
-	var count: int = LEVELS[clampi(stage, 1, 5) - 1].count + maxi(0, stage - 5)
-	var guards := ["grunt", "grunt", "grunt", "archer", "archer"]
-	if stage >= 2:
-		guards.append("rock")
-	if stage >= 3:
-		guards.append("wolfkin")
-	if stage >= 4 and leader != "fox":
-		guards.append("fox")
+	# 정예 한 마리에 같은 요기 단계의 일반 무리 수만큼 호위가 붙는다.
+	var count: int = 1 + LEVELS[clampi(stage, 1, 5) - 1].count + maxi(0, stage - 5)
+	var guards := ["grunt", "grunt", "archer", "archer", "rock", "wolfkin"]
+	if stage == 2 or stage >= 4:
+		# 2단계에는 강한 호위를 섞고 3단계에는 곰과 회복이 겹치지 않게 한다.
+		guards = ["grunt", "archer", "rock", "wolfkin", "bearkin"]
+		if leader != "fox":
+			guards.append("fox")
+		if stage >= 4:
+			guards.append("bearkin" if leader != "bearkin" else "grunt")
 	while pack.size() < count:
 		if guards.is_empty():
 			guards = ["grunt", "archer"]
