@@ -3318,9 +3318,9 @@ func speaker_head(key: String) -> float:
 	return Bubbles.HEAD
 
 
-## 말풍선 조각: '이름을 얻었다!'(이름은 slot 빛깔, 굵게면 굵게)
+## 말풍선 조각: '이름(이)로군!'(이름은 slot 빛깔, 굵게면 굵게)
 static func got_parts(name: String, slot: int, bold := false) -> Array:
-	return [[name, slot, bold], Bubbles.josa(name, "을", "를") + " 얻었다!"]
+	return [[name, slot, bold], Bubbles.josa(name, "이로군!", "로군!")]
 
 
 ## 지금 방의 떨어진 장비(칸 → 아이템). 전투(Fight.ground)도 이것을 그대로 쓴다
@@ -3369,7 +3369,7 @@ func first_win_here() -> bool:
 
 
 ## 떨어진 장비를 주웠다: 주머니에(새 아이템 +1), 땅에서는 치운다. 필드에서는 얻은 장비 상자(ui gain)를 띄우고,
-## 전투 중에는 대표 캐릭터 머리 위에 '이름을 얻었다!'만(fight_gains에 모았다가 전투가 끝나면 한 번에 상자로).
+## 전투 중에는 대표 캐릭터 머리 위에 '이름(이)로군!'만(fight_gains에 모았다가 전투가 끝나면 한 번에 상자로).
 ## 재료는 재료 주머니로 보내고 새로 가능한 기술을 안내한다.
 func take_loot(it: Dictionary, at: Vector2i) -> void:
 	loot_here().erase(at)

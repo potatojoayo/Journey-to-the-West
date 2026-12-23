@@ -1397,8 +1397,8 @@ func _encounters(room) -> void:
 		[true, 2, 0, 33, hp_before + 3, true, true])
 	check("말풍선 조사: 받침이면 과·을, 아니면 와·를(끝이 숫자면 읽는 소리로)",
 		[Bubbles.josa("엽전 6닢", "과", "와"), Bubbles.josa("경험치 30", "을", "를"), Bubbles.josa("경험치 24", "을", "를"), Bubbles.josa("경험치 68", "을", "를"),
-		Bubbles.josa("두건", "을", "를"), Bubbles.josa("약초", "을", "를"), RoomDesign.got_parts("날쌘 두건", 4)[1]],
-		["과", "을", "를", "을", "을", "를", "을 얻었다!"])
+		Bubbles.josa("두건", "을", "를"), Bubbles.josa("약초", "을", "를"), RoomDesign.got_parts("날쌘 두건", 4)[1], RoomDesign.got_parts("깃털 가루", 7)[1]],
+		["과", "을", "를", "을", "을", "를", "이로군!", "로군!"])
 
 	# 이긴 방: 기습은 끝나고, 10걸음 뒤 길 밖에 떠도는 그림자. 닿으면 싸운다
 	room.regenerate(7)   # 그림자가 떠돌 만큼 넓은 방(지금 시험 방은 막다른 좁은 방)
@@ -3072,7 +3072,7 @@ func _inventory(room) -> void:
 	room.end_fight("won")
 	check("전투 중 주운 장비와 재료는 결과창에 한 번만 표시",
 		[fg_during, room.ui.mode, room.ui.gains.size(), room.ui.result.materials, room.ui.result.options.is_empty(), room.bag.size() - bag0],
-		[["", 2, "싸움 쇠테봉을 얻었다!"], "result", 2, {"stone":1}, true, 2])
+		[["", 2, "싸움 쇠테봉이로군!"], "result", 2, {"stone":1}, true, 2])
 	_key(room, KEY_ESCAPE)
 	check("Esc로 닫아도 중복 지급과 보상 말풍선 없음", [room.ui.mode, room.bag.size() - bag0, room.mats.stone, room.bubbles.lines_of("lead")], ["", 2, 6, []])
 	room.take_loot({"mat":"iron"}, h.cell)

@@ -1161,7 +1161,7 @@ func _pick_action(key: Key) -> void:
 			else:
 				room.store_gear(pk.opts[sel])
 			var item_name: String = pk.opts[sel].name
-			room.bubbles.mutter("%s%s 주머니에 쏙!" % [item_name, Bubbles.josa(item_name, "을", "를")])
+			room.bubbles.mutter("%s, 잘 쓰마!" % item_name)
 			close()
 
 
