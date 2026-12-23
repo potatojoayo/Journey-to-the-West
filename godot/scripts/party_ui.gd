@@ -22,7 +22,7 @@ extends Control
 ##   ↑↓로 책갈피 이동, 얼굴에서 ←→로 동료 바꾸기. Q/E는 어느 쪽에서나 동료를 바꾼다.
 ##   Tab은 다음 창으로(능력 → 기술 → 주머니)
 ## - pick 장비 고르기(붉은 궤짝 셋 중 하나): ←→·클릭으로 고른다. Space·Enter 가져가기(주머니에) · Esc 두고 가기
-## - shop 떠돌이 상인: 위는 상인의 물건(사기), 아래는 주머니의 장비(팔기, 값의 25%)
+## - shop 떠돌이 상인 · shrine 산신각: 공통 목록과 상세 정보는 service_menu.gd
 ## - foe 요괴 정보(살펴보기에서 요괴에 Space): 체력·공격·이동·사거리, 하는 짓, 상태
 ## - result 승리 결과창. Space·Enter·Esc 닫기, K 기술, I 주머니. 장비가 많으면 좌우로 페이지 이동.
 ## - gain 획득 창(장비 · 소모품 · 엽전): 이미 받은 물건을 보여 준다. Space·Enter·Esc 계속, I 주머니에서 보기.
@@ -110,7 +110,8 @@ const FOE_DESC := {
 var room                     # RoomDesign
 var mode := ""               # "" 닫힘 · bag 주머니 · char 캐릭터 · train 기술 · pick · shop · foe · gain 얻은 장비
 var mi := 0                  # 주머니·캐릭터 창: 보고 있는(낄) 동료
-var shop_scroll := 0         # 상인 창 목록이 창보다 길면 위에서 이만큼(픽셀) 내려 보인다
+var service: RefCounted
+var _return_service := false
 var _bag_new: Array = []     # 상태창을 닫을 때까지 표시할 새 물건
 var bag_scroll := 0          # 주머니 창 목록도 마찬가지
 var focus := "eq"            # 캐릭터 창: stat 능력치 넷 · eq 장비 칸 · skill 스킬 칸 · pas 패시브
@@ -139,7 +140,7 @@ var _reward_hot := KEY_NONE     # 마우스가 올라간 동작의 키. 키보�
 var _reward_btns := {}         # 동작 키 → 마우스로 누를 수 있는 영역
 var sel := 0
 var _return_to_pick := false
-var stock: Array = []        # 상인 물건(상인방마다 하나, 사면 빠진다)
+var stock: Array = []        # 상인 물건(첫 방문에 고정, 품절도 유지)
 var foe = null               # 요괴 정보: Fight.Unit
 var tr_sel := 0              # 기술창: 고른 칸(_tr_slots 차례: 고유 기술 · 조합표 열둘 · 패시브 열둘 · 조합표 밖 액티브)
 var tr_slot := -1            # 장착 창의 위치(0~3). 닫혀 있으면 -1
@@ -152,6 +153,7 @@ var _tex := {}               # 얼굴 그림(팔레트 색으로 바꾼 것)
 
 func _init(r) -> void:
 	room = r
+	service = preload("res://scripts/service_menu.gd").new(self)
 
 
 func _ready() -> void:
@@ -269,6 +271,11 @@ func _slide_out_done() -> void:
 
 
 func close() -> void:
+	if _return_service and full():
+		_return_service = false
+		_show("shop" if service.page in ["buy", "sell"] else "shrine")
+		service.resume()
+		return
 	if _return_to_pick and full():
 		_return_to_pick = false
 		_show("pick")
@@ -462,6 +469,13 @@ func _gui_input(e: InputEvent) -> void:
 		if click and hit:
 			accept_event()
 		return
+	if mode in ["shop", "shrine"] and e is InputEventMouseButton and e.pressed:
+		if click:
+			service.click(e.position)
+		elif e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP] and not service.confirm:
+			service.choose(service.cursor + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
+		accept_event()
+		return
 	if mode not in ["gain", "pick", "result"]:
 		return
 	if not (e is InputEventMouseMotion or click):
@@ -530,9 +544,13 @@ func _forge_mode(pk: Dictionary, leveling: bool) -> void:
 
 func open_shop(st: Array) -> void:
 	stock = st
-	idx = 0
-	shop_scroll = 0
 	_show("shop")
+	service.show("buy")
+
+
+func open_shrine() -> void:
+	_show("shrine")
+	service.show("give" if room.story.exchanges > 0 else "shrine")
 
 
 func open_foe(u, f: Fight) -> void:
@@ -571,8 +589,8 @@ func handle(e: InputEvent) -> bool:
 				_pick_action(KEY_LEFT if d.x < 0 else KEY_RIGHT)
 			elif not e.echo:
 				_pick_action(e.keycode)
-		"shop":
-			_shop_key(e, d)
+		"shop", "shrine":
+			service.handle(e.keycode, d, e.echo)
 		"foe":
 			if not e.echo and e.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_TAB]:
 				close()
@@ -1211,52 +1229,6 @@ func _wearer(it: Dictionary):
 	return null
 
 
-func _shop_rows() -> Array:
-	var out := []
-	for i in stock.size():
-		out.append(["buy", i])
-	for i in room.bag.size():
-		out.append(["sell", i])
-	return out
-
-
-func _shop_key(e: InputEventKey, d: Vector2i) -> void:
-	var rows := _shop_rows()
-	if d.y != 0:
-		idx = clampi(idx + d.y, 0, maxi(0, rows.size() - 1))
-		msg = ""
-		return
-	if e.echo:
-		return
-	match e.keycode:
-		KEY_ESCAPE, KEY_TAB:
-			close()
-		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			if idx >= rows.size():
-				return
-			var row: Array = rows[idx]
-			if row[0] == "buy":
-				var it: Dictionary = stock[row[1]]
-				var pr := Items.price(it)
-				if room.coins < pr:
-					msg = "엽전이 모자란다(%d닢)" % pr
-				elif room.bag.size() >= Items.BAG_N:
-					msg = "주머니가 가득 찼다"
-				else:   # 산 장비는 바로 끼지 않고 주머니에(끼는 건 주머니 창에서)
-					room.coins -= pr
-					stock.remove_at(row[1])
-					room.store_gear(it)
-					msg = "%s을(를) 사서 주머니에 넣었다" % it.name
-			else:
-				var it: Dictionary = room.bag[row[1]]
-				_seen_gear(it)
-				room.bag.remove_at(row[1])
-				room.coins += Items.sell_price(it)
-				msg = "%s을(를) 팔았다(엽전 +%d)" % [it.name, Items.sell_price(it)]
-			idx = clampi(idx, 0, maxi(0, _shop_rows().size() - 1))
-			room._refresh_hud()
-
-
 # ---------- 그리기 도우미(살펴보기 정보 칸도 쓴다) ----------
 static func bold_font(font: Font) -> Font:
 	return UiFont.bold(font)   # 픽셀 글꼴은 굵히지 않는다(강조는 색으로)
@@ -1493,8 +1465,8 @@ func _draw_mode() -> void:
 	match mode:
 		"pick":
 			_draw_pick()
-		"shop":
-			_draw_shop()
+		"shop", "shrine":
+			service.draw()
 		"foe":
 			_draw_foe()
 		"result":
@@ -1513,18 +1485,6 @@ func _origin() -> Vector2:
 	if full():
 		return Vector2(TAB_W + _left_dx(), TOP)
 	return ((_vs() - Vector2(PW, PH)) / 2.0).round() + Vector2(0, 4)
-
-
-const SPLIT_DASH := 4.0
-
-
-func _one_box() -> void:
-	var o := _origin()
-	_box(Rect2(o, Vector2(PW, PH)))
-	var y := o.y + 8
-	while y < o.y + PH - 8:
-		draw_rect(Rect2(o.x + PW / 2, y, 1, minf(SPLIT_DASH, o.y + PH - 8 - y)), FightView.line_col(room, true))
-		y += SPLIT_DASH * 2
 
 
 ## 동료 수와 관계없이 책갈피 위치는 고정한다.
@@ -1748,24 +1708,6 @@ func _who_dialog() -> void:
 		pa = "빼기" if row[0] == "worn" and int(row[1]) == mi else "끼기"
 	status_view.buttons(Rect2(r.position.x + 2, r.end.y - 40, r.size.x - 4, 38),
 		[[KEY_ESCAPE, "Esc", "돌아가기"], [KEY_NONE, "↑↓", "동료"], [KEY_SPACE, "Space", pa]])
-
-
-## 장비 설명(이름 · 등급·칸·누가 · 줄들). 쓴 아래 끝 y
-func _card(it: Dictionary, at: Vector2, w: float, font: Font, bold: Font) -> float:
-	var dim: Color = room.pcol(4).darkened(0.4)
-	var y := at.y + 14
-	for l in wrap_text(bold, it.name, 14, w):
-		text(self, bold, Vector2(at.x, y), l, 14, _rar_col(it))
-		y += 18
-	_gear_text(it, font, Vector2(at.x, y), _gear_sub(it), 9, _rar_col(it) if it.rar != "m" else dim)
-	y += 20
-	var ls := Items.lines_of(it)
-	var rs := Items.line_rars(it)
-	for j in ls.size():   # 줄 글 색은 그 줄의 등급(희귀 전용 줄은 금빛)
-		for w2 in wrap_text(font, ls[j], 11, w):
-			text(self, bold, Vector2(at.x, y), w2, 11, room.pcol(rar_slot(rs[j])))
-			y += 15
-	return y
 
 
 ## 획득 창. 위에는 출처와 보유량, 가운데는 얻은 물건, 아래는 바로 누르는 키를 둔다
@@ -2657,73 +2599,6 @@ static func tr_name(o: Dictionary) -> String:
 	if String(o.t) == "pas":
 		return Skills.PASSIVES[id].name if Skills.PASSIVES.has(id) else id
 	return Skills.DEFS[id].name if Skills.DEFS.has(id) else id
-
-
-func _draw_shop() -> void:
-	var font := get_theme_default_font()
-	var bold := bold_font(font)
-	var o := _origin()
-	var L := Rect2(o, Vector2(HALF, PH))
-	var R := _right_rect(o)
-	var dim: Color = room.pcol(4).darkened(0.4)
-	text(self, bold, Vector2(_vs().x / 2, o.y - 8), "떠돌이 상인", 12, room.pcol(7), 1)
-	_one_box()
-	var lx := L.position.x + 12
-	text(self, bold, Vector2(lx - 2, o.y + 18), "사기", 11, FightView.head_col(room))
-	text(self, bold, Vector2(L.end.x - 12, o.y + 18), "엽전 %d" % room.coins, 11, room.pcol(7), 2)
-	# 목록: 사기 줄 · (팔기 제목) · 팔기 줄. 창보다 길면 고른 줄이 보이게 위아래로 민다(shop_scroll)
-	var rows := _shop_rows()
-	var top := o.y + 30
-	var lay := _two_list(stock.size(), room.bag.size())   # 다 팔렸으면 맨 위 한 줄은 '다 팔렸다', 팔 장비가 없으면 제목 밑 한 줄
-	var ys: Array = lay.ys
-	var head_y: int = lay.head
-	shop_scroll = _fit_scroll(shop_scroll, lay, idx, stock.size())
-	var shown := func(at: int, h: int) -> bool: return at >= shop_scroll and at + h <= shop_scroll + LIST_VIEW
-	if head_y >= 0 and shown.call(head_y, 22):
-		var y := top + head_y - shop_scroll
-		_rule(L.position.x + 6, L.end.x - 6, y + 4)
-		text(self, bold, Vector2(lx - 2, y + 18), "팔기 · 장비 %d/%d" % [room.bag.size(), Items.BAG_N], 11, FightView.head_col(room))
-		if room.bag.is_empty():
-			text(self, font, Vector2(lx, y + 38), "팔 장비가 없다", 10, dim)
-	var cur_it = null
-	for i in rows.size():
-		if not shown.call(ys[i], 22):
-			if i == idx:
-				cur_it = stock[rows[i][1]] if rows[i][0] == "buy" else room.bag[rows[i][1]]
-			continue
-		var row: Array = rows[i]
-		var y: float = top + ys[i] - shop_scroll
-		var it: Dictionary = stock[row[1]] if row[0] == "buy" else room.bag[row[1]]
-		var r := Rect2(L.position.x + 6, y, HALF - 12, 22)
-		if i == idx:
-			FightView.fill_round(self, r, FightView.sel_col(room))
-			_bracket(r, FightView.cursor_col(room))
-			cur_it = it
-		_item_icon(Vector2(lx, y + 4), gear_key(it), 2, false, it.rar)
-		_gear_text(it, bold if it.rar != "m" else font, Vector2(lx + 20, y + 15), Items.label(it), 10, _rar_col(it))
-		var pr := Items.price(it) if row[0] == "buy" else Items.sell_price(it)
-		text(self, bold, Vector2(L.end.x - 12, y + 15), "%s%d" % ["" if row[0] == "buy" else "+", pr], 10, room.pcol(6) if row[0] == "buy" and room.coins < pr else room.pcol(7), 2)
-	_scroll_marks(L.get_center().x, top, shop_scroll, int(lay.end))   # 가려진 줄이 있으면 위·아래에 작은 세모
-	if stock.is_empty() and shop_scroll == 0:
-		text(self, font, Vector2(lx, top + 15), "다 팔렸다", 10, dim)
-	var rx := R.position.x + 12
-	if cur_it != null:
-		var bot := _card(cur_it, Vector2(rx, R.position.y + 6), HALF - 24, font, bold)
-		var m = _wearer(cur_it)
-		var eq = m.eq.get(cur_it.s) if m != null else null
-		text(self, font, Vector2(rx, bot + 14), "착용 중인 %s: %s" % [Items.SLOT_NAME[cur_it.s], Items.label(eq) if eq != null else "없음"], 9, dim)
-		if eq != null:
-			var cy2 := bot + 27
-			var ls := Items.lines_of(eq)
-			var rs := Items.line_rars(eq)
-			for j in ls.size():
-				for w in wrap_text(font, ls[j], 9, HALF - 32):
-					text(self, font, Vector2(rx + 8, cy2), w, 9, line_dim(rs[j]))
-					cy2 += 12
-	if msg != "":
-		text(self, bold, Vector2(rx, R.end.y - 52), msg, 10, room.pcol(7))
-	var selling := idx >= stock.size()
-	draw_caps(self, Vector2(rx, R.end.y - 38), [["방향키", "고르기"], ["Space", "팔기" if selling else "사기"], ["Esc", "닫기"]], room)
 
 
 func foe_portrait(art: int) -> Texture2D:

@@ -738,7 +738,7 @@ func _run() -> void:
 			var gate: Sprite2D = room.obj_sprite
 			ok = fc.has(entry + Vector2i.LEFT) and fc.has(entry + Vector2i.RIGHT) and room.walkable(entry + Vector2i.DOWN)
 			ok = ok and gate.region_rect.size == Vector2(48, 32) and gate.to_global(gate.get_rect().get_center()).x == room.world.to_global(room.foot(entry + Vector2i.DOWN)).x
-		elif kind in room.EVENTS:
+		elif kind in room.EVENTS or kind in ["shrine", "merchant"]:
 			ok = ok and room.obj_sprite.texture == room.FieldEvent.Art.texture(kind, false)
 		elif kind != "cave":
 			ok = ok and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME[kind] * 32
@@ -766,15 +766,14 @@ func _run() -> void:
 						chest_room = op
 					elif kind in room.EVENTS:
 						ok = ok and room.action_hint() in ["말 걸기", "살펴보기"] and not room.story.active
-					elif kind == "merchant":   # 상인: 물건 여덟을 파는 창
-						ok = ok and room.ui.mode == "shop" and room.ui.stock.size() == Items.SHOP_N and room.shops.has(op)
-						room.ui.close()
+					elif kind in ["merchant", "shrine"]:
+						ok = ok and not room.story.active and room.can_open_front()
+						_key(room, KEY_SPACE)
+						ok = ok and room.story.active and room.story.kind == kind
+						_key(room, KEY_ESCAPE)
 					else:
 						ok = ok and room.toast_t == 0.0 and room.room_todo.has(op)
-						if kind == "cave":
-							ok = ok and room.bubbles.thought.is_empty() == (not room._at_gate())
-						else:
-							ok = ok and room.bubbles.thought == room.OBJECT_THOUGHT[kind]
+						ok = ok and room.bubbles.thought.is_empty() == (not room._at_gate())
 					room.bubbles.dismiss()
 					room._start_hop(od4)   # 누른 채로는 다시 안 뜬다
 					ok = ok and room.bubbles.thought.is_empty() and room.toast_t == 0.0
@@ -2174,15 +2173,15 @@ func _inventory(room) -> void:
 		ok = ok and (it.s == "w") == (it.ch == "wukong") and (ls.size() < 2 or not Items._clash(ls[0], ls[1]))
 		ok = ok and (rar == "r" or String(it.name).begins_with(Items.AFX[ls[0]].a))
 	var stock: Array = Items.shop_stock(rng)
-	var nr := stock.filter(func(it): return it.rar == "r").size()
+	var nr := stock.filter(func(it): return it.get("rar") == "r").size()
 	var drops := [0, 0]
 	for i in 400:
 		if not Items.drop(rng, 1, false).is_empty():
 			drops[0] += 1
 		if not Items.drop(rng, 1, true).is_empty():
 			drops[1] += 1
-	check("장비 만들기: 일반 줄 하나·희귀 둘(희귀 줄 하나 이상)·무기는 손오공 전용 / 상인 여덟(희귀 2~4) / 떨어질 몫 35%쯤, 정예는 꼭",
-		[ok, stock.size(), nr >= 2 and nr <= 4, drops[0] > 100 and drops[0] < 180, drops[1]], [true, 8, true, true, 400])
+	check("장비 만들기: 일반 줄 하나·희귀 둘(희귀 줄 하나 이상)·무기는 손오공 전용 / 상인 14줄(희귀 3) / 떨어질 몫 35%쯤, 정예는 꼭",
+		[ok, stock.size(), nr == 3, drops[0] > 100 and drops[0] < 180, drops[1]], [true, 14, true, true, 400])
 	# 끼고 빼기: 잃은 체력은 그대로(최대 체력이 바뀌면 지금 체력도 같은 만큼, 1 아래로는 안 간다)
 	var m: Dictionary = room.new_member("wukong")
 	m.hp = 25
@@ -2432,7 +2431,7 @@ func _inventory(room) -> void:
 	var drng := RandomNumberGenerator.new()
 	for sd in 300:
 		drng.seed = sd
-		for lst in [Items.chest_opts(drng), Items.shop_stock(drng)]:
+		for lst in [Items.chest_opts(drng), Items.shop_gear(drng)]:
 			for i in lst.size():
 				for j in range(i + 1, lst.size()):
 					if Items.same(lst[i], lst[j]):
@@ -2452,10 +2451,13 @@ func _inventory(room) -> void:
 	room.coins = 999
 	room.ui.open_shop([sa, sb])
 	_key(room, KEY_ENTER)
+	_key(room, KEY_DOWN)
 	_key(room, KEY_SPACE)
+	_key(room, KEY_RIGHT)
 	_key(room, KEY_DOWN)
 	_key(room, KEY_DOWN)
 	_key(room, KEY_ENTER)
+	_key(room, KEY_SPACE)
 	_key(room, KEY_ESCAPE)
 	var fresh := [room.new_items, room.bag.size()]
 	room.unseen_items.append("herb")
@@ -3020,7 +3022,7 @@ func _inventory(room) -> void:
 	room.doors = keep_doors
 	room.regenerate(room.seed_at(keep))
 
-	# 상인: 사고(엽전, 빈 칸이 있어도 끼지 않고 주머니에) 판다(값의 25%)
+	# 상인: 사고(엽전, 빈 칸이 있어도 끼지 않고 주머니에) 판다(등급별 고정가)
 	room.coins = 100
 	room.bag.clear()
 	room.party[0].eq = {"w": null, "h": null, "b": null}
@@ -3031,15 +3033,17 @@ func _inventory(room) -> void:
 	var b1 := [room.coins, room.party[0].eq.h == null, room.bag.size(), room.ui.stock.size()]
 	room.bag.clear()
 	room.bag.append({"s": "b", "rar": "r", "ch": "", "name": "흑풍 베옷", "lines": ["b_def", "b_move"]})
-	room.ui.idx = room.ui.stock.size()   # 판매 줄(주머니 첫 칸)
+	_key(room, KEY_RIGHT)
+	_key(room, KEY_ENTER)
 	_key(room, KEY_SPACE)
 	var b2 := [room.coins, room.bag.size()]
 	room.coins = 5
-	room.ui.idx = 0
+	_key(room, KEY_LEFT)
+	_key(room, KEY_DOWN)
 	_key(room, KEY_SPACE)
 	var b3: String = room.ui.msg
 	_key(room, KEY_ESCAPE)
-	check("상인: 일반 30닢에 사면 빈 머리 칸이 있어도 주머니에 · 희귀를 팔면 23닢 · 엽전이 모자라면 못 산다", [b1, b2, b3.contains("모자란다"), room.ui.mode], [[70, true, 1, 7], [93, 0], true, ""])
+	check("상인: 일반 30닢에 사면 빈 머리 칸이 있어도 주머니에 · 희귀를 팔면 25닢 · 엽전이 모자라면 못 산다", [b1, b2, b3.contains("모자란다"), room.ui.mode], [[70, true, 1, 14], [95, 0], true, ""])
 
 	# 전투: 장비만 적용되고 주머니의 부적은 자동 소모하지 않는다, 살펴보면 요괴가 닿는 곳
 	room.party = [room.new_member("wukong")]

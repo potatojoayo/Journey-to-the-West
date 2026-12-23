@@ -63,7 +63,7 @@ const LAMP_GAP := 5.0               # 석등끼리 이만큼 넘게 떨어진다
 const LAMP_MAX := 10                # 방 하나에 석등 많아야(빛 목록 16칸 = 손오공 + 석등)
 const LIGHTS_MAX := 16              # 셰이더 빛 목록 칸 수(palette_light.gdshaderinc의 lights[])
 ## 방 안 물건(objects.png 32×32 한 줄, art/glyph_kit.py): 방 종류마다 하나(기획서 '방 유형')
-const OBJ_FRAME := {chest = 0, chest_open = 1, merchant = 2, shrine = 3, box = 9, box_open = 10}
+const OBJ_FRAME := {chest = 0, chest_open = 1, box = 9, box_open = 10}
 const Lair := preload("res://scripts/lair.gd")
 var lair: Lair
 var entrance_pause := 0.0
@@ -75,14 +75,6 @@ const OBJ_WIDE := ["shrine"]   # 두 칸 폭(발 칸 둘을 막는다)
 const FieldEvent := preload("res://scripts/field_event.gd")
 const EVENTS := FieldEvent.KINDS
 var story: FieldEvent
-const OBJ_INFO := {
-	merchant = "떠돌이 상인: 엽전으로 장비를 사고, 주머니의 장비를 판다",
-	shrine = "산신각: 체력 30% 회복, 또는 가진 기술 하나 연마(아직 없다)",
-	cave = "중간보스 굴: 가운데 문 앞에서 Space로 들어간다.",
-}
-const OBJECT_THOUGHT := {
-	shrine = "산신각이군. 여기서 좀 쉬어 갈까?",
-}
 const LOOK_PEOPLE := ["merchant", "woman", "earthgod", "woodcutter", "peddler"]   # 살펴보기 Shift + 방향키가 건너뛰는 사람(물건 중)
 const TOAST_T := 3.0           # 살펴보기 글이 떠 있는 시간(끝 0.5초에 사라진다)
 const NO_CELL := Vector2i(-999, -999)
@@ -2084,10 +2076,10 @@ func _obj_sprite(kind: String, c: Vector2i, wide: bool) -> void:
 		s.texture = CaveGate.texture()
 		s.region_rect = Rect2(Vector2.ZERO, s.texture.get_size())
 		s.offset = Vector2(-24, -31)
-	elif kind in EVENTS:
+	elif kind in EVENTS or kind in ["merchant", "shrine"]:
 		s.texture = FieldEvent.Art.texture(kind, not room_todo.has(room_pos))
 		s.region_rect = Rect2(0, 0, 32, 32)
-		s.offset = Vector2(-16, -31)
+		s.offset = Vector2(-8 if wide else -16, -31)
 	else:
 		s.texture = load(GL + "objects.png")
 		var f: int = OBJ_FRAME["chest_open" if kind == "chest" and not room_todo.has(room_pos) else kind]
@@ -2099,28 +2091,23 @@ func _obj_sprite(kind: String, c: Vector2i, wide: bool) -> void:
 	for q in obj_cells:
 		glyph_at[q] = s   # 손오공이 뒤로 가면 비쳐 보이게
 	obj_sprite = s
+	if kind == "merchant":
+		var lantern := Glow.new(light_tex)
+		lantern.radius = 64
+		lantern.core = 6
+		lantern.flicker = 0.08
+		lantern.position = s.position + Vector2(15, -41)
+		add_child(lantern)
 	extras += 1
 
 
-## 물건에 부딪힘(방향키 한 번 누름에 한 번): 상인은 상점 창, 궤짝과 사건은 앞에서 Space·Enter, 나머지는 무엇인지 글로만
+## 굴 문에 부딪히면 힌트만 준다. 거래와 대화는 앞에서 Space·Enter로 시작한다.
 func _touch_object(c: Vector2i) -> void:
 	if touched == c:
 		return
 	touched = c
-	var kind: String = obj_cells[c]
-	if kind == "cave":
-		if _at_gate():
-			_gate_hint()
-		return
-	if kind == "chest" or kind in EVENTS:
-		return
-	if kind == "merchant":
-		if not shops.has(room_pos):
-			shops[room_pos] = Items.shop_stock(loot_rng, party[0].lv)
-		ui.open_shop(shops[room_pos])
-		_refresh_ui()
-		return
-	bubbles.mutter(OBJECT_THOUGHT[kind])
+	if obj_cells[c] == "cave" and _at_gate():
+		_gate_hint()
 
 
 ## 작은 함(어느 방에나 0~2개, 보스방엔 없다. 기획서 '곁가지'): 방 seed로 늘 같은 자리. 빈 땅(흙길·긴풀·물·계단 아님)에서 문마다 네 칸 넘게,
@@ -2484,6 +2471,10 @@ func _front_action() -> String:
 	if _at_gate():
 		var cleared: bool = final_cleared if room_pos == boss_pos else room_lair[room_pos].cleared
 		return "굴 들어가기" if cleared else "굴 입장 · 전투 시작"
+	if obj_cells.get(c) == "merchant":
+		return "거래하기" if shops.has(room_pos) else "말 걸기"
+	if obj_cells.get(c) == "shrine" and room_todo.has(room_pos):
+		return "산신각 참배하기"
 	if obj_cells.get(c, "") in EVENTS and room_todo.has(room_pos):
 		return "살펴보기" if obj_cells[c] in ["buddha", "statue"] else "말 걸기"
 	if obj_cells.get(c, "") == "chest" and room_todo.has(room_pos):
@@ -2513,7 +2504,10 @@ func open_front() -> bool:
 				cross_lair(_enter_lair)
 		return true
 	var c: Vector2i = player_cell + DIRS[facing]
-	if obj_cells.get(c, "") in EVENTS:
+	if obj_cells.get(c) in ["merchant", "shrine"]:
+		if hop_t < 0.0 and not thrusting and not ui_blocking():
+			story.visit(obj_cells[c])
+	elif obj_cells.get(c, "") in EVENTS:
 		if hop_t < 0.0 and not thrusting and room_todo.has(room_pos) and not ui_blocking():
 			story.begin(obj_cells[c])
 	elif obj_cells.get(c, "") == "chest":
@@ -4239,9 +4233,15 @@ func look_info(c: Vector2i) -> Dictionary:
 			if done and kind == "statue":
 				title = "복원한 불상"
 			return {"title": title, "slot": 7, "lines": ["이미 살펴봤다."] if done else [FieldEvent.HINTS[kind], "앞에서 Space 또는 Enter"]}
-		var t: String = OBJ_INFO.get(kind, kind)
-		var k := t.find(": ")
-		return {"title": t.substr(0, k) if k > 0 else t, "slot": 7, "lines": [t.substr(k + 2) if k > 0 else "", "다가가 부딪히면 살펴본다"]}
+		if kind == "merchant":
+			return {"title":"떠돌이 상인", "slot":7, "lines":["장비·소모품·재료를 사고 보관 장비를 판다.", "앞에서 Space 또는 Enter"]}
+		if kind == "shrine":
+			var note := "휴식·수련·변환 중 한 가지를 고른다."
+			if not room_todo.has(room_pos):
+				note = "이미 산신의 도움을 받았다."
+			elif story.exchanges > 0:
+				note = "재료를 한 번 더 변환할 수 있다."
+			return {"title":"산신각", "slot":7, "lines":[note]}
 	if lantern_cells.has(c):
 		return {"title": "석등", "lines": ["지나갈 수 없다. 화살·여의봉을 막는다", "요기가 짙어지면 불이 켜진다"]}
 	return _ground_info(c)

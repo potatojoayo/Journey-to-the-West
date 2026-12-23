@@ -28,7 +28,7 @@ func _generation() -> void:
 				valid = valid and PartyUI.gear_key(it) == it.base and Items.lines_of(it).size() == it.lines.size()
 				if rarity == "u":
 					found[it.name] = true
-					valid = valid and grades == ["u","m"] and Items.reforge(it,rng).is_empty() and Items.sell_price(it) == 45
+					valid = valid and grades == ["u","m"] and Items.reforge(it,rng).is_empty() and Items.sell_price(it) == 40
 				elif rarity == "r":
 					valid = valid and grades.has("r") and not grades.has("u")
 				else:
@@ -187,7 +187,7 @@ func _levels() -> void:
 		early[0] += int(Items.roll_level(rng, 4) == 5)
 		early[1] += int(Items.roll_level(rng, 9, true) == 10)
 	check("한 레벨 먼저 등장할 확률", abs(early[0]-1500)<150 and abs(early[1]-3500)<150, true)
-	check("일반·정예·상점의 레벨 적용", [Items.drop(rng,1,true,7).lv, Items.shop_stock(rng,12).all(func(it):return it.lv == 10)], [5,true])
+	check("일반·정예·상점의 레벨 적용", [Items.drop(rng,1,true,7).lv, Items.shop_gear(rng,12).all(func(it):return it.lv == 10)], [5,true])
 	var normal := {}
 	while normal.is_empty():
 		normal = Items.drop(rng,1,false,5)

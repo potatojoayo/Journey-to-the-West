@@ -5,7 +5,7 @@ extends RefCounted
 ## - 등급: 일반(줄 하나) · 희귀(줄 둘, 희귀 전용 줄이 하나 이상). 일반 이름은 '줄의 앞말 + 바탕', 희귀는 '고장 이름 + 바탕'
 ## - 효과는 끼고 있는 동안만. 바꾸면 바로 바뀌고 잃는 것은 없다(잃은 체력은 그대로: 최대 체력이 바뀌면 지금 체력도 같은 만큼)
 ## - 장비 주머니 BAG_N칸(파티 공용) · 소모품 ITEM_N개(필드·전투에서 사용): 약초와 반도는 필드에서도 사용 가능
-## - 얻는 곳: 무리 처치 DROP%(정예는 꼭), 붉은 궤짝 셋 중 하나, 떠돌이 상인 SHOP_N개, 작은 함(엽전·약초·부적)
+## - 얻는 곳: 무리 처치 DROP%(정예는 꼭), 붉은 궤짝 셋 중 하나, 떠돌이 상인 장비·소모품·재료, 작은 함(엽전·약초·부적)
 ## - 고유 장비는 고정 효과 한 줄과 같은 부위의 일반 효과 한 줄을 쓴다.
 
 const BAG_N := 20
@@ -16,12 +16,12 @@ const DROP_RARE := 3       # 무리 처치 장비가 희귀일 몫(%): 3 + 요�
 const RARE_YOGI := 4
 const ELITE_RARE := 50     # 정예: 장비가 꼭 떨어지고 절반은 희귀
 const BOX_RARE := 25       # 붉은 궤짝: 셋 다 희귀일 몫(%)
-const SHOP_N := 8          # 떠돌이 상인: 물건 여덟(희귀 2~4)
+const SHOP_N := 14         # 장비 6줄 · 소모품 5줄(약초 2개) · 재료 3줄
 const DROP_UNIQUE := 2
 const ELITE_UNIQUE := 10
 const BOX_UNIQUE := 10
-const PRICE := {"m": 30, "r": 90, "u": 180}
-const SELL_PCT := 25
+const PRICE := {"m": 30, "r": 70, "u": 180}
+const SELL := {"m": 10, "r": 25, "u": 40}
 const SMALL_COIN := 50     # 작은 함: 엽전 50% · 약초 12% · 그 외 소모품 38%
 const SMALL_HERB := 12
 
@@ -295,29 +295,36 @@ static func drop(rng: RandomNumberGenerator, stage: int, elite: bool, hero_lv :=
 	return make(rng, _grade(rng, DROP_UNIQUE, rare), "", "wukong", roll_level(rng, hero_lv))
 
 
-## 떠돌이 상인의 물건(희귀 2~4, 나머지 일반, 섞어서)
-static func shop_stock(rng: RandomNumberGenerator, hero_lv := 1) -> Array:
-	var nr := rng.randi_range(2, 4)
-	var rars := []
-	for i in SHOP_N:
-		rars.append("r" if i < nr else "m")
-	var out := distinct(rng, rars)
+## 첫 방문에 정해진 재고를 그대로 보관한다. left가 없는 장비도 처음에는 한 개다.
+static func shop_gear(rng: RandomNumberGenerator, hero_lv := 1) -> Array:
+	var out := distinct(rng, ["m", "m", "m", "r", "r", "r"])
 	for it in out:
 		it.lv = roll_level(rng, hero_lv)
-	for i in range(out.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var t = out[i]
-		out[i] = out[j]
-		out[j] = t
+	return out
+
+
+static func shop_stock(rng: RandomNumberGenerator, hero_lv := 1) -> Array:
+	var out := shop_gear(rng, hero_lv)
+	out.append({"cons":"herb", "left":2, "price":12})
+	out.append({"cons":"peach", "price":20})
+	var pool := CONS_ORDER.slice(2)
+	for i in 3:
+		var k: String = pool.pop_at(rng.randi_range(0, pool.size() - 1))
+		var cost := 25 if k in ["revive", "reset"] else (20 if k in CHARMS or k == "might" else 15)
+		out.append({"cons":k, "price":cost})
+	var subs := Skills.SUBS.duplicate()
+	for i in 2:
+		out.append({"mat":subs.pop_at(rng.randi_range(0, subs.size() - 1)), "price":25})
+	out.append({"mat":Skills.MAINS[rng.randi_range(0, Skills.MAINS.size() - 1)], "price":40})
 	return out
 
 
 static func price(it: Dictionary) -> int:
-	return PRICE[it.rar]
+	return it.price if it.has("price") else PRICE[it.rar]
 
 
 static func sell_price(it: Dictionary) -> int:
-	return maxi(1, roundi(price(it) * SELL_PCT / 100.0))
+	return SELL[it.rar]
 
 
 ## 작은 함을 열면: 엽전 또는 소모품 하나

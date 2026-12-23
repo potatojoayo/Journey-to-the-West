@@ -21,6 +21,8 @@ var fighting := false
 var aftermath := ""
 var mapped := false
 var wares := {}
+var shrine_met := false
+var exchanges := 0
 var callout := ""
 var anchor := Vector2.ZERO
 
@@ -37,6 +39,8 @@ func reset() -> void:
 	if not room.party.is_empty():
 		room.party[0].buffs.erase("bless")
 	wares.clear()
+	shrine_met = false
+	exchanges = 0
 	callout = ""
 	queue_redraw()
 
@@ -67,6 +71,30 @@ func _close() -> void:
 	active = false
 	room._refresh_hud()
 	queue_redraw()
+
+func visit(place: String) -> void:
+	kind = place
+	if place == "merchant":
+		if room.shops.has(room.room_pos):
+			room.ui.open_shop(room.shops[room.room_pos])
+			return
+		_show([["떠돌이 상인", "아이고, 이게 누구십니까! 천궁을 뒤집어 놓으셨다는 그 대성 아니십니까?"],
+			[HERO, "내 이름을 아는 걸 보니 얘기가 빠르겠군. 좀 깎아 주게."],
+			["떠돌이 상인", "이름은 이름이고 장사는 장사지요. 자, 골라 보십시오!"]], "trade", "거래하기")
+	elif not room.room_todo.has(room.room_pos):
+		room.bubbles.mutter("산신께 신세를 톡톡히 졌군.")
+	elif shrine_met:
+		room.ui.open_shrine()
+	else:
+		_show([["산신", "먼 길을 오셨구려, 대성. 이 늙은이가 한 가지는 도와드릴 수 있소이다."],
+			[HERO, "오호라, 마침 잘 만났군! 여의봉 좀 내려놓고 얘기해 볼까?"],
+			["산신", "기운을 보충하셔도 좋고, 재주를 갈고닦아도 좋소. 재료를 바꿔 드릴 수도 있지."]], "shrine", "부탁 고르기")
+
+
+func shrine_done(message: String) -> void:
+	kind = "shrine"
+	_finish([["산신", message], [HERO, "고맙소, 산신! 이 은혜는 잊지 않으리다."]])
+
 
 func begin(event: String) -> void:
 	kind = event
@@ -149,6 +177,14 @@ func _apply() -> void:
 			return
 		room.coins -= cost
 	match action:
+		"trade":
+			_close()
+			room.shops[room.room_pos] = Items.shop_stock(room.loot_rng, m.lv)
+			room.ui.open_shop(room.shops[room.room_pos])
+		"shrine":
+			_close()
+			shrine_met = true
+			room.ui.open_shrine()
 		"fight":
 			_close()
 			fighting = true
@@ -198,9 +234,12 @@ func handle(e: InputEvent) -> void:
 		return
 	if key not in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 		return
+	# 타이핑 중에는 마지막 대사도 완성만 한다. 거래·전투 등은 다음 입력에서 실행한다.
 	if typed < _body().length():
 		typed = _body().length()
-	elif page + 1 < lines.size():
+		queue_redraw()
+		return
+	if page + 1 < lines.size():
 		page += 1
 		typed = 0.0
 	else:
@@ -270,7 +309,9 @@ func _dialog() -> void:
 	if hero:
 		draw_texture_rect(room.ui._portrait("wukong"), portrait.grow(-2), false)
 	else:
-		var rows := Art.rows(kind, not room.room_todo.has(room.room_pos))
+		var rows := Art.rows("spirit" if kind == "shrine" else kind, not room.room_todo.has(room.room_pos))
+		if kind == "merchant":
+			rows = rows.slice(1, 19)
 		PartyUI.icon(self, portrait.get_center() - (Vector2(rows[0].length(), rows.size()) * 1.5).floor(), rows, 3, room)
 	PartyUI.text(self, font, o + Vector2(96, 24), who, 11, accent)
 	PartyUI.text(self, font, o + Vector2(w - 18, 24), "%d / %d" % [page+1, lines.size()], 10, soft, 2)
@@ -285,7 +326,7 @@ func _dialog() -> void:
 	var last := page == lines.size() - 1
 	var label := "다음" if not last else ("닫기" if action != "receipt" else "장비 확인")
 	if typed < _body().length():
-		label = "한 번에 보기"
+		label = "대사 전부 보기"
 	elif last and prompt != "":
 		label = prompt
 		if action == "heal":
