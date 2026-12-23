@@ -7,25 +7,28 @@ extends RefCounted
 ## - 장비 주머니 BAG_N칸(파티 공용) · 소모품 ITEM_N개(필드에서만, 고른 동료 하나에게 쓴다): 약초(체력 +HERB), 부적 셋(다음 전투 하나 동안
 ##   공격·방어·이동 +1, 같은 부적은 한 동료에 하나)
 ## - 얻는 곳: 무리 처치 DROP%(정예는 꼭), 붉은 궤짝 셋 중 하나, 떠돌이 상인 SHOP_N개, 작은 함(엽전·약초·부적)
-## - 아직 없는 것: 고유 등급과 아이템 레벨
+## - 고유 장비는 고정 효과 한 줄과 같은 부위의 일반 효과 한 줄을 쓴다.
 
 const BAG_N := 20
 const ITEM_N := 6
 const HERB := 5            # 약초: 고른 동료 하나 체력 +5
 const DROP := 35           # 무리 처치: 장비가 떨어질 몫(%)
-const DROP_RARE := 3       # 무리 처치 장비가 희귀일 몫(%): 3 + 요기 단계마다 +RARE_YOGI(유니크 몫도 지금은 희귀로)
+const DROP_RARE := 3       # 무리 처치 장비가 희귀일 몫(%): 3 + 요기 단계마다 +RARE_YOGI
 const RARE_YOGI := 4
 const ELITE_RARE := 50     # 정예: 장비가 꼭 떨어지고 절반은 희귀
 const BOX_RARE := 25       # 붉은 궤짝: 셋 다 희귀일 몫(%)
 const SHOP_N := 8          # 떠돌이 상인: 물건 여덟(희귀 2~4)
-const PRICE := {"m": 30, "r": 90}
+const DROP_UNIQUE := 2
+const ELITE_UNIQUE := 10
+const BOX_UNIQUE := 10
+const PRICE := {"m": 30, "r": 90, "u": 180}
 const SELL_PCT := 25
 const SMALL_COIN := 50     # 작은 함: 엽전 50% · 약초 25% · 부적 25%
 const SMALL_HERB := 25
 
 const SLOTS := ["w", "h", "b", "g", "s", "a"]
 const SLOT_NAME := {"w": "무기", "h": "머리", "b": "갑옷", "g": "장갑", "s": "신발", "a": "장신구"}
-const RAR_NAME := {"m": "일반", "r": "희귀"}
+const RAR_NAME := {"m": "일반", "r": "희귀", "u": "고유"}
 ## 캐릭터 바탕 능력치(체력은 RoomDesign.CHAR_HP와 레벨). 기술은 충돌 피해이자 전투 중 회복의 '기술'(출혈·독·화상에 더하는 몫은 그 규칙이 생기면 쓴다)
 const CHARS := {"wukong": {"name": "손오공", "atk": 2, "move": 3, "def": 0, "tech": 1}}
 ## 고비 레벨에 능력치 점으로 올리는 넷(캐릭터 창 능력치 줄 순서)
@@ -92,6 +95,66 @@ const AFX := {
 	"a_tech": {"s": "a", "r": "r", "t": "기술 +1", "fx": "tech"},
 	"a_poison": {"s": "a", "r": "r", "t": "독과 독니 일섬의 이동 감소에 면역", "fx": "antidote"},
 	"a_cd": {"s": "a", "r": "r", "t": "전투마다 처음 쓴 스킬 쿨타임 -1", "fx": "first_cd"},
+
+	"w_weak_hit": {"s": "w", "r": "m", "a": "빈틈을 노리는", "t": "약화된 요괴에게 직접 피해 +1", "fx": "weak_hit"},
+	"w_wet_hit": {"s": "w", "r": "m", "a": "물살을 가르는", "t": "젖은 요괴에게 직접 피해 +1", "fx": "wet_hit"},
+	"w_full_hit": {"s": "w", "r": "m", "a": "날이 선", "t": "체력이 가득 찬 요괴에게 직접 피해 +1", "fx": "full_hit"},
+	"w_wall_cut": {"s": "w", "r": "r", "t": "밀어 벽에 부딪힌 요괴에게 출혈 +1", "fx": "wall_cut"},
+	"w_triple_heal": {"s": "w", "r": "r", "t": "한 행동으로 요괴 셋 이상을 맞히면 체력 2 회복", "fx": "triple_heal"},
+	"w_finish": {"s": "w", "r": "r", "t": "남은 체력이 3 이하인 요괴에게 직접 피해 +2", "fx": "finish"},
+	"w_rebound": {"s": "w", "r": "u", "name": "반탄봉", "base": "쇠테봉", "t": "늘어나라 여의봉!으로 벽에 부딪힌 적이 오공 쪽으로 최대 2칸 튕겨 온다", "fx": "rebound"},
+	"w_fork": {"s": "w", "r": "u", "name": "갈래죽", "base": "대나무봉", "t": "늘어나라 여의봉!의 첫 표적 양옆 적에게도 피해 1", "fx": "fork"},
+	"w_crack": {"s": "w", "r": "u", "name": "벽력봉", "base": "무쇠봉", "t": "찌르기로 벽에 부딪힌 적을 중심으로 인접한 다른 적에게 피해 2", "fx": "crack"},
+
+	"h_open_guard": {"s": "h", "r": "m", "a": "호신의", "t": "전투 시작 시 보호막 2", "fx": "open_guard"},
+	"h_clone_cd": {"s": "h", "r": "m", "a": "잔상의", "t": "분신이 사라지면 대기 중인 무작위 기술 하나의 쿨타임 -1", "fx": "clone_cd"},
+	"h_stun_guard": {"s": "h", "r": "m", "a": "냉철한", "t": "한 행동으로 적을 기절시키면 보호막 1", "fx": "stun_guard"},
+	"h_wait_cd": {"s": "h", "r": "r", "t": "대기하면 남은 시간이 가장 긴 기술 하나의 쿨타임 -1", "fx": "wait_cd"},
+	"h_low_guard": {"s": "h", "r": "r", "t": "체력이 절반 이하로 턴을 시작하면 보호막 2", "fx": "low_guard"},
+	"h_multi_cd": {"s": "h", "r": "r", "t": "한 행동으로 적 셋 이상을 맞히면 남은 시간이 가장 긴 기술 하나의 쿨타임 -1", "fx": "multi_cd"},
+	"h_stone_clone": {"s": "h", "r": "u", "name": "돌원숭이 두건", "base": "두건", "t": "분신이 사라지면 그 자리에 다음 아군 차례가 끝날 때까지 바위가 남는다", "fx": "stone_clone"},
+	"h_wait_push": {"s": "h", "r": "u", "name": "장로의 승모", "base": "관음원 승모", "t": "대기한 다음 턴에 처음 미는 적을 1칸 더 민다", "fx": "wait_push"},
+	"h_eye": {"s": "h", "r": "u", "name": "화안금테", "base": "쇠 머리띠", "t": "전투 시작 시 가장 가까운 요괴에게 취약 3턴", "fx": "eye"},
+
+	"b_wait_guard": {"s": "b", "r": "m", "a": "명상하는", "t": "대기하면 보호막 1", "fx": "wait_guard"},
+	"b_burn_armor": {"s": "b", "r": "m", "a": "불에 그을린", "t": "화상 중 받는 직접 피해 -1(최소 1)", "fx": "burn_armor"},
+	"b_melee_guard": {"s": "b", "r": "m", "a": "촘촘한", "t": "근접 공격으로 받는 피해 -1(최소 1)", "fx": "melee_guard"},
+	"b_thorn": {"s": "b", "r": "r", "t": "근접 공격을 받으면 공격자에게 출혈 +1", "fx": "thorn"},
+	"b_kill_guard": {"s": "b", "r": "r", "t": "한 행동으로 적을 쓰러뜨리면 보호막 2", "fx": "kill_guard"},
+	"b_cleanse": {"s": "b", "r": "r", "t": "전투 중 처음 대기하면 화상·출혈·독 해제", "fx": "cleanse"},
+	"b_briar": {"s": "b", "r": "u", "name": "가시 도롱이", "base": "짚 도롱이", "t": "매 턴 처음 근접 공격을 받으면 공격자를 1칸 밀어낸다", "fx": "briar"},
+	"b_shed": {"s": "b", "r": "u", "name": "허물옷", "base": "뱀가죽 옷", "t": "전투 중 처음 요괴와 몸을 바꾸면 내 독과 화상을 상대에게 옮긴다", "fx": "shed"},
+	"b_cinder": {"s": "b", "r": "u", "name": "재가사", "base": "관음원 승복", "t": "전투 중 처음 화상을 입으면 화상을 모두 지우고 보호막 4", "fx": "cinder"},
+
+	"g_pin": {"s": "g", "r": "m", "a": "결박의", "t": "기절해 있던 적에게 직접 공격 시 출혈 +2", "fx": "pin"},
+	"g_far_push": {"s": "g", "r": "m", "a": "힘센", "t": "적을 한 번에 3칸 이상 밀면 추가 피해 1", "fx": "far_push"},
+	"g_back_cut": {"s": "g", "r": "m", "a": "암습의", "t": "뒷치기에 출혈 +1", "fx": "back_cut"},
+	"g_frail_hit": {"s": "g", "r": "r", "t": "취약한 적에게 직접 피해 +1", "fx": "frail_hit"},
+	"g_drag_cut": {"s": "g", "r": "r", "t": "적을 끌어오면 출혈 +2", "fx": "drag_cut"},
+	"g_guard_hit": {"s": "g", "r": "r", "t": "보호막이 있을 때 직접 피해 +1", "fx": "guard_hit"},
+	"g_hook": {"s": "g", "r": "u", "name": "낚아채는 손", "base": "가죽 장갑", "t": "이리오너라로 앞까지 당긴 적을 등 뒤 빈칸으로 넘긴다", "fx": "hook"},
+	"g_claw": {"s": "g", "r": "u", "name": "늑대발톱", "base": "늑대 가죽 장갑", "t": "요괴끼리 부딪히게 하면 양쪽 모두 출혈 +1", "fx": "claw"},
+	"g_brand": {"s": "g", "r": "u", "name": "화인권갑", "base": "권갑", "t": "화상 중인 적을 찌르면 맞은 자리에 2턴 불바닥", "fx": "brand"},
+
+	"s_kill_move": {"s": "s", "r": "m", "a": "추격의", "t": "적을 쓰러뜨리면 다음 턴 이동 +1", "fx": "kill_move"},
+	"s_still": {"s": "s", "r": "m", "a": "굳건한", "t": "출발 칸에서 직접 공격하면 피해 +1", "fx": "still"},
+	"s_wet_move": {"s": "s", "r": "m", "a": "물결의", "t": "젖어 있을 때 이동 +1", "fx": "wet_move"},
+	"s_first_step": {"s": "s", "r": "r", "t": "첫 턴에 3칸 이상 떨어진 곳에서 직접 공격하면 피해 +2", "fx": "first_step"},
+	"s_lone_move": {"s": "s", "r": "r", "t": "혼자 남은 요괴를 상대할 때 이동 +1", "fx": "lone_move"},
+	"s_stun_move": {"s": "s", "r": "r", "t": "한 행동으로 적을 기절시키면 다음 턴 이동 +2", "fx": "stun_move"},
+	"s_cloud_step": {"s": "s", "r": "u", "name": "구름밟이", "base": "구름신", "t": "분신 옆에서 턴을 시작하면 그 턴 이동 +2", "fx": "cloud_step"},
+	"s_tiger": {"s": "s", "r": "u", "name": "범걸음", "base": "호랑이 가죽신", "t": "출발 칸에서 직선 3칸 이상 떨어져 찌르면 2칸 더 민다", "fx": "tiger"},
+	"s_lotus": {"s": "s", "r": "u", "name": "연화신", "base": "비단신", "t": "불바닥에서 턴을 시작하면 체력 2 회복", "fx": "lotus"},
+
+	"a_shock_heal": {"s": "a", "r": "m", "a": "뇌광의", "t": "감전된 적을 직접 타격하면 체력 1 회복", "fx": "shock_heal"},
+	"a_clone_guard": {"s": "a", "r": "m", "a": "수호의", "t": "분신이 사라지면 보호막 1", "fx": "clone_guard"},
+	"a_wait_heal": {"s": "a", "r": "m", "a": "양생의", "t": "전투 중 처음 대기하면 체력 2 회복", "fx": "wait_heal"},
+	"a_ember_out": {"s": "a", "r": "r", "t": "불바닥이 꺼질 때 인접한 요괴에게 화상 +1", "fx": "ember_out"},
+	"a_pair_heal": {"s": "a", "r": "r", "t": "요괴끼리 부딪히게 하면 체력 1 회복", "fx": "pair_heal"},
+	"a_round_guard": {"s": "a", "r": "r", "t": "짝수 턴 시작 시 보호막 2", "fx": "round_guard"},
+	"a_echo": {"s": "a", "r": "u", "name": "메아리 방울", "base": "청동 방울", "t": "전투 중 첫 요괴 간 충돌 때 충돌 칸에 인접한 다른 적도 1턴 기절", "fx": "echo"},
+	"a_flask": {"s": "a", "r": "u", "name": "불씨병", "base": "호리병", "t": "불바닥에서 걸어 나온 턴에 찌르면 맞은 자리에 2턴 불바닥", "fx": "flask"},
+	"a_jade": {"s": "a", "r": "u", "name": "환생옥", "base": "옥패", "t": "전투 중 처음 두 요괴 이상을 한 행동에 쓰러뜨리면 체력 5 회복", "fx": "jade"},
 }
 
 ## 소모품(필드의 주머니 창에서만, 고른 동료 하나에게 쓴다). 부적은 그 동료에게 붙어 그가 나서는 다음 전투 하나 동안
@@ -110,10 +173,21 @@ const CHARMS := ["geumgang", "cheolgap", "chukji"]
 static func make(rng: RandomNumberGenerator, rar: String, slot := "", ch := "wukong") -> Dictionary:
 	var s: String = slot if slot != "" else String(SLOTS[rng.randi_range(0, SLOTS.size() - 1)])
 	var pool := []
+	var uniques := []
 	for k in AFX:
 		var a: Dictionary = AFX[k]
-		if a.s == s and _for(a, ch) and (rar == "r" or a.r == "m"):
+		if a.s != s or not _for(a, ch):
+			continue
+		if a.r == "u":
+			uniques.append(k)
+		elif a.r == "m" or rar == "r":
 			pool.append(k)
+	if rar == "u":
+		var key: String = uniques[rng.randi_range(0, uniques.size() - 1)]
+		var item: Dictionary = AFX[key]
+		var extra: String = pool[rng.randi_range(0, pool.size() - 1)]
+		return {"s": s, "rar": rar, "ch": ch if s == "w" else "", "base": item.base,
+			"name": item.name, "lines": [key, extra]}
 	var lines := []
 	var want := 2 if rar == "r" else 1
 	while lines.size() < want and not pool.is_empty():
@@ -165,6 +239,8 @@ static func _clash(a: String, b: String) -> bool:
 
 ## 같은 장비로 본다: 칸이 같고 효과 줄이 같다(이름 바탕·줄 차례가 달라도)
 static func same(a: Dictionary, b: Dictionary) -> bool:
+	if a.get("rar") == "u" and b.get("rar") == "u":
+		return a.name == b.name
 	if a.s != b.s or a.lines.size() != b.lines.size():
 		return false
 	return a.lines.all(func(l): return b.lines.has(l))
@@ -183,20 +259,28 @@ static func distinct(rng: RandomNumberGenerator, rars: Array) -> Array:
 	return out
 
 
+## 고유와 희귀 확률은 서로 독립된 구간으로, 나머지는 일반이다.
+static func _grade(rng: RandomNumberGenerator, unique: int, rare: int) -> String:
+	var roll := rng.randf() * 100.0
+	if roll < unique:
+		return "u"
+	return "r" if roll < unique + rare else "m"
+
+
 ## 붉은 궤짝: 셋 중 하나를 고른다. 등급은 한 번만 굴려 셋이 같다
 static func chest_opts(rng: RandomNumberGenerator) -> Array:
-	var rar := "r" if rng.randf() * 100.0 < BOX_RARE else "m"
+	var rar := _grade(rng, BOX_UNIQUE, BOX_RARE)
 	return distinct(rng, [rar, rar, rar])
 
 
 ## 무리를 물리친 뒤 떨어지는 장비({}면 없음). 정예는 꼭, 절반은 희귀. 요기가 짙을수록 희귀가 잘 나온다
 static func drop(rng: RandomNumberGenerator, stage: int, elite: bool) -> Dictionary:
 	if elite:
-		return make(rng, "r" if rng.randf() * 100.0 < ELITE_RARE else "m")
+		return make(rng, _grade(rng, ELITE_UNIQUE, ELITE_RARE))
 	if rng.randf() * 100.0 >= DROP:
 		return {}
 	var rare := DROP_RARE + RARE_YOGI * (maxi(1, stage) - 1)
-	return make(rng, "r" if rng.randf() * 100.0 < rare else "m")
+	return make(rng, _grade(rng, DROP_UNIQUE, rare))
 
 
 ## 떠돌이 상인의 물건(희귀 2~4, 나머지 일반, 섞어서)
@@ -237,7 +321,7 @@ static func lines_of(it: Dictionary) -> Array:
 	return it.lines.map(func(l): return String(AFX[l].t))
 
 
-## 줄마다 등급(lines_of와 같은 순서): "m" 일반 줄 · "r" 희귀 전용 줄. 글 색을 가른다
+## 줄마다 등급(lines_of와 같은 순서): "m" 일반 줄 · "r" 희귀 전용 줄 · "u" 고유 줄. 글 색을 가른다
 static func line_rars(it: Dictionary) -> Array:
 	return it.lines.map(func(l): return String(AFX[l].r))
 

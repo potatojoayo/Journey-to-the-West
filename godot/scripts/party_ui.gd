@@ -1276,7 +1276,7 @@ func _item_icon(at: Vector2, k: String, s: float, dim := false, rar := "", ring_
 
 ## 희귀도 색(희귀 금빛 7 · 일반 크림 4): 이름 글자·테두리·띠 막대
 static func rar_slot(rar: String) -> int:
-	return 7 if rar == "r" else 4
+	return 3 if rar == "u" else (7 if rar == "r" else 4)
 
 
 ## 흐린 효과 줄(지금 낀 장비 · 견주는 쪽) 색: 등급 색을 어둡게
@@ -1667,7 +1667,7 @@ func _card(it: Dictionary, at: Vector2, w: float, font: Font, bold: Font) -> flo
 	for l in wrap_text(bold, it.name, 14, w):
 		text(self, bold, Vector2(at.x, y), l, 14, _rar_col(it))
 		y += 18
-	text(self, font, Vector2(at.x, y), "%s · %s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)], 9, room.pcol(7) if it.rar == "r" else dim)
+	text(self, font, Vector2(at.x, y), "%s · %s · %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s], Items.who(it)], 9, _rar_col(it) if it.rar != "m" else dim)
 	y += 20
 	var ls := Items.lines_of(it)
 	var rs := Items.line_rars(it)
@@ -1947,7 +1947,7 @@ func _draw_gain() -> void:
 	var item: Dictionary = gains[0]
 	var coin := item.has("coin")
 	var gold: bool = coin or item.get("rar") == "r"
-	var accent_slot := 7 if gold else 2
+	var accent_slot := 7 if gold else (3 if item.get("rar") == "u" else 2)
 	var title := ""
 	var sub := ""
 	var key := ""
@@ -1988,7 +1988,7 @@ func _draw_gain() -> void:
 	_reward_icon(body + Vector2(40, 34 + extra / 2.0), key, item.get("rar", ""), room.pcol(accent_slot))
 	var y := body.y + 30
 	for line in names:
-		text(self, font, Vector2(body.x + GAIN_NAME_X, y), line, 20, room.pcol(7 if gold else 4))
+		text(self, font, Vector2(body.x + GAIN_NAME_X, y), line, 20, room.pcol(7 if gold else rar_slot(item.get("rar", "m"))))
 		y += 24
 	text(self, font, Vector2(body.x + GAIN_NAME_X, y - 5), sub, 10, FightView.head_col(room))
 	_reward_effects(Vector2(body.x + 30, y + 23), effects, colors)
@@ -2144,7 +2144,7 @@ func _draw_pick() -> void:
 	var height := effect_y + line_n * 15 + 32
 	var capacity := "장비 %d/%d" % [room.bag.size(), Items.BAG_N]
 	var forging: bool = picks[0].source == "forge"
-	var body := _reward_panel(width, height + 24, "" if forging else capacity, 7 if forging or opts[0].rar == "r" else 2)
+	var body := _reward_panel(width, height + 24, "" if forging else capacity, 7 if forging else (2 if opts[0].rar == "m" else rar_slot(opts[0].rar)))
 	_pick_cards.clear()
 	for i in opts.size():
 		var r := Rect2(body + Vector2((width - cards_w) / 2 + i * (PICK_W + PICK_GAP), 12), Vector2(PICK_W, height))
@@ -2159,7 +2159,7 @@ func _draw_pick() -> void:
 		elif i > 0 and _pick_start + i - 1 != sel:
 			draw_rect(Rect2(r.position.x - PICK_GAP / 2, r.position.y + 10, 1, height - 20), room.pcol(1))
 
-		var accent: Color = room.pcol(7 if it.rar == "r" else 2)
+		var accent: Color = room.pcol(2 if it.rar == "m" else rar_slot(it.rar))
 		_reward_icon(Vector2(cx, r.position.y + 37), gear_key(it), it.rar, accent)
 		var y := r.position.y + 88 + (name_n - names[i].size()) * 12
 		for title in names[i]:
@@ -2539,7 +2539,7 @@ func _draw_shop() -> void:
 			_bracket(r, FightView.cursor_col(room))
 			cur_it = it
 		_item_icon(Vector2(lx, y + 4), gear_key(it), 2, false, it.rar)
-		text(self, bold if it.rar == "r" else font, Vector2(lx + 20, y + 15), it.name, 10, _rar_col(it))
+		text(self, bold if it.rar != "m" else font, Vector2(lx + 20, y + 15), it.name, 10, _rar_col(it))
 		var pr := Items.price(it) if row[0] == "buy" else Items.sell_price(it)
 		text(self, bold, Vector2(L.end.x - 12, y + 15), "%s%d" % ["" if row[0] == "buy" else "+", pr], 10, room.pcol(6) if row[0] == "buy" and room.coins < pr else room.pcol(7), 2)
 	_scroll_marks(L.get_center().x, top, shop_scroll, int(lay.end))   # 가려진 줄이 있으면 위·아래에 작은 세모

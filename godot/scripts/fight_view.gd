@@ -2158,6 +2158,8 @@ func _refresh() -> void:
 			" · %s 준비" % PartyUI.ABILITY_NAME.get(o.ability, "") if fight.ability_ready(o) else "", st]
 	elif o != null and o.is_clone() and not room.ui_blocking():
 		info.text = "털 분신  체력 %d/%d · 이동 %d · %d턴 남음%s" % [o.hp, o.max_hp, fight.move_of(o), o.life, " · 움직였다" if o.acted else ""]
+	elif fight.stones.has(hover) and not room.ui_blocking():
+		info.text = "돌원숭이 · 아군 차례가 끝나면 사라진다"
 	elif fight.fire.has(hover) and not room.ui_blocking():
 		info.text = "불바닥 %d턴 · 들어오면 화상 +1" % fight.fire[hover].t
 	elif fight.posts.has(hover) and not room.ui_blocking():
@@ -2937,6 +2939,8 @@ class Marks extends Node2D:
 			for k in int(f.fire[c].t):
 				draw_rect(Rect2(o + Vector2(8 + k * 6, 24), Vector2(2, 2)), RoomDesign.ix(7))
 				draw_rect(Rect2(o + Vector2(8 + k * 6, 22), Vector2(2, 2)), RoomDesign.ix(6))
+		for c in f.stones:
+			FightView.pix_pattern(self, Vector2(c) * 32 + Vector2(16, 16), FightView.skill_rows("rock"), 4, true)
 		for c in f.posts:   # 꽂힌 봉: 흙빛 대 + 금빛 끝
 			var o := Vector2(c) * 32
 			draw_rect(Rect2(o + Vector2(14, 6), Vector2(4, 22)), RoomDesign.ix(0))

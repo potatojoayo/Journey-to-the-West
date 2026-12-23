@@ -3395,8 +3395,8 @@ func take_loot(it: Dictionary, at: Vector2i) -> void:
 	else:
 		if fight_view != null:
 			fight_gains.append(it)
-		var rare: bool = it.rar == "r"
-		bubbles.say("lead", [[got_parts(it.name, 7 if rare else 4, rare), PartyUI.gear_key(it), 7 if rare else 4, it.rar]])
+		var grade := PartyUI.rar_slot(it.rar)
+		bubbles.say("lead", [[got_parts(it.name, grade, it.rar != "m"), PartyUI.gear_key(it), grade, it.rar]])
 	_refresh_hud()
 
 
@@ -4188,7 +4188,7 @@ func look_info(c: Vector2i) -> Dictionary:
 	if loot_here().has(c):
 		var it: Dictionary = loot_here()[c]
 		return {"equip": PartyUI.gear_key(it), "title": it.name, "sub": "떨어진 장비 · %s %s" % [Items.RAR_NAME[it.rar], Items.SLOT_NAME[it.s]],
-			"slot": 7 if it.rar == "r" else 4, "lines": Items.lines_of(it) + ["밟으면 줍는다"],
+			"slot": PartyUI.rar_slot(it.rar), "lines": Items.lines_of(it) + ["밟으면 줍는다"],
 			"line_slots": Items.line_rars(it).map(func(r): return PartyUI.rar_slot(r))}
 	if gather_sprites.has(c):
 		var gk: String = gather_at.get(room_pos, "seal")
@@ -4216,6 +4216,9 @@ func look_info(c: Vector2i) -> Dictionary:
 
 ## 땅 이름과 설명(전투에 쓰이는 규칙만)
 func _ground_info(c: Vector2i) -> Dictionary:
+	if fight_view != null and fight_view.fight.stones.has(c):
+		var when := "이번" if fight_view.fight.stones[c] <= fight_view.fight.turn else "다음"
+		return {"title": "돌원숭이", "lines": ["분신이 남긴 바위. %s 아군 차례가 끝나면 사라진다." % when]}
 	if lair != null:
 		return lair.inspect(c)
 	var block := "지나갈 수 없다. 화살·여의봉을 막고, 밀리면 부딪힌다"
@@ -5707,7 +5710,7 @@ class LootArt extends Node2D:
 			hop = roundf(sin(age / 0.2 * PI) * 2.0) * k
 		var bob := k if (not flying and fmod(age, BOB_T) < BOB_T / 2.0) else 0.0
 		var o := Vector2(-3 * k - k / 2.0, -10 * k - bob - hop).round()   # 테두리 아래 끝이 그늘 위에 오게 한 도트 더 띄운다
-		var sk := "mat:" + String(it.mat) if it.has("mat") else String(it.get("s", "b"))
+		var sk := "mat:" + String(it.mat) if it.has("mat") else PartyUI.gear_key(it)
 		if PartyUI.icon_rows(sk).is_empty():
 			sk = "b"
 		var rows: Array = PartyUI.icon_rows(sk)
@@ -5722,7 +5725,7 @@ class LootArt extends Node2D:
 				if row[i] != ".":
 					draw_rect(Rect2(o + Vector2(i, j) * k, Vector2(k, k)), RoomDesign.ix(int(row[i])))
 		if not flying and fmod(age, GLINT_T) < GLINT_ON:   # 반짝
-			var gs := 7 if gold else 4
+			var gs := rs
 			var c := o + Vector2(9, -3) * k   # 테두리 바깥 오른쪽 위
 			draw_rect(Rect2(c, Vector2(k, k)), RoomDesign.ix(gs))
 			for d in [Vector2(-k, 0), Vector2(k, 0), Vector2(0, -k), Vector2(0, k)]:

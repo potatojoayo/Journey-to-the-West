@@ -129,6 +129,7 @@ class Unit:
 	var ability := ""        # 요괴 기술: roll 구르기 · orb 여우 구슬 · pounce 덮치기 · stomp 땅 구르기(FOES)
 	var ab_cd := 0            # 요괴 기술: 0이면 다음 자기 차례에 쓸 수 있다(자기 차례 끝마다 1 준다)
 	var tech := 1             # 기술: 이 유닛이 밀어 부딪히게 한 충돌 피해(요괴는 1)
+	var gear := {}            # 전투 한정 장비 발동 기록과 다음 턴 효과
 	var fx := {}              # 아군: 장비·부적 효과(Items.fx 이름 → 크기)
 	var used_skill := false   # 이 전투에서 스킬(늘어나라 여의봉!)을 썼다
 	var killed := false       # 이 전투에서 요괴를 쓰러뜨렸다
@@ -170,6 +171,7 @@ class Unit:
 		for p in ["id", "ally", "kind", "name", "art", "cell", "hp", "max_hp", "atk", "move", "reach_l", "face", "stun", "hold", "imm", "chase", "cool", "acted", "origin", "elite", "wet", "soak", "def", "feat", "ability", "ab_cd", "tech", "used_skill", "killed", "stunned_one", "lasted",
 				"poison", "venom_turn", "bleed", "burn", "torn", "weak", "frail", "rock", "life", "owner", "extra", "swapped", "shield", "returned_turn", "trick_target", "repeat_swap", "swap_steps"]:
 			u.set(p, get(p))
+		u.gear = gear.duplicate()
 		u.fx = fx.duplicate()
 		u.sk = sk.duplicate()
 		u.pas = pas.duplicate()
@@ -206,6 +208,7 @@ var picked: Array = []        # 이 전투에서 주운 것 [{it, at}] (화면�
 var last_drop := {}           # 마지막으로 쓰러지는 요괴가 떨어뜨릴 것(그 방 첫 승리의 주재료 {mat: id}). 재료는 주머니 칸을 쓰지 않는다
 # 바닥과 판 위의 것(손오공 스킬이 만든다). 라운드가 끝날 때(요괴 차례 뒤) 남은 턴이 1씩 준다
 var fire := {}                # 불바닥: 칸 → {t: 남은 턴}. 들어올 때마다 화상 +FIRE_BURN
+var stones := {}             # 돌원숭이 두건: 칸 → 마지막으로 막는 아군 턴
 var posts := {}               # 꽂힌 여의봉: 칸 → 남은 턴. 바위처럼 이동·화살을 막고 부딪힌다
 var wildfires: Array = []   # 화염산: 다음 아군 턴에 한 번만 번질 불씨
 var winds: Array = []        # 되감는 바람: {at, turn, owner}
@@ -298,11 +301,11 @@ func pick_foes(st: int, chapter_stage := -1) -> Array:
 
 # ---------- 판 ----------
 func stand_ok(p: Vector2i) -> bool:
-	return map.fight_stand(p) and not posts.has(p)
+	return map.fight_stand(p) and not posts.has(p) and not stones.has(p)
 
 
 func shot_blocked(p: Vector2i) -> bool:
-	return map.fight_shot(p) or posts.has(p)
+	return map.fight_shot(p) or posts.has(p) or stones.has(p)
 
 
 ## 물 칸(얕은 물·깊은 물): 불이 붙지 않는다
@@ -357,6 +360,16 @@ func water_status(u: Unit) -> String:
 ## 이번 차례 이동력: 수영은 물 위에서 +1, 독니 일섬은 별도로 -1
 func move_of(u: Unit) -> int:
 	var n := u.move + u.chase - int(u.venom_turn == turn)
+	if u.gear.get("kill_move", -1) == turn:
+		n += 1
+	if u.gear.get("stun_move", -1) == turn:
+		n += 2
+	if u.gear.get("cloud_step", -1) == turn:
+		n += 2
+	if u.wet > 0:
+		n += u.f("wet_move")
+	if u.f("lone_move") and foes().size() == 1:
+		n += 1
 	if u.feat == "swim":
 		n += int(water_at(u.cell))
 	elif u.wet > 0 and u.f("water_walk") == 0:
@@ -522,6 +535,12 @@ func move_to(u: Unit, to: Vector2i) -> bool:
 		return false
 	events.clear()
 	u.face = away(p[p.size() - 2] if p.size() > 1 else u.cell, to)
+	if u.f("flask"):
+		var prev := u.cell
+		for c in p:
+			if fire.has(prev) and not fire.has(c):
+				u.gear.flask = turn
+			prev = c
 	u.cell = to
 	for c in p:
 		_enter(u, c, true)
@@ -651,6 +670,35 @@ func was_stunned(a: Act, t: Unit) -> bool:
 	return a.before.has(t.id) and a.before[t.id][1]
 
 
+## 기본 공격과 기술의 직접 타격에만 적용한다. 추가 피해로 같은 장비가 다시 발동하지 않는다.
+func _gear_hit(a: Act, t: Unit, back: bool) -> int:
+	var u := a.u
+	var bonus := 0
+	if t.weak > 0:
+		bonus += u.f("weak_hit")
+	if t.wet > 0:
+		bonus += u.f("wet_hit")
+	if t.hp == t.max_hp:
+		bonus += u.f("full_hit")
+	if t.hp <= 3:
+		bonus += 2 * u.f("finish")
+	if t.frail > 0:
+		bonus += u.f("frail_hit")
+	if u.shield > 0:
+		bonus += u.f("guard_hit")
+	if u.cell == u.origin:
+		bonus += u.f("still")
+	if turn == 1 and man(u.cell, u.origin) >= 3:
+		bonus += 2 * u.f("first_step")
+	if u.f("shock_heal") and was_stunned(a, t) and t.gear.get("shocked", false):
+		_heal(u, 1)
+	if u.f("pin") and was_stunned(a, t):
+		_bleed(t, 2)
+	if back and u.f("back_cut"):
+		_bleed(t, 1)
+	return bonus
+
+
 ## 모아 둔 피해를 차례로(쓰러진 것은 건너뛴다). 상처를 노린다: 출혈 중인 요괴 +1
 func _flush(a: Act) -> void:
 	var q := a.later
@@ -669,6 +717,8 @@ func _flush(a: Act) -> void:
 				n += a.u.f("vs_burn")
 		if not t.ally and t.bleed > 0 and _wk_pas(a.u, "wound"):
 			n += 1
+		if not p[3] and not t.ally and not a.u.fx.is_empty():
+			n += _gear_hit(a, t, p[2])
 		_hit(t, n, p[2], p[3])
 		var u := a.u
 		if p[2] and u.has_pas("return") and a.id != Skills.SIG and u.cool > 0 and u.returned_turn != turn:
@@ -733,6 +783,13 @@ func _end(a: Act) -> void:
 			else:
 				u.cds[a.id] -= 1
 			events.append({"e": "rush", "u": u.id})
+	if hits >= 3:
+		_heal(u, 2 * u.f("triple_heal"))
+		if u.f("multi_cd"):
+			_hasten(u)
+	if kills >= 2 and u.f("jade") and not u.gear.has("jade"):
+		u.gear.jade = true
+		_heal(u, 5)
 	if hits >= 2 and u.has_pas("momentum"):   # 기세: 둘이면 체력 기술+1, 하나 더 맞힐 때마다 +1
 		_heal(u, _tech_of(u) + hits - 1)
 	if (a.id == "pull" and u.up("pull", 3) == "B") or (a.id == "swap" and u.up("swap", 3) == "A"):
@@ -796,6 +853,10 @@ func poke(u: Unit, t: Unit) -> bool:
 	var n := 1
 	var pd := d
 	if not u.is_clone():
+		if u.f("tiger") and man(u.cell, u.origin) >= 3 and (u.cell.x == u.origin.x or u.cell.y == u.origin.y):
+			n += 2
+		if not t.ally and ((u.f("brand") and t.burn > 0) or u.gear.get("flask", -1) == turn):
+			_set_fire(t.cell, 2)
 		n += u.f("push_stun") if stun0 else 0
 		if u.has_pas("hardpoke"):
 			n += 1
@@ -845,6 +906,12 @@ func stretch(u: Unit, d: Vector2i) -> bool:
 	if t != null:
 		var n := L + 1 - man(u.cell, t.cell)
 		var bonus := u.f("stretch_dmg") + (4 if u.up(Skills.SIG, 2) == "B" and was_stunned(a, t) else 0)
+		if u.f("fork"):
+			var side := Vector2i(-d.y, d.x)
+			for cell in [t.cell + side, t.cell - side]:
+				var other := unit_at(cell)
+				if other != null and not other.ally:
+					_hit(other, 1, false)
 		_strike(a, t, STRETCH_DMG, bonus)
 		a.keep[t.id] = true
 		if u.up(Skills.SIG, 3) == "A":
@@ -1583,6 +1650,8 @@ func _do_pull(a: Act, e: Unit) -> void:
 	_stun(front, a.stun_n)
 	if u.up("pull", 1) == "B":
 		a.frail[front.id] = FRAIL_T
+	if u.f("hook") and front.cell != from and free_at(u.cell - d):
+		_place(front, u.cell - d)
 	if u.up("pull", 2) == "A":   # 빼앗은 기운: 체력을 기술만큼
 		_heal(u, _tech_of(u))
 
@@ -1670,6 +1739,13 @@ func _do_swap(a: Act, o: Unit) -> void:
 	u.cell = dest
 	o.cell = start
 	events.append({"e":"swap", "u":u.id, "o":o.id, "from":start, "to":dest, "drop":drop})
+	if not o.ally and u.f("shed") and not u.gear.has("shed"):
+		u.gear.shed = true
+		if u.poison > 0:
+			_poison(o, u.poison)
+		_burn(o, u.burn)
+		u.poison = 0
+		u.burn = 0
 	_enter(o, start, false)
 	_enter(u, dest, false)
 	_pick_at(u, [dest])
@@ -2161,17 +2237,75 @@ func _after_hit(u: Unit, before: Dictionary) -> void:
 		elif e.alive() and e.stunned() and not b[1]:
 			stuns.append(e)
 	if kills > 0:
+		if u.f("kill_move"):
+			u.gear.kill_move = turn + 1
+		_guard(u, 2 * u.f("kill_guard"))
 		if not u.killed and u.f("kill_cd") > 0 and u.cool > 0:
 			u.cool = maxi(0, u.cool - u.f("kill_cd"))
 		u.killed = true
 		if u.f("kill") > 0:   # 쓰러뜨린 수를 세어 한 번에: 하나면 체력 기술, 하나 더마다 +1
 			_heal(u, _tech_of(u) + kills * u.f("kill") - 1)
 	if not stuns.is_empty():
+		if u.f("stun_move"):
+			u.gear.stun_move = turn + 1
+		_guard(u, u.f("stun_guard"))
 		if not u.stunned_one and u.f("deep") > 0:
 			stuns[0].stun += u.f("deep")
 		u.stunned_one = true
 		if stuns.size() >= 2 and u.f("two_stun") > 0:   # 체력 기술+1(줄의 2가 기술+1)
 			_heal(u, _tech_of(u) + u.f("two_stun") - 1)
+
+
+func _guard(u: Unit, amount: int) -> void:
+	if amount > 0 and u.alive():
+		u.shield += amount
+		events.append({"e":"shield", "u":u.id, "n":amount})
+
+
+## 동률이면 고유 기술, 그 뒤에는 먼저 사용한 기술을 우선한다.
+func _hasten(u: Unit) -> void:
+	var best := Skills.SIG
+	var left := u.cool
+	for id in u.cds:
+		if u.cds[id] > left:
+			left = u.cds[id]
+			best = id
+	if left <= 0:
+		return
+	if best == Skills.SIG:
+		u.cool -= 1
+	else:
+		u.cds[best] -= 1
+
+
+func _gear_turn(u: Unit) -> void:
+	if u.hp * 2 <= u.max_hp:
+		_guard(u, 2 * u.f("low_guard"))
+	if turn % 2 == 0:
+		_guard(u, 2 * u.f("round_guard"))
+	if fire.has(u.cell) and u.f("lotus"):
+		_heal(u, 2)
+	if u.f("cloud_step") and allies().any(func(k): return k.owner == u.id and k.is_clone() and man(k.cell, u.cell) == 1):
+		u.gear.cloud_step = turn
+
+
+func _clone_gone(k: Unit, expired := false) -> void:
+	var u := by_id(k.owner)
+	if u == null or not u.alive():
+		return
+	if u.f("clone_cd"):
+		var cooling := u.cds.keys().filter(func(id): return u.cds[id] > 0)
+		if u.cool > 0:
+			cooling.append(Skills.SIG)
+		if not cooling.is_empty():
+			var skill: String = cooling[rng.randi_range(0, cooling.size() - 1)]
+			if skill == Skills.SIG:
+				u.cool -= 1
+			else:
+				u.cds[skill] -= 1
+	_guard(u, u.f("clone_guard"))
+	if u.f("stone_clone") and free_at(k.cell) and not ground.has(k.cell):
+		stones[k.cell] = turn if expired else turn + 1
 
 
 ## 체력 n 회복(최대 체력까지). 전투 중 스킬·패시브·장비 회복은 n을 기술로 적어 넘긴다(체력 1이면 기술, 2면 기술+1).
@@ -2189,6 +2323,18 @@ func wait(u: Unit) -> bool:
 	if phase != "player" or u.acted:
 		return false
 	events.clear()
+	_guard(u, u.f("wait_guard"))
+	if u.f("wait_push"):
+		u.gear.wait_push = turn + 1
+	if u.f("wait_cd"):
+		_hasten(u)
+	if not u.gear.has("waited"):
+		u.gear.waited = true
+		_heal(u, 2 * u.f("wait_heal"))
+		if u.f("cleanse"):
+			u.poison = 0
+			u.bleed = 0
+			u.burn = 0
 	u.extra = 0
 	_act_done(u)
 	return true
@@ -2230,6 +2376,9 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, a: Act = null, pull := false
 	if a != null and wk:
 		a.shoved[t.id] = true
 	if wk and not t.ally:
+		if not pull and src.gear.get("wait_push", -1) == turn:
+			n += 1
+			src.gear.erase("wait_push")
 		if fire.has(t.cell) and _wk_pas(src, "furnace"):
 			_burn(t, 2, _tech_of(src))
 		if not pull and n < 4 and t.stunned() and _wk_pas(src, "slump") and (a == null or not a.newstun.has(t.id)):
@@ -2283,12 +2432,32 @@ func _push(t: Unit, d: Vector2i, n: int, src: Unit, a: Act = null, pull := false
 		events.append({"e": "sink", "u": t.id, "at": t.cell})
 	for c in path:
 		_enter(t, c, false)
+	if wk and not t.ally and t.cell != start:
+		if pull and src.f("drag_cut"):
+			_bleed(t, 2)
+		elif not pull and src.f("far_push") and cheb(start, t.cell) >= 3:
+			_hit(t, 1, false)
 	if hit_wall or hit_u != null:
 		if a != null:
 			a.bumped[t.id] = true
 			if wk and hit_u != null and not hit_u.ally:
 				a.push_dir[hit_u.id] = d
 		_collision(t, hit_u, src, a, t.cell + d)
+		if hit_wall and wk and not t.ally:
+			if src.f("wall_cut"):
+				_bleed(t, 1)
+			if a != null and a.id == "poke" and src.f("crack"):
+				for e in _neighbors(t.cell):
+					_hit(e, 2, false)
+			if a != null and a.id == Skills.SIG and src.f("rebound") and t.alive():
+				var from := t.cell
+				for i in 2:
+					if not free_at(t.cell - d):
+						break
+					t.cell -= d
+					_enter(t, t.cell, false)
+				if t.cell != from:
+					events.append({"e":"slide", "u":t.id, "from":from, "to":t.cell})
 
 
 func _collision(t: Unit, other: Unit, src: Unit, a: Act, at: Vector2i, slam := false) -> void:
@@ -2302,6 +2471,16 @@ func _collision(t: Unit, other: Unit, src: Unit, a: Act, at: Vector2i, slam := f
 		return
 	_crash(other, src, a)
 	_tangle(a, t, other)
+	if src != null and src.ally and not t.ally and not other.ally:
+		if src.f("claw"):
+			_bleed(t, 1)
+			_bleed(other, 1)
+		_heal(src, src.f("pair_heal"))
+		if src.f("echo") and not src.gear.has("echo"):
+			src.gear.echo = true
+			for e in _neighbors(at):
+				if e != t and e != other:
+					_stun(e)
 	if a != null and a.id == "wind" and a.u.up("wind", 2) == "A" and not t.ally and not other.ally:
 		for e in [t, other]:
 			if not a.rup_done.has(e.id):
@@ -2463,6 +2642,7 @@ func _stun(u: Unit, n := 1, how := "stun") -> void:
 		if u.stunned():
 			return   # 이미 기절해 있으면 늘지 않는다
 		u.stun = n
+		u.gear.shocked = how == "shock"
 	if act != null:
 		act.newstun[u.id] = true
 	events.append({"e": "stun", "u": u.id, "n": n, "how": how})
@@ -2487,6 +2667,11 @@ func _burn(u: Unit, n: int, src_tech := 1, step = null) -> void:
 		events.append({"e": "dry", "u": u.id, "step": step})
 		return
 	n += maxi(0, src_tech - 1)
+	if u.f("cinder") and not u.gear.has("cinder"):
+		u.gear.cinder = true
+		u.burn = 0
+		_guard(u, 4)
+		return
 	u.burn += n
 	events.append({"e": "burn", "u": u.id, "n": n, "step": step, "total": u.burn})
 
@@ -2582,6 +2767,8 @@ func _swim_to(e: Unit) -> Vector2i:
 
 ## 요괴가 쓰러졌다: 지닌 장비를 그 칸에 떨어뜨린다. 마지막 요괴였으면 last_drop(첫 승리 재료)도 그 곁에
 func _drop_loot(t: Unit) -> void:
+	if t.is_clone():
+		_clone_gone(t)
 	if t.kind == "ember":
 		_set_fire(t.cell)
 	if loot_of.has(t.id):
@@ -2650,6 +2837,9 @@ func end_player_turn() -> void:
 		return
 	events.clear()
 	phase = "foe"
+	for c in stones.keys():
+		if stones[c] <= turn:
+			stones.erase(c)
 	for e in units.duplicate():
 		if e.ally or not e.alive():
 			continue
@@ -2674,6 +2864,7 @@ func end_player_turn() -> void:
 			continue
 		if e.hold > 0:
 			e.hold = 0
+			e.gear.erase("shocked")
 			events.append({"e": "wake", "u": e.id})
 		if e.soak:   # 깊은 물: 행동 없이 한 칸만(물 밖 땅 쪽, 아군에게 가까운 칸)
 			var to := _swim_to(e)
@@ -2708,8 +2899,14 @@ func end_player_turn() -> void:
 		if struck and not tg.is_clone() and tg.ally:   # 바위 둔갑(멀리서 쏜 것도) · 동두철액(붙어서 친 것만)
 			if tg.rock:
 				_bounce(e, tg, true)
-			elif tg.has_pas("iron") and adj:
-				_bounce(e, tg, false)
+			elif adj:
+				if tg.f("thorn"):
+					_bleed(e, 1)
+				var briar: bool = tg.f("briar") > 0 and tg.gear.get("briar", -1) != turn
+				if briar:
+					tg.gear.briar = turn
+				if tg.has_pas("iron") or briar:
+					_bounce(e, tg, false)
 		_follow_clouds()
 		_wet_tick(e)
 		_debuff_tick(e)
@@ -3069,6 +3266,9 @@ func _round_end() -> void:
 		fire[c].t -= 1
 		if fire[c].t <= 0:
 			fire.erase(c)
+			if hero() != null and hero().f("ember_out"):
+				for e in _neighbors(c):
+					_burn(e, 1)
 			events.append({"e": "fire_out", "at": c})
 	for c in posts.keys():
 		posts[c] -= 1
@@ -3117,6 +3317,7 @@ func _new_round() -> void:
 			a.life -= 1
 			if a.life <= 0:
 				a.hp = 0
+				_clone_gone(a, true)
 				events.append({"e": "vanish", "u": a.id})
 				continue
 		if a.rock:
@@ -3145,6 +3346,9 @@ func _new_round() -> void:
 			a.acted = true   # 기절해서 이번 턴을 쉰다
 			_wet_tick(a)
 			events.append({"e": "skip", "u": a.id})
+	for u in allies():
+		if not u.is_clone():
+			_gear_turn(u)
 	_check_end()
 
 
@@ -3232,7 +3436,9 @@ func est_dmg(e: Unit, a: Unit, x: Vector2i) -> int:
 	if e.feat == "back" and back_of(a.cell, a.face, x):   # 등을 노린다
 		d += BACK
 	if a.ally and not a.is_clone():
-		d -= a.def + (a.f("ranged") if shot else 0)
+		d -= a.def + (a.f("ranged") if shot else a.f("melee_guard"))
+		if a.burn > 0:
+			d -= a.f("burn_armor")
 	return maxi(1, d)
 
 
@@ -3448,10 +3654,12 @@ func prepare_turn_one(h: Unit) -> void:
 	h.swap_steps = -1
 	h.seen = {h.cell: true}
 	fire.clear()
+	stones.clear()
 	posts.clear()
 	wildfires.clear()
 	winds.clear()
-	h.shield = 0
+	h.gear.clear()
+	h.shield = 2 * h.f("open_guard")
 	h.returned_turn = -1
 	clouds.clear()
 	if h.has_pas("onehair") and not foes().is_empty():   # 털 한 가닥: 손오공 상하좌우 빈 칸 중 요괴 무리 쪽에 분신(3레벨 분신 +1이면 둘), 첫 턴부터 움직인다
@@ -3467,12 +3675,16 @@ func prepare_turn_one(h: Unit) -> void:
 		for i in mini(cs.size(), 2 if h.up("hair", 3) == "A" else 1):
 			spawn_clone(h, cs[i], false)
 		events.clear()
-	if h.f("open") > 0 and not foes().is_empty():   # 장비: 전투 시작 때 가장 가까운 요괴 하나 기절
+	_gear_turn(h)
+	if (h.f("open") or h.f("eye")) and not foes().is_empty():   # 장비: 전투 시작 때 가장 가까운 요괴 하나 기절
 		var near: Unit = foes()[0]
 		for o in foes():
 			if man(o.cell, h.cell) < man(near.cell, h.cell):
 				near = o
-		near.stun = 1
+		if h.f("open"):
+			near.stun = 1
+		if h.f("eye"):
+			near.frail = 3
 
 
 func spawn_area(c: Vector2i, room_size: Vector2i, n_units: int) -> Rect2i:
@@ -3528,6 +3740,7 @@ func _shuffled(a: Array) -> Array:
 ## 같은 판을 하나 더 만든다(미리보기: 복사본에서 행동해 보고 결과를 비교한다)
 func clone() -> Fight:
 	var f := Fight.new(map, 0)
+	f.rng.state = rng.state
 	f.turn = turn
 	f.phase = phase
 	f.next_id = next_id
@@ -3539,6 +3752,7 @@ func clone() -> Fight:
 	f.bag_free = bag_free
 	f.picked = picked.duplicate()
 	f.fire = fire.duplicate(true)
+	f.stones = stones.duplicate()
 	f.posts = posts.duplicate()
 	f.wildfires = wildfires.duplicate(true)
 	f.winds = winds.duplicate(true)
