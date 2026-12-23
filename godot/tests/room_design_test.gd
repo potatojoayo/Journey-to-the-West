@@ -766,8 +766,11 @@ func _run() -> void:
 						ok = ok and room.ui.mode == "shop" and room.ui.stock.size() == Items.SHOP_N and room.shops.has(op)
 						room.ui.close()
 					else:
-						ok = ok and not room.bubbles.thought.is_empty() and room.toast_t == 0.0
-						ok = ok and (kind == "cave" or room.bubbles.thought == room.OBJECT_THOUGHT[kind]) and room.room_todo.has(op)
+						ok = ok and room.toast_t == 0.0 and room.room_todo.has(op)
+						if kind == "cave":
+							ok = ok and room.bubbles.thought.is_empty() == (not room._at_gate())
+						else:
+							ok = ok and room.bubbles.thought == room.OBJECT_THOUGHT[kind]
 					room.bubbles.dismiss()
 					room._start_hop(od4)   # 누른 채로는 다시 안 뜬다
 					ok = ok and room.bubbles.thought.is_empty() and room.toast_t == 0.0

@@ -84,7 +84,6 @@ const OBJ_INFO := {
 }
 const OBJECT_THOUGHT := {
 	shrine = "산신각이군. 여기서 좀 쉬어 갈까?",
-	cave = "가운데 문으로 들어가야겠군.",
 	woman = "저 바구니에서 고소한 밥 냄새가 나는데?",
 	earthgod = "길값이 엽전 열다섯 닢? 이 영감이!",
 	woodcutter = "저런, 요괴들이 나무꾼을 묶어 놨잖아!",
@@ -2111,8 +2110,9 @@ func _touch_object(c: Vector2i) -> void:
 		return
 	touched = c
 	var kind: String = obj_cells[c]
-	if kind == "cave" and _at_gate():
-		_gate_hint()
+	if kind == "cave":
+		if _at_gate():
+			_gate_hint()
 		return
 	if kind == "chest":
 		return

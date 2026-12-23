@@ -167,7 +167,7 @@ func _balloon(text: String, action: bool) -> void:
 		draw_rect(Rect2(x+dx, y+2, 2, 20), edge)
 	for dy in [0, 22]:
 		draw_rect(Rect2(x+2, y+dy, w-4, 2), edge)
-	draw_rect(Rect2(x+2, y+2, w-4, 20), ink)
+	draw_rect(Rect2(x+2, y+2, w-4, 20), Color(ink, ink.a * 0.65))
 	for i in 4:
 		draw_rect(Rect2(head.x + side * (23 - i*2) - 1, y+16+i*2, 2, 8-i*2), edge)
 	if action:
