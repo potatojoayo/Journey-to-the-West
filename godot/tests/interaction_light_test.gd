@@ -35,7 +35,11 @@ func run() -> void:
 			room.fow_on = true
 			room.fow_goal[room._cell_fi(c)] = 1.0
 			fx._process(1.0)
-			check(not fx.active.has(c), kind + " 탐색 전 숨김")
+			if kind == "gather":
+				check(fx.active.has(c) and fx.beacon.visible and fx.z_index + fx.beacon.z_index > 5, "탐색 전에도 부재료 별빛은 어둠 위에 표시")
+				check(room.fow_goal[room._cell_fi(c)] == 1.0, "별빛이 지형을 밝히지 않는다")
+			else:
+				check(not fx.active.has(c), kind + " 탐색 전 숨김")
 			room.fow_goal[room._cell_fi(c)] = 0.0
 			room.player_cell = c + Vector2i.DOWN * 5
 			fx._process(1.0)
@@ -55,6 +59,8 @@ func run() -> void:
 			check(fx.active[c].alpha > 0.0 and fx.active[c].alpha < near and fx.active[c].target == 0.0, kind + " 사용 뒤 감쇠")
 			fx._process(1.0)
 			check(not fx.active.has(c), kind + " 사용 뒤 꺼짐")
+			if kind == "gather":
+				check(not fx.beacon.visible, "채집 후 별빛 꺼짐")
 			break
 		check(found, kind + " 배치")
 	var fx = room.interaction_light

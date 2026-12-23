@@ -1,5 +1,5 @@
 extends Node2D
-## 상호작용할 수 있는 물건에만 더하기 합성으로 빛을 얹는다. 탐색 어둠(z 5) 아래.
+## 상호작용할 수 있는 물건에만 더하기 합성으로 빛을 얹는다. 부재료의 별빛만 탐색 어둠(z 5) 위로 올린다.
 const Lair := preload("res://scripts/lair.gd")
 const COLORS := {
 	"chest": Color("ffbf42"), "box": Color("ffeac2"), "gather": Color("c699ff"),
@@ -8,6 +8,7 @@ const COLORS := {
 var room
 var tex: Texture2D
 var active := {}
+var beacon := Node2D.new()
 var elapsed := 0.0
 var inside := false
 const BURST_T := 0.62
@@ -31,15 +32,22 @@ func _init(r) -> void:
 	material = blend
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	z_index = 4
+	beacon.z_index = 2  # 부모 4 + 2 = 석등 빛무리와 같은 6
+	beacon.hide()
+	beacon.material = blend
+	beacon.draw.connect(_draw_beacon)
+	add_child(beacon)
 
 func _process(delta: float) -> void:
 	elapsed += delta
 	var cave = room.lair
 	if inside != (cave != null):
 		inside = cave != null
+		beacon.hide()
 		active.clear()
 		queue_redraw()
 	if room.fight_view != null or room.starting_fight or (inside and (cave.fighting or not cave.cleared)):
+		beacon.hide()
 		if not active.is_empty():
 			active.clear()
 			queue_redraw()
@@ -71,15 +79,21 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if active.is_empty():
 		return
+	var glowing := false
 	for c in active.keys():
 		var fx: Dictionary = active[c]
 		fx.alpha = move_toward(fx.alpha, fx.target, delta * 3.6)
 		if fx.alpha <= 0.0 and fx.target == 0.0:
 			active.erase(c)
+		elif fx.kind == "gather":
+			glowing = true
+	beacon.visible = glowing
+	if glowing:
+		beacon.queue_redraw()
 	queue_redraw()
 
 func _mark(c: Vector2i, kind: String) -> void:
-	if not inside and room.fow_on and not room.fow_goal.is_empty() and room.fow_goal[room._cell_fi(c)] > 0.5:
+	if kind != "gather" and not inside and room.fow_on and not room.fow_goal.is_empty() and room.fow_goal[room._cell_fi(c)] > 0.5:
 		return
 	var dist := Vector2(room.player_cell).distance_to(Vector2(c))
 	var focus: bool = room.player_cell == c if kind == "exit" else room.player_cell + room.DIRS[room.facing] == c
@@ -89,9 +103,28 @@ func _mark(c: Vector2i, kind: String) -> void:
 		active[c] = {"kind":kind, "alpha":0.0, "target":0.0}
 	active[c].target = 1.22 if focus else intensity
 
-func _light(pos: Vector2, radius: Vector2, color: Color, alpha: float) -> void:
+func _light(pos: Vector2, radius: Vector2, color: Color, alpha: float, layer: Node2D = self) -> void:
 	if alpha > 0.005:
-		draw_texture_rect(tex, Rect2(pos - radius, radius * 2.0), false, Color(color, alpha))
+		layer.draw_texture_rect(tex, Rect2(pos - radius, radius * 2.0), false, Color(color, alpha))
+
+## 안개는 그대로 두고 보랏빛 무리와 별만 비친다. 가까워지면 아래쪽 입자와 채집물이 드러난다.
+func _draw_beacon() -> void:
+	for c in active:
+		var fx: Dictionary = active[c]
+		if fx.kind != "gather":
+			continue
+		var t := elapsed + fposmod(c.x * 2.37 + c.y * 4.71, TAU)
+		var pulse := 0.5 + 0.5 * sin(t * 3.4)
+		var a: float = fx.alpha * (0.86 + 0.14 * pulse)
+		var p: Vector2 = room.foot(c) - Vector2(0, 16)
+		var star := p - Vector2(0, 20 + 2 * sin(t * 2.1))
+		var tint: Color = COLORS.gather
+		var fog: float = room.fow_now[room._cell_fi(c)] if room.fow_on and not room.fow_now.is_empty() else 0.0
+		_light(p, Vector2.ONE * 76, tint, a * fog * 0.23, beacon)
+		_light(p, Vector2(26, 34), tint, a * fog * 0.30, beacon)
+		_light(star, Vector2.ONE * (17 + pulse * 5), tint, a * 0.92, beacon)
+		_light(star, Vector2(10 + pulse * 5, 2), Color.WHITE, a * 1.65, beacon)
+		_light(star, Vector2(2, 13 + pulse * 6), Color.WHITE, a * 1.65, beacon)
 
 func _draw() -> void:
 	if burst_time < BURST_T and room.fight_view == null:
@@ -103,6 +136,8 @@ func _draw() -> void:
 		var seed_ := fposmod(c.x * 2.37 + c.y * 4.71, TAU)
 		var t := elapsed + seed_
 		var a: float = fx.alpha * (0.91 + 0.09 * sin(t * 2.4))
+		if kind == "gather":
+			a *= 0.62  # 가까이에서는 별빛 아래 재료의 도트가 뭉개지지 않게 한다.
 		var p: Vector2 = room.foot(c) - Vector2(0, 11)
 		if kind == "exit":
 			_light(p, Vector2(30, 8), tint, 1.05 * a)
@@ -115,14 +150,8 @@ func _draw() -> void:
 			a *= 1.0 + 0.13 * sin(t * 12) + 0.06 * sin(t * 23)
 		_light(p, Vector2.ONE * (26 if small else 39), tint, a * (0.24 if small else 0.32))
 		if kind == "gather":
-			# 풀숲 위에 떠 있는 별빛은 반짝임 사이에도 사라지지 않는다.
-			var pulse := 0.5 + 0.5 * sin(t * 3.4)
-			var star := p - Vector2(0, 25 + 2 * sin(t * 2.1))
 			_light(p + Vector2(0, 8), Vector2(24, 6), tint, a * 0.72)
 			_light(p - Vector2(0, 11), Vector2(10, 32), tint, a * 0.42)
-			_light(star, Vector2.ONE * (13 + pulse * 5), tint, a * 0.95)
-			_light(star, Vector2(7 + pulse * 5, 1.8), Color.WHITE, a * 1.55)
-			_light(star, Vector2(1.8, 10 + pulse * 6), Color.WHITE, a * 1.55)
 		elif kind == "chest" or small:
 			_light(p + Vector2(0, 2), Vector2(13 if small else 19, 4), tint, a * (0.36 if small else 0.58))
 		elif hot or kind == "spring":
