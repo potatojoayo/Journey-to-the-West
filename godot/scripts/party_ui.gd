@@ -2601,10 +2601,13 @@ static func tr_name(o: Dictionary) -> String:
 	return Skills.DEFS[id].name if Skills.DEFS.has(id) else id
 
 
-func foe_portrait(art: int) -> Texture2D:
-	var key := "foe%d" % art
+func foe_portrait(art: int, elite := false) -> Texture2D:
+	var key := ("elite%d" if elite else "foe%d") % art
 	if not _tex.has(key):
-		_tex[key] = paletted(FightView.FoeArt.sheet(art), Rect2i((art % 8) * 64, 0, 16, 16), room)
+		var portrait := paletted(FightView.FoeArt.sheet(art, elite), Rect2i((art % 8) * 64, 0, 16, 16), room)
+		var img := portrait.get_image()
+		img.resize(64, 64, Image.INTERPOLATE_NEAREST)
+		_tex[key] = ImageTexture.create_from_image(img)
 	return _tex[key]
 
 
@@ -2615,23 +2618,42 @@ func _draw_foe() -> void:
 	var bold := bold_font(font)
 	var u = foe
 	var w := 380.0
-	var h := 230.0 + (40.0 if u.ability != "" else 0.0)
+	var boosted: bool = foe_fight.inspired(u, u.cell)
+	var h := 230.0 + (40.0 if u.ability != "" else 0.0) + (34.0 if u.elite or boosted else 0.0)
 	var o := ((_vs() - Vector2(w, h)) / 2.0).round()
 	var dim: Color = room.pcol(4).darkened(0.4)
 	_box(Rect2(o, Vector2(w, h)))
 	var pr := Rect2(o + Vector2(14, 14), Vector2(64, 64))
 	FightView.frame_round(self, pr, FightView.line_col(room, true), 1.0)
-	draw_texture_rect(foe_portrait(u.art), pr, false)
+	draw_texture_rect(foe_portrait(u.art, u.elite), pr, false)
 	var x := o.x + 92
-	text(self, bold, Vector2(x, o.y + 32), u.name, 15, room.pcol(6) if u.elite else room.pcol(4))
+	text(self, bold, Vector2(x, o.y + 32), u.name, 15, room.pcol(7) if u.elite else room.pcol(4))
 	text(self, font, Vector2(x, o.y + 52), "체력", 9, dim)
 	bar(self, Rect2(x + 30, o.y + 46, 100, 5), float(u.hp) / u.max_hp, room.pcol(6), FightView.slot_col(room))
 	text(self, bold, Vector2(x + 138, o.y + 52), "%d/%d" % [u.hp, u.max_hp], 9, room.pcol(4))
 	var mv: int = foe_fight.move_of(u)
-	text(self, bold, Vector2(x, o.y + 72), "공격 %d%s · 이동 %d · %s" % [u.atk, " · 방어 %d" % u.def if u.def > 0 else "", mv, "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"], 10, room.pcol(4))
+	text(self, bold, Vector2(x, o.y + 72), "공격 %d%s · 이동 %d · %s" % [u.atk + int(boosted), " · 방어 %d" % u.def if u.def > 0 else "", mv, "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"], 10, room.pcol(4))
 	var y := o.y + 100
 	_rule(o.x + 6, o.x + w - 6, y - 8)
-	for l in FOE_DESC.get(u.kind, []):
+	var details: Array = FOE_DESC.get(u.kind, [])
+	var ability_text: String = ABILITY_DESC.get(u.ability, "")
+	if u.elite or boosted:
+		var label := "무리의 기세 · 공격 +1"
+		if u.elite:
+			var data: Dictionary = Fight.ELITES[u.kind]
+			label = "%s · %s" % [data.title, data.desc]
+			match u.kind:
+				"archer":
+					details = ["바로 옆에서도 활을 쏜다. 나무와 바위 뒤로 숨자."]
+				"bearkin":
+					details = [details[0].replace("1칸", "2칸"), details[1]]
+					ability_text = ability_text.replace("1칸", "2칸")
+				"fox":
+					details = details + ["자신이 남긴 잔불에는 화상을 입지 않는다."]
+		for line in wrap_text(bold, label, 10, w - 28):
+			text(self, bold, Vector2(o.x + 14, y + 6), line, 10, room.pcol(7))
+			y += 16
+	for l in details:
 		for wl in wrap_text(font, l, 10, w - 28):
 			text(self, font, Vector2(o.x + 14, y + 6), wl, 10, room.pcol(4))
 			y += 15
@@ -2639,7 +2661,7 @@ func _draw_foe() -> void:
 		var cd: String = "다음 차례에 쓸 수 있다" if foe_fight.ability_ready(u) else "%d차례 쉰 뒤에 쓸 수 있다" % u.ab_cd
 		text(self, bold, Vector2(o.x + 14, y + 8), "기술 %s · %s" % [ABILITY_NAME.get(u.ability, ""), cd], 10, room.pcol(7))
 		y += 15
-		for wl in wrap_text(font, String(ABILITY_DESC.get(u.ability, "")), 10, w - 28):
+		for wl in wrap_text(font, ability_text, 10, w - 28):
 			text(self, font, Vector2(o.x + 14, y + 6), wl, 10, room.pcol(4))
 			y += 15
 	var st := []

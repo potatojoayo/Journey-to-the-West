@@ -1594,7 +1594,7 @@ func _encounters(room) -> void:
 	check("첫 승리 전에 도망치면 승수가 그대로이고 40걸음 뒤 기습이 남는다",
 		[room.chapter_wins, room.shades().is_empty(), room.enc_next - room.room_steps], [3, true, room.ENC_QUIET])
 
-	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 +2 → 3단계 넷), 이기면 할 일 끝, 경험치 ×1.5
+	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 1단계 셋, 보상만 3단계), 이기면 할 일 끝, 경험치 ×1.5
 	room.room_type[room.room_pos] = "elite"
 	room.icon_known.erase(room.room_pos)
 	room.room_todo[room.room_pos] = true
@@ -1603,6 +1603,11 @@ func _encounters(room) -> void:
 	for atlas in [room.room_map, room.full_map]:
 		var crown: Dictionary = atlas.look(room.room_pos)
 		check("정예 첫 조우 즉시 탐색률과 관계없이 금관 표시", [crown.icon, crown.dim, crown.frame], ["elite", false, 4])
+	var leader: Fight.Unit = fv.fight.foes()[0]
+	var detail: Dictionary = room._unit_info(leader, leader.cell)
+	check("정예 살펴보기 특성과 초상", [detail.elite, detail.lines[0].begins_with(Fight.ELITES[leader.kind].title)], [true,true])
+	check("정예는 재진입해도 같고 다음 방과 다름", [room.elite_kind(room.room_pos, 5), room.elite_kind(Vector2i(-500,0), 1) != leader.kind], [leader.kind, true])
+	room.elite_kinds.erase(Vector2i(-500,0))
 	var el := [room.fight_elite, room.fight_stage, fv.fight.foes().size(), fv.fight.foes()[0].name.begins_with("정예"), room.room_met.has(room.room_pos), room.chapter_wins]
 	t = 0.0
 	while fv.busy and t < 5.0:
@@ -1616,7 +1621,7 @@ func _encounters(room) -> void:
 	check("Space로 결과창 닫기", room.ui.mode, "")
 	for i in room.HUNT_WAIT:
 		room._landed()
-	check("정예도 1승. 4번째 승리 보상은 전투 시작 기준, 다음 무리부터 전역 2단계", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1, room.chapter_wins, room.chapter_stage(), room.yogi, room.shades().map(func(s): return s.pack.size())], [true, 3, 4, true, true, 3, false, 68, 4, 2, 1, [4, 4]])
+	check("정예도 1승. 4번째 승리 보상은 전투 시작 기준, 다음 무리부터 전역 2단계", el + [room.room_todo.has(room.room_pos), m["xp"] - xp0 if m["lv"] == lv0 else -1, room.chapter_wins, room.chapter_stage(), room.yogi, room.shades().map(func(s): return s.pack.size())], [true, 3, 3, true, true, 3, false, 68, 4, 2, 1, [4, 4]])
 	for atlas in [room.room_map, room.full_map]:
 		var cleared: Dictionary = atlas.look(room.room_pos)
 		check("정예 처치 뒤 두 지도에 흐린 금관 유지", [cleared.icon, cleared.dim], ["elite", true])

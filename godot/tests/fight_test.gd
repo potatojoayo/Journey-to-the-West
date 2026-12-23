@@ -220,23 +220,23 @@ func _run() -> void:
 	var sizes_ok := true
 	for i in 1000:
 		var n := normal.pick_foes(2)
-		var e := elite.pick_foes(2 + RoomDesign.ELITE_UP, 2)
+		var e := elite.elite_pack(2, "rock")
 		var l := later.pick_foes(4)
-		sizes_ok = sizes_ok and n.size() == 4 and e.size() == 5 and e.count("fox") <= 1
+		sizes_ok = sizes_ok and n.size() == 4 and e.size() == 4 and e.count("fox") <= 1
 		peaks = [maxi(peaks[0], n.count("rock")), maxi(peaks[1], e.count("rock")), maxi(peaks[2], l.count("rock"))]
 	check("요기 2단계 일반·그림자와 정예는 바위 요괴 최대 둘, 4단계는 기존 편성 유지", [sizes_ok, peaks[0], peaks[1], peaks[2] > 2], [true, 2, 2, true])
-	var elite3 := Fight.new(Board.new(), 3)
-	var guard_types := {}
-	var balanced := true
-	for i in 1000:
-		var pack := elite3.pick_foes(3 + RoomDesign.ELITE_UP, 3)
-		balanced = balanced and pack.size() == 5 and pack.count("bearkin") == 1 and pack.count("archer") <= 2
-		balanced = balanced and pack.count("rock") + pack.count("wolfkin") <= 1
-		for kind in pack:
-			guard_types[kind] = true
-	check("요기 3단계 정예: 곰 하나와 호위 넷, 바위와 늑대 요괴 합쳐 최대 하나",
-		[balanced, guard_types.has("rock"), guard_types.has("wolfkin"), elite3.pick_foes(3, 3).size(), elite3.pick_foes(5, 5).size(), elite3.pick_foes(6, 4).size()],
-		[true, true, true, 4, 6, 7])
+	for stage in range(1, 8):
+		var pool := Fight.elite_pool(stage)
+		var pack_ok := true
+		for kind in pool:
+			var pack := elite.elite_pack(stage, kind)
+			pack_ok = pack_ok and pack[0] == kind and pack.count("fox") <= 1
+			pack_ok = pack_ok and pack.size() == [3,4,4,5,6,7,8][stage-1]
+			elite.setup(Fight.make_hero(30, 30, Vector2i(3, 3)), pack, Vector2i(10, 7), true)
+			pack_ok = pack_ok and elite.foes()[0].elite and elite.foes().filter(func(u): return u.elite).size() == 1
+		check("요기 %d단계 정예 한 마리와 호위" % stage, [pack_ok,pool.size()], [true,3 if stage == 1 else (5 if stage == 2 else 6)])
+	_elite_traits()
+	_elite_art()
 	check("요기 5단계: 여섯, 곰 하나 / 폭주 +1", [f.pick_foes(5).size(), f.pick_foes(5)[0], f.pick_foes(7).size()], [6, "bearkin", 8])
 
 	# 깊은 물: 밀리면 부딪히지 않고 빠져 그 칸에 멈추고 젖는다(기절·충돌 없음, 직접 피해는 그대로)
@@ -880,3 +880,76 @@ func _loot_tests() -> void:
 	f._pick_at(f.hero(), [mc])
 	check("첫 승리 재료: 주머니가 가득(남은 칸 0)이어도 줍고, 주머니 칸은 그대로", [f.ground.has(mc), f.picked.size(), f.picked[0].it if f.picked.size() > 0 else {}, f.bag_free], [false, 1, {"mat": "iron"}, 0])
 
+
+func _elite_traits() -> void:
+	var b := Board.new()
+	var f := Fight.new(b, 1)
+	var h := f.add_unit(Fight.make_hero(30, 30, Vector2i(6, 3)))
+	var g := f.add_unit(Fight.make_foe("grunt", Vector2i(3, 2), true))
+	var guard := f.add_unit(Fight.make_foe("grunt", Vector2i(3, 3)))
+	f.prepare_turn_one(h)
+	var boost := f.est_dmg(guard, h, guard.cell)
+	g.stun = 1
+	check("무리의 기세는 기절하면 사라짐", [boost, f.est_dmg(guard, h, guard.cell)], [3, 2])
+	var ar := f.add_unit(Fight.make_foe("archer", Vector2i(1, 3), true))
+	b.block[Vector2i(4,3)] = true
+	check("관통 사격은 벽에 막힘", f.can_hit(ar, ar.cell, h.cell), false)
+	b.block.clear()
+	check("관통 사격은 직선만", [f.can_hit(ar, ar.cell, h.cell), f.can_hit(ar, ar.cell, g.cell)], [true,false])
+	var clone := f.spawn_clone(h, Vector2i(2, 3))
+	f._strike_foe(ar, clone)
+	check("관통 사격은 분신과 앞의 요괴, 뒤의 오공도 피해", [clone.hp, guard.hp, h.hp], [3,1,28])
+	var rock := f.add_unit(Fight.make_foe("rock", Vector2i(5, 3), true))
+	guard.cell = Vector2i(4, 2)
+	var act := f._begin(h, "poke")
+	f._crash(rock, h, act)
+	f._crash(rock, h, act)
+	check("파쇄는 주변 피아에 한 번", [h.hp, guard.hp, rock.stunned()], [27,0,true])
+	var second := Fight.Act.new()
+	second.u = h
+	f._crash(rock, h, second)
+	check("다음 행동에는 다시 파쇄", h.hp, 26)
+	var fox := f.add_unit(Fight.make_foe("fox", Vector2i(1, 1), true))
+	f._walk_path(fox, [Vector2i(2,1), Vector2i(3,1)])
+	f._round_end()
+	f._enter(fox, Vector2i(1,1), false)
+	check("잔불은 출발점만 두 턴, 본인은 면역", [f.fire.size(), f.fire[Vector2i(1,1)].t, fox.burn], [1,2,0])
+	f._set_fire(Vector2i(1,1))
+	f._enter(fox, Vector2i(1,1), false)
+	check("다른 불은 화상", fox.burn, 1)
+	clone.hp = 0
+	var wolf := f.add_unit(Fight.make_foe("wolfkin", Vector2i(0, 6), true))
+	h.cell = Vector2i(7, 6)
+	h.hp = 16
+	var slow := f.plan_of(wolf)
+	h.hp = 15
+	var fast := f.plan_of(wolf)
+	check("피 냄새 절반 경계", [slow.path.size(),fast.path.size(),fast.target == h], [4,6,true])
+	clone.hp = 5
+	clone.cell = Vector2i(6, 6)
+	check("오공이 다쳐도 멀쩡한 분신은 이동 보너스 없음", [f.move_of(wolf, clone), f.move_of(wolf, h)], [4, 6])
+	var bear := f.add_unit(Fight.make_foe("bearkin", Vector2i(2, 5), true))
+	h.cell = Vector2i(3,5)
+	f._strike_foe(bear,h)
+	check("괴력 후려치기", h.cell, Vector2i(5,5))
+	h.cell = Vector2i(3,5)
+	f._use_ability(bear, {"path":[]})
+	check("괴력 땅 구르기", h.cell, Vector2i(5,5))
+
+
+func _elite_art() -> void:
+	var sheet := FightView.FoeArt.sheet(0, true).get_image()
+	var regular := FightView.FoeArt.sheet(0).get_image()
+	for kind in Fight.ELITES:
+		var id: int = Fight.FOES[kind].art
+		var frames := 0
+		for face in 4:
+			for row in 8:
+				var rect := Rect2i(id * 64 + face * 16, row * 16, 16, 16)
+				var frame := sheet.get_region(rect)
+				if frame.get_used_rect().has_area() and frame.get_data() != regular.get_region(rect).get_data():
+					frames += 1
+		check("정예 %s 전용 4방향 8행" % Fight.FOES[kind].name, frames, 32)
+	var wolf := Rect2i(Fight.FOES.wolfkin.art * 64, 0, 16, 16)
+	var hunting := FightView.FoeArt.sheet(7, true, true).get_image().get_region(wolf)
+	check("피 냄새 발동 시 눈빛 변경", hunting.get_data() != sheet.get_region(wolf).get_data(), true)

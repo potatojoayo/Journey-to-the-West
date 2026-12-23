@@ -198,6 +198,7 @@ var phase := "player"         # player · foe · won · lost
 var events: Array = []        # 화면이 차례로 보여 줄 일: {e: move|face|strike|slide|bump|dmg|stun|skip|wake|die, u: id, …}
 var rng := RandomNumberGenerator.new()
 var next_id := 0
+var foe_shattered := false    # 요괴 행동에는 Act가 없다. 요괴마다 초기화한다.
 # 떨어진 장비: 요괴 하나가 장비를 지니고 있다가(loot_of) 쓰러지면 그 칸(설 수 없으면 가장 가까운 빈 땅)에 떨어뜨린다(ground, 'loot' 일).
 # 아군이 그 칸을 밟거나 지나가면 줍는다(picked, 'pick' 일. 주머니 남은 칸 bag_free만큼). ground는 방이 넘겨준 그 방의 땅 장비와 같은 것이라
 # 전투가 끝나도 안 주운 장비는 그 방에 남는다. 그 방 첫 승리의 주재료({mat: id})도 마지막으로 쓰러진 요괴가 똑같이 떨어뜨린다(last_drop)
@@ -207,7 +208,7 @@ var bag_free := 999           # 주울 수 있는 남은 주머니 칸
 var picked: Array = []        # 이 전투에서 주운 것 [{it, at}] (화면이 차례로 보인다)
 var last_drop := {}           # 마지막으로 쓰러지는 요괴가 떨어뜨릴 것(그 방 첫 승리의 주재료 {mat: id}). 재료는 주머니 칸을 쓰지 않는다
 # 바닥과 판 위의 것(손오공 스킬이 만든다). 라운드가 끝날 때(요괴 차례 뒤) 남은 턴이 1씩 준다
-var fire := {}                # 불바닥: 칸 → {t: 남은 턴}. 들어올 때마다 화상 +FIRE_BURN
+var fire := {}                # 불바닥: 칸 → {t: 남은 턴, owner: 잔불을 남긴 여우 id 또는 -1}
 var inventory := {}          # 실제 전투는 파티와 공유하고 미리보기는 복사한다
 var item_turn := -1
 var item_buffs := {}         # 소모품 ID → 효과가 적용되는 마지막 턴
@@ -245,17 +246,55 @@ static func make_hero(hp: int, max_hp: int, cell: Vector2i) -> Unit:
 	return u
 
 
+const ELITES := {
+	"grunt": {"hp":6, "title":"무리의 기세", "desc":"주변 8칸의 다른 요괴 공격 +1. 기절하면 해제"},
+	"archer": {"hp":4, "title":"관통 사격", "desc":"직선 5칸의 적과 아군을 모두 관통"},
+	"rock": {"hp":6, "title":"파쇄", "desc":"충돌하면 주변 8칸에 피해 1. 행동당 한 번"},
+	"fox": {"hp":4, "title":"잔불", "desc":"걸음을 시작한 칸에 2턴 동안 불을 남김"},
+	"wolfkin": {"hp":6, "title":"피 냄새", "desc":"체력이 절반 이하인 상대를 쫓을 때 이동 +2"},
+	"bearkin": {"hp":9, "title":"괴력", "desc":"후려치기와 땅 구르기로 2칸 밀어냄"},
+}
+
+
+static func elite_pool(stage: int) -> Array:
+	var pool := ["grunt", "archer", "rock"]
+	if stage >= 2:
+		pool.append_array(["fox", "wolfkin"])
+	if stage >= 3:
+		pool.append("bearkin")
+	return pool
+
+
+func elite_pack(stage: int, leader: String) -> Array:
+	var pack := [leader]
+	var count: int = LEVELS[clampi(stage, 1, 5) - 1].count + maxi(0, stage - 5)
+	var guards := ["grunt", "grunt", "grunt", "archer", "archer"]
+	if stage >= 2:
+		guards.append("rock")
+	if stage >= 3:
+		guards.append("wolfkin")
+	if stage >= 4 and leader != "fox":
+		guards.append("fox")
+	while pack.size() < count:
+		if guards.is_empty():
+			guards = ["grunt", "archer"]
+		pack.append(guards.pop_at(rng.randi_range(0, guards.size() - 1)))
+	if not pack.any(func(k): return FOES[k].range == 1):
+		pack[-1] = "grunt"
+	return pack
+
+
 static func make_foe(kind: String, cell: Vector2i, elite := false) -> Unit:
 	var d: Dictionary = FOES[kind]
 	var u := Unit.new()
 	u.kind = kind
 	u.name = ("정예 " if elite else "") + String(d.name)
 	u.art = d.art
-	u.hp = d.hp
-	u.max_hp = d.hp
+	u.hp = ELITES[kind].hp if elite else d.hp
+	u.max_hp = u.hp
 	u.atk = maxi(1, int(d.atk) + CH_ATK) + CH_UP
 	u.move = d.move
-	u.reach_l = d.range
+	u.reach_l = 5 if elite and kind == "archer" else d.range
 	u.def = int(d.get("def", 0))
 	u.feat = String(d.get("feat", ""))
 	u.ability = String(d.get("ability", ""))
@@ -269,12 +308,7 @@ static func make_foe(kind: String, cell: Vector2i, elite := false) -> Unit:
 
 
 ## 요기 단계 st(1부터)의 무리 종류 목록. 근접 요괴가 하나도 없으면 마지막을 졸개로
-func pick_foes(st: int, chapter_stage := -1) -> Array:
-	# 요기 3단계 정예는 5단계 보상을 유지하되 곰 하나와 호위 넷만 배치한다.
-	if chapter_stage == 3 and st == 5:
-		var guard := "rock" if rng.randi_range(0, 1) == 0 else "wolfkin"
-		var escort := _shuffled(["grunt", "grunt", "grunt", "archer", "archer", guard])
-		return ["bearkin"] + escort.slice(0, 4)
+func pick_foes(st: int) -> Array:
 	var L: Dictionary = LEVELS[clampi(st, 1, 5) - 1]
 	var pool: Array = L.pool
 	var n: int = L.count + maxi(0, st - 5)
@@ -290,8 +324,7 @@ func pick_foes(st: int, chapter_stage := -1) -> Array:
 			if fox:
 				out[i] = others[rng.randi_range(0, others.size() - 1)]
 			fox = true
-	# 정예는 편성 단계가 +2여도 화면에 표시된 챕터 요기 기준. 여우 중복 교체까지 끝난 뒤 센다.
-	if (st if chapter_stage < 0 else chapter_stage) == 2:
+	if st == 2:
 		var rocks := 0
 		for i in out.size():
 			if out[i] == "rock":
@@ -363,9 +396,30 @@ func water_status(u: Unit) -> String:
 	return ""
 
 
-## 이번 차례 이동력: 수영은 물 위에서 +1, 독니 일섬은 별도로 -1
-func move_of(u: Unit) -> int:
-	var n := u.move + u.chase - int(u.venom_turn == turn)
+func inspired(u: Unit, at: Vector2i) -> bool:
+	if u.ally or u.elite:
+		return false
+	for e in units:
+		if e.elite and e.kind == "grunt" and e.alive() and not e.stunned() and cheb(at, e.cell) == 1:
+			return true
+	return false
+
+
+func scent(u: Unit, target: Unit = null) -> bool:
+	if not u.elite or u.kind != "wolfkin":
+		return false
+	if target != null:
+		return target.ally and target.alive() and target.hp * 2 <= target.max_hp
+	return allies().any(func(a): return scent(u, a))
+
+
+func signal_trait(u: Unit) -> void:
+	events.append({"e":"elite", "u":u.id, "text":ELITES[u.kind].title})
+
+
+## 피 냄새는 실제 추격 대상을 기준으로 적용한다. 살펴보기에는 가능한 최대 이동을 표시한다.
+func move_of(u: Unit, target: Unit = null) -> int:
+	var n := u.move + (2 if scent(u, target) else 0) + u.chase - int(u.venom_turn == turn)
 	if u.gear.get("kill_move", -1) == turn:
 		n += u.f("kill_move")
 	if u.gear.get("stun_move", -1) == turn:
@@ -2662,10 +2716,18 @@ static func fall_loss(hp: int) -> int:
 ## 부딪힘: 충돌 피해(민 쪽의 기술 + 장비 bump + 충돌 강화)와 기절(혼절시키기면 2턴). 아군이 민 요괴의 피해는 모아 둔다.
 ## 여의봉술로 일으킨 충돌에는 오공과 털 분신이 피해나 기절을 받지 않는다.
 func _crash(v: Unit, src: Unit, a: Act = null, bonus := 0) -> void:
+	var repeated := a.crashed.has(v.id) if a != null else foe_shattered
 	if a != null:
 		if v.ally and a.id in [Skills.SIG, "vault", "swing", "flurry", "pull", "wind", "ride", "flame"]:
 			return
 		a.crashed[v.id] = true
+	if v.elite and v.kind == "rock" and not repeated:
+		if a == null:
+			foe_shattered = true
+		signal_trait(v)
+		for other in units:
+			if other != v and other.alive() and cheb(v.cell, other.cell) == 1:
+				_hit(other, 1, false)
 	var n := bump_of(src) + (a.impact if a != null else 0) + (0 if v.ally else bonus)
 	if a != null and src != null and src.ally and not v.ally:
 		a.later.append([v, n, false, true])
@@ -2875,15 +2937,15 @@ func _enter(u: Unit, c: Vector2i, walk: bool) -> void:
 	if u.feat == "swim" and deep_at(c):
 		u.wet = WET
 		u.burn = 0
-	if fire.has(c) and u.feat != "greed" and u.f("fire_walk") == 0:
+	if fire.has(c) and fire[c].get("owner", -1) != u.id and u.feat != "greed" and u.f("fire_walk") == 0:
 		_burn(u, FIRE_BURN, 1, c)
 
 
 ## 불바닥을 깐다(물·깊은 물·설 수 없는 칸에는 붙지 않는다). 같은 칸이면 남은 턴을 갱신한다
-func _set_fire(c: Vector2i, duration := FIRE_T) -> bool:
+func _set_fire(c: Vector2i, duration := FIRE_T, owner := -1) -> bool:
 	if water_at(c) or ice.has(c) or not map.fight_stand(c):
 		return false
-	fire[c] = {"t": maxi(duration, fire[c].t if fire.has(c) else 0)}
+	fire[c] = {"t": maxi(duration, fire[c].t if fire.has(c) else 0), "owner":owner}
 	events.append({"e": "fire", "at": c})
 	return true
 
@@ -2990,6 +3052,7 @@ func end_player_turn() -> void:
 	for e in units.duplicate():
 		if e.ally or not e.alive():
 			continue
+		foe_shattered = false
 		e.seen = {e.cell: true}
 		if not _dot_tick(e):   # 화상·출혈로 쓰러졌다
 			_check_end()
@@ -3044,16 +3107,7 @@ func end_player_turn() -> void:
 		if e.alive() and e.kind not in BOSSES:
 			_set_chase(e, 0 if struck or not ab.is_empty() else maxi(e.chase, mini(chase_cap(), e.chase + 1)))
 		if struck and not tg.is_clone() and tg.ally:   # 바위 둔갑(멀리서 쏜 것도) · 동두철액(붙어서 친 것만)
-			if tg.rock:
-				_bounce(e, tg, true)
-			elif adj:
-				if tg.f("thorn"):
-					_bleed(e, tg.f("thorn"))
-				var briar: bool = tg.f("briar") > 0 and tg.gear.get("briar", -1) != turn
-				if briar:
-					tg.gear.briar = turn
-				if tg.has_pas("iron") or briar:
-					_bounce(e, tg, false)
+			_retaliate(e, tg, adj)
 		_follow_clouds()
 		_wet_tick(e)
 		_debuff_tick(e)
@@ -3073,6 +3127,13 @@ func end_player_turn() -> void:
 func _walk_path(e: Unit, path: Array) -> void:
 	if path.is_empty():
 		return
+	if e.elite and e.kind == "fox":
+		# 다른 불은 덮지 않는다. 이번 요괴 차례 끝에 즉시 1턴 차감된다.
+		var own: bool = not fire.has(e.cell) or fire[e.cell].get("owner") == e.id
+		if own and _set_fire(e.cell, 3, e.id):
+			signal_trait(e)
+	if scent(e) and path.size() > move_of(e) - 2:
+		signal_trait(e)
 	e.face = away(path[path.size() - 2] if path.size() > 1 else e.cell, path[path.size() - 1])
 	events.append({"e": "move", "u": e.id, "path": [e.cell] + path})
 	e.cell = path[path.size() - 1]
@@ -3204,7 +3265,7 @@ func ability_plan(e: Unit) -> Dictionary:
 					"orb":
 						c = _orb_at(e, k)
 					"pounce":
-						c = _pounce_at(e, k)
+						c = _pounce_at(e, k, m[k].d)
 					"stomp":
 						c = _stomp_at(e, k)
 				if c.is_empty():
@@ -3258,10 +3319,10 @@ func _orb_at(e: Unit, k: Vector2i) -> Dictionary:
 
 
 ## 덮치기: k에 상하좌우로 붙은 아군을 뛰어넘어 그 너머 빈 칸에 내려서서 친다(너머 칸이 설 수 없거나 불바닥이면 못 쓴다)
-func _pounce_at(e: Unit, k: Vector2i) -> Dictionary:
+func _pounce_at(e: Unit, k: Vector2i, distance := 0) -> Dictionary:
 	var best := {}
 	for a in allies():
-		if man(k, a.cell) != 1:
+		if man(k, a.cell) != 1 or distance > move_of(e, a):
 			continue
 		var to: Vector2i = a.cell + (a.cell - k)
 		var o := unit_at(to)
@@ -3273,7 +3334,7 @@ func _pounce_at(e: Unit, k: Vector2i) -> Dictionary:
 	return best
 
 
-## 땅 구르기: k 둘레 8칸의 아군을 모두 k에서 1칸 밀어낸다. 값 = 밀린 아군마다 _shove_val
+## 땅 구르기: k 둘레 8칸의 아군을 모두 k에서 밀어낸다. 값 = 밀린 아군마다 _shove_val
 func _stomp_at(e: Unit, k: Vector2i) -> Dictionary:
 	var hit := []
 	var v := 0.0
@@ -3373,10 +3434,12 @@ func _use_ability(e: Unit, ab: Dictionary) -> Unit:
 		"stomp":
 			_walk_path(e, ab.path)
 			if e.alive():
+				if e.elite:
+					signal_trait(e)
 				events.append({"e": "stomp", "u": e.id, "at": e.cell})
 				for a in allies():
 					if cheb(e.cell, a.cell) == 1:
-						_push(a, a.cell - e.cell, 1, e)
+						_push(a, a.cell - e.cell, 2 if e.elite else 1, e)
 	return null
 
 
@@ -3424,12 +3487,44 @@ func _round_end() -> void:
 			events.append({"e": "post_out", "at": c})
 
 
-## 요괴 e가 아군 t를 친다(피해는 est_dmg). 등을 노린다: 등 뒤에서면 뒷치기로 보인다. 후려치기: 먼저 곰이 바라보는 쪽으로 1칸 밀고(충돌은 그때)
-## 피해. 여우불: 쏘아 맞히면 화상 1, 맞은 칸 불바닥(붙어서 친 것은 아니다)
+func _retaliate(e: Unit, tg: Unit, adj: bool) -> void:
+	if tg.rock:
+		_bounce(e, tg, true)
+	elif adj:
+		if tg.f("thorn"):
+			_bleed(e, tg.f("thorn"))
+		var briar: bool = tg.f("briar") > 0 and tg.gear.get("briar", -1) != turn
+		if briar:
+			tg.gear.briar = turn
+		if tg.has_pas("iron") or briar:
+			_bounce(e, tg, false)
+
+
+## 후려치기는 밀기부터 처리한다. 관통 사격은 사선 끝까지 한 발로 판정한다.
 func _strike_foe(e: Unit, t: Unit) -> void:
 	var f := away(e.cell, t.cell)
 	if f != Vector2i.ZERO:
 		e.face = f
+	if inspired(e, e.cell):
+		events.append({"e":"elite", "u":e.id, "text":"기세 +1"})
+	if e.elite and e.kind == "archer":
+		signal_trait(e)
+		var end := e.cell
+		var victims := []
+		for i in e.reach_l:
+			if not on_board(end + f) or shot_blocked(end + f):
+				break
+			end += f
+			var victim := unit_at(end)
+			if victim != null:
+				victims.append(victim)
+		events.append({"e":"strike", "u":e.id, "t":t.id, "kind":"shoot", "dir":f, "end":end})
+		for victim in victims:
+			_hit(victim, est_dmg(e, victim, e.cell), false)
+			_clone_reaction(e, victim)
+			if victim != t and victim.ally and not victim.is_clone():
+				_retaliate(e, victim, man(e.cell, victim.cell) == 1)
+		return
 	var shot := e.reach_l > 1 and man(e.cell, t.cell) > 1
 	var n := est_dmg(e, t, e.cell)
 	var back := e.feat == "back" and back_of(t.cell, t.face, e.cell)
@@ -3438,13 +3533,19 @@ func _strike_foe(e: Unit, t: Unit) -> void:
 		ev["fx"] = "fire"
 	events.append(ev)
 	if e.feat == "bash" and f != Vector2i.ZERO:
-		_push(t, f, 1, e)
+		if e.elite:
+			signal_trait(e)
+		_push(t, f, 2 if e.elite else 1, e)
 	_hit(t, n, back)
 	if e.kind == "viper" or (e.kind == "white_snake" and not shot):
 		_poison(t, 1)
 	if shot and e.feat == "fire":
 		_burn(t, 1)
 		_set_fire(t.cell)
+	_clone_reaction(e, t)
+
+
+func _clone_reaction(e: Unit, t: Unit) -> void:
 	if t.is_clone():
 		if _owner_up(t, "hair", 1) == "B":   # 가시털: 분신을 친 요괴 출혈 +1(주인 기술)
 			_bleed(e, 1 + _tech_of(by_id(t.owner)) - 1)
@@ -3520,7 +3621,7 @@ func threat(e: Unit) -> Dictionary:
 				var dd := absi(x) + absi(y)
 				if dd == 0 or dd > e.reach_l or out.has(c) or c == e.cell or not stand_ok(c):
 					continue
-				if e.kind in BOSSES:
+				if e.kind in BOSSES or (e.elite and e.kind == "archer"):
 					if can_hit(e, k, c):
 						out[c] = true
 				elif dd == 1 or (not pin and los(k, c)):
@@ -3565,13 +3666,14 @@ func can_hit(e: Unit, from: Vector2i, to: Vector2i) -> bool:
 		return false
 	if d == 1:
 		return true
-	if e.kind in BOSSES:
+	var pierce := e.elite and e.kind == "archer"
+	if e.kind in BOSSES or pierce:
 		var dir := away(from, to)
 		if from + dir * d != to:
 			return false
 		for i in range(1, d):
 			var c := from + dir * i
-			if shot_blocked(c) or (unit_at(c) != null and unit_at(c) != e):
+			if shot_blocked(c) or (not pierce and unit_at(c) != null and unit_at(c) != e):
 				return false
 		return true
 	return not pinned_at(e, from) and los(from, to)
@@ -3581,7 +3683,8 @@ func can_hit(e: Unit, from: Vector2i, to: Vector2i) -> bool:
 ## 아군의 방어와 화살 막는 장비를 뺀다(최소 1)
 func est_dmg(e: Unit, a: Unit, x: Vector2i) -> int:
 	var d := maxi(1, floori(e.atk * 0.75)) if e.weak > 0 else e.atk
-	var shot := e.reach_l > 1 and man(x, a.cell) > 1
+	d += int(inspired(e, x))
+	var shot := e.reach_l > 1 and (man(x, a.cell) > 1 or (e.elite and e.kind == "archer"))
 	if e.reach_l > 1 and not shot and e.kind != "elder":
 		d = maxi(1, d / 2)
 	if e.feat == "back" and back_of(a.cell, a.face, x):   # 등을 노린다
@@ -3595,7 +3698,7 @@ func est_dmg(e: Unit, a: Unit, x: Vector2i) -> int:
 
 func _tile_risk(e: Unit, x: Vector2i) -> float:
 	var r := 0.0
-	if fire.has(x) and x != e.cell and e.feat != "greed":
+	if fire.has(x) and fire[x].get("owner", -1) != e.id and x != e.cell and e.feat != "greed":
 		r += 3.0   # 불바닥에는 서지 않는다(밟으면 화상 1)
 	if e.reach_l > 1 and not pinned_at(e, e.cell):
 		for a in allies():
@@ -3648,7 +3751,7 @@ func plan_of(e: Unit) -> Dictionary:
 	if e.trick_target >= 0:
 		var target := by_id(e.trick_target)
 		if target != null and target.alive() and target != e:
-			var paths := bfs(e, e.cell, move_of(e))
+			var paths := bfs(e, e.cell, move_of(e, target))
 			for c in paths:
 				if (c == e.cell or unit_at(c) == null) and can_hit(e, c, target.cell):
 					return {"path":_path_of(paths, c), "target":target, "tricked":true}
@@ -3660,6 +3763,7 @@ func plan_of(e: Unit) -> Dictionary:
 			if man(a.cell, e.cell) == 1:
 				return {"path":[], "target":a}
 	var mv := move_of(e)
+	var hunt := scent(e)
 	var m := bfs(e, e.cell, 30)
 	var best = null
 	var far = null
@@ -3672,7 +3776,7 @@ func plan_of(e: Unit) -> Dictionary:
 		for a in al:
 			if not can_hit(e, k, a.cell):
 				continue
-			if v.d <= mv:
+			if v.d <= (move_of(e, a) if hunt else mv):
 				if risk < 0.0:
 					risk = _tile_risk(e, k)
 				var sc: float = _attack_val(e, k, a) - risk - float(v.d) * 0.05
@@ -3683,11 +3787,12 @@ func plan_of(e: Unit) -> Dictionary:
 				if best == null or sc > best.sc:
 					best = {"k": k, "a": a, "sc": sc}
 			elif far == null or v.d < far.d:
-				far = {"k": k, "d": v.d}
+				far = {"k": k, "d": v.d, "a":a}
 	if best != null and best.sc >= 0.0:
 		return {"path": _path_of(m, best.k), "target": best.a}
 	if best != null:   # 칠 수는 있지만 위험이 더 크다: 안전한 칸으로 다가가기만
 		var tg: Unit = best.a
+		mv = move_of(e, tg)
 		var bk := e.cell
 		var bd := 1e9
 		for k in m:
@@ -3702,6 +3807,7 @@ func plan_of(e: Unit) -> Dictionary:
 	var seq: Array
 	var stop := 0
 	if far != null:   # 이번 턴엔 못 친다: 다가가되 위험한 칸에서는 멈추지 않는다
+		mv = move_of(e, far.a)
 		seq = [e.cell] + _path_of(m, far.k)
 		var bs := 1e9
 		for i in seq.size():
@@ -3721,6 +3827,7 @@ func plan_of(e: Unit) -> Dictionary:
 		for a in al:
 			if man(e.cell, a.cell) < man(e.cell, tg.cell):
 				tg = a
+		mv = move_of(e, tg)
 		var bk := e.cell
 		var bd := 1e9
 		for k in m:
@@ -3786,7 +3893,7 @@ func setup(h: Unit, kinds: Array, room_size: Vector2i, elite := false) -> Rect2i
 				break
 		if pos == null:
 			continue
-		var u := add_unit(make_foe(kind, pos, elite))
+		var u := add_unit(make_foe(kind, pos, elite and units.size() == 1))
 		u.face = away(u.cell, h.cell)
 		if u.face == Vector2i.ZERO:
 			u.face = Vector2i.DOWN

@@ -197,7 +197,7 @@ class InfoPanel extends Control:
 		draw_rect(square, room.pcol(0))
 		PartyUI.draw_bracket(self, square, accent)
 		if info.has("hp"):
-			var tex: Texture2D = room.ui.foe_portrait(info.foe_art) if info.has("foe_art") else room.ui._portrait("wukong")
+			var tex: Texture2D = room.ui.foe_portrait(info.foe_art, info.get("elite", false)) if info.has("foe_art") else room.ui._portrait("wukong")
 			draw_texture_rect(tex, square.grow(-2), false)
 			return
 		var rows: Array

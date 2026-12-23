@@ -322,10 +322,13 @@ func _intro() -> void:
 	# 굴에서는 전투 직전까지 같은 칸에 있던 요괴를 첫 프레임부터 이어 그린다.
 	var in_lair: bool = room.lair != null and fight.map == room.lair
 	intro_fx.elite = elite
-	intro_fx.title = "정예 요괴가 나타났다!" if elite else "요괴 %d마리가 나타났다!" % foes.size()
+	intro_fx.title = foes[0].name if elite else "요괴 %d마리가 나타났다!" % foes.size()
 	if foes[0].kind in Fight.BOSSES:
 		intro_fx.title = foes[0].name
 	intro_fx.sub = foe_names(foes)
+	if elite:
+		var trait_data: Dictionary = Fight.ELITES[foes[0].kind]
+		intro_fx.sub = "%s · %s" % [trait_data.title, trait_data.desc]
 	if in_lair:
 		for u in foes:
 			_foe_art(u)
@@ -346,7 +349,7 @@ func _intro() -> void:
 	intro_fx.slide = 1.0
 	_itw(intro_fx, "band", 1.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_itw(intro_fx, "slide", 0.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	await _iwait(0.22 + INTRO_HOLD)
+	await _iwait(0.22 + (1.5 if elite else INTRO_HOLD))
 	_itw(intro_fx, "slide", -1.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_itw(intro_fx, "band", 0.0, 0.12).set_delay(0.04)
 	await _iwait(0.16)
@@ -420,6 +423,8 @@ func _foe_art(u: Fight.Unit) -> FoeArt:
 	a.max_hp = u.max_hp
 	a.hp = u.hp
 	a.elite = u.elite
+	a.inspired = fight.inspired(u, u.cell)
+	a.hunting = fight.scent(u)
 	a.cell = u.cell
 	a.facing = DIRS.find(u.face)
 	a.position = room.foot(u.cell)
@@ -827,6 +832,8 @@ func _play(evs: Array) -> void:
 				room.place_player(ev.to)
 				top.motion.emit("puff", _body(u), 0.21, Vector2.ZERO, 3)
 				await _wait(0.12)
+			"elite":
+				word_layer.add(_head(u) + Vector2(0, -14), ev.text, "", 7)
 			"endure":   # 장비 효과로 쓰러질 피해를 체력 1로 버틴다
 				word_layer.add(_head(u) + Vector2(0, -6), "버텼다!", "", 7)
 				await _wait(0.2)
@@ -973,6 +980,8 @@ func _sync() -> void:
 			arts.erase(u.id)
 			a.vanish()
 			continue
+		a.inspired = fight.inspired(u, u.cell)
+		a.hunting = fight.scent(u)
 		a.bleed = u.bleed
 		a.burn = u.burn
 		a.torn = u.torn
@@ -1269,7 +1278,7 @@ func _shoot(a: FoeArt, d: Vector2i, ev: Dictionary) -> void:
 	tw = create_tween()
 	tw.tween_property(a.sprite, "position", Vector2(-d) * 4.0, 0.04)
 	tw.tween_property(a.sprite, "position", Vector2(-d) * 2.0, 0.08)
-	await top.arrow(from, room.foot(t.cell) + Vector2(0, -16 - UP))
+	await top.arrow(from, room.foot(ev.get("end", t.cell)) + Vector2(0, -16 - UP))
 	await _contact(ev)
 	await _wait(0.08)
 	tw = create_tween()
@@ -2207,7 +2216,7 @@ func _refresh() -> void:
 			st += " · 약화 %d(공격력 -25%%)" % o.weak
 		if o.frail > 0:
 			st += " · 취약 %d(받는 피해 +25%%)" % o.frail
-		info.text = "%s  체력 %d/%d · 공격 %d%s · 이동 %d%s%s%s" % [o.name, o.hp, o.max_hp, o.atk, " · 방어 %d" % o.def if o.def > 0 else "", fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "",
+		info.text = "%s  체력 %d/%d · 공격 %d%s · 이동 %d%s%s%s" % [o.name, o.hp, o.max_hp, o.atk + int(fight.inspired(o, o.cell)), " · 방어 %d" % o.def if o.def > 0 else "", fight.move_of(o), " · 사거리 %d" % o.reach_l if o.reach_l > 1 else "",
 			" · %s 준비" % PartyUI.ABILITY_NAME.get(o.ability, "") if fight.ability_ready(o) else "", st]
 	elif o != null and o.is_clone() and not room.ui_blocking():
 		info.text = "털 분신  체력 %d/%d · 이동 %d · %d턴 남음%s" % [o.hp, o.max_hp, fight.move_of(o), o.life, " · 움직였다" if o.acted else ""]
@@ -2239,6 +2248,7 @@ func _sync_ghosts() -> void:
 		if g == null:
 			g = Ghost.new()
 			g.art = arts[id].art
+			g.elite = arts[id].elite
 			ghosts[id] = g
 			room.world.add_child(g)
 		g.facing = arts[id].facing
@@ -2666,13 +2676,13 @@ class IntroFX extends Control:
 		if band > 0.0:
 			var cy := roundf(vs.y * 0.3)
 			var hh := roundf(30.0 * band)
-			var edge: Color = room.pcol(6) if elite else FightView.line_col(room, true)
+			var edge: Color = room.pcol(7) if elite else FightView.line_col(room, true)
 			draw_rect(Rect2(0, cy - hh, vs.x, hh * 2), Color(0, 0, 0, 0.85))
 			draw_rect(Rect2(0, cy - hh, vs.x, 2), edge)
 			draw_rect(Rect2(0, cy + hh - 2, vs.x, 2), edge)
 			if band > 0.6:
 				var x := roundf(vs.x / 2.0 + slide * vs.x * 0.6)
-				FightView.hud_text(self, bold, Vector2(x, cy + 6), title, 26, room.pcol(6) if elite else room.pcol(4), 1)
+				FightView.hud_text(self, bold, Vector2(x, cy + 6), title, 26, room.pcol(7) if elite else room.pcol(4), 1)
 				FightView.hud_text(self, get_theme_default_font(), Vector2(x, cy + 22), sub, 11, FightView.head_col(room), 1)
 		if flash > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, vs), Color(room.pcol(4), 0.6 * flash))
@@ -3518,6 +3528,7 @@ class Top extends Node2D:
 		if hero_badge_a > 0.0:
 			FightView.draw_stun_badge(self, hp, hero_badge_n, hero_badge_a)
 		for a in v.arts.values():
+			a.draw_health(self)
 			FightView.draw_badges(self, a.position, a.badges())
 		var wk: Fight.Unit = v.fight.hero()
 		if v.done == "" and hero_badge_a <= 0.0:   # 손오공 출혈 · 화상 · 바위 둔갑(기절 표시가 없을 때)
@@ -3658,6 +3669,7 @@ class WaitRing extends Node2D:
 
 ## 밀려나 설 자리의 반투명 요괴: 숨쉬기 없이 멈춘 모습(행 0), 천천히 옅어졌다 짙어진다(진짜 요괴와 헷갈리지 않게)
 class Ghost extends Node2D:
+	var elite := false
 	var art := 0
 	var facing := 0
 	var sink := false          # 깊은 물에 빠질 자리: 아래가 잠긴 모습
@@ -3666,7 +3678,7 @@ class Ghost extends Node2D:
 
 	func _ready() -> void:
 		sprite = Sprite2D.new()
-		sprite.texture = FoeArt.sheet(art)
+		sprite.texture = FoeArt.sheet(art, elite)
 		sprite.centered = false
 		sprite.region_enabled = true
 		sprite.scale = Vector2(2, 2)
@@ -3689,7 +3701,9 @@ class Ghost extends Node2D:
 class FoeArt extends Node2D:
 	const TEX := "res://art/glyph/yokai_walk.png"
 
-	static func sheet(id: int) -> Texture2D:
+	static func sheet(id: int, is_elite := false, red := false) -> Texture2D:
+		if is_elite:
+			return preload("res://scripts/elite_art.gd").sheet(red)
 		return preload("res://art/lairs/bosses.png") if id >= 8 else preload(TEX)
 
 	var view
@@ -3700,6 +3714,8 @@ class FoeArt extends Node2D:
 	var hp := 1
 	var max_hp := 1
 	var elite := false
+	var inspired := false
+	var hunting := false
 	var stun := 0              # 2 기절 · 1 쉬고 난 뒤 아직 기절 · 0
 	var badge_a := 0.0         # 발밑 기절 표시가 나타난 몫(BADGE_T 동안 0 ↔ 1)
 	var badge_n := 0           # 발밑에 보이는 남은 턴(사라지는 동안은 마지막 숫자)
@@ -3739,7 +3755,7 @@ class FoeArt extends Node2D:
 		shadow.position.y = -FightView.UP
 		add_child(shadow)
 		sprite = Sprite2D.new()
-		sprite.texture = hero_tex if hero_tex != null else sheet(art)
+		sprite.texture = hero_tex if hero_tex != null else sheet(art, elite, hunting)
 		sprite.centered = false
 		sprite.region_enabled = true
 		sprite.scale = Vector2(2, 2)
@@ -3854,19 +3870,28 @@ class FoeArt extends Node2D:
 		if wade != null:
 			wade.visible = cut > 0 and not gone
 		sprite.visible = white > 0.0 or int(flash * 25) % 2 == 0
-		var base: Texture2D = hero_tex if hero_tex != null else sheet(art)
+		var base: Texture2D = hero_tex if hero_tex != null else sheet(art, elite, hunting)
 		sprite.texture = FightView.white_tex(base) if white > 0.0 else base
 		modulate.a = minf(modulate.a, 1.0) if gone else (1.0 - drop * 0.6) * (0.65 if hero_tex != null else 1.0)
 		for hl in [halo_back, halo_front]:
 			hl.stun = 0 if gone or drop > 0.5 else stun
 			hl.position = Vector2(sprite.position.x, sprite.offset.y * 2.0)
 
-	func _draw() -> void:
-		if gone or drop > 0.5:
+	# 앞쪽 수풀에 가리지 않도록 체력과 특성 표시는 Top에서 그린다.
+	func draw_health(layer: CanvasItem) -> void:
+		if gone or not visible or drop > 0.5:
 			return
-		# 체력 칸(반투명, 남은 칸은 몫에 따라 초록·금빛 주황·빨강 · 1번 잃은 칸, 칸 수가 많으면 여러 줄·작은 칸: FightView.draw_hp)
-		var y := FightView.HEAD - roundi(lift) * 2 + roundi(sink * FightView.SINK_PX) * 2
-		var r := FightView.draw_hp(self, 0.0, y, hp, max_hp)
+		var y := position.y + FightView.HEAD - roundi(lift) * 2 + roundi(sink * FightView.SINK_PX) * 2
+		var r := FightView.draw_hp(layer, position.x, y, hp, max_hp)
 		if elite:
-			draw_rect(Rect2(r.position.x - 6, y, 2, 2), RoomDesign.ix(7))
+			FightView.pix_pattern(layer, Vector2(r.position.x - 9, y - 1), ["7.4.7", "77777", ".555."], 2.0)
+		elif inspired:
+			FightView.pix_pattern(layer, Vector2(r.position.x - 6, y), [".7.","777",".7."], 2.0)
 
+	func _draw() -> void:
+		if gone or drop > 0.5 or not elite:
+			return
+		var foot_y := -FightView.UP - roundi(lift) * 2
+		for i in 4:
+			draw_circle(Vector2(0, foot_y - 4), 17.0 - 3*i, RoomDesign.ix(7, 0.055))
+		draw_rect(Rect2(-9, foot_y, 18, 2), RoomDesign.ix(7, 0.72))

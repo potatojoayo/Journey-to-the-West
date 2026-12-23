@@ -198,6 +198,7 @@ var flash_lights: Array = []       # 잠깐 켜지는 빛(전투 타격 섬광, 
 var room_pos := Vector2i.ZERO   # 세계 격자에서 이 방 자리(옆 방은 문 쪽으로 한 칸)
 var chest_levels := {}          # 첫 방문 때 정한 방별 보물상자 레벨
 var visited := {}               # 가 본 방 자리(방 지도에 칸으로 남는다)
+var elite_kinds := {}           # 정예 방 자리 → 처음 마주친 정예 종류
 var room_type := {}             # 방 자리 → 종류(start 시작방 · field 들판 · treasure 보물 · merchant 상인 · rest 쉼터 · event 사건 · elite 정예 · boss 보스). 없으면 들판
 var room_todo := {}             # 할 일이 남은 방(상자를 못 찾았다·정예를 못 잡았다·사건을 지나쳤다): 지도에서 밝게, 아니면 흐리게
 var room_lair := {}             # 방 → {site, prize, cleared, claimed, chest_taken, choices}. 두 보상을 모두 받으면 room_todo에서 지운다
@@ -2596,6 +2597,7 @@ func show_toast(text: String) -> void:
 ##   정예 둘(3~), 나머지 들판. 할 일이 있는 방(보물·상인·쉼터·사건·정예·굴)은 처음엔 할 일이 남은 방(지도에서 밝게)
 ## 같은 seed면 같은 던전. 500번 해서 안 되면(갇히면) 다시 뽑는다
 func gen_dungeon(seed_: int) -> void:
+	elite_kinds.clear()
 	if story != null:
 		story.reset()
 	final_cleared = false
@@ -2836,7 +2838,7 @@ const SHADE_BANG_GAP := 1.5   # 놓친 지 이만큼 지나야 다시 알아차�
 const SWING_T := 0.3      # Space 휘두르기 한 번(이 동안 다시 못 휘두른다)
 const ENC_DEAD := 16
 const ENC_QUIET := 40
-const ELITE_UP := 2       # 정예 기본 편성·보상은 요기 +2단계. 3단계는 편성만 완화
+const ELITE_UP := 2       # 정예 보상만 요기 +2단계
 const FLEE_HP := 3        # 도망: 체력 -3(1 아래로는 안 내려간다), 경험치 없음
 const XP_RANDOM := 30     # 무리 처치 경험치(정예 ×1.5)
 const XP_YOGI := 25       # 요기 단계마다 경험치 +25%
@@ -3227,6 +3229,16 @@ static func yogi_mul(st: int, pct: int) -> float:
 	return 1.0 + pct / 100.0 * (clampi(st, 1, LAST_STAGE) - 1)
 
 
+## 첫 조우의 요기로 정한다. 도망쳐도 바뀌지 않고 두 방의 정예는 서로 다르다.
+func elite_kind(pos: Vector2i, stage: int) -> String:
+	if not elite_kinds.has(pos):
+		var pool := Fight.elite_pool(stage)
+		for kind in elite_kinds.values():
+			pool.erase(kind)
+		elite_kinds[pos] = pool[cell_hash(pos.x, pos.y, world_seed + 719) % pool.size()]
+	return elite_kinds[pos]
+
+
 ## 전투를 시작할 때 무리와 보상을 정한다. 이겨서 오른 단계는 다음 전투부터 적용한다.
 ## shade: 닿은 떠도는 그림자(그 무리와 싸운다). 싸우는 동안 그림자들은 숨긴다
 func start_fight(shade: HuntArt = null) -> void:
@@ -3277,7 +3289,11 @@ func start_fight(shade: HuntArt = null) -> void:
 		toast.hide()
 		_refresh_hud()
 		return
-	var kinds := shade.pack if shade != null and not elite else f.pick_foes(fight_stage, stage)
+	var kinds: Array
+	if elite:
+		kinds = f.elite_pack(stage, elite_kind(room_pos, stage))
+	else:
+		kinds = shade.pack if shade != null else f.pick_foes(stage)
 	if story != null and story.fighting:
 		kinds = ["wolfkin", "grunt"] if story.kind == "woodcutter" else ["fox", "grunt"]
 	fight_shade = shade.slot if shade != null else -1
@@ -4317,8 +4333,14 @@ func _unit_info(u: Fight.Unit, c: Vector2i) -> Dictionary:
 		return {"title": u.name, "sub": ground, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
 			"stats": "공격 %d · 방어 %d · 이동 %d" % [u.atk + u.f("dmg"), u.def, f.move_of(u)]}
 	lines.append("붉은 선: 다음 차례에 칠 수 있는 곳" if not f.threat(u).is_empty() else "다음 차례에 칠 수 있는 곳이 없다")
-	return {"foe_art": u.art, "title": u.name, "sub": ground, "slot": 6 if u.elite else 4, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
-		"stats": "공격 %d%s · 이동 %d · %s" % [u.atk, " · 방어 %d" % u.def if u.def else "", f.move_of(u), "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"]}
+	var boosted := f.inspired(u, u.cell)
+	if u.elite:
+		var data: Dictionary = Fight.ELITES[u.kind]
+		lines.push_front("%s · %s" % [data.title, data.desc])
+	elif boosted:
+		lines.push_front("무리의 기세 · 공격 +1")
+	return {"foe_art": u.art, "elite":u.elite, "line_slots":[7] if u.elite or boosted else [], "title": u.name, "sub": ground, "slot": 7 if u.elite else 4, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
+		"stats": "공격 %d%s · 이동 %d · %s" % [u.atk + int(boosted), " · 방어 %d" % u.def if u.def else "", f.move_of(u), "사거리 %d" % u.reach_l if u.reach_l > 1 else "근접"]}
 
 
 # ---------- 화면 위 글 ----------
