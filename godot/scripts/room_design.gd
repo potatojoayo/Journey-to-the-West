@@ -63,7 +63,7 @@ const LAMP_GAP := 5.0               # 석등끼리 이만큼 넘게 떨어진다
 const LAMP_MAX := 10                # 방 하나에 석등 많아야(빛 목록 16칸 = 손오공 + 석등)
 const LIGHTS_MAX := 16              # 셰이더 빛 목록 칸 수(palette_light.gdshaderinc의 lights[])
 ## 방 안 물건(objects.png 32×32 한 줄, art/glyph_kit.py): 방 종류마다 하나(기획서 '방 유형')
-const OBJ_FRAME := {chest = 0, chest_open = 1, merchant = 2, shrine = 3, woman = 5, earthgod = 6, woodcutter = 7, buddha = 8, box = 9, box_open = 10}
+const OBJ_FRAME := {chest = 0, chest_open = 1, merchant = 2, shrine = 3, box = 9, box_open = 10}
 const Lair := preload("res://scripts/lair.gd")
 var lair: Lair
 var entrance_pause := 0.0
@@ -72,24 +72,18 @@ var final_cleared := false
 var final_claimed := false
 const CaveGate := preload("res://scripts/cave_gate.gd")
 const OBJ_WIDE := ["shrine"]   # 두 칸 폭(발 칸 둘을 막는다)
-const EVENTS := ["woman", "earthgod", "woodcutter", "buddha"]   # 사건: 길가의 여인 · 토지신 · 묶인 나무꾼 · 버려진 절
+const FieldEvent := preload("res://scripts/field_event.gd")
+const EVENTS := FieldEvent.KINDS
+var story: FieldEvent
 const OBJ_INFO := {
 	merchant = "떠돌이 상인: 엽전으로 장비를 사고, 주머니의 장비를 판다",
 	shrine = "산신각: 체력 30% 회복, 또는 가진 기술 하나 연마(아직 없다)",
 	cave = "중간보스 굴: 가운데 문 앞에서 Space로 들어간다.",
-	woman = "길가의 여인: 밥을 지어 왔다며 바구니를 내민다(사건은 아직 없다)",
-	earthgod = "토지신: \"엽전 15닢만 주시면 이 산의 길을 일러 드리지요.\"(사건은 아직 없다)",
-	woodcutter = "묶인 나무꾼: 요괴들이 나무꾼을 나무에 묶어 두고 지킨다(사건은 아직 없다)",
-	buddha = "버려진 절: 부처님 상이 홀로 남았다. 시주함이 비어 있다(사건은 아직 없다)",
 }
 const OBJECT_THOUGHT := {
 	shrine = "산신각이군. 여기서 좀 쉬어 갈까?",
-	woman = "저 바구니에서 고소한 밥 냄새가 나는데?",
-	earthgod = "길값이 엽전 열다섯 닢? 이 영감이!",
-	woodcutter = "저런, 요괴들이 나무꾼을 묶어 놨잖아!",
-	buddha = "절은 텅 비고 부처님만 남으셨군.",
 }
-const LOOK_PEOPLE := ["merchant", "woman", "earthgod", "woodcutter"]   # 살펴보기 Shift + 방향키가 건너뛰는 사람(물건 중)
+const LOOK_PEOPLE := ["merchant", "woman", "earthgod", "woodcutter", "peddler"]   # 살펴보기 Shift + 방향키가 건너뛰는 사람(물건 중)
 const TOAST_T := 3.0           # 살펴보기 글이 떠 있는 시간(끝 0.5초에 사라진다)
 const NO_CELL := Vector2i(-999, -999)
 const CHEST_JITTER := 3.0       # 궤짝 자리: 흙길에서 가장 먼 곳을 고르되 이 걸음 안의 차이는 무작위로
@@ -2090,6 +2084,10 @@ func _obj_sprite(kind: String, c: Vector2i, wide: bool) -> void:
 		s.texture = CaveGate.texture()
 		s.region_rect = Rect2(Vector2.ZERO, s.texture.get_size())
 		s.offset = Vector2(-24, -31)
+	elif kind in EVENTS:
+		s.texture = FieldEvent.Art.texture(kind, not room_todo.has(room_pos))
+		s.region_rect = Rect2(0, 0, 32, 32)
+		s.offset = Vector2(-16, -31)
 	else:
 		s.texture = load(GL + "objects.png")
 		var f: int = OBJ_FRAME["chest_open" if kind == "chest" and not room_todo.has(room_pos) else kind]
@@ -2104,7 +2102,7 @@ func _obj_sprite(kind: String, c: Vector2i, wide: bool) -> void:
 	extras += 1
 
 
-## 물건에 부딪힘(방향키 한 번 누름에 한 번): 상인은 상점 창, 궤짝은 아무 글 없이(앞에서 Space로 연다), 나머지는 무엇인지 글로만
+## 물건에 부딪힘(방향키 한 번 누름에 한 번): 상인은 상점 창, 궤짝과 사건은 앞에서 Space·Enter, 나머지는 무엇인지 글로만
 func _touch_object(c: Vector2i) -> void:
 	if touched == c:
 		return
@@ -2114,7 +2112,7 @@ func _touch_object(c: Vector2i) -> void:
 		if _at_gate():
 			_gate_hint()
 		return
-	if kind == "chest":
+	if kind == "chest" or kind in EVENTS:
 		return
 	if kind == "merchant":
 		if not shops.has(room_pos):
@@ -2486,6 +2484,8 @@ func _front_action() -> String:
 	if _at_gate():
 		var cleared: bool = final_cleared if room_pos == boss_pos else room_lair[room_pos].cleared
 		return "굴 들어가기" if cleared else "굴 입장 · 전투 시작"
+	if obj_cells.get(c, "") in EVENTS and room_todo.has(room_pos):
+		return "살펴보기" if obj_cells[c] in ["buddha", "statue"] else "말 걸기"
 	if obj_cells.get(c, "") == "chest" and room_todo.has(room_pos):
 		return "보물상자 열기"
 	if gather_sprites.has(c) and not gathered.has(room_pos):
@@ -2513,7 +2513,10 @@ func open_front() -> bool:
 				cross_lair(_enter_lair)
 		return true
 	var c: Vector2i = player_cell + DIRS[facing]
-	if obj_cells.get(c, "") == "chest":
+	if obj_cells.get(c, "") in EVENTS:
+		if hop_t < 0.0 and not thrusting and room_todo.has(room_pos) and not ui_blocking():
+			story.begin(obj_cells[c])
+	elif obj_cells.get(c, "") == "chest":
 		_open_chest()
 	elif box_sprites.has(c):
 		_open_box(c)
@@ -2599,6 +2602,8 @@ func show_toast(text: String) -> void:
 ##   정예 둘(3~), 나머지 들판. 할 일이 있는 방(보물·상인·쉼터·사건·정예·굴)은 처음엔 할 일이 남은 방(지도에서 밝게)
 ## 같은 seed면 같은 던전. 500번 해서 안 되면(갇히면) 다시 뽑는다
 func gen_dungeon(seed_: int) -> void:
+	if story != null:
+		story.reset()
 	final_cleared = false
 	final_claimed = false
 	var r := RandomNumberGenerator.new()
@@ -2870,7 +2875,7 @@ var fight_stage := 1
 func _enc_plan(ent: int, from: Vector2i) -> void:
 	room_steps = 0
 	enc_next = -1
-	if hunt_cells.has(room_pos) or room_type.get(room_pos, "field") in ["rest", "boss"]:
+	if hunt_cells.has(room_pos) or room_type.get(room_pos, "field") in ["rest", "boss"] or (story != null and story.ambush()):
 		return
 	var dmin := _exit_dist(ent, from)
 	var hi := maxi(2, (ENC_DEAD + 1 if dmin < 0 else dmin) - 1)
@@ -3260,6 +3265,9 @@ func start_fight(shade: HuntArt = null) -> void:
 	h.def = st.def
 	h.tech = st.tech
 	h.fx = Items.fx(m)
+	if m.buffs.has("bless"):
+		h.fx["open_guard"] = h.f("open_guard") + FieldEvent.GUARD
+		m.buffs.erase("bless")
 	h.fx["sd"] = int(h.fx.get("sd", 0)) + Items.up_of(m, "atk")   # 능력치 점 공격 +1은 스킬 직접 피해도 +1
 	Skills.start(m)
 	h.sk = m.sk.duplicate()
@@ -3276,6 +3284,8 @@ func start_fight(shade: HuntArt = null) -> void:
 		_refresh_hud()
 		return
 	var kinds := shade.pack if shade != null and not elite else f.pick_foes(fight_stage, stage)
+	if story != null and story.fighting:
+		kinds = ["wolfkin", "grunt"] if story.kind == "woodcutter" else ["fox", "grunt"]
 	fight_shade = shade.slot if shade != null else -1
 	for s in shades():
 		s.hide()
@@ -3553,6 +3563,8 @@ func end_fight(how: String) -> void:
 	var g := Items.fx(m)
 	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘, 왼쪽 막대 색]
 	_clear_fight_passages()
+	if story != null:
+		story.battle_ended(how)
 	if lair == null and how != "lost":
 		_leave_ice(f)
 	var result := {"lv": int(m.lv), "start_xp": int(m.xp), "points": int(m.get("pts", 0)), "coins": coins, "xp": 0,
@@ -3627,7 +3639,7 @@ func end_fight(how: String) -> void:
 		_after_shade_fight()
 	elif hunt_cells.has(room_pos):   # 선택 전투에서 도망쳐도 이 방은 계속 안전하다. 싸운 그림자는 HUNT_WAIT걸음 뒤 다시
 		_after_shade_fight()
-	elif room_type.get(room_pos, "field") not in ["rest", "boss"]:
+	elif room_type.get(room_pos, "field") not in ["rest", "boss"] and (story == null or not story.ambush()):
 		enc_next = room_steps + ENC_QUIET
 	if how == "won" or not fight_mats.is_empty() or not fight_gains.is_empty():
 		if how == "fled":
@@ -3989,6 +4001,10 @@ func set_zoom(i: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if entering_lair():
 		return
+	if story != null and story.active:
+		story.handle(event)
+		get_viewport().set_input_as_handled()
+		return
 	if ui != null and ui.handle(event):   # 창이 떠 있으면 키는 모두 창으로
 		get_viewport().set_input_as_handled()
 		return
@@ -4063,7 +4079,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------- 살펴보기(Tab) · 창 ----------
 ## 창이 떠 있거나 살펴보는 중(걷기·전투 조작을 멈춘다)
 func ui_blocking() -> bool:
-	return look != null or (ui != null and ui.is_open())
+	return look != null or (ui != null and ui.is_open()) or (story != null and story.active)
 
 
 func set_look(on: bool) -> void:
@@ -4082,6 +4098,8 @@ func set_look(on: bool) -> void:
 
 ## 창이 닫혔다: 살펴보던 중이면 같은 칸을 다시 보인다
 func ui_closed() -> void:
+	if story != null:
+		story.after_rewards()
 	if look != null:
 		look.refresh()
 	_refresh_ui()
@@ -4089,7 +4107,7 @@ func ui_closed() -> void:
 
 ## 주머니 창(bag: I 키 · 주머니 버튼) · 캐릭터 창(char: C 키) 열기, 살펴보기 버튼(look)은 살펴보기(Tab 키와 같다). 창이 이미 떠 있거나 방을 넘어가는 중·전체 지도·살펴보기면 안 연다
 func open_window(kind: String) -> void:
-	if entering_lair() or ui.is_open() or sliding or full_map.visible or look != null or (fight_view != null and not fight_view.can_act()):
+	if entering_lair() or story.active or ui.is_open() or sliding or full_map.visible or look != null or (fight_view != null and not fight_view.can_act()):
 		return
 	if kind == "look":   # 살펴보기 버튼(Tab 키와 같다)
 		set_look(true)
@@ -4211,6 +4229,16 @@ func look_info(c: Vector2i) -> Dictionary:
 		if kind == "chest":
 			return {"title": "붉은 궤짝" if room_todo.has(room_pos) else "빈 궤짝", "slot": 6 if room_todo.has(room_pos) else 4,
 				"lines": ["앞에서 Space로 열면 장비 셋 중 하나를 가져간다" if room_todo.has(room_pos) else "이미 열었다"]}
+		if kind in EVENTS:
+			var done := not room_todo.has(room_pos)
+			var title: String = FieldEvent.NAMES[kind]
+			if done and kind == "woman":
+				title = "빈 바구니"
+			if done and kind == "woodcutter":
+				title = "나무꾼"
+			if done and kind == "statue":
+				title = "복원한 불상"
+			return {"title": title, "slot": 7, "lines": ["이미 살펴봤다."] if done else [FieldEvent.HINTS[kind], "앞에서 Space 또는 Enter"]}
 		var t: String = OBJ_INFO.get(kind, kind)
 		var k := t.find(": ")
 		return {"title": t.substr(0, k) if k > 0 else t, "slot": 7, "lines": [t.substr(k + 2) if k > 0 else "", "다가가 부딪히면 살펴본다"]}
@@ -4371,6 +4399,9 @@ func _build_hud() -> void:
 	add_child(top)
 	ui = PartyUI.new(self)
 	top.add_child(ui)
+	story = FieldEvent.new()
+	story.room = self
+	top.add_child(story)
 	var curtain := CanvasLayer.new()
 	curtain.layer = 5
 	add_child(curtain)
@@ -4392,7 +4423,7 @@ func _refresh_hud() -> void:
 		yogi_hud.rebuild()
 		# 전투 동안: 파티·엽전 HUD를 숨기고(체력은 손오공 머리 위에), 알림 글은 화면 폭 가운데·스킬 칸 위로
 		var fighting := fight_view != null
-		party_hud.visible = not fighting and not full_map.visible and not (ui != null and ui.is_open())
+		party_hud.visible = not fighting and not full_map.visible and not (ui != null and ui.is_open()) and not (story != null and story.active)
 		if room_map != null:   # 세 창(화면 전체 반투명 쪽)이 떠 있으면 작은 지도 · 요기도 숨긴다: 쪽 뒤에는 방만 비친다
 			room_map.visible = lair == null and not full_map.visible and not (ui != null and ui.is_open() and ui.full())
 			yogi_hud.visible = room_map.visible
@@ -4849,10 +4880,13 @@ class RoomMap extends Control:
 			return Rect2()
 		return Rect2(EDGE + GAP + (d.x + span.x) * (CW + GAP), EDGE + GAP + (d.y + span.y) * (CH + GAP), CW, CH)
 
-	## 지도에 뜬 방(가 본 방·'?'·뜬 보스방)을 모두 담는 범위(방 단위)
+	## 토지신이 알려 준 길은 실제 방문 기록과 따로 표시한다.
+	func chart() -> Dictionary:
+		return room.room_dist if room.story != null and room.story.mapped else room.visited
+
 	func known_bounds() -> Rect2:
-		var cells: Array = room.visited.keys() + unknown()
-		if room.boss_seen:
+		var cells: Array = chart().keys() + unknown()
+		if room.boss_seen and not chart().has(room.boss_pos):
 			cells.append(room.boss_pos)
 		var r := Rect2(Vector2(cells[0]), Vector2.ZERO)
 		for c in cells:
@@ -4862,27 +4896,28 @@ class RoomMap extends Control:
 	## 안 가 본 옆 방: 가 본 방에서 문으로 이어진 칸(지도에 뜬 보스방은 빼고)
 	func unknown() -> Array:
 		var out := []
-		for v in room.visited:
+		for v in chart():
 			for d in room.doors_at(v):
 				var n: Vector2i = v + room.D4[d]
-				if not room.visited.has(n) and not out.has(n) and not (room.boss_seen and n == room.boss_pos):
+				if not chart().has(n) and not out.has(n) and not (room.boss_seen and n == room.boss_pos):
 					out.append(n)
 		return out
 
 	## 방 p를 지도에 어떻게 그리나: {icon: 기호 이름(빈칸이면 ""), frame: 테두리 번호(-1이면 없음), dim: 흐리게, lair: '중' 표시, q: '?'}
 	func look(p: Vector2i) -> Dictionary:
-		if not room.visited.has(p):
-			if room.boss_seen and p == room.boss_pos:
-				return {"icon": "boss", "frame": 6, "dim": false, "lair": false, "q": false}
+		if not room.visited.has(p) and room.boss_seen and p == room.boss_pos:
+			return {"icon": "boss", "frame": 6, "dim": false, "lair": false, "q": false}
+		if not chart().has(p):
 			return {"icon": "", "frame": -1, "dim": true, "lair": false, "q": unknown().has(p)}
 		var t: String = room.room_type.get(p, "field")
-		var known: bool = room.icon_known.has(p) or t == "start"   # 시작방은 처음부터 안다
+		var on_chart: bool = room.story != null and room.story.mapped and t != "boss"
+		var known: bool = on_chart or room.icon_known.has(p) or t == "start"   # 시작방은 처음부터 안다
 		var shown: bool = known and t != "field" and (t != "elite" or room.room_met.has(p))
 		var dim: bool = not room.room_todo.get(p, false)
 		var cur: bool = p == room.room_pos
 		var icon := t if shown else ("" if known else ("exploring" if cur else "unknown"))   # 지금 방은 흰 테두리(손오공 얼굴은 그리지 않는다)
 		var frame := 4 if cur else (2 if shown and not dim else 1)
-		return {"icon": icon, "frame": frame, "dim": dim and icon != "unknown" and icon != "exploring", "lair": room.room_lair.has(p) and room.icon_known.has(p), "q": false}
+		return {"icon": icon, "frame": frame, "dim": dim and icon != "unknown" and icon != "exploring", "lair": room.room_lair.has(p) and known, "q": false}
 
 	func _pattern(at: Vector2, rows: Array, dim := false) -> void:
 		var clip := inner()
@@ -4909,7 +4944,7 @@ class RoomMap extends Control:
 		var bg: Color = room.pcol(0)
 		bg.a = FULL_BG_ALPHA if full else BG_ALPHA
 		FightView.draw_box(self, Rect2(0, 0, W, Hh), bg, FightView.line_col(room, true), 1.0)   # 바탕은 반투명(뒤 방이 비친다) + 바깥 회색 실선
-		for v in room.visited:   # 문 이음선(보스방으로 가는 문은 붉은 봉인 문)
+		for v in chart():   # 문 이음선(보스방으로 가는 문은 붉은 봉인 문)
 			var r := cell_rect(v)
 			if r.size == Vector2.ZERO:
 				continue
@@ -4928,9 +4963,9 @@ class RoomMap extends Control:
 				if seal and dot.has_area():
 					draw_rect(dot, room.pcol(7))
 		var cells: Array = unknown()
-		if room.boss_seen:
+		if room.boss_seen and not chart().has(room.boss_pos):
 			cells.append(room.boss_pos)
-		cells.append_array(room.visited.keys())
+		cells.append_array(chart().keys())
 		for p in cells:
 			var r := cell_rect(p)
 			if r.size == Vector2.ZERO:

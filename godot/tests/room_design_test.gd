@@ -738,6 +738,8 @@ func _run() -> void:
 			var gate: Sprite2D = room.obj_sprite
 			ok = fc.has(entry + Vector2i.LEFT) and fc.has(entry + Vector2i.RIGHT) and room.walkable(entry + Vector2i.DOWN)
 			ok = ok and gate.region_rect.size == Vector2(48, 32) and gate.to_global(gate.get_rect().get_center()).x == room.world.to_global(room.foot(entry + Vector2i.DOWN)).x
+		elif kind in room.EVENTS:
+			ok = ok and room.obj_sprite.texture == room.FieldEvent.Art.texture(kind, false)
 		elif kind != "cave":
 			ok = ok and room.obj_sprite.region_rect.position.x == room.OBJ_FRAME[kind] * 32
 		# 부딪히기: 물건 옆 걸을 수 있는 칸에서 물건 쪽으로
@@ -762,6 +764,8 @@ func _run() -> void:
 						ok = ok and room.ui.mode == "pick" and room.ui.modulate.a == 1.0
 						room.ui.close()
 						chest_room = op
+					elif kind in room.EVENTS:
+						ok = ok and room.action_hint() in ["말 걸기", "살펴보기"] and not room.story.active
 					elif kind == "merchant":   # 상인: 물건 여덟을 파는 창
 						ok = ok and room.ui.mode == "shop" and room.ui.stock.size() == Items.SHOP_N and room.shops.has(op)
 						room.ui.close()
