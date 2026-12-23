@@ -2187,7 +2187,7 @@ func _inventory(room) -> void:
 	m.hp = 3
 	Items.wear(m, "b", null)
 	check("장비: 최대 체력 +3 → 33/28 · 바꿔 +6 → 36/31·방어 1 · 체력 3에서 빼면 1(쓰러지지 않는다)", [w1, w2, m.hp, Items.max_hp(m)], [[33, 28], [36, 31, 1], 1, 30])
-	# 소모품: 고른 동료 하나에게. 약초 +5(가득하면 못 씀), 부적은 다음 전투 하나(같은 부적은 한 동료에 하나만)
+	# 소모품: 고른 동료 하나에게. 약초 +5(가득하면 못 씀), 부적은 전투 중에만 사용
 	var pt: Array = [room.new_member("wukong"), room.new_member("bajie")]
 	var its := {"herb": 1, "geumgang": 2}
 	var u1 := Items.use(pt[0], its, "herb")
@@ -2198,11 +2198,9 @@ func _inventory(room) -> void:
 	its["herb"] = 1
 	var u3 := Items.use(pt[0], its, "herb")
 	var u4 := Items.use(pt[0], its, "geumgang")
-	var u5 := Items.use(pt[0], its, "geumgang")
-	var u6 := Items.use(pt[1], its, "geumgang")
-	check("소모품: 고른 동료 하나에게 · 가득하면 약초 못 씀 · 약초 +5(다른 동료는 그대로) · 다 쓰면 없다 · 금강 부적은 한 동료에 하나 · 다른 동료에게는 붙는다",
-		[u1, u2, hp_herb, u3, u4, u5, u6, pt[0].buffs, pt[1].buffs, its],
-		["체력이 가득하다", "", [25, 10], "", "", "이미 붙어 있다(같은 부적은 하나만)", "", {"geumgang": 1}, {"geumgang": 1}, {}])
+	check("필드에서 약초는 동료에게 사용하고 부적은 보존한다",
+		[u1, u2, hp_herb, u3, u4, pt[0].buffs, its],
+		["체력이 가득하다", "", [25, 10], "", "전투 중에만 쓸 수 있다", {}, {"geumgang":2}])
 
 	# 땅에 떨어진 장비(필드): 그림이 놓이고, 살펴보기에 뜨고, 밟으면 주머니에(끼지 않는다) → 주머니가 가득 차면 그 자리에 남는다
 	room.party = [room.new_member("wukong")]
@@ -3018,17 +3016,18 @@ func _inventory(room) -> void:
 	_key(room, KEY_ESCAPE)
 	check("상인: 일반 30닢에 사면 빈 머리 칸이 있어도 주머니에 · 희귀를 팔면 23닢 · 엽전이 모자라면 못 산다", [b1, b2, b3.contains("모자란다"), room.ui.mode], [[70, true, 1, 7], [93, 0], true, ""])
 
-	# 전투: 장비·부적이 손오공 능력치에 들어가고 부적은 이 전투에 쓰고 떨어진다, 살펴보면 요괴가 닿는 곳
+	# 전투: 장비만 적용되고 주머니의 부적은 자동 소모하지 않는다, 살펴보면 요괴가 닿는 곳
 	room.party = [room.new_member("wukong")]
 	room.party[0].eq = {"w": {"s": "w", "rar": "r", "ch": "wukong", "name": "금테 무쇠봉", "lines": ["w_atk", "w_bump"]}, "h": null,
 		"b": {"s": "b", "rar": "r", "ch": "", "name": "바위 누비옷", "lines": ["b_hp6", "b_move"]}}
 	room.party[0].hp = 30
-	room.party[0].buffs = {"cheolgap": 1, "chukji": 1}
+	room.items = {"cheolgap": 1, "chukji": 1}
 	room.enc_on = true
 	room.start_fight()
 	var fv = room.fight_view
 	var h: Fight.Unit = fv.fight.hero()
-	var f1 := [h.atk, h.def, h.move, h.max_hp, h.hp, h.f("bump"), room.party[0].buffs]
+	var f1 := [h.atk, h.def, h.move, h.max_hp, h.hp, h.f("bump"), room.items.duplicate()]
+	room.items.clear()
 	var t := 0.0
 	while fv.busy and t < 5.0:
 		await process_frame
@@ -3053,8 +3052,8 @@ func _inventory(room) -> void:
 	f2 += [room.ui.msg.contains("볼 수만")]
 	_key(room, KEY_ESCAPE)
 	_key(room, KEY_TAB)
-	check("전투: 공격 3·방어 1(철갑)·이동 5(장비+축지)·체력 30/36(장비)·충돌 +1, 부적은 떨어진다 / 살펴보기: 요괴 정보·닿는 곳·키 상자 숨김, Space로 요괴 창, 손오공은 볼 수만",
-		[f1, f2, room.look == null], [[3, 1, 5, 36, 30, 1, {}], [true, true, false, "foe", true, true], true])
+	check("전투: 공격 3·방어 0·이동 4(장비)·체력 30/36(장비)·충돌 +1, 부적은 보존된다 / 살펴보기: 요괴 정보·닿는 곳·키 상자 숨김, Space로 요괴 창, 손오공은 볼 수만",
+		[f1, f2, room.look == null], [[3, 0, 4, 36, 30, 1, {"cheolgap":1,"chukji":1}], [true, true, false, "foe", true, true], true])
 	check("살펴보기 Shift + 방향키(전투): 그쪽 가장 가까운 캐릭터 칸으로 건너뛴다", j0, [true, true, true])
 	if room.look != null:
 		_key(room, KEY_TAB)
@@ -3150,8 +3149,12 @@ func _skill_view(room) -> void:
 			break
 	check("분신술 방향키로 두 번째 칸 이동", fv.aim_arg != first_pick, true)
 	_key(room, KEY_ENTER)
-	await _wait_idle(fv)
+	# 소환 직후를 검사한다. 요괴 차례까지 기다리면 이미 공격받은 분신이 사라질 수 있다.
 	var cl: Array = f.allies().filter(func(u): return u.is_clone())
+	t = 0.0
+	while not cl.all(func(k): return fv.arts.has(k.id)) and t < 3.0:
+		await process_frame
+		t += root.get_process_delta_time()
 	check("4 분신술: 칸을 하나씩 고른다(Space 세우기) → 둘을 고르면 선다(분신 그림은 손오공 그림, 체력 1/6)",
 		[hair_aim, one, cl.size(), cl.all(func(k): return fv.arts.has(k.id) and fv.arts[k.id].hero_tex != null), cl[0].max_hp if cl.size() > 0 else 0],
 		[["hair", true, ["Space 세우기", "Esc 취소"]], [1, 1], 2, true, h.max_hp / 6])

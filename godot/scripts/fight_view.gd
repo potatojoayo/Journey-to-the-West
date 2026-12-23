@@ -815,6 +815,18 @@ func _play(evs: Array) -> void:
 				if u.ally:
 					room.party[0]["hp"] = mini(u.max_hp, int(room.party[0]["hp"]) + int(ev.n))
 				await _wait(0.15)
+			"item":
+				if ev.key == "revive":
+					room.unseen_items.erase("revive")
+				word_layer.add(_head(u) + Vector2(0, -6), Items.CONS[ev.key].name, "", 7)
+				top.motion.emit("puff", _body(u), 0.21, Vector2.ZERO, 7)
+				await _wait(0.2)
+			"blink":
+				top.motion.emit("swap", _body(u), 0.22, room.foot(ev.to) - Vector2(0, 14 + UP), 1)
+				await _wait(0.1)
+				room.place_player(ev.to)
+				top.motion.emit("puff", _body(u), 0.21, Vector2.ZERO, 3)
+				await _wait(0.12)
 			"endure":   # 장비 효과로 쓰러질 피해를 체력 1로 버틴다
 				word_layer.add(_head(u) + Vector2(0, -6), "버텼다!", "", 7)
 				await _wait(0.2)
@@ -1614,7 +1626,7 @@ func physics(delta: float) -> void:
 	if busy or done != "":
 		return
 	if aim != "":
-		if aim in ["vault", "ride", "wind"] and not held.is_empty() and held_t >= HOLD_DELAY:
+		if (aim in ["vault", "ride", "wind"] or aim in Items.TARGET_ITEMS) and not held.is_empty() and held_t >= HOLD_DELAY:
 			_pick_step(held.back())
 			held_t -= VAULT_REPEAT
 		return
@@ -1662,7 +1674,7 @@ func handle(event: InputEvent) -> bool:
 		return false
 	var d := _key_dir(event)
 	if d != Vector2i.ZERO:
-		if aim == "vault":
+		if aim == "vault" or aim in Items.TARGET_ITEMS:
 			held.erase(d)   # 빠르게 다시 눌러도 새 입력부터 반복 시간을 센다
 		if not held.has(d):   # 이 누름은 여기서 한 칸 걸었다: physics가 새 누름으로 다시 세지 않게
 			held.append(d)
@@ -1824,6 +1836,31 @@ func _facing_of(u: Fight.Unit) -> int:
 	return room.facing
 
 
+func item_reason(k: String) -> String:
+	if not can_act() or me() != fight.hero():
+		return "손오공의 차례에만 쓸 수 있다"
+	return fight.item_reason(k)
+
+
+func start_item(k: String) -> void:
+	if item_reason(k) != "":
+		return
+	if aim != "":
+		_cancel()
+	if k in Items.TARGET_ITEMS:
+		aim_opts = fight.item_targets(k)
+		aim_sel = []
+		var h := fight.hero()
+		var start: Vector2i = aim_opts[0]
+		for c in aim_opts:
+			if Fight.man(c, h.cell) < Fight.man(start, h.cell):
+				start = c
+		var facing: Vector2i = h.cell + DIRS[room.facing]
+		_set_pick(k, facing if aim_opts.has(facing) else start)
+	elif fight.use_item(k):
+		_after_act()
+
+
 ## 칸을 고르는 스킬 kind의 칸 c를 고른다(손오공은 그쪽을 본다) · 미리보기
 func _set_pick(kind: String, c: Vector2i) -> void:
 	var h := me()
@@ -1836,8 +1873,12 @@ func _set_pick(kind: String, c: Vector2i) -> void:
 	if d != Vector2i.ZERO:
 		aim_dir = d
 		_turn(h, d)
-	preview = {} if kind == "hair" else fight.preview(kind, c)
-	hero_at = fight.preview_hero
+	if kind in Items.TARGET_ITEMS:
+		preview = {}
+		hero_at = c if kind == "blink" else NO
+	else:
+		preview = {} if kind == "hair" else fight.preview(kind, c)
+		hero_at = fight.preview_hero
 	_refresh()
 
 
@@ -2061,6 +2102,12 @@ func _toggle_stretch() -> void:
 
 func _confirm() -> void:
 	var h := me()
+	if aim in Items.TARGET_ITEMS:
+		if fight.use_item(aim, aim_arg):
+			hero_at = NO
+			aim_opts = []
+			_after_act()
+		return
 	if aim == "hair":   # 분신술: 칸을 하나씩 고른다. 다 골랐거나(고를 칸이 모자라도) 고른 칸을 다시 누르면 세운다
 		if not aim_opts.has(aim_arg):   # 오공의 칸은 커서 시작점으로만 쓴다.
 			return
@@ -2106,7 +2153,7 @@ func _confirm() -> void:
 ## (다시 Space를 누르면 그쪽에서 시작). 겨누지 않았으면 시작 칸으로
 func _cancel() -> void:
 	if aim != "":
-		if aim in ["vault", "ride", "wind"] and not held.is_empty():
+		if (aim in ["vault", "ride", "wind"] or aim in Items.TARGET_ITEMS) and not held.is_empty():
 			held_t = -1.0e9   # 취소할 때 누르고 있던 방향으로 걸어 나가지 않는다
 		var u := me()
 		if aim == "wait":
@@ -2136,7 +2183,9 @@ func _refresh() -> void:
 		bar.layout()
 		keys.layout()
 	var o := fight.unit_at(hover)
-	if o != null and not o.ally and not room.ui_blocking():
+	if aim in Items.TARGET_ITEMS:
+		info.text = Items.CONS[aim].name + " · 방향키로 위치 선택 · Space / Enter 사용 · Esc 취소"
+	elif o != null and not o.ally and not room.ui_blocking():
 		var st := " · 기절" if o.stun > 0 else (" · 기절(곧 깨어남)" if o.hold > 0 else "")
 		if fight.in_deep(o):
 			st += " · 수영(이동 +1)" if o.feat == "swim" else " · 깊은 물(행동 못 함, 한 칸만)"
@@ -2739,7 +2788,7 @@ class SkillBar extends Control:
 	func _tip(s: Dictionary, i: int, font: Font, dim: Color) -> void:
 		var rm = view.room
 		var x0 := size.x + TIP_GAP
-		var w := get_viewport_rect().size.x - X0 - x0 - KeyCaps.ROOM - TIP_GAP
+		var w := get_viewport_rect().size.x - X0 - x0 - maxf(KeyCaps.ROOM, -view.keys.offset_left) - TIP_GAP
 		var r := Rect2(x0, 0, w, SLOT + 3 + PartyUI.KeyCapsH)
 		FightView.draw_box(self, r, Color(rm.pcol(0), 0.92), FightView.line_col(rm))
 		var tx := x0 + 10
@@ -2789,6 +2838,11 @@ class KeyCaps extends Control:
 		var pairs := [["Space", "대기"], ["F", "도망"]]
 		if v.fight.allies().filter(func(a): return not a.acted).size() > 1:   # 움직일 털 분신이 있다
 			pairs = [["Space", "대기"], ["X", "바꾸기"], ["E", "턴 끝"], ["F", "도망"]]
+		if v.aim == "" and v.can_act() and v.me() == v.fight.hero() and v.fight.item_turn != v.fight.turn:
+			for k in v.fight.inventory:
+				if k != "revive":
+					pairs.push_front(["I", "소모품"])
+					break
 		if v.aim == "hair":
 			pairs = [["Space", "세우기"], ["Esc", "취소"]]
 		elif v.aim == "wait":
@@ -2832,6 +2886,8 @@ class KeyCaps extends Control:
 						view._confirm()
 					"Esc":
 						view._cancel()
+					"I":
+						view.room.open_window("bag")
 					"F":
 						view._press_flee()
 					"X":
@@ -2939,6 +2995,11 @@ class Marks extends Node2D:
 			for k in int(f.fire[c].t):
 				draw_rect(Rect2(o + Vector2(8 + k * 6, 24), Vector2(2, 2)), RoomDesign.ix(7))
 				draw_rect(Rect2(o + Vector2(8 + k * 6, 22), Vector2(2, 2)), RoomDesign.ix(6))
+		for c in f.ice:
+			var origin := Vector2(c) * 32
+			draw_rect(Rect2(origin, Vector2(32, 32)), Color(0.38, 0.86, 0.94, 0.68))
+			for j in 3:
+				draw_rect(Rect2(origin + Vector2(6 + j*5, 20 - j*4), Vector2(6,2)), RoomDesign.ix(4))
 		for c in f.stones:
 			FightView.pix_pattern(self, Vector2(c) * 32 + Vector2(16, 16), FightView.skill_rows("rock"), 4, true)
 		for c in f.posts:   # 꽂힌 봉: 흙빛 대 + 금빛 끝
@@ -2973,6 +3034,9 @@ class Marks extends Node2D:
 			if v.aim == "poke":
 				if not f.shot_blocked(h.cell + v.aim_dir):
 					cells[h.cell + v.aim_dir] = true
+			elif v.aim in Items.TARGET_ITEMS:
+				for c in f.item_area(v.aim, v.aim_arg):
+					cells[c] = true
 			elif v.aim != "hair" and (v.aim_arg != null or dir_aim):
 				var arg = v.aim_dir if dir_aim else v.aim_arg
 				for c in f.skill_area(h, v.aim, arg):
@@ -2983,7 +3047,7 @@ class Marks extends Node2D:
 			# 분신을 세우거나 아군이 이동할 칸은 공격 범위와 구별한다.
 			var friendly := {}
 			var chosen := {}
-			if v.aim in ["hair", "ride", "swap", "rock"]:
+			if v.aim in ["hair", "ride", "swap", "rock", "blink"]:
 				for c in v.aim_opts:
 					if v.aim == "swap":
 						var target := f.unit_at(c)
@@ -3002,7 +3066,9 @@ class Marks extends Node2D:
 					if not cells.has(c):
 						landings[c] = true
 				_area(landings, RoomDesign.ix(6, 0.18), RoomDesign.ix(6))
-			if v.aim == "cloud" and v.aim_arg != null:
+			if v.aim == "frost_seal":
+				_area(cells, RoomDesign.ix(2, 0.5), RoomDesign.ix(4))
+			elif v.aim == "cloud" and v.aim_arg != null:
 				_cloud_area(cells, v.aim_arg, true)
 			else:
 				_area(cells, RoomDesign.ix(6, 0.3), RoomDesign.ix(6))
@@ -3407,6 +3473,12 @@ class Top extends Node2D:
 				wr.queue_redraw()
 		queue_redraw()
 
+	const BOOST := {
+		"atk": ["...66", "..666", "6.66.", ".6...", "6.6.."],
+		"def": ["22222", "22422", "22422", ".222.", "..2.."],
+		"move": ["3.3..", ".3.3.", "..3.3", ".3.3.", "3.3.."],
+	}
+
 	func _draw() -> void:
 		var v = view
 		if v == null:
@@ -3419,6 +3491,13 @@ class Top extends Node2D:
 			var m: Dictionary = room.party[0]
 			var lift := WaitRing.BAR_LIFT if v.aim == "wait" and not v.busy else 0
 			head_top = FightView.draw_hp(self, hp.x, hp.y + FightView.HEAD - lift, int(m["hp"]), Items.max_hp(m)).position.y
+			var f: Fight = v.fight
+			var bx := hp.x - (f.item_buffs.size() - 1) * 11.0
+			for key in f.item_buffs:
+				var stat: String = Items.CONS[key].stat
+				var badge := FightView.icon_badge_rows(BOOST[stat], f.buff_left(key), "4")
+				FightView.pix_pattern(self, Vector2(bx, head_top - 9), badge)
+				bx += 22
 		if bang > 0.0:   # 조우 '!': 처음엔 크게 튀어나왔다가(4배 → 3배) 제 크기로
 			var dot := 4.0 if bang > FightView.INTRO_BANG_T - 0.06 else (3.0 if bang > FightView.INTRO_BANG_T - 0.12 else 2.0)
 			FightView.pix_pattern(self, Vector2(hp.x, head_top - 8 - (dot - 2.0) * 3.0), FightView.BANG, dot)

@@ -211,13 +211,13 @@ func _header() -> void:
 		"bag":   # 엽전: 혼자면 머리줄 오른쪽 끝(Q/E 자리), 동료가 있으면 '공용' 옆
 			_text(x + 88, 32, "공용", fg)
 			var coin := "%d닢" % room.coins
-			var cx := x + 136 if room.party.size() > 1 else right.end.x - _width(coin) - 20
+			var cx := x + 136 if room.party.size() > 1 or ui.read_only() else right.end.x - _width(coin) - 20
 			PartyUI.icon(ui, Vector2(cx, 21), room.party_hud.COIN, 2, room)
 			_text(cx + 20, 32, coin, gold)
 	if ui.msg != "" and not ui.pick_who:
 		_paragraph(right.position.x - 5, 27 if _width(ui.msg) > right.size.x else 32, right.size.x, ui.msg, gold, 13)
 	elif ui.read_only():
-		_text(right.end.x, 32, "전투 중에는 볼 수만 있다", soft, 2)
+		_text(right.end.x, 32, "소모품 · 턴마다 1개" if ui.mode == "bag" else "전투 중에는 볼 수만 있다", soft, 2)
 	elif room.party.size() > 1 and ui.swap < 0 and not ui.tr_up:
 		for i in 2:
 			var k := KEY_Q if i == 0 else KEY_E
@@ -254,6 +254,9 @@ func _footer() -> void:
 		entries.append([KEY_SPACE, "Space", destination])
 	elif ui.mode == "train" and not ui.tr_up:
 		entries.append([KEY_SPACE, "Space / Enter", "상세"])
+	elif ui.read_only() and ui.mode == "bag":
+		if primary != "" and ui.idx < ui._bag_rows().size() and ui._bag_rows()[ui.idx][0] == "cons":
+			entries.append([KEY_SPACE, "Space / Enter", primary])
 	elif not ui.read_only():
 		if not secondary.is_empty():
 			entries.append(secondary)
@@ -270,6 +273,10 @@ func _footer() -> void:
 # 능력
 func _character() -> void:
 	var st := Items.stats(m)
+	if ui.read_only() and ui.mi == 0:
+		for key in room.fight_view.fight.item_buffs:
+			var item: Dictionary = Items.CONS[key]
+			st[item.stat] += item.bonus
 	var x := left.position.x
 	var w := left.size.x
 	var tex := ui._portrait(m.id)
@@ -388,10 +395,11 @@ func _stat(k: String, current: int, can_raise: bool) -> void:
 	var spent := Items.up_of(m, k)
 	_rule(x, 154, w, "현재 " + name_text)
 	var gear_label := "장비 효과 (찌르기만)" if k == "atk" else "장비 효과"
+	var gear_value: int = Items.stats(m)[k] - basic - spent
 	for i in 3:
 		var y := 175 + i * 20
 		_text(x, y, ["기본", "올린 능력치", gear_label][i], soft)
-		_text(right.end.x - 8, y, [str(basic), "%+d" % spent, "%+d" % (current - basic - spent)][i], fg, 2)
+		_text(right.end.x - 8, y, [str(basic), "%+d" % spent, "%+d" % (gear_value)][i], fg, 2)
 	ui.draw_rect(Rect2(x, 228, w, 44), base.lerp(jade, 0.74))
 	if can_raise:
 		_text(x + 12, 246, "1점을 사용해 %s%s 올린다." % [name_text, Bubbles.josa(name_text, "을", "를")], gold)
@@ -400,16 +408,18 @@ func _stat(k: String, current: int, can_raise: bool) -> void:
 		primary = name_text + " 올리기"
 	else:
 		_text(x + 12, 254, "전투 중에는 능력치를 올릴 수 없다." if ui.read_only() else "Lv %d에 능력치를 1점 올릴 수 있다." % PartyUI.next_stat_lv(m), soft)
-	_rule(x, 302, w, "다음 전투", "부적 효과는 한 전투 동안 유지")
+	_rule(x, 302, w, "소모품 효과", "부적은 한 번에 하나만 적용")
 	var y := 324
-	for key in Items.CHARMS:
-		if m.buffs.has(key):
+	if ui.read_only() and ui.mi == 0:
+		var f := room.fight_view.fight
+		for key in f.item_buffs:
+			var item: Dictionary = Items.CONS[key]
 			ui._item_icon(Vector2(x + 4, y - 12), key, 2)
-			_text(x + 28, y, Items.CONS[key].name, fg)
-			_text(right.end.x - 10, y, Items.CONS[key].desc.get_slice("(", 0).trim_prefix("다음 전투 하나 동안 "), mint, 2)
+			_text(x + 28, y, item.name, fg)
+			_text(right.end.x - 10, y, "%s +%d · %d턴" % [Items.STAT_NAME[item.stat], item.bonus, f.buff_left(key)], mint, 2)
 			y += 24
 	if y == 324:
-		_text(x, y, "붙인 부적이 없다.", dim)
+		_text(x, y, "전투 중 주머니에서 부적과 영약을 쓸 수 있다.", dim)
 
 
 func _equipment(slot: String, it) -> void:
@@ -650,7 +660,7 @@ func _bag() -> void:
 	var groups := [
 		["착용 중", "%d개" % worn.size(), "낀 장비가 없다."],
 		["보관 장비", "%d/%d" % [room.bag.size(), Items.BAG_N], "요괴 · 궤짝 · 상인에게서 장비를 얻는다."],
-		["소모품", "%d/%d" % [Items.count(room.items), Items.ITEM_N], "작은 함에서 약초와 부적이 나온다."]]
+		["소모품", "%d/%d" % [Items.count(room.items), Items.ITEM_N], "작은 함에서 약과 부적을 찾을 수 있다."]]
 	var lay := _bag_layout(ns)
 	var top := left.position.y
 	var view := left.size.y - 4
@@ -712,6 +722,7 @@ func _bag() -> void:
 				var k: String = row[1]
 				ui._item_icon(Vector2(x + 8, r.position.y + 5), k, 2)
 				_text(x + 36, ty, Items.CONS[k].name, fg)
+				_text(x + 205, ty, Items.usage(k), soft, 1)
 				_text(left.end.x - 6, ty, "×%d" % int(room.items[k]), fg, 2)
 	if sc > 0:
 		_text(left.get_center().x, top + 2, "↑", mint, 1)
@@ -735,27 +746,46 @@ func _bag_cons(k: String) -> void:
 	for s in [50, 40, 30]:
 		ui.draw_rect(Rect2(c - Vector2.ONE * s / 2, Vector2.ONE * s), Color(jade, 0.5))
 	ui._item_icon(c - Vector2(17, 17), k, 5)
-	_heading(Items.CONS[k].name, "소모품 · 필드에서만 쓴다", fg)
+	_heading(Items.CONS[k].name, "소모품 · " + Items.usage(k), fg)
 	var y := _paragraph(x, 146, w, Items.CONS[k].desc, fg)
+	var battle := ui.read_only()
 	var nm: String = PartyUI.NAMES.get(m.id, m.id)
-	_rule(x, y + 18, w, "%s에게 쓰면" % nm)
 	var why := Items.cant_use(m, k)
+	var hp := int(m.hp)
+	var mx := Items.max_hp(m)
+	if battle:
+		var view: FightView = room.fight_view
+		why = view.item_reason(k)
+		hp = view.fight.hero().hp
+		mx = view.fight.hero().max_hp
+	else:
+		secondary = [KEY_X, "X", "버리기 확정" if ui.drop_t > 0 else "버리기"]
+	_rule(x, y + 18, w, "사용 조건" if why != "" else ("사용 방법" if battle else "%s에게 쓰면" % nm))
 	y += 42
 	if why != "":
-		_paragraph(x, y, w, why, loss)
-	elif k == "herb":
-		var hp := int(m.hp)
-		var mx := Items.max_hp(m)
+		_paragraph(x, y, w, why, soft if k == "revive" else loss)
+		return
+	if Items.CONS[k].has("heal"):
 		ui.draw_rect(Rect2(x, y - 18, w, 44), base.lerp(jade, 0.74))
 		_text(x + 12, y + 8, "체력", soft)
-		_change(right.end.x - 10, y + 12, hp, mini(mx, hp + Items.HERB))
+		_change(right.end.x - 10, y + 12, hp, mini(mx, hp + int(Items.CONS[k].heal)))
+	if battle:
+		primary = "위치 선택" if k in Items.TARGET_ITEMS else "사용하기"
+		var hint := "방향키로 칸을 고른 뒤 Space 또는 Enter로 확정한다. Esc로 취소할 수 있다." if k in Items.TARGET_ITEMS else "오공에게 즉시 사용한다."
+		if k in Items.CHARMS:
+			var f := room.fight_view.fight
+			var old := f.active_charm()
+			hint = "부적은 한 번에 하나만 쓸 수 있다."
+			if old != "":
+				primary = "갱신하기" if old == k else "교체하기"
+				hint = "%s의 남은 %d턴을 3턴으로 갱신한다." % [Items.CONS[old].name, f.buff_left(old)] if old == k else "%s 효과가 사라지고 %s 효과가 적용된다." % [Items.CONS[old].name, Items.CONS[k].name]
+		if not Items.CONS[k].has("heal"):
+			y = _paragraph(x, y, w, hint, fg)
+		_paragraph(x, y + 38, w, "한 턴에 하나만 쓸 수 있다. 공격 기회는 그대로 남는다.", mint)
 	else:
-		_paragraph(x, y, w, "다음 전투 하나 동안 붙는다.", fg)
-	secondary = [KEY_X, "X", "버리기 확정" if ui.drop_t > 0 else "버리기"]
-	primary = "%s에게 쓰기" % nm if room.party.size() == 1 else "쓰기"
+		primary = "%s에게 쓰기" % nm if room.party.size() == 1 else "쓰기"
 
 
-## 낀 장비: 설명 · 누가 끼고 있나
 func _bag_worn(row: Array) -> void:
 	var x := right.position.x
 	var w := right.size.x

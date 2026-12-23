@@ -208,6 +208,10 @@ var picked: Array = []        # 이 전투에서 주운 것 [{it, at}] (화면�
 var last_drop := {}           # 마지막으로 쓰러지는 요괴가 떨어뜨릴 것(그 방 첫 승리의 주재료 {mat: id}). 재료는 주머니 칸을 쓰지 않는다
 # 바닥과 판 위의 것(손오공 스킬이 만든다). 라운드가 끝날 때(요괴 차례 뒤) 남은 턴이 1씩 준다
 var fire := {}                # 불바닥: 칸 → {t: 남은 턴}. 들어올 때마다 화상 +FIRE_BURN
+var inventory := {}          # 실제 전투는 파티와 공유하고 미리보기는 복사한다
+var item_turn := -1
+var item_buffs := {}         # 소모품 ID → 효과가 적용되는 마지막 턴
+var ice := {}
 var stones := {}             # 돌원숭이 두건: 칸 → 마지막으로 막는 아군 턴
 var posts := {}               # 꽂힌 여의봉: 칸 → 남은 턴. 바위처럼 이동·화살을 막고 부딪힌다
 var wildfires: Array = []   # 화염산: 다음 아군 턴에 한 번만 번질 불씨
@@ -301,15 +305,17 @@ func pick_foes(st: int, chapter_stage := -1) -> Array:
 
 # ---------- 판 ----------
 func stand_ok(p: Vector2i) -> bool:
-	return map.fight_stand(p) and not posts.has(p) and not stones.has(p)
+	return (ice.has(p) or map.fight_stand(p)) and not posts.has(p) and not stones.has(p)
 
 
 func shot_blocked(p: Vector2i) -> bool:
-	return map.fight_shot(p) or posts.has(p) or stones.has(p)
+	return (not ice.has(p) and map.fight_shot(p)) or posts.has(p) or stones.has(p)
 
 
 ## 물 칸(얕은 물·깊은 물): 불이 붙지 않는다
 func water_at(p: Vector2i) -> bool:
+	if ice.has(p):
+		return false
 	return deep_at(p) or (map != null and map.has_method("fight_water") and map.fight_water(p))
 
 
@@ -320,7 +326,7 @@ func on_board(p: Vector2i) -> bool:
 
 ## 깊은 물 칸(밀리면 빠진다)
 func deep_at(p: Vector2i) -> bool:
-	return map != null and map.has_method("fight_deep") and map.fight_deep(p)
+	return not ice.has(p) and map != null and map.has_method("fight_deep") and map.fight_deep(p)
 
 
 ## 낭떠러지 칸(밀리면 떨어져 쓰러진다)
@@ -605,6 +611,141 @@ var act: Act = null           # 지금 하는 아군 행동(밀기·충돌·피�
 ## 아군 u가 행동할 수 있나(이번 차례에 아직, 치고 빠지기로 더 걷는 중이 아니고, 깊은 물이 아니다)
 func can_act(u: Unit) -> bool:
 	return phase == "player" and u != null and u.alive() and not u.acted and u.extra == 0 and not u.soak
+
+
+# 전투 소모품은 손오공이 행동하기 전에 턴마다 하나. 겨누는 동안에는 소모하지 않는다.
+func item_area(k: String, center: Vector2i) -> Array:
+	if k not in ["flame_seal", "frost_seal"]:
+		return [center]
+	var cells := []
+	for d in [Vector2i.ZERO] + D4:
+		var c: Vector2i = center + d
+		if not on_board(c):
+			continue
+		if k == "frost_seal":
+			if water_at(c):
+				cells.append(c)
+		elif stand_ok(c) and not water_at(c) and not ice.has(c):
+			cells.append(c)
+	return cells
+
+
+func item_targets(k: String) -> Array:
+	var at := hero().cell
+	if k == "blink":
+		return leap_cells(at, 4)
+	var cells := []
+	if k in ["flame_seal", "frost_seal"]:
+		for radius in range(1, 5):
+			for dx in range(-radius, radius + 1):
+				var dy := radius - absi(dx)
+				for y in ([dy] if dy == 0 else [dy, -dy]):
+					var c := at + Vector2i(dx, y)
+					if item_area(k, c).has(c):
+						cells.append(c)
+	return cells
+
+
+func active_charm() -> String:
+	for k in item_buffs:
+		if k in Items.CHARMS:
+			return k
+	return ""
+
+
+func buff_left(k: String) -> int:
+	return maxi(0, int(item_buffs.get(k, -1)) - turn + 1)
+
+
+func _change_item_bonus(k: String, sign_: int) -> void:
+	var h := hero()
+	var amount := int(Items.CONS[k].bonus) * sign_
+	match Items.CONS[k].stat:
+		"atk":
+			h.fx.dmg = h.f("dmg") + amount
+			if h.fx.dmg == 0:
+				h.fx.erase("dmg")
+		"def":
+			h.def += amount
+		"move":
+			h.move += amount
+			if h.swap_steps >= 0:
+				h.swap_steps = maxi(0, h.swap_steps + amount)
+
+
+func item_reason(k: String) -> String:
+	if not Items.CONS.has(k) or inventory.get(k, 0) <= 0:
+		return "남은 수량이 없다"
+	if k == "revive":
+		return "쓰러질 때 자동으로 쓴다"
+	var h := hero()
+	if not can_act(h):
+		return "손오공이 행동할 수 있을 때만 쓴다"
+	if item_turn == turn:
+		return "이번 턴에는 이미 소모품을 썼다"
+	if Items.CONS[k].has("heal") and h.hp >= h.max_hp:
+		return "체력이 가득하다"
+	if k == "antidote" and h.poison == 0 and h.burn == 0:
+		return "독과 화상이 없다"
+	if Items.CONS[k].has("stat") and not Items.CHARMS.has(k):
+		for active in item_buffs:
+			if Items.CONS[active].stat == Items.CONS[k].stat:
+				return "%s 효과가 %d턴 남았다" % [Items.CONS[active].name, buff_left(active)]
+	if k == "reset" and h.cool <= 0 and not h.cds.values().any(func(n): return n > 0):
+		return "대기 중인 기술이 없다"
+	if k in Items.TARGET_ITEMS and item_targets(k).is_empty():
+		return "대상으로 고를 수 있는 칸이 없다"
+	return ""
+
+
+func use_item(k: String, target = null) -> bool:
+	if item_reason(k) != "" or (k in Items.TARGET_ITEMS and not item_targets(k).has(target)):
+		return false
+	var h := hero()
+	events.clear()
+	events.append({"e":"item", "u":h.id, "key":k})
+	match k:
+		"peach", "herb":
+			_heal(h, Items.CONS[k].heal)
+		"antidote":
+			h.poison = 0
+			h.burn = 0
+		"geumgang", "cheolgap", "chukji", "might", "diamond", "stride":
+			if k in Items.CHARMS:
+				var previous := active_charm()
+				if previous != "":
+					_change_item_bonus(previous, -1)
+					item_buffs.erase(previous)
+			item_buffs[k] = turn + int(Items.CONS[k].turns) - 1
+			_change_item_bonus(k, 1)
+		"reset":
+			h.cool = maxi(0, h.cool - 2)
+			for id in h.cds:
+				h.cds[id] = maxi(0, h.cds[id] - 2)
+		"flame_seal":
+			for c in item_area(k, target):
+				_set_fire(c)
+				var victim := unit_at(c)
+				if victim != null and not victim.ally:
+					_burn(victim, 1)
+		"frost_seal":
+			for c in item_area(k, target):
+				ice[c] = true
+				var u := unit_at(c)
+				if u != null:
+					u.soak = false
+		"blink":
+			var steps := h.swap_steps if h.swap_steps >= 0 else move_of(h)
+			h.swap_steps = maxi(0, steps - int(reach(h).get(h.cell, 0)))
+			_place(h, target, "blink")
+			h.origin = target
+			h.seen[target] = true
+			_pick_at(h, [target])
+		_:
+			return false
+	item_turn = turn
+	Items.spend(inventory, k)
+	return true
 
 
 func _begin(u: Unit, id: String, skill := false) -> Act:
@@ -2605,6 +2746,11 @@ func _hit(t: Unit, n: int, back: bool, crash := false, dot := "", pierce := fals
 		t.ab_cd = 0  # 전환 시 바람만 준비한다. 기절과 행동 순서는 유지한다.
 		events.append({"e":"gust", "u":t.id})
 	events.append({"e": "dmg", "u": t.id, "n": n, "back": back, "crash": crash, "dot": dot})
+	if t.hp == 0 and t.ally and not t.is_clone() and inventory.get("revive", 0) > 0:
+		Items.spend(inventory, "revive")
+		t.hp = mini(5, t.max_hp)
+		events.append({"e":"item", "u":t.id, "key":"revive"})
+		events.append({"e":"heal", "u":t.id, "n":t.hp})
 	if t.alive():
 		_set_chase(t, 0)   # 피해를 받으면 추격이 모두 사라진다
 	if not t.alive():
@@ -2735,7 +2881,7 @@ func _enter(u: Unit, c: Vector2i, walk: bool) -> void:
 
 ## 불바닥을 깐다(물·깊은 물·설 수 없는 칸에는 붙지 않는다). 같은 칸이면 남은 턴을 갱신한다
 func _set_fire(c: Vector2i, duration := FIRE_T) -> bool:
-	if water_at(c) or not map.fight_stand(c):
+	if water_at(c) or ice.has(c) or not map.fight_stand(c):
 		return false
 	fire[c] = {"t": maxi(duration, fire[c].t if fire.has(c) else 0)}
 	events.append({"e": "fire", "at": c})
@@ -2795,7 +2941,7 @@ func _drop_at(t: Unit, it: Dictionary) -> void:
 ## 유닛이 없는 칸을 먼저 고른다
 func loot_cell(c: Vector2i) -> Vector2i:
 	var ok := func(p: Vector2i, free: bool) -> bool:
-		return stand_ok(p) and not deep_at(p) and not drop_at(p) and not ground.has(p) and (not free or unit_at(p) == null)
+		return stand_ok(p) and (not ice.has(p) or map.fight_stand(p)) and not deep_at(p) and not drop_at(p) and not ground.has(p) and (not free or unit_at(p) == null)
 	for free in [true, false]:
 		if ok.call(c, free):
 			return c
@@ -3311,6 +3457,10 @@ func _new_round() -> void:
 	for e in foes():
 		e.trick_target = -1
 	turn += 1
+	for k in item_buffs.keys():
+		if item_buffs[k] < turn:
+			_change_item_bonus(k, -1)
+			item_buffs.erase(k)
 	phase = "player"
 	_spread_flames()
 	for a in allies():
@@ -3752,6 +3902,10 @@ func clone() -> Fight:
 	f.last_drop = last_drop.duplicate()
 	f.bag_free = bag_free
 	f.picked = picked.duplicate()
+	f.inventory = inventory.duplicate()
+	f.item_turn = item_turn
+	f.item_buffs = item_buffs.duplicate()
+	f.ice = ice.duplicate()
 	f.fire = fire.duplicate(true)
 	f.stones = stones.duplicate()
 	f.posts = posts.duplicate()

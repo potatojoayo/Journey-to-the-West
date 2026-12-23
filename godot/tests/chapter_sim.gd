@@ -100,9 +100,6 @@ func prepare():
 	room.bag = room.bag.filter(func(it): return it!=null)
 	while m.hp <= Items.max_hp(m)-Items.HERB and room.items.get("herb",0)>0:
 		Items.use(m,room.items,"herb")
-	for k in Items.CHARMS:
-		if room.items.get(k,0)>0:
-			Items.use(m,room.items,k)
 	while mode!="base" and m.wis>0 and Skills.ready_count(m,room.mats)>0:
 		var best := -100
 		var pick := {}
@@ -282,6 +279,10 @@ func battle()->bool:
 	var record := {"gear":Items.fx(m),"def":f.hero().def,"mats":room.mats.duplicate(),"depth":depth,"stage":room.chapter_stage(),"type":type,"in":m.hp,"lv":m.lv,"pack":f.foes().map(func(e):return e.kind),"sk":m.sk.duplicate(),"pas":m.pas.duplicate(),"used":{}}
 	logbook.append(record)
 	for t in 35:
+		if f.active_charm() == "":
+			for key in Items.CHARMS:
+				if f.use_item(key):
+					break
 		for j in 12:
 			if f.phase!="player" or not f.allies_left():
 				break

@@ -5,10 +5,10 @@ extends Control
 ## - 세 쪽 공통: 테두리 두 칸(왼쪽 목록 · 오른쪽 설명), 위 머리줄(쪽 이름 · 쪽마다 한 줄 · 오른쪽 Q 동료 E), 아래 키 줄(왼쪽 칸은 Esc 닫기 · Tab 다음 쪽 ·
 ##   방향키 고르기, 오른쪽 칸은 고른 것에 하는 일 · Space가 맨 끝). 키와 글은 마우스로도 누르고, 목록 줄 · 칸도 눌러 고른다.
 ##   새로 열면 왼쪽 칸(책갈피와 함께)은 왼쪽에서, 오른쪽 칸은 오른쪽에서 스윽 들어와 가운데서 만나고(SLIDE_T), 닫으면 양쪽으로 갈라져 빠진다
-##   (그동안 그 창을 그대로 그리고 키는 이미 방으로). 셋 사이를 오갈 때는 미끄러지지 않는다. 전투 중에는 볼 수만 있다
+##   (그동안 그 창을 그대로 그리고 키는 이미 방으로). 셋 사이를 오갈 때는 미끄러지지 않는다. 전투 중에는 소모품만 쓸 수 있다
 ## - char 능력(C, 또는 살펴보기에서 아군에 Space): 왼쪽은 얼굴 · 이름 · Lv · 체력 · 경험치, 공격 · 방어 · 이동 · 기술 네 칸, 착용 장비 세 줄,
 ##   전투 기술 여섯 칸(키 1·2 / 3·4 / 5·6, 둘씩 나란히), 패시브. 오른쪽은 고른 것: 능력치면 오르는 모습(3 → 4)과 기본 · 올린 능력치 · 장비 효과,
-##   다음 전투에 붙은 부적. 장비 칸이면 그 장비와 '바꿀 장비'(Space로 들어가 ↑↓ · Space 끼기 · 빼기, Esc·←로 돌아온다)
+##   현재 전투의 소모품 효과. 장비 칸이면 그 장비와 '바꿀 장비'(Space로 들어가 ↑↓ · Space 끼기 · 빼기, Esc·←로 돌아온다)
 ## - train 기술(K): 왼쪽은 조합표(고유 기술 한 줄, 칸 = 주재료 현철 · 선석 · 금단, 줄 = 부재료 부적 · 깃털 · 파초잎 · 독니, 머리에 재료 기호와 가진 수),
 ##   아래 패시브 열두 칸(3줄 × 4, 가운데 기술 기호와 이름, 양쪽 위에 재료와 상태). 배운 칸은 밝은 바탕, 지금 배울 수 있으면 청록 '배우기' · '익히기',
 ##   연마(강화)할 수 있으면 금빛 '연마', 모자라면 '재료 부족' · '깨달음 부족', 켠 액티브는 전투 키 번호.
@@ -64,6 +64,16 @@ const ICON := {
 	"g": ["..5.5..", ".57575.", ".55555.", "7.5555.", "55555..", ".7777..", ".5555.."],
 	"s": [".444...", ".225...", ".252...", ".2254..", ".22224.", "5777775", "55..555"],
 	"a": ["7.....7", ".7...7.", "..7.7..", "...7...", "..242..", "..222..", "...7..."],
+	"peach": ["....33.","..335..",".77666.","7746666","7666665",".66665.","..655.."],
+	"antidote": ["..555..","...4...","..222..",".24332.",".33332.",".23222.","..222.."],
+	"diamond": ["..777..","...5...","..777..",".74777.",".77775.",".77555.","..555.."],
+	"stride": ["..33333",".33433.","..333..",".33333.","..33...","3333...","33....."],
+	"flame_seal": [".77777.",".74547.",".74647.",".76667.",".76767.",".77777.","..6.6.."],
+	"frost_seal": [".22222.",".22422.",".24242.",".24442.",".24242.",".22422.","..2.2.."],
+	"blink": [".....7.","...7777","..227..","...2...",".422...","444....",".4....."],
+	"might": ["..666..",".64666.","6446665","6467665","6667655",".66555.","..555.."],
+	"reset": ["..222..",".24442.","24...42","24.2242","22..24.",".2.....","..222.."],
+	"revive": ["...7...",".7.7.7.","..666..","7644467","..666..",".7.7.7.","...7..."],
 	"herb": ["...3...", "..333..", ".3.3.3.", "...3...", "..333..", "...5...", "...5..."],
 	"charm": ["77777", "77m77", "7mmm7", "77m77", "7m7m7", "77777", "..7.."],
 	"coin": ["..777..", ".77777.", "77...77", "77...77", "77...77", ".77777.", "..777.."],   # 엽전(가운데 네모 구멍)
@@ -287,6 +297,15 @@ func open_bag(member := 0, tab := false) -> void:
 	on_tab = tab
 	tab_key = ""
 	_show("bag")
+	if read_only() and not tab:
+		var rows := _bag_rows()
+		var first := rows.find_custom(func(row): return row[0] == "cons")
+		if first >= 0:
+			idx = first
+			for i in range(first, rows.size()):
+				if room.fight_view.item_reason(rows[i][1]) == "":
+					idx = i
+					break
 
 
 ## 캐릭터 창(f: 처음 고른 곳 stat · eq · skill · pas. 비우면 공격부터). tab: 커서를 책갈피에 둔 채
@@ -922,15 +941,22 @@ func _only_wearer(row: Array) -> int:
 
 func _bag_act() -> void:
 	drop_t = 0.0
-	if read_only():
-		msg = "전투 중에는 볼 수만 있다"
-		return
 	var rows := _bag_rows()
 	if idx >= rows.size():
 		msg = "주머니가 비었다"
 		return
 	var m: Dictionary = room.party[mi]
 	var row: Array = rows[idx]
+	if read_only():
+		if row[0] != "cons":
+			msg = "전투 중에는 장비를 바꿀 수 없다"
+			return
+		var view: FightView = room.fight_view
+		msg = view.item_reason(row[1])
+		if msg == "":
+			close()
+			view.start_item(row[1])
+		return
 	if row[0] == "worn":   # 낀 장비: 동료 고르기 창(커서는 낀 동료). 같은 동료면 빼기, 다른 동료면 옮겨 끼기
 		mi = int(row[1])
 		pick_who = true
@@ -1023,7 +1049,7 @@ func _use_pick() -> void:
 	if why != "":
 		msg = "%s: %s" % [who, why]
 		return
-	msg = "%s: %s · %s" % [who, Items.CONS[k].name, ("체력 +%d" % (int(m.hp) - hp0)) if k == "herb" else "다음 전투에 붙는다"]
+	msg = "%s: %s · %s" % [who, Items.CONS[k].name, "체력 +%d" % (int(m.hp) - hp0)]
 	pick_who = false
 	idx = clampi(idx, 0, maxi(0, _bag_rows().size() - 1))
 	room._refresh_hud()
@@ -1675,11 +1701,8 @@ func _who_dialog() -> void:
 			if why != "":
 				t = why
 				col = room.pcol(6).darkened(0.25)
-			elif row[1] == "herb":
-				t = "체력 %d → %d / %d" % [int(pm.hp), mini(Items.max_hp(pm), int(pm.hp) + Items.HERB), Items.max_hp(pm)]
-				col = room.pcol(4)
 			else:
-				t = "다음 전투에 붙는다"
+				t = "체력 %d → %d / %d" % [int(pm.hp), mini(Items.max_hp(pm), int(pm.hp) + int(Items.CONS[row[1]].heal)), Items.max_hp(pm)]
 				col = room.pcol(4)
 		elif not ok:
 			t = Items.requirement(pm, it)
@@ -2003,7 +2026,7 @@ func _draw_gain() -> void:
 		capacity = "소모품 %d/%d" % [Items.count(room.items), Items.ITEM_N]
 		key = item.cons
 		title = Items.CONS[key].name
-		sub = "소모품 · 필드에서 사용"
+		sub = "소모품 · " + Items.usage(key)
 		lines = [Items.CONS[key].desc]
 		colors = ["m"]
 	else:

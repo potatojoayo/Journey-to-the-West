@@ -4,8 +4,7 @@ extends RefCounted
 ## - 장비 여섯 칸: 무기(캐릭터 전용) · 머리 · 갑옷 · 장갑 · 신발 · 장신구
 ## - 등급: 일반(줄 하나) · 희귀(줄 둘, 희귀 전용 줄이 하나 이상). 일반 이름은 '줄의 앞말 + 바탕', 희귀는 '고장 이름 + 바탕'
 ## - 효과는 끼고 있는 동안만. 바꾸면 바로 바뀌고 잃는 것은 없다(잃은 체력은 그대로: 최대 체력이 바뀌면 지금 체력도 같은 만큼)
-## - 장비 주머니 BAG_N칸(파티 공용) · 소모품 ITEM_N개(필드에서만, 고른 동료 하나에게 쓴다): 약초(체력 +HERB), 부적 셋(다음 전투 하나 동안
-##   공격·방어·이동 +1, 같은 부적은 한 동료에 하나)
+## - 장비 주머니 BAG_N칸(파티 공용) · 소모품 ITEM_N개(필드·전투에서 사용): 약초와 반도는 필드에서도 사용 가능
 ## - 얻는 곳: 무리 처치 DROP%(정예는 꼭), 붉은 궤짝 셋 중 하나, 떠돌이 상인 SHOP_N개, 작은 함(엽전·약초·부적)
 ## - 고유 장비는 고정 효과 한 줄과 같은 부위의 일반 효과 한 줄을 쓴다.
 
@@ -23,8 +22,8 @@ const ELITE_UNIQUE := 10
 const BOX_UNIQUE := 10
 const PRICE := {"m": 30, "r": 90, "u": 180}
 const SELL_PCT := 25
-const SMALL_COIN := 50     # 작은 함: 엽전 50% · 약초 25% · 부적 25%
-const SMALL_HERB := 25
+const SMALL_COIN := 50     # 작은 함: 엽전 50% · 약초 12% · 그 외 소모품 38%
+const SMALL_HERB := 12
 
 const SLOTS := ["w", "h", "b", "g", "s", "a"]
 const SLOT_NAME := {"w": "무기", "h": "머리", "b": "갑옷", "g": "장갑", "s": "신발", "a": "장신구"}
@@ -157,14 +156,26 @@ const AFX := {
 	"a_jade": {"s": "a", "r": "u", "name": "환생옥", "base": "옥패", "t": "전투 중 처음 두 요괴 이상을 한 행동에 쓰러뜨리면 체력 5 회복", "fx": "jade"},
 }
 
-## 소모품(필드의 주머니 창에서만, 고른 동료 하나에게 쓴다). 부적은 그 동료에게 붙어 그가 나서는 다음 전투 하나 동안
+## 필드에서는 회복약만 쓴다. 전투 소모품은 Fight.use_item에서 처리한다.
 const CONS := {
-	"herb": {"name": "약초", "desc": "고른 동료 하나 체력 +%d" % HERB},
-	"geumgang": {"name": "금강 부적", "desc": "다음 전투 하나 동안 공격 +1(기본 공격과 스킬이 직접 주는 피해)"},
-	"cheolgap": {"name": "철갑 부적", "desc": "다음 전투 하나 동안 방어 +1(요괴가 직접 친 피해 -1, 최소 1)"},
-	"chukji": {"name": "축지 부적", "desc": "다음 전투 하나 동안 이동 +1"},
+	"herb": {"name": "약초", "desc": "체력 +%d" % HERB, "heal": HERB},
+	"peach": {"name":"반도", "desc":"체력 +8", "heal":8},
+	"antidote": {"name":"해독단", "desc":"독과 화상을 모두 없앤다."},
+	"diamond": {"name":"금강단", "desc":"이번 턴 방어 +3.", "stat":"def", "bonus":3, "turns":1},
+	"stride": {"name":"신행부", "desc":"이번 턴 이동 +4.", "stat":"move", "bonus":4, "turns":1},
+	"flame_seal": {"name":"화염부", "desc":"4칸 안의 땅과 상하좌우에 3턴간 불을 놓는다. 그 위의 적은 즉시 화상 +1."},
+	"frost_seal": {"name":"빙결부", "desc":"4칸 안의 물과 상하좌우 물을 얼린다. 전투가 끝날 때까지 걸을 수 있다."},
+	"blink": {"name":"축지부", "desc":"4칸 안의 빈 땅으로 순간이동한다. 이동력은 다시 차지 않는다."},
+	"might": {"name":"괴력단", "desc":"이번 턴 공격 +3. 기본 공격과 기술의 직접 피해에 적용된다.", "stat":"atk", "bonus":3, "turns":1},
+	"reset": {"name":"환원단", "desc":"모든 기술의 남은 쿨타임을 2턴 줄인다."},
+	"revive": {"name":"구명단", "desc":"전투 중 쓰러지면 자동으로 하나를 써서 체력 5로 살아난다."},
+	"geumgang": {"name":"역사부", "desc":"3턴 동안 공격 +1. 기본 공격과 기술의 직접 피해에 적용된다.", "stat":"atk", "bonus":1, "turns":3},
+	"cheolgap": {"name":"철갑 부적", "desc":"3턴 동안 방어 +1.", "stat":"def", "bonus":1, "turns":3},
+	"chukji": {"name":"경신 부적", "desc":"3턴 동안 이동 +1.", "stat":"move", "bonus":1, "turns":3},
 }
-const CONS_ORDER := ["herb", "geumgang", "cheolgap", "chukji"]
+const CONS_ORDER := ["herb","peach","antidote","diamond","stride","flame_seal","frost_seal","blink","might","reset","revive","geumgang","cheolgap","chukji"]
+const TARGET_ITEMS := ["flame_seal","frost_seal","blink"]
+const BOX_ITEMS := ["geumgang","cheolgap","chukji","peach","antidote","diamond","stride","flame_seal","frost_seal","blink","might","reset","revive"]
 const CHARMS := ["geumgang", "cheolgap", "chukji"]
 
 
@@ -309,14 +320,14 @@ static func sell_price(it: Dictionary) -> int:
 	return maxi(1, roundi(price(it) * SELL_PCT / 100.0))
 
 
-## 작은 함을 열면: "coin" · "herb" · 부적 하나
+## 작은 함을 열면: 엽전 또는 소모품 하나
 static func small_box(rng: RandomNumberGenerator) -> String:
 	var x := rng.randf() * 100.0
 	if x < SMALL_COIN:
 		return "coin"
 	if x < SMALL_COIN + SMALL_HERB:
 		return "herb"
-	return CHARMS[rng.randi_range(0, CHARMS.size() - 1)]
+	return BOX_ITEMS[rng.randi_range(0, BOX_ITEMS.size() - 1)]
 
 
 # ---------- 효과·능력치 ----------
@@ -473,25 +484,35 @@ static func count(items: Dictionary) -> int:
 	return n
 
 
-## 동료 m에게 소모품 k를 못 쓰는 까닭(쓸 수 있으면 ""): 약초는 체력이 가득하면, 부적은 같은 것이 이미 붙어 있으면
+## 필드 사용 가능 여부. 전투에서는 Fight.item_reason을 쓴다.
 static func cant_use(m: Dictionary, k: String) -> String:
-	if k == "herb":
-		return "체력이 가득하다" if int(m.hp) >= max_hp(m) else ""
-	return "이미 붙어 있다(같은 부적은 하나만)" if m.buffs.has(k) else ""
+	if not CONS.has(k):
+		return "알 수 없는 물건이다"
+	if not CONS[k].has("heal"):
+		return "쓰러질 때 자동으로 쓴다" if k == "revive" else "전투 중에만 쓸 수 있다"
+	return "체력이 가득하다" if int(m.hp) >= max_hp(m) else ""
 
 
-## 소모품 k를 동료 m 하나에게 쓴다(약초 체력 +HERB · 부적은 다음 전투 하나). 못 쓰면 까닭, 쓰면 ""
 static func use(m: Dictionary, items: Dictionary, k: String) -> String:
 	if int(items.get(k, 0)) <= 0:
 		return "없다"
 	var why := cant_use(m, k)
 	if why != "":
 		return why
-	if k == "herb":
-		heal(m, HERB)
-	else:
-		m.buffs[k] = 1
+	heal(m, CONS[k].heal)
+	spend(items, k)
+	return ""
+
+
+static func spend(items: Dictionary, k: String) -> void:
 	items[k] = int(items[k]) - 1
 	if items[k] <= 0:
 		items.erase(k)
-	return ""
+
+
+static func usage(k: String) -> String:
+	if CHARMS.has(k):
+		return "전투 부적"
+	if CONS[k].has("heal"):
+		return "필드 · 전투"
+	return "자동 사용" if k == "revive" else "전투 전용"

@@ -269,7 +269,7 @@ var party: Array = []           # 파티(맨 앞이 손오공, 넷까지). 캐�
 var coins := 0                  # 엽전(파티 전체)
 var mats := {}                  # 재료 주머니(파티 공용, 소지품 칸을 안 쓴다): 재료 id → 개수(Skills.MAINS 주재료 · SUBS 부재료). 기술창(K)에서 깨달음과 함께 쓴다
 var bag: Array = []             # 장비 주머니(파티 공용, Items.BAG_N칸)
-var items := {}                 # 소모품 → 개수(모두 Items.ITEM_N개까지, 필드에서만 쓴다)
+var items := {}                 # 소모품 → 개수(모두 Items.ITEM_N개까지)
 var unseen_items: Array = []   # 주머니를 연 뒤 얻은 장비(원본 참조)와 소모품(종류별로 한 개당 한 줄)
 var new_items: int:
 	get:
@@ -3251,6 +3251,7 @@ func start_fight(shade: HuntArt = null) -> void:
 	if full_map.visible:
 		set_full_map(false)
 	var f := Fight.new(self if lair == null else lair, enc_rng.randi())
+	f.inventory = items
 	var m: Dictionary = party[0]
 	var st := Items.stats(m)
 	var h := Fight.make_hero(m["hp"], st.max, player_cell)
@@ -3266,7 +3267,6 @@ func start_fight(shade: HuntArt = null) -> void:
 		if id != Skills.SIG and not Skills.is_on(m, id):
 			h.sk.erase(id)
 	h.pas = m.pas.duplicate()
-	_use_charms(h)
 	h.face = DIRS[facing]
 	if lair != null:
 		lair.arm(f, h)
@@ -3304,24 +3304,6 @@ func _mount_fight(f: Fight, area: Rect2i) -> void:
 	_draw_fight_barriers()
 	fight_view = FightView.new(self, f, area)
 	add_child(fight_view)
-
-
-## 부적(주머니 창에서 고른 동료 하나에게 붙어 다음 전투 하나): 금강 공격(직접 피해) +1 · 철갑 방어 +1 · 축지 이동 +1.
-## 지금 싸우는 건 손오공(party[0])뿐이라 손오공에게 붙은 것만 쓰이고 떨어진다. 동료에게 붙인 것은 그 동료가 싸울 때까지 남는다
-func _use_charms(h: Fight.Unit) -> void:
-	var b: Dictionary = party[0]["buffs"]
-	if b.has("geumgang"):
-		h.fx["dmg"] = int(h.fx.get("dmg", 0)) + 1
-	if b.has("cheolgap"):
-		h.def += 1
-	if b.has("chukji"):
-		h.move += 1
-	for m in [party[0]]:   # 이 전투에 나선 동료(지금은 손오공뿐)
-		for k in Items.CHARMS:
-			if m["buffs"].has(k):
-				m["buffs"][k] -= 1
-				if m["buffs"][k] <= 0:
-					m["buffs"].erase(k)
 
 
 ## 말풍선을 띄울 캐릭터 그림(발 자리): lead = 대표 캐릭터(손오공). 없으면 null
@@ -3546,6 +3528,17 @@ func claim_lair_prize(slot := "", leveling := false) -> bool:
 	return true
 
 
+## 얼음 위에서 전투가 끝나면 녹은 뒤에도 설 수 있는 가장 가까운 땅으로 돌아간다.
+func _leave_ice(f: Fight) -> void:
+	if not f.ice.has(player_cell) or fight_stand(player_cell):
+		return
+	for radius in range(1, maxi(MW, MH)):
+		for c in Fight.ring(player_cell, radius):
+			if in_map(c) and walkable(c):
+				place_player(c)
+				return
+
+
 ## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업. 장비는 요괴가 떨어뜨린 것을 주워서)이나 대가를 치르고 방으로 돌아간다.
 ## 승리하면 지급된 보상과 성장 내역을 결과창에 모은다. 바닥에 남은 전리품은 획득에 포함하지 않는다.
 ## 쓰러지면 새 던전으로 넘어가며 화면 중앙에 알린다.
@@ -3560,6 +3553,8 @@ func end_fight(how: String) -> void:
 	var g := Items.fx(m)
 	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘, 왼쪽 막대 색]
 	_clear_fight_passages()
+	if lair == null and how != "lost":
+		_leave_ice(f)
 	var result := {"lv": int(m.lv), "start_xp": int(m.xp), "points": int(m.get("pts", 0)), "coins": coins, "xp": 0,
 		"title": "정예 요괴 처치" if fight_elite else "전투 승리", "lair": lair != null, "fled": how == "fled"}
 	if lair != null and how != "lost":
@@ -4182,9 +4177,6 @@ func look_info(c: Vector2i) -> Dictionary:
 		var st := Items.stats(m)
 		var out := {"title": "손오공", "sub": "Lv %d" % m["lv"], "hp": [m["hp"], st.max], "open": true,
 			"stats": "공격 %d · 방어 %d · 이동 %d" % [st.atk, st.def, st.move], "lines": []}
-		var bs: Array = m["buffs"].keys().filter(func(k): return Items.CONS.has(k)).map(func(k): return Items.CONS[k].name)
-		if not bs.is_empty():
-			out.lines.append("다음 전투: " + ", ".join(bs))
 		return out
 	if lair != null:
 		return lair.inspect(c)
@@ -4229,6 +4221,8 @@ func look_info(c: Vector2i) -> Dictionary:
 
 ## 땅 이름과 설명(전투에 쓰이는 규칙만)
 func _ground_info(c: Vector2i) -> Dictionary:
+	if fight_view != null and fight_view.fight.ice.has(c):
+		return {"title":"얼음", "lines":["전투가 끝날 때까지 걸을 수 있다."]}
 	if fight_view != null and fight_view.fight.stones.has(c):
 		var when := "이번" if fight_view.fight.stones[c] <= fight_view.fight.turn else "다음"
 		return {"title": "돌원숭이", "lines": ["분신이 남긴 바위. %s 아군 차례가 끝나면 사라진다." % when]}
@@ -4289,6 +4283,9 @@ func _unit_info(u: Fight.Unit, c: Vector2i) -> Dictionary:
 	if not effects.is_empty():
 		lines.append(" · ".join(effects))
 	if u.ally:
+		if u == f.hero():
+			for key in f.item_buffs:
+				lines.append("%s · %d턴" % [Items.CONS[key].name, f.buff_left(key)])
 		return {"title": u.name, "sub": ground, "hp": [u.hp, u.max_hp], "open": true, "lines": lines,
 			"stats": "공격 %d · 방어 %d · 이동 %d" % [u.atk + u.f("dmg"), u.def, f.move_of(u)]}
 	lines.append("붉은 선: 다음 차례에 칠 수 있는 곳" if not f.threat(u).is_empty() else "다음 차례에 칠 수 있는 곳이 없다")
