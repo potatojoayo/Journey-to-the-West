@@ -79,6 +79,7 @@ func _ev(f: Fight) -> Array:
 
 func _initialize() -> void:
 	_sig()
+	_stretch_clone()
 	_flurry()
 	_actives()
 	_actives2()
@@ -786,3 +787,28 @@ func _swap() -> void:
 	f.end_player_turn()
 	skipped.end_player_turn()
 	check("천변만화: 재시전 시 쿨타임 새로 시작, 안 쓰면 원래 쿨타임 유지", [f.cd_left(f.hero(), "swap"), skipped.cd_left(skipped.hero(), "swap")], [2, 1])
+
+func _stretch_clone() -> void:
+	var start := Vector2i(1,4)
+	var d := Vector2i.RIGHT
+	var f := _fight(start, [["dummy", start + Vector2i.DOWN]], {"stretch":"BBB"})
+	var h := f.hero()
+	var k := f.spawn_clone(h, start + 2*d)
+	check("늘어나라 여의봉으로 분신 조준", f.stretch_target(h,d) == k, true)
+	f.preview("stretch",d)
+	check("분신 착지 미리보기는 원본을 움직이지 않는다", [f.preview_clones,k.cell],[[start+5*d],start+2*d])
+	f.stretch(h,d)
+	check("눌러 두기도 분신은 피해·기절 없이 밀기", [k.cell,k.hp,k.stun],[start+5*d,k.max_hp,0])
+	f = _fight(start, [["dummy", start + 4*d]], {}, [], 10)
+	h = f.hero()
+	k = f.spawn_clone(h,start+d)
+	var preview := f.preview("stretch", d)
+	f.stretch(h,d)
+	check("분신 너머 요괴는 직접 피해 없이 충돌만", [k.cell,f.units[1].hp,f.units[1].stun,preview.get(1,{}).get("hp")],[start+3*d,9,1,9])
+	f = _fight(start, [["dummy", start + 2*d]], {}, [], 10)
+	h = f.hero()
+	k = f.spawn_clone(h,start+4*d)
+	check("요괴가 앞이면 요괴부터 맞는다", f.stretch_target(h,d) == f.units[1],true)
+	f = _fight(start, [["dummy", start + Vector2i.DOWN]], {}, [], 10, Board.new(14,9,[start+d]))
+	k = f.spawn_clone(f.hero(),start+2*d)
+	check("벽 너머 분신은 조준 불가", f.stretch_target(f.hero(),d),null)

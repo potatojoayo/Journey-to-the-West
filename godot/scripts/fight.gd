@@ -959,17 +959,17 @@ func stretch_ready(u: Unit) -> bool:
 	return u.cool <= 0 and can_act(u)
 
 
-## 늘어나라 여의봉!가 d쪽으로 처음 맞힐 요괴(없으면 null)
+## 늘어나라 여의봉!이 처음 맞히는 요괴 또는 분신
 func stretch_target(u: Unit, d: Vector2i) -> Unit:
-	return _first_foe(stretch_line(u.cell, d, stretch_len(u)))
+	return first_staff_target(stretch_line(u.cell, d, stretch_len(u)))
 
 
-## 직선에서 처음 만나는 유닛이 요괴일 때만 맞는다. 분신도 길을 막는다.
-func _first_foe(cells: Array) -> Unit:
+## 분신도 밀 수 있다. 다른 아군이 앞을 가리면 뒤의 대상은 맞지 않는다.
+func first_staff_target(cells: Array) -> Unit:
 	for c in cells:
 		var o := unit_at(c)
 		if o != null:
-			return null if o.ally else o
+			return o if not o.ally or o.is_clone() else null
 	return null
 
 
@@ -978,7 +978,7 @@ func lane(from: Vector2i, d: Vector2i, n: int, k := 0) -> Array:
 	return stretch_line(from + Vector2i(-d.y, d.x) * k, d, n)
 
 
-## 찌르기: 상하좌우로 붙은 요괴(분신이면 Shift로 분신도) 하나를 1칸 밀고(힘껏 찌르기 2칸, 노려 찌르기는 뒤 요괴 쪽으로) 공격 피해.
+## 찌르기: 상하좌우로 붙은 요괴(분신도 밀 수 있다) 하나를 1칸 밀고(힘껏 찌르기 2칸, 노려 찌르기는 뒤 요괴 쪽으로) 공격 피해.
 ## 분신이 찌르면(찌르기 강화) 피해 없이 1칸
 func poke(u: Unit, t: Unit) -> bool:
 	if not can_act(u) or t == null or t == u or not t.alive() or man(u.cell, t.cell) != 1 or t.rock:
@@ -1037,7 +1037,7 @@ func stretch(u: Unit, d: Vector2i) -> bool:
 	u.face = d
 	var L := stretch_len(u)
 	var line := stretch_line(u.cell, d, L)
-	var t := _first_foe(line)
+	var t := first_staff_target(line)
 	if u.up(Skills.SIG, 1) == "B":
 		a.impact = 2
 	u.cool = stretch_cd(u)
@@ -1059,7 +1059,7 @@ func stretch(u: Unit, d: Vector2i) -> bool:
 			_move_line(a, t, d, n, false)
 		else:
 			_push(t, d, n, u, a)
-			if u.up(Skills.SIG, 3) == "B":
+			if u.up(Skills.SIG, 3) == "B" and not t.ally:
 				_stun(t)
 	_end(a)
 	return true
@@ -3941,7 +3941,7 @@ func preview(kind: String, arg, who := -1) -> Dictionary:
 	var out := {}
 	for u in f.units:
 		var o := by_id(u.id)
-		if o == null and u.is_clone() and u.alive():
+		if u.is_clone() and u.alive() and (o == null or (kind == Skills.SIG and o.cell != u.cell)):
 			preview_clones.append(u.cell)
 		if o == null or o.ally or not o.alive():
 			continue

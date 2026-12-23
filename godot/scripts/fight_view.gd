@@ -1775,6 +1775,10 @@ func skill_info(i: int) -> Dictionary:
 			out.desc = String(s.desc) % [length, fight.stretch_dmg(h), length + 1]
 			if h.up(Skills.SIG, 1) == "B":
 				out.desc = "일직선 %d칸, 충돌 피해 +2\n%d 피해, %d칸째까지 민다" % [length, fight.stretch_dmg(h), length + 1]
+			if aim == Skills.SIG:
+				var target := fight.stretch_target(h, aim_dir)
+				if target != null and target.is_clone():
+					out.desc = "분신을 직접 피해 없이 %d칸째까지 민다. 부딪힌 요괴는 충돌 피해를 받는다." % (length + 1)
 			out.cd = fight.stretch_cd(h)
 			out.left = h.cool
 	return out
@@ -2074,7 +2078,7 @@ func _toggle_poke() -> void:
 	_set_aim("poke", d)
 
 
-## 2·Q: 늘어나라 여의봉! 겨눔. 바라보는 쪽 먼저, 그쪽에 맞힐 요괴가 없으면 맞힐 요괴가 있는 쪽으로
+## 2·Q: 늘어나라 여의봉! 겨눔. 바라보는 쪽 먼저, 그쪽에 대상이 없으면 요괴나 분신이 있는 쪽으로
 func _toggle_stretch() -> void:
 	var h := fight.hero()
 	if aim == "stretch":
@@ -3084,7 +3088,7 @@ class Marks extends Node2D:
 			var t: Fight.Unit = f.by_id(v.aim_t) if v.aim == "poke" else (f.skill_target(h, v.aim, v.aim_dir if dir_aim else v.aim_arg) if v.aim_arg != null or dir_aim else null)
 			if t != null:
 				_corners(t.cell, 4, 8.0, 0.0)
-			if v.aim in ["fly", "ride", "wind"]:
+			if v.aim in ["fly", "ride", "wind", Skills.SIG]:
 				for c in f.preview_clones:
 					_corners(c, 3, 6.0, 6.0)
 					FightView.pix_pattern(self, Vector2(c) * 32 + Vector2(16, 16), FightView.skill_rows("hair"), 2, true, 0.8)

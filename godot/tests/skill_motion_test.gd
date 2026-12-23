@@ -30,6 +30,7 @@ func _run() -> void:
 		await _exercise("swap", branch)
 		await _exercise("cloud", branch)
 		await _exercise("flame", branch)
+	await _stretch_clone()
 	await _burn_steps()
 	print("FAILS ", failures)
 	quit(failures)
@@ -133,3 +134,36 @@ func _check_words(v: FightView, label: String, cells: Array, expected: Array) ->
 		failures += 1
 	print("OK " if ok else "FAIL ", label, " ", words)
 	words.clear()
+
+func _stretch_clone() -> void:
+	var start := Lair.cell(55)
+	room.place_player(start)
+	var f := Fight.new(room.lair, 1)
+	var h := f.add_unit(Fight.make_hero(30,30,start))
+	h.sk = {"stretch":""}
+	f.add_unit(Fight.make_foe("grunt",Lair.cell(85)))
+	f.prepare_turn_one(h)
+	var k := f.spawn_clone(h,Lair.cell(65),false)
+	room._mount_fight(f,Lair.AREA)
+	var v := room.fight_view
+	v.intro_skip = true
+	while v.busy:
+		await process_frame
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_2
+	v.handle(key)
+	await process_frame
+	var landing := Lair.cell(75)
+	var ok := v.aim == Skills.SIG and v.aim_dir == Vector2i.RIGHT and f.preview_clones == [landing]
+	key.keycode = KEY_ENTER
+	v.handle(key)
+	while v.busy:
+		await process_frame
+	ok = ok and k.cell == landing and v.arts[k.id].position == room.foot(landing) and v.me() == k
+	if not ok:
+		failures += 1
+	print("OK " if ok else "FAIL ", "늘어나라 여의봉 분신 조준·착지·분신 차례")
+	room.fight_view = null
+	v.queue_free()
+	await process_frame

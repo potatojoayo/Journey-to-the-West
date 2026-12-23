@@ -129,7 +129,7 @@ func run() -> void:
 				for enemy in f.foes():
 					var dist := Fight.man(c, enemy.cell)
 					var dir := Fight.away(c, enemy.cell)
-					var stretch: bool = dist <= 4 and c + dir * dist == enemy.cell and f.stretch_ready(h) and f._first_foe(f.stretch_line(c, dir)) == enemy
+					var stretch: bool = dist <= 4 and c + dir * dist == enemy.cell and f.stretch_ready(h) and f.first_staff_target(f.stretch_line(c, dir)) == enemy
 					var skill := "stretch" if stretch else ("poke" if dist == 1 else "")
 					var score := (1000.0 if skill != "" else 0.0) - dist * 2 - Fight.man(h.cell, c)
 					if site == 3 and enemy.kind == "wolfkin":
