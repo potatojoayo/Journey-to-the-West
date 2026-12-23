@@ -2351,7 +2351,7 @@ func _inventory(room) -> void:
 	_key(room, KEY_D)
 	var took: Dictionary = room.ui.picks[0].opts[1]
 	_key(room, KEY_SPACE)
-	ch1 += [room.ui.mode, room.bag.back() == took, room.bag.size(), room.party[0].eq.h, room.bubbles.thought.contains("주머니에")]
+	ch1 += [room.ui.mode, room.bag.back() == took, room.bag.size(), room.party[0].eq.h, room.bubbles.thought == "%s, 잘 쓰마!" % took.name]
 	room.obj_cells = keep_obj
 	room.room_todo = keep_todo
 	room.touched = room.NO_CELL
@@ -2369,6 +2369,23 @@ func _inventory(room) -> void:
 	]
 	var pick_ui: PartyUI = room.ui
 	pick_ui.open_pick("붉은 궤짝", "장비 셋 중 하나를 고른다", opts)
+	await process_frame
+	room.party[0].eq.h = opts[1].duplicate(true)
+	_key(room, KEY_RIGHT)
+	await process_frame
+	var compared := pick_ui._comparison(opts[1], 734)
+	check("같은 부위의 착용 장비와 효과를 비교", [is_same(compared.item, room.party[0].eq.h), compared.effects.size()], [true, 2])
+	_key(room, KEY_I)
+	check("궤짝에서 주머니를 열면 착용 장비에 커서", [pick_ui.mode, pick_ui._bag_rows()[pick_ui.idx]], ["bag", ["worn", 0, "h"]])
+	_key(room, KEY_ESCAPE)
+	await process_frame
+	gain_click.position = pick_ui._reward_btns[KEY_I].get_center()
+	pick_ui._gui_input(gain_click)
+	check("궤짝에서 주머니 버튼 클릭", pick_ui.mode, "bag")
+	_key(room, KEY_I)
+	check("주머니를 닫으면 고르던 장비로 복귀", [pick_ui.mode, pick_ui.sel, pick_ui.picks.size(), room.bag.size()], ["pick", 1, 1, Items.BAG_N - 1])
+	room.party[0].eq.h = null
+	_key(room, KEY_LEFT)
 	await process_frame
 	var cells: Array = pick_ui._pick_cards.duplicate()
 	var take: Rect2 = pick_ui._reward_btns[KEY_SPACE]
@@ -2955,7 +2972,8 @@ func _inventory(room) -> void:
 	room._start_hop(bx_d)
 	room._refresh_hud()
 	var bx_bump := [room.box_open.has(room._box_key(bx_cell)), room.toast_t == 0.0, room.action_hint() == "작은 함 열기"]
-	room.items = {"herb": Items.ITEM_N}
+	room.items = {"herb": 3, "peach": 2}
+	check("소모품은 종류와 관계없이 합계 5개까지 소지", [Items.count(room.items), Items.ITEM_N], [5, 5])
 	var c0: int = room.coins
 	room.loot_rng.seed = 1
 	room.facing = room.DIRS.find(-bx_d)

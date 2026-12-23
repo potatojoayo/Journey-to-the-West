@@ -9,7 +9,7 @@ extends RefCounted
 ## - 고유 장비는 고정 효과 한 줄과 같은 부위의 일반 효과 한 줄을 쓴다.
 
 const BAG_N := 20
-const ITEM_N := 6
+const ITEM_N := 5
 const HERB := 5            # 약초: 고른 동료 하나 체력 +5
 const DROP := 35           # 무리 처치: 장비가 떨어질 몫(%)
 const DROP_RARE := 3       # 무리 처치 장비가 희귀일 몫(%): 3 + 요기 단계마다 +RARE_YOGI

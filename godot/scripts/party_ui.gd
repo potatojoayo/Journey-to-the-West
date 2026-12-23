@@ -138,6 +138,7 @@ var gain_title := ""
 var _reward_hot := KEY_NONE     # 마우스가 올라간 동작의 키. 키보드 입력과는 독립
 var _reward_btns := {}         # 동작 키 → 마우스로 누를 수 있는 영역
 var sel := 0
+var _return_to_pick := false
 var stock: Array = []        # 상인 물건(상인방마다 하나, 사면 빠진다)
 var foe = null               # 요괴 정보: Fight.Unit
 var tr_sel := 0              # 기술창: 고른 칸(_tr_slots 차례: 고유 기술 · 조합표 열둘 · 패시브 열둘 · 조합표 밖 액티브)
@@ -268,6 +269,10 @@ func _slide_out_done() -> void:
 
 
 func close() -> void:
+	if _return_to_pick and full():
+		_return_to_pick = false
+		_show("pick")
+		return
 	if mode == "pick" and not picks.is_empty():
 		picks.pop_front()
 		if not picks.is_empty():
@@ -1132,9 +1137,30 @@ func _bag_drop() -> void:
 	room._refresh_hud()
 
 
+func _equipped_for(it: Dictionary):
+	var wearer = _wearer(it)
+	return wearer.eq.get(it.s) if wearer != null else null
+
+
+func _pick_open_bag(it: Dictionary) -> void:
+	_return_to_pick = true
+	open_bag()
+	var current = _equipped_for(it)
+	if current == null:
+		for stored in room.bag:
+			if stored.s == it.s:
+				current = stored
+				break
+	if current != null:
+		idx = maxi(0, _order_at(current))
+
+
 func _pick_action(key: Key) -> void:
 	var pk: Dictionary = picks[0]
 	match key:
+		KEY_I:
+			if pk.source != "forge":
+				_pick_open_bag(pk.opts[sel])
 		KEY_UP, KEY_DOWN:
 			if pk.has("modes") and not pk.modes[int(not pk.leveling)].is_empty():
 				_forge_mode(pk, not pk.leveling)
@@ -2001,6 +2027,45 @@ func _draw_result() -> void:
 		y += 18
 
 
+## 선택한 장비와 같은 부위. 카드 이동 중 창이 흔들리지 않도록 높이는 한 페이지에서 공유한다.
+const COMPARE_SPLIT := 230.0
+const COMPARE_W := 620.0
+
+func _comparison(it: Dictionary, width: float) -> Dictionary:
+	var wearer = _wearer(it)
+	var current = wearer.eq.get(it.s) if wearer != null else null
+	if current == null:
+		return {"height": 40, "empty": "%s · 착용 중인 장비 없음" % Items.SLOT_NAME[it.s]}
+	if is_same(current, it):   # 제련 완료 창에서는 이미 착용한 장비 자체를 보여 준다
+		return {"height": 0}
+	var effects := []
+	var rows := 0
+	for line in Items.lines_of(current):
+		var wrapped := wrap_text(get_theme_default_font(), line, 10, width - COMPARE_SPLIT - 48)
+		effects.append(wrapped)
+		rows += wrapped.size()
+	return {"height": maxi(72, rows * 15 + 20), "item": current, "wearer": Items.CHARS[wearer.id].name, "effects": effects, "rows": rows}
+
+
+func _draw_comparison(r: Rect2, data: Dictionary) -> void:
+	var font := get_theme_default_font()
+	var soft := FightView.head_col(room)
+	var cy := roundf(r.get_center().y)
+	draw_rect(Rect2(r.position + Vector2(14, 0), Vector2(r.size.x - 28, 1)), Color(soft, 0.32))
+	if data.has("empty"):
+		text(self, font, Vector2(r.get_center().x, cy + 4), data.empty, 10, soft, 1)
+		return
+	var it: Dictionary = data.item
+	var x := r.position.x
+	_item_icon(Vector2(x + 24, cy - 14), gear_key(it), 4, false, it.rar)
+	var at := Vector2(x + 66, cy + 4)
+	text(self, font, at - Vector2(0, 16), "착용 중 · " + data.wearer, 10, soft)
+	text(self, font, at, it.name, 10, _rar_col(it))
+	_gear_text(it, font, at + Vector2(0, 16), _gear_sub(it), 10, soft)
+	draw_rect(Rect2(x + COMPARE_SPLIT, r.position.y + 12, 1, r.size.y - 24), Color(soft, 0.23))
+	_reward_effects(Vector2(x + COMPARE_SPLIT + 24, cy + 4 - floorf((data.rows - 1) * 7.5)), data.effects, Items.line_rars(it))
+
+
 func _draw_gain() -> void:
 	var font := get_theme_default_font()
 	var capacity := "장비 %d/%d" % [room.bag.size(), Items.BAG_N]
@@ -2037,18 +2102,22 @@ func _draw_gain() -> void:
 		colors = Items.line_rars(item)
 
 	# 갈무리9는 10px와 20px 두 크기를 쓴다. 이름과 효과가 길면 낱말 단위로 줄을 늘린다
-	var names := wrap_text(font, title, 20, GAIN_W - GAIN_NAME_X - 14)
+	var compare := _comparison(item, COMPARE_W) if item.has("rar") else {"height": 0}
+	var width := COMPARE_W if compare.has("item") else GAIN_W
+	var names := wrap_text(font, title, 20, width - GAIN_NAME_X - 14)
 	var extra := (names.size() - 1) * 24
 	var body_h := 68.0 + extra
 	var effects: Array[PackedStringArray] = []
 	for line in lines:
-		var wrapped := wrap_text(font, line, 10, GAIN_W - 46)
+		var wrapped := wrap_text(font, line, 10, width - 46)
 		effects.append(wrapped)
 		body_h += wrapped.size() * 15
 	if not effects.is_empty():
 		body_h += 8
 
-	var body := _reward_panel(GAIN_W, body_h, capacity, accent_slot, coin)
+	var body := _reward_panel(width, body_h + compare.height, capacity, accent_slot, coin)
+	if compare.height > 0:
+		_draw_comparison(Rect2(body + Vector2(0, body_h), Vector2(width, compare.height)), compare)
 	_reward_icon(body + Vector2(40, 34 + extra / 2.0), key, item.get("rar", ""), room.pcol(accent_slot))
 	var y := body.y + 30
 	for line in names:
@@ -2184,7 +2253,7 @@ func _draw_pick() -> void:
 	_pick_start = (sel / PICK_PAGE) * PICK_PAGE
 	var opts: Array = picks[0].opts.slice(_pick_start, _pick_start + PICK_PAGE)
 	var cards_w := opts.size() * PICK_W + (opts.size() - 1) * PICK_GAP
-	var width := maxf(492.0 if picks[0].source == "forge" else GAIN_W, cards_w + 28)
+	var width := maxf(492.0 if picks[0].source == "forge" else COMPARE_W, cards_w + 28)
 	var names: Array[PackedStringArray] = []
 	var effects := []
 	var name_n := 1
@@ -2210,10 +2279,20 @@ func _draw_pick() -> void:
 
 	var sub_y := 108 + (name_n - 1) * 24
 	var effect_y := sub_y + 26
-	var height := effect_y + line_n * 15 + 32
+	var height := effect_y + line_n * 15
 	var capacity := "장비 %d/%d" % [room.bag.size(), Items.BAG_N]
 	var forging: bool = picks[0].source == "forge"
-	var body := _reward_panel(width, height + 24, "" if forging else capacity, 7 if forging else (2 if opts[0].rar == "m" else rar_slot(opts[0].rar)))
+	var compare_h := 0
+	var selected := {}
+	if forging:
+		height += 32
+	else:
+		for i in opts.size():
+			var data := _comparison(opts[i], width)
+			compare_h = maxi(compare_h, data.height)
+			if _pick_start + i == sel:
+				selected = data
+	var body := _reward_panel(width, height + 24 + compare_h, "" if forging else capacity, 7 if forging else (2 if opts[0].rar == "m" else rar_slot(opts[0].rar)))
 	_pick_cards.clear()
 	for i in opts.size():
 		var r := Rect2(body + Vector2((width - cards_w) / 2 + i * (PICK_W + PICK_GAP), 12), Vector2(PICK_W, height))
@@ -2239,19 +2318,18 @@ func _draw_pick() -> void:
 
 		_reward_effects(r.position + Vector2(24, effect_y), effects[i], Items.line_rars(it))
 
-		var wearer = _wearer(it)
-		var current = wearer.eq.get(it.s) if wearer != null else null
+		if not forging:
+			continue
+		var current = _equipped_for(it)
 		var hint: Color = FightView.head_col(room)
 		draw_rect(Rect2(r.position.x + 14, r.end.y - 32, PICK_W - 28, 1), Color(hint, 0.23))
-		if forging:
-			var note := "기존 효과 유지 · 무작위 희귀 효과 +1"
-			if picks[0].get("leveling", false):
-				var change := "수치 동일" if Items.lines_of(current) == Items.lines_of(it) else "옵션 유지"
-				note = "Lv.%d → Lv.%d · %s" % [Items.level_of(current), Items.level_of(it), change]
-			text(self, font, Vector2(cx, r.end.y - 12), note, 10, room.pcol(7), 1)
-			continue
-		text(self, font, Vector2(r.position.x + 14, r.end.y - 12), "착용 중", 10, hint)
-		text(self, font, Vector2(r.end.x - 14, r.end.y - 12), Items.label(current) if current != null else "없음", 10, hint, 2)
+		var note := "기존 효과 유지 · 무작위 희귀 효과 +1"
+		if picks[0].get("leveling", false):
+			var change := "수치 동일" if Items.lines_of(current) == Items.lines_of(it) else "옵션 유지"
+			note = "Lv.%d → Lv.%d · %s" % [Items.level_of(current), Items.level_of(it), change]
+		text(self, font, Vector2(cx, r.end.y - 12), note, 10, room.pcol(7), 1)
+	if compare_h > 0:
+		_draw_comparison(Rect2(body + Vector2(0, height + 24), Vector2(width, compare_h)), selected)
 
 
 ## 카드를 눌러도 바로 가져가지 않는다. 아래 두 동작만 선택을 끝낸다
@@ -2260,7 +2338,11 @@ func _pick_controls(foot: Rect2) -> void:
 	var pk: Dictionary = picks[0]
 	var leveling: bool = pk.get("leveling", false)
 	var toggle: bool = pk.has("modes") and not pk.modes[int(not leveling)].is_empty()
-	var w := floorf(foot.size.x / (2 + int(many) + int(toggle)))
+	var bag: bool = pk.source != "forge"
+	var w := floorf(foot.size.x / (2 + int(many) + int(toggle or bag)))
+	if bag:
+		_reward_button(Rect2(foot.position + Vector2(w, 0), Vector2(w, foot.size.y)), KEY_I, "I", "주머니")
+		draw_rect(Rect2(foot.position.x + 2*w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
 	if toggle:
 		_reward_button(Rect2(foot.position.x + w, foot.position.y, w, foot.size.y), KEY_UP, "↑↓", "희귀 제련" if leveling else "레벨 상승")
 		draw_rect(Rect2(foot.position.x + 2*w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
@@ -2268,7 +2350,7 @@ func _pick_controls(foot: Rect2) -> void:
 	_reward_button(Rect2(foot.end.x - w, foot.position.y, w, foot.size.y), KEY_SPACE, "Space", ("레벨 올리기" if leveling else "제련하기") if pk.source == "forge" else "가져가기")
 	draw_rect(Rect2(foot.position.x + w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
 	if many:
-		var c := foot.get_center() + Vector2(w / 2 if toggle else 0, 0)
+		var c := foot.get_center() + Vector2(w / 2 if toggle or bag else 0, 0)
 		draw_rect(Rect2(foot.end.x - w, foot.position.y + 10, 1, foot.size.y - 20), room.pcol(2))
 		_reward_button(Rect2(c.x - 58, foot.position.y, 36, foot.size.y), KEY_LEFT, "←", "", sel > 0)
 		_reward_button(Rect2(c.x + 22, foot.position.y, 36, foot.size.y), KEY_RIGHT, "→", "", sel < picks[0].opts.size() - 1)
