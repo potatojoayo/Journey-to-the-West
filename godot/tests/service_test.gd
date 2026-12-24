@@ -9,6 +9,13 @@ func enter(place: String) -> void:
 	room.facing = 1
 	room._place_camera()
 
+func check_call(kind: String) -> void:
+	var story := room.story
+	story._process(.05)
+	check(kind + " 첫 부름 중 이동 잠금", story.callout == story.CALLS[kind] and story.calling() and room.ui_blocking())
+	story._process(1.)
+	check(kind + " 부름 완료 후 상호작용", not story.calling() and not room.action_hint().is_empty())
+
 func check_intro(key: Key) -> void:
 	var s := room.story
 	for i in s.lines.size():
@@ -24,6 +31,7 @@ func check_intro(key: Key) -> void:
 func shrine() -> void:
 	room.new_dungeon(85)
 	enter("rest")
+	check_call("shrine")
 	press(KEY_SPACE)
 	check("산신 첫 대화", room.story.active and room.story.kind == "shrine")
 	check_intro(KEY_SPACE)
@@ -92,6 +100,7 @@ func run() -> void:
 	finish()
 	check("두 번째 교환 후 종료", room.mats.seal == 1 and room.mats.feather == 1 and not room.room_todo.has(room.room_pos))
 	enter("merchant")
+	check_call("merchant")
 	room.coins = 500
 	press(KEY_ENTER)
 	check("상인 첫 대화", room.story.active and room.story.kind == "merchant")

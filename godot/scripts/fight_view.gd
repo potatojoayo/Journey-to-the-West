@@ -9,7 +9,7 @@ extends Node2D
 ## - 전투 HUD(화면 아래): 왼쪽부터 아이콘 칸 여섯(1 기본 공격 · 2 고유 기술 · 3~6 액티브, 안 배운 칸은 점선 빈 칸. SkillBar):
 ##   칸마다 스킬 기호(skill_icons.png) · 밑에 숫자 키 · 강화 점, 고른 칸은 밝은 회색 바탕 + 꺾쇠, 쿨타임 중이면 기호가 흐리고 남은 턴.
 ##   설명은 겨눈(마우스를 올린) 스킬 하나만 칸 줄 오른쪽 설명 칸에.
-##   오른쪽 아래에 밝은 회색 키보드 키와 그 아래 하는 일(Space 대기 · F 도망, 겨누는 중이면 Space 확정 · Esc 취소, 대기 방향을 고르는 중이면 Space 대기 · Esc 취소).
+##   오른쪽 아래에 밝은 회색 키보드 키와 그 아래 하는 일(I 소모품 · Space 대기, 겨누는 중이면 Space 확정 · Esc 취소, 대기 방향을 고르는 중이면 Space 대기 · Esc 취소).
 ##   파티·엽전 HUD는 전투 동안 숨긴다
 ## - 바닥 표시(방 그림 위, 나무·손오공 아래): 이번 턴에 설 수 있는 칸은 1번 바탕 + 2번 경계, 마우스를 올린 칸은 4번 귀퉁이.
 ##   겨누면 이동 범위 대신 스킬이 닿는 칸을 붉은(6번) 칸 모양으로, 맞을 요괴에 4번 귀퉁이, 밀려날 길은 점선(4번),
@@ -21,7 +21,7 @@ extends Node2D
 ##   1 찌르기 겨눔(바라보는 쪽 먼저, 그쪽에 요괴가 없으면 요괴가 붙은 쪽), 2 또는 Q 늘어나라 여의봉! 겨눔(맞힐 요괴가 있는 쪽 먼저).
 ##   겨누는 중 방향키는 방향만 바꾸고 Space로 확정, Esc 겨눔 취소(스킬은 보던 쪽으로 돌아가고, 대기 방향은 고른 쪽 그대로.
 ##   겨누지 않았으면 시작 칸으로),
-##   F 두 번 도망(체력 -3). 마우스: 칸을 누르면 그리로 걷고, 겨누는 중이면 마우스 쪽으로 방향, 누르면 확정.
+##   마우스: 칸을 누르면 그리로 걷고, 겨누는 중이면 마우스 쪽으로 방향, 누르면 확정.
 ##   스킬 칸·키 칸을 누르면 그 키를 누른 것과 같다
 ## - 액티브(3~6, Skills.DEFS의 aim): 방향 스킬(바늘 · 근두운 박치기)은 늘어나라 여의봉!처럼 방향을 고르고, 나머지는 칸을 고른다 —
 ##   고를 수 있는 칸에 작은 2번 귀퉁이, 고른 칸 4번 귀퉁이, 닿는 칸은 붉게, 손오공이 옮겨 갈 칸은 금빛 귀퉁이. 방향키는 그쪽 가장 가까운
@@ -198,11 +198,11 @@ var _at := 0                   # 지금 보여 주는 사건 번호
 var _struck := {}              # 이 행동에서 이미 타격감(닿음·부딪힘)을 보인 쪽 id: 그 뒤 피해 사건은 숫자·깜빡임만
 var hover := NO
 var preview := {}              # 미리보기(Fight.preview)
-var flee_t := 0.0              # F를 한 번 누르고 남은 시간(다시 누르면 도망)
+
 var info: Label               # 마우스를 올린 요괴의 체력·공격·이동(스킬 칸 바로 위)
 var bar: SkillBar
 var keys: KeyCaps
-var done := ""                 # won · lost · fled (끝나면 room.end_fight로 알린다)
+var done := ""                 # won · lost (끝나면 room.end_fight로 알린다)
 var held: Array[Vector2i] = [] # 누르고 있는 방향(나중에 누른 것이 끝)
 var held_t := 0.0              # 마지막으로 누른 방향을 누르고 있은 시간
 var queued := Vector2i.ZERO    # 걷는 동안 새로 누른 방향(짧게 눌렀다 놓아도 다 걸은 뒤 한 칸 더)
@@ -658,18 +658,6 @@ func _finish(how: String) -> void:
 	busy = true
 	_refresh()
 	room.end_fight(how)
-
-
-func flee() -> void:
-	busy = true
-	if room.lair != null:
-		room.cross_lair(_finish.bind("fled"))
-		return
-	for a in arts.values():
-		if is_instance_valid(a):
-			a.vanish()
-	await _wait(0.35)
-	_finish("fled")
 
 
 # ---------- 일 보여 주기 ----------
@@ -1612,8 +1600,6 @@ func physics(delta: float) -> void:
 	if kick_t > 0.0:
 		kick_t = maxf(0.0, kick_t - delta)
 		room.position = (kick_dir * kick_px * kick_t / KICK_T).round()
-	if flee_t > 0.0:
-		flee_t -= delta
 	if room.ui_blocking():   # 살펴보거나 창이 떠 있는 동안 방향키는 손오공을 움직이지 않는다
 		held.clear()
 		queued = Vector2i.ZERO
@@ -1713,21 +1699,9 @@ func handle(event: InputEvent) -> bool:
 			_confirm()
 		KEY_ESCAPE, KEY_BACKSPACE:
 			_cancel()
-		KEY_F:
-			_press_flee()
 		_:
 			return false
 	return true
-
-
-## F: 한 번 누르면 알리고(2초), 그 안에 한 번 더 누르면 도망
-func _press_flee() -> void:
-	if flee_t > 0.0:
-		flee()
-	else:
-		flee_t = 2.0
-		room.show_toast("한 번 더 F를 누르면 도망친다(체력 -3)")
-		_refresh()
 
 
 ## 손오공 차례에 조작을 받는 중(걷거나 보여 주는 중이 아니다)
@@ -2849,10 +2823,10 @@ class KeyCaps extends Control:
 
 	func layout() -> void:
 		var v = view
-		var pairs := [["Space", "대기"], ["F", "도망"]]
+		var pairs := [["Space", "대기"]]
 		if v.fight.allies().filter(func(a): return not a.acted).size() > 1:   # 움직일 털 분신이 있다
-			pairs = [["Space", "대기"], ["X", "바꾸기"], ["E", "턴 끝"], ["F", "도망"]]
-		if v.aim == "" and v.can_act() and v.me() == v.fight.hero() and v.fight.item_turn != v.fight.turn:
+			pairs = [["Space", "대기"], ["X", "바꾸기"], ["E", "턴 끝"]]
+		if v.aim == "" and (v.can_act() or v.walking) and v.me() == v.fight.hero() and v.fight.item_turn != v.fight.turn:
 			for k in v.fight.inventory:
 				if k != "revive":
 					pairs.push_front(["I", "소모품"])
@@ -2902,8 +2876,6 @@ class KeyCaps extends Control:
 						view._cancel()
 					"I":
 						view.room.open_window("bag")
-					"F":
-						view._press_flee()
 					"X":
 						view._cycle()
 					"E":
@@ -2915,7 +2887,7 @@ class KeyCaps extends Control:
 		var font := get_theme_default_font()
 		for i in caps.size():
 			var r: Rect2 = caps[i][2]
-			var on: bool = (hot == i and v.can_act()) or (caps[i][0] == "F" and v.flee_t > 0.0)   # 마우스를 올렸거나 도망을 한 번 눌렀으면 눌린 밝은 4번 키
+			var on: bool = hot == i and v.can_act()
 			FightView.draw_key(self, r, v.room.pcol(4) if on else FightView.key_col(v.room), caps[i][0], font, 9, v.room.pcol(0), on)
 			FightView.hud_text(self, font, Vector2(r.get_center().x, r.end.y + 13), caps[i][1], 9, v.room.pcol(4), 1)
 

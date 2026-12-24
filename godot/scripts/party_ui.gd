@@ -1905,8 +1905,6 @@ func _draw_result() -> void:
 	if result.stage_up:
 		level = "요기 상승!  " + level
 	var notes := []
-	if result.fled and result.healed < 0:
-		notes.append("도주로 체력 %d 감소" % -result.healed)
 	if result.lair:
 		notes.append("제단에서 보상을 챙기자." if room.lair.site == 3 else "굴 안에 보물상자와 고유 보상이 남아 있다.")
 	elif result.ground > 0:

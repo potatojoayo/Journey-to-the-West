@@ -7,7 +7,7 @@ config_version=5
 [application]
 
 config/name="서유기 로그라이크"
-run/main_scene="res://scenes/battle.tscn"
+run/main_scene="res://scenes/guanyin.tscn"
 config/features=PackedStringArray("4.7")
 
 [display]

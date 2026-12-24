@@ -131,6 +131,16 @@ func _play_items() -> void:
 		ev.pressed = true
 		ev.keycode = key
 		room._unhandled_input(ev)
+	var keys := func(): return v.keys.caps.map(func(cap): return cap[0])
+	check("이동 전 소모품 안내",keys.call(),["I","Space"])
+	v._move_hero(c + Vector2i.LEFT)
+	check("점프 도중에도 소모품 안내 유지", [v.walking,room.hop_t >= 0.,keys.call()],[true,true,["I","Space"]])
+	press.call(KEY_I)
+	check("공중에서는 주머니 입력 잠금",room.ui.is_open(),false)
+	while v.busy:
+		await process_frame
+	await v._move_hero(c)
+	check("착지 후에도 같은 안내",keys.call(),["I","Space"])
 	press.call(KEY_I)
 	for i in 16:
 		await process_frame

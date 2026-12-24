@@ -50,11 +50,10 @@ func run() -> void:
 			check(room.fight_passages[wall] == room.ROCK and not f.stand_ok(last + Vector2i.RIGHT * 2), "좁은 골짜기 바위")
 		await v._move_hero(last)
 		check(room.player_cell == last and h.cell == last, "문 밖 실제 이동")
-		room.end_fight("won" if d % 2 == 0 else "fled")
+		room.end_fight("won")
 		await process_frame
-		if d % 2 == 0:
-			check(room.ui.mode == "result", "승리 결과창")
-			room.ui.close()
+		check(room.ui.mode == "result", "승리 결과창")
+		room.ui.close()
 		check(room.walkable(wall) and not room.glyph_at.has(wall) and room.fight_passages.is_empty(), "전투 종료 후 통로 복원")
 		for lane in open_lane:
 			check(room.walkable(lane) and not room.glyph_at.has(lane), "통로 전체 폭 복원")

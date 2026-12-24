@@ -1073,7 +1073,7 @@ func _dungeon_bad(r) -> Array:
 	return out
 
 
-## 숨은 요괴: 걸음 정하기 · 걸어서 나오기 · 전투 판 · 이기면 보상 · 도망 · 정예 · 쓰러지면 새 던전
+## 숨은 요괴: 걸음 정하기 · 걸어서 나오기 · 전투 판 · 이기면 보상 · 정예 · 쓰러지면 새 던전
 func _encounters(room) -> void:
 	room.enc_rng.seed = 5
 	var ent: int = room.doors[1] if room.doors.size() > 1 else room.doors[0]
@@ -1127,9 +1127,9 @@ func _encounters(room) -> void:
 	var caps0 := []
 	for c in fv.keys.caps:
 		caps0.append(c[0] + " " + c[1])
-	check("전투 HUD: 파티·엽전·주머니 버튼 숨김, 알림 글은 스킬 칸 위, 스킬 칸 둘(1 찌르기 · 2 늘어나라 여의봉!), 키 상자 Space 대기 · F 도망",
+	check("전투 HUD: 파티·엽전·주머니 버튼 숨김, 알림 글은 스킬 칸 위, 스킬 칸 둘(1 찌르기 · 2 늘어나라 여의봉!), 키 상자 Space 대기",
 		[room.party_hud.visible or room.bag_btn.visible, room.toast.offset_left, room.toast.offset_bottom < -FightView.BAR_H, fv.bar.visible, fv.skill_info(0).name, fv.skill_info(1).name, fv.skill_info(1).cd, caps0, fv.keys.visible],
-		[false, 0.0, true, true, "찌르기", "늘어나라 여의봉!", 3, ["Space 대기", "F 도망"], true])
+		[false, 0.0, true, true, "찌르기", "늘어나라 여의봉!", 3, ["Space 대기"], true])
 	# 스킬 줄(아이콘 칸 여섯): 배운 칸 둘 · 나머지 빈 칸, 설명 칸은 겨눈 스킬(없으면 마우스를 올린 칸), 기호는 skill_icons.png
 	var sb = fv.bar
 	var sk_rows: Array = FightView.skill_rows("poke")
@@ -1477,7 +1477,7 @@ func _encounters(room) -> void:
 	if fv == null:
 		return
 	check("그림자 무리와 실제 무리가 일치한다", fv.fight.foes().map(func(u): return u.kind), pack)
-	# 도망: 체력 -3 (시작 장면은 키 하나로 건너뛴다)
+	# 시작 장면은 키 하나로 건너뛴다
 	var sk0 := [fv.intro_on, fv.ui_rise, fv.intro_fx.title.begins_with("요괴 %d마리" % fv.fight.foes().size())]
 	var hc0: Vector2i = fv.fight.hero().cell
 	t = 0.0
@@ -1512,28 +1512,26 @@ func _encounters(room) -> void:
 		FightView.foe_names([Fight.make_foe("grunt", Vector2i.ZERO), Fight.make_foe("archer", Vector2i.ZERO), Fight.make_foe("grunt", Vector2i.ZERO)]),
 		"%s ×2 · %s" % [Fight.make_foe("grunt", Vector2i.ZERO).name, Fight.make_foe("archer", Vector2i.ZERO).name])
 	var hp0: int = fv.fight.hero().hp
-	fv.flee()
-	t = 0.0
-	while room.fight_view != null and t < 3.0:
-		await process_frame
-		t += root.get_process_delta_time()
-	check("도망: 체력 -3, 경험치 없음, 말풍선으로 알린다", [room.fight_view == null, m["hp"], m["xp"], room.bubbles.lines_of("lead")], [true, hp0 - 3, 0, ["도망치다 등을 맞았다… 체력 -3"]])
-
-	check("선택 전투에서 도망쳐도 기습이 돌아오지 않고, 싸운 그림자만 10걸음 뒤 다시(다른 그림자는 그대로 떠돈다)",
+	_key(room, KEY_F)
+	_key(room, KEY_F)
+	check("F를 두 번 눌러도 전투 유지", [room.fight_view == fv, fv.busy, fv.fight.hero().hp], [true, false, hp0])
+	room.end_fight("won")
+	room.ui.close()
+	check("선택 전투 승리 후 싸운 그림자만 10걸음 뒤 다시 등장",
 		[room.chapter_wins, room.enc_next, room.hunt_arts[0] == null, room.hunt_at[room.room_pos][0] - room.steps, room.hunt_arts[1] != null and room.hunt_arts[1].visible, room.fight_shade],
-		[1, -1, true, room.HUNT_WAIT, true, -1])
+		[2, -1, true, room.HUNT_WAIT, true, -1])
 	for i in room.HUNT_WAIT:
 		room._landed()
 	check("10걸음 걸으면 그림자가 다시 둘 떠돈다", room.shades().size(), 2)
 	var exit: int = room.doors[0]
 	room.place_player(room.door_at(exit))
 	room.go_room(exit, false)
-	check("새 방에서 승수는 유지, 지난 방의 그림자는 따라오지 않는다", [room.chapter_wins, room.shades().is_empty()], [1, true])
+	check("새 방에서 승수는 유지, 지난 방의 그림자는 따라오지 않는다", [room.chapter_wins, room.shades().is_empty()], [2, true])
 	room.place_player(room.door_at(room.OPP[exit]))
 	room.go_room(room.OPP[exit], false)
 	var ed: Dictionary = room._hunt_distances(room.NO_CELL, room.door_at(exit))
 	check("다시 들어오면 그림자 둘이 손오공에게서 떨어진 곳에 있고 기습은 없다",
-		[room.shades().size(), room.shades().all(func(s): return int(ed.get(s.cell, 0)) >= room.SHADE_FAR), room.enc_next, room.chapter_wins], [2, true, -1, 1])
+		[room.shades().size(), room.shades().all(func(s): return int(ed.get(s.cell, 0)) >= room.SHADE_FAR), room.enc_next, room.chapter_wins], [2, true, -1, 2])
 	# 찌르면 사라진다: 바로 앞의 그림자를 Space로(싸우지 않는다)
 	var s1 = room.hunt_arts[0]
 	if s1 != null:
@@ -1589,11 +1587,6 @@ func _encounters(room) -> void:
 	room.hunt_cells.clear()
 	room._restore_hunt()
 	room.chapter_wins = 3
-	room.start_fight()
-	room.end_fight("fled")
-	check("첫 승리 전에 도망치면 승수가 그대로이고 40걸음 뒤 기습이 남는다",
-		[room.chapter_wins, room.shades().is_empty(), room.enc_next - room.room_steps], [3, true, room.ENC_QUIET])
-
 	# 정예 방: 첫 숨은 요괴가 정예 무리(요기 1단계 넷, 보상만 3단계), 이기면 할 일 끝, 경험치 ×1.5
 	room.room_type[room.room_pos] = "elite"
 	room.icon_known.erase(room.room_pos)
@@ -3206,9 +3199,9 @@ func _skill_view(room) -> void:
 	while (fv.busy or f.phase == "foe") and fv.done == "" and t < 8.0:
 		await process_frame
 		t += root.get_process_delta_time()
-	check("분신이 남은 다음 턴: 키 칸 Space 대기 · X 바꾸기 · E 턴 끝 · F 도망 → X로 분신 차례 → E로 남은 아군 모두 대기, 요괴 차례가 지나 다음 턴",
-		[alive_cl.size() > 0, caps0, cur1, f.turn == turn0 + 1 or fv.done != ""], [true, ["Space", "X", "E", "F"], true, true])
-	room.end_fight("fled")
+	check("분신이 남은 다음 턴: 키 칸 Space 대기 · X 바꾸기 · E 턴 끝 → X로 분신 차례 → E로 남은 아군 모두 대기, 요괴 차례가 지나 다음 턴",
+		[alive_cl.size() > 0, caps0, cur1, f.turn == turn0 + 1 or fv.done != ""], [true, ["Space", "X", "E"], true, true])
+	room.end_fight("won")
 	room.ui.close()
 
 
@@ -3256,5 +3249,5 @@ func _pull_view(room) -> void:
 	check("이리오너라 넋 빼기 · 단숨에: 코앞으로 끌려와 취약 2(발밑 표시) · 행동이 남아 손오공 차례가 이어진다",
 		[ok, Fight.man(h.cell, e.cell), e.frail, fv.arts[e.id].frail if fv.arts.has(e.id) else -1, h.acted, f.phase, fv.cur == h.id],
 		[true, 1, 2, 2, false, "player", true])
-	room.end_fight("fled")
+	room.end_fight("won")
 	room.ui.close()

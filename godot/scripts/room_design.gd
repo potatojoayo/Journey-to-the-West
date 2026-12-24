@@ -278,7 +278,7 @@ const PASSAGE_DEPTH := 3
 var fight_passages := {}  # 전투 중 문 밖 칸 → FLOOR 또는 길 끝을 막는 TREE·ROCK
 var fight_mats := {}         # 전투 중 실제 주운 재료와 굴 처치 보상
 var fight_gains: Array = []  # 전투 중 주운 장비
-var empty_say := false          # 전투 중(판을 밝힐 때 포함)에 빈 방으로 확정됐다: 전투가 끝나면 말풍선으로
+
 var starting_fight := false     # 전투를 여는 중(판을 밝히는 동안, fight_view가 생기기 전)
 var bag_btn: HudButton          # 오른쪽 아래 구석 주머니 버튼: 주머니 + 새 아이템 뱃지, 그 밑에 I 키. 누르면 주머니 창
 var train_btn: HudButton        # 그 왼쪽 기술 버튼: 두루마리 + 지금 배울 수 있는 수(금빛 뱃지), 그 밑에 K 키. 누르면 기술창
@@ -286,6 +286,11 @@ var char_btn: HudButton         # 그 왼쪽 캐릭터 버튼: 사람, 그 밑�
 var look_btn: HudButton         # 그 왼쪽 살펴보기 버튼: 칸 모서리, 그 밑에 Tab 키. 누르면 살펴보기
 
 var room_seeds := {}            # 방 자리 → seed(가 본 방은 같은 방으로 돌아온다. R로 다시 지으면 그 자리 방이 바뀐다)
+const NORTH := 3
+const GATE_DEPTH := 3
+var temple_link := false
+var monk_chats := preload("res://scripts/monk_chats.gd").new()
+var descending := false
 var world_seed := 0             # 던전(방 배치·방 종류)과 방 seed를 정하는 seed. N으로 새로 뽑는다
 @export var dungeon_seed := -1  # 정해 두면 그 던전(첫 방은 room_seed 그대로). -1이면 켤 때마다 무작위(첫 방 seed = 던전 seed)
 var sliding := false            # 옆 방으로 넘어가는 중(조작을 받지 않는다)
@@ -358,7 +363,7 @@ func _ready() -> void:
 	else:
 		world_seed = dungeon_seed
 	gen_dungeon(world_seed)
-	doors = doors_at(room_pos)
+	doors = _field_doors()
 	if party.is_empty():
 		_start_party()
 	room_seeds[room_pos] = room_seed
@@ -373,7 +378,10 @@ func _ready() -> void:
 	set_zoom(0)   # 가까이 보기로 시작(Z로 넓게)
 	enc_rng.randomize()
 	loot_rng.randomize()
-	_enc_plan(doors[1] if doors.size() > 1 else doors[0], player_cell)
+	if temple_link:
+		_start_mountain()
+	else:
+		_enc_plan(doors[1] if doors.size() > 1 else doors[0], player_cell)
 
 
 ## 방 아래 그림은 모두 방의 팔레트 셰이더를 물려받는다(화면 위 글은 CanvasLayer라 빠진다)
@@ -1242,6 +1250,13 @@ func _build_props() -> void:
 	world = Node2D.new()
 	world.y_sort_enabled = true
 	add_child(world)
+	if _at_temple_road():
+		var gate := preload("res://scripts/temple_gate.gd").new()
+		gate.position = foot(_gate_cell())
+		gate.scale = Vector2(K, K)
+		gate.material = CanvasItemMaterial.new()
+		gate.halo = light_tex
+		world.add_child(gate)
 	loot_nodes.clear()
 	_sync_loot()
 	extras = 0
@@ -1599,9 +1614,7 @@ func _check_found() -> void:
 		room_map.queue_redraw()
 		if hunt_cells.has(room_pos):
 			return  # 이긴 방(그림자가 떠도는 방)이니 빈 방 대사는 생략한다
-		if fight_view != null or starting_fight:
-			empty_say = true
-		elif bubbles != null:
+		if fight_view == null and not starting_fight and bubbles != null:
 			bubbles.say("lead", [empty_line()])
 
 
@@ -1720,6 +1733,10 @@ func _show_frame() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null or iris.visible:
 		return
+	if descending:
+		tick(Vector2i.DOWN if player_cell.y < -1 else Vector2i.ZERO, delta)
+		descending = player_cell.y < -1 or hop_t >= 0
+		return
 	if entering_lair():
 		_advance_entrance(delta)
 		return
@@ -1820,6 +1837,9 @@ func place_player(c: Vector2i) -> void:
 func _start_hop(d: Vector2i) -> bool:
 	facing = DIRS.find(d)
 	var to := player_cell + d
+	if _at_temple_road() and d == Vector2i.UP and to.y == -GATE_DEPTH and not sliding:
+		_to_temple()
+		return false
 	if obj_cells.has(to):
 		_touch_object(to)
 		return false
@@ -1871,6 +1891,8 @@ func walkable(p: Vector2i) -> bool:
 	if not in_map(p):
 		if not fight_passages.is_empty():
 			return fight_passages.get(p) == FLOOR
+		if _at_temple_road() and p.y < 0:
+			return p.y > -GATE_DEPTH and absi(p.x - door_at(NORTH).x) <= 1
 		return _corridor(p) and not cliff.has(p)
 	return super(p) and not lantern_cells.has(p) and not obj_cells.has(p) and not box_sprites.has(p) and not gather_sprites.has(p)
 
@@ -2695,6 +2717,8 @@ func _grow(c: Vector2i, r: RandomNumberGenerator) -> Variant:
 		o[j] = tmp
 	for d in o:
 		var p: Vector2i = c + D4[d]
+		if temple_link and p == Vector2i.UP:
+			continue
 		if absi(p.x) <= DG / 2 and absi(p.y) <= DG / 2 and not room_dist.has(p) \
 				and D4.all(func(dd): return not room_dist.has(p + dd) or p + dd == c):
 			return p
@@ -2786,6 +2810,7 @@ func chapter_stage() -> int:
 
 
 func new_dungeon(seed_: int) -> void:
+	monk_chats = preload("res://scripts/monk_chats.gd").new()
 	if lair != null:
 		_leave_lair()
 	if bubbles != null:
@@ -2805,17 +2830,18 @@ func new_dungeon(seed_: int) -> void:
 	steps = 0
 	last_fight = -1000000
 	icon_known.clear()
-	empty_say = false
 	shops.clear()
 	box_open.clear()
 	gathered.clear()
 	boss_seen = false
 	room_seeds.clear()
 	explored.clear()
-	doors = doors_at(room_pos)
+	doors = _field_doors()
 	if full_map.visible:
 		set_full_map(false)
 	regenerate(world_seed)
+	if temple_link:
+		_start_mountain()
 	_refresh_hud()
 
 
@@ -2839,7 +2865,7 @@ const SWING_T := 0.3      # Space 휘두르기 한 번(이 동안 다시 못 휘
 const ENC_DEAD := 16
 const ENC_QUIET := 40
 const ELITE_UP := 2       # 정예 보상만 요기 +2단계
-const FLEE_HP := 3        # 도망: 체력 -3(1 아래로는 안 내려간다), 경험치 없음
+
 const XP_RANDOM := 30     # 무리 처치 경험치(정예 ×1.5)
 const XP_YOGI := 25       # 요기 단계마다 경험치 +25%
 const COIN_RAND := 6      # 무리 처치 엽전 6±2(정예 ×2)
@@ -3229,7 +3255,7 @@ static func yogi_mul(st: int, pct: int) -> float:
 	return 1.0 + pct / 100.0 * (clampi(st, 1, LAST_STAGE) - 1)
 
 
-## 첫 조우의 요기로 정한다. 도망쳐도 바뀌지 않고 두 방의 정예는 서로 다르다.
+## 첫 조우의 요기로 정한다. 두 방의 정예는 서로 다르다.
 func elite_kind(pos: Vector2i, stage: int) -> String:
 	if not elite_kinds.has(pos):
 		var pool := Fight.elite_pool(stage)
@@ -3423,7 +3449,7 @@ func _show_rewards(result: Dictionary, f: Fight) -> void:
 	result.healed = int(m.hp) - f.hero().hp
 	result.materials = fight_mats
 	result.ground = f.ground.size()
-	result.stage_up = not result.fled and chapter_wins % WINS_PER_STAGE == 0
+	result.stage_up = chapter_wins % WINS_PER_STAGE == 0
 	result.options = Skills.newly_available(m, mats, fight_mats, result.levels)
 	bubbles.clear()
 	held.clear()
@@ -3559,70 +3585,57 @@ func _leave_ice(f: Fight) -> void:
 				return
 
 
-## 전투가 끝났다(won 이김 · fled 도망 · lost 쓰러짐). 보상(경험치·엽전·레벨 업. 장비는 요괴가 떨어뜨린 것을 주워서)이나 대가를 치르고 방으로 돌아간다.
 ## 승리하면 지급된 보상과 성장 내역을 결과창에 모은다. 바닥에 남은 전리품은 획득에 포함하지 않는다.
 ## 쓰러지면 새 던전으로 넘어가며 화면 중앙에 알린다.
-## 장비: 경험치 +%(xp), 레벨업하면 회복(lv_heal), 끝나면 회복(rest, 이겨도 도망쳐도)
+## 장비: 경험치 +%(xp), 레벨업하면 회복(lv_heal), 끝나면 회복(rest)
 func end_fight(how: String) -> void:
-	if fight_view == null:
+	if fight_view == null or how not in ["won", "lost"]:
 		return
 	toast_t = 0.0
 	toast.hide()
 	var f: Fight = fight_view.fight
 	var m: Dictionary = party[0]
 	var g := Items.fx(m)
-	var says: Array = []   # 대표 캐릭터 말풍선의 줄들 [조각들, 아이콘, 왼쪽 막대 색]
 	_clear_fight_passages()
 	if story != null:
 		story.battle_ended(how)
 	if lair == null and how != "lost":
 		_leave_ice(f)
 	var result := {"lv": int(m.lv), "start_xp": int(m.xp), "points": int(m.get("pts", 0)), "coins": coins, "xp": 0,
-		"title": "정예 요괴 처치" if fight_elite else "전투 승리", "lair": lair != null, "fled": how == "fled"}
+		"title": "정예 요괴 처치" if fight_elite else "전투 승리", "lair": lair != null}
 	if lair != null and how != "lost":
 		m.hp = f.hero().hp
 		fight_view.queue_free()
 		fight_view = null
 		lair.fighting = false
 		held.clear()
-		if how == "fled":
-			m.hp = maxi(1, m.hp - FLEE_HP)
-			_leave_lair()
-			bubbles.mutter("휴, 간신히 빠져나왔군. 체력 -%d" % FLEE_HP)
-		else:
-			lair.cleared = true
-			lair.queue_redraw()
-			if not lair.fight_stand(player_cell):
-				place_player(Lair.ENTRY)
-			if lair.site == 3:
-				final_cleared = true
-				_record_victory()
-				result.title = "흑풍산을 평정했다!"
-			elif win_lair():
-				result.xp = LAIR_XP
-				result.title = "%s 처치" % LAIR_SITES[lair.site][1]
+		lair.cleared = true
+		lair.queue_redraw()
+		if not lair.fight_stand(player_cell):
+			place_player(Lair.ENTRY)
+		if lair.site == 3:
+			final_cleared = true
+			_record_victory()
+			result.title = "흑풍산을 평정했다!"
+		elif win_lair():
+			result.xp = LAIR_XP
+			result.title = "%s 처치" % LAIR_SITES[lair.site][1]
 		Items.heal(m, int(g.get("rest", 0)))
-		if how == "won":
-			_show_rewards(result, f)
+		_show_rewards(result, f)
 		_refresh_hud()
 		return
-	match how:
-		"won":
-			m["hp"] = f.hero().hp
-			var xp := roundi(XP_RANDOM * yogi_mul(fight_stage, XP_YOGI) * (1.5 if fight_elite else 1.0) * (1.0 + int(g.get("xp", 0)) / 100.0))
-			var coin := roundi((COIN_RAND + enc_rng.randi_range(-2, 2)) * yogi_mul(fight_stage, COIN_YOGI) * (2.0 if fight_elite else 1.0))
-			coins += coin
-			result.xp = xp
-			var ups := gain_xp(m, xp)
-			if ups > 0:
-				Items.heal(m, int(g.get("lv_heal", 0)) * ups)
-			if fight_elite:
-				room_todo.erase(room_pos)
-			Items.heal(m, int(g.get("rest", 0)))
-		"fled":
-			m["hp"] = maxi(1, f.hero().hp - FLEE_HP)
-			Items.heal(m, int(g.get("rest", 0)))
-			says.append([["도망치다 등을 맞았다… ", ["체력 -%d" % FLEE_HP, 6]], "", 6])
+	if how == "won":
+		m["hp"] = f.hero().hp
+		var xp := roundi(XP_RANDOM * yogi_mul(fight_stage, XP_YOGI) * (1.5 if fight_elite else 1.0) * (1.0 + int(g.get("xp", 0)) / 100.0))
+		var coin := roundi((COIN_RAND + enc_rng.randi_range(-2, 2)) * yogi_mul(fight_stage, COIN_YOGI) * (2.0 if fight_elite else 1.0))
+		coins += coin
+		result.xp = xp
+		var ups := gain_xp(m, xp)
+		if ups > 0:
+			Items.heal(m, int(g.get("lv_heal", 0)) * ups)
+		if fight_elite:
+			room_todo.erase(room_pos)
+		Items.heal(m, int(g.get("rest", 0)))
 	fight_view.queue_free()
 	fight_view = null
 	last_fight = steps
@@ -3638,29 +3651,15 @@ func end_fight(how: String) -> void:
 		_refresh_hud()
 		_banner("손오공이 쓰러졌다… 새 던전에서 다시 시작한다", true)
 		return
-	if how == "won":
-		_record_victory()
-		if first_win_here():   # 첫 승리(일반·정예): 주재료는 마지막 요괴가 떨어뜨렸다(밟으면 줍는다)
-			hunt_cells[room_pos] = _fresh_cells()   # 첫 승리: 이 방의 기습은 끝, 이제 떠도는 그림자들(HUNT_WAIT걸음 뒤)
-			var at := []
-			for i in SHADE_N:
-				at.append(steps + HUNT_WAIT)
-			hunt_at[room_pos] = at
-		_after_shade_fight()
-	elif hunt_cells.has(room_pos):   # 선택 전투에서 도망쳐도 이 방은 계속 안전하다. 싸운 그림자는 HUNT_WAIT걸음 뒤 다시
-		_after_shade_fight()
-	elif room_type.get(room_pos, "field") not in ["rest", "boss"] and (story == null or not story.ambush()):
-		enc_next = room_steps + ENC_QUIET
-	if how == "won" or not fight_mats.is_empty() or not fight_gains.is_empty():
-		if how == "fled":
-			result.title = "도주 · 전투 중 얻은 물건"
-		empty_say = false
-		_show_rewards(result, f)
-	else:
-		if empty_say and not hunt_cells.has(room_pos):
-			says.append(empty_line())
-		empty_say = false
-		bubbles.say("lead", says)
+	_record_victory()
+	if first_win_here():   # 첫 승리(일반·정예): 주재료는 마지막 요괴가 떨어뜨렸다(밟으면 줍는다)
+		hunt_cells[room_pos] = _fresh_cells()   # 첫 승리: 이 방의 기습은 끝, 이제 떠도는 그림자들(HUNT_WAIT걸음 뒤)
+		var at := []
+		for i in SHADE_N:
+			at.append(steps + HUNT_WAIT)
+		hunt_at[room_pos] = at
+	_after_shade_fight()
+	_show_rewards(result, f)
 	_refresh_hud()
 
 
@@ -3781,6 +3780,73 @@ func edge_open(a: Vector2i, d: int) -> bool:
 	return links.has(_edge_key(a, d))
 
 
+## 관음원은 던전의 방 수나 지도 연결에는 넣지 않고 시작 방의 실제 지형에만 길을 낸다.
+func _at_temple_road() -> bool:
+	return temple_link and room_pos == Vector2i.ZERO and lair == null
+
+
+func _field_doors() -> Array[int]:
+	var out := doors_at(room_pos)
+	if _at_temple_road():
+		out.append(NORTH)
+	return out
+
+
+func _gate_cell() -> Vector2i:
+	return door_at(NORTH) + Vector2i.UP * GATE_DEPTH
+
+
+func _start_mountain() -> void:
+	_enc_plan(NORTH, door_at(NORTH))
+	_from_temple()
+
+
+func _from_temple() -> void:
+	held.clear()
+	facing = DIRS.find(Vector2i.DOWN)
+	place_player(_gate_cell())
+	snap_camera()
+	_reveal(SEE_T)
+	descending = true
+	iris.show()
+	_iris_frame(1.0, false)
+	var tw := create_tween()
+	tw.tween_method(_iris_frame.bind(false), 1.0, 0.0, 0.32)
+	tw.tween_callback(iris.hide)
+
+
+func _to_temple() -> void:
+	held.clear()
+	queued = Vector2i.ZERO
+	iris.show()
+	var tw := create_tween()
+	tw.tween_method(_iris_frame.bind(true), 0.0, 1.0, 0.25)
+	tw.tween_callback(_visit_temple)
+
+
+## 산 전체를 잠시 멈춰 두면 재방문해도 안개·전투까지 남은 걸음·드롭이 그대로 남는다.
+func _visit_temple() -> void:
+	var temple = load("res://scenes/guanyin.tscn").instantiate()
+	temple.arriving = true
+	temple.chats = monk_chats
+	var layers: Array[CanvasLayer] = []
+	for layer in find_children("*", "CanvasLayer", true, false):
+		if layer.visible:
+			layers.append(layer)
+			layer.hide()
+	hide()
+	process_mode = Node.PROCESS_MODE_DISABLED
+	temple.departed.connect(func():
+		process_mode = Node.PROCESS_MODE_INHERIT
+		show()
+		for layer in layers:
+			layer.show()
+		camera.make_current()
+		_from_temple()
+	, CONNECT_ONE_SHOT)
+	get_parent().add_child(temple)
+
+
 func doors_at(pos: Vector2i) -> Array[int]:
 	var out: Array[int] = []
 	for d in 4:
@@ -3817,7 +3883,7 @@ func go_room(x: int, hop := true) -> void:
 	if room_type.get(room_pos, "field") == "boss":
 		icon_known[room_pos] = true   # 보스방은 들어서면 보스가 보인다
 	_check_boss()
-	doors = doors_at(room_pos)
+	doors = _field_doors()
 	regenerate(seed_at(room_pos))
 	place_player(door_at(e) + D4[e] * (BORDER + 1) + side)
 	facing = DIRS.find(D4[x])   # 가던 쪽을 보고 선다
@@ -4009,7 +4075,7 @@ func set_zoom(i: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if entering_lair():
+	if descending or entering_lair() or (story != null and story.calling()):
 		return
 	if story != null and story.active:
 		story.handle(event)
@@ -4089,7 +4155,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------- 살펴보기(Tab) · 창 ----------
 ## 창이 떠 있거나 살펴보는 중(걷기·전투 조작을 멈춘다)
 func ui_blocking() -> bool:
-	return look != null or (ui != null and ui.is_open()) or (story != null and story.active)
+	return look != null or (ui != null and ui.is_open()) or (story != null and (story.active or story.calling()))
 
 
 func set_look(on: bool) -> void:

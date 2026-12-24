@@ -1,5 +1,5 @@
 extends SceneTree
-## 외부 입구에서 들어가 자동 입장 → 도주 → 재도전 → 처치 → 보상 → 재방문.
+## 외부 입구에서 들어가 자동 입장 → 처치 → 보상 → 재방문.
 ## OUT가 있으면 창에서 전장별로 화면도 저장한다.
 var fails := 0
 var out := OS.get_environment("OUT")
@@ -101,16 +101,7 @@ func run() -> void:
 		await capture("room"+str(site))
 		await approach()
 		await capture("fight"+str(site))
-		var hero_hp: int = room.party[0].hp
-		await room.fight_view.flee()
-		await transition(false)
-		await process_frame
-		check(room.lair == null and room.player_cell == outside and room.party[0].hp == hero_hp-3, "도망")
 		check(before == [room.steps,room.room_steps,room.enc_next,room.chapter_wins,room.coins], "바깥 상태 유지")
-		room.facing = 1
-		press_action(KEY_ENTER)
-		await transition(true)
-		await approach(true)
 		var v: FightView = room.fight_view
 		var f: Fight = v.fight
 		var boss: Fight.Unit = f.units[1]
